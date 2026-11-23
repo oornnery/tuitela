@@ -1,7 +1,7 @@
-"""Buffer de células e diff entre frames.
+"""Cell buffer and diff between frames.
 
-O buffer é plano (duas listas) para que comparar linhas inteiras seja uma
-comparação de fatias, feita em C. Só as células alteradas viram saída ANSI.
+The buffer is flat (two lists) so that comparing whole rows is a
+slice comparison, done in C. Only changed cells become ANSI output.
 """
 
 from __future__ import annotations
@@ -14,17 +14,17 @@ from .geometry import Rect
 from .style import DIM, CellStyle, cell_link, sgr
 from .text import clusters
 
-Amount = float  # dentro de Buffer, `float` é o método que agenda flutuantes
+Amount = float  # inside Buffer, `float` is the method that schedules floats
 
 DEFAULT: CellStyle = (None, None, 0, None)
-CONT = ""  # segunda metade de um caractere largo
-SHADE = 0.5  # quanto `shade` escurece por padrão (0 nada, 1 preto)
-SHADOW = 0.6  # sombra de modais e dropdowns
+CONT = ""  # second half of a wide character
+SHADE = 0.5  # how much `shade` darkens by default (0 nothing, 1 black)
+SHADOW = 0.6  # shadow of modals and dropdowns
 LINK_OPEN, LINK_CLOSE = "\x1b]8;;{}\x1b\\", "\x1b]8;;\x1b\\"
 
 
 def mix_sgr(code: str | None, rgb: tuple[int, int, int], t: float) -> str | None:
-    """Mistura uma cor SGR truecolor ('38;2;r;g;b') com `rgb`. Devolve None se não for truecolor."""
+    """Blend a truecolor SGR color ('38;2;r;g;b') with `rgb`. Return None if it is not truecolor."""
     if code is None or code[2:5] != ";2;":
         return None
     parts = code.split(";")
@@ -34,7 +34,7 @@ def mix_sgr(code: str | None, rgb: tuple[int, int, int], t: float) -> str | None
 
 @lru_cache(maxsize=4096)
 def shade_cell(cs: CellStyle, amount: float) -> CellStyle:
-    """Célula escurecida rumo ao preto; sem frente truecolor, ganha DIM."""
+    """Cell darkened toward black; without a truecolor foreground, it gets DIM."""
     fg, bg, fl, link = cs
     new_fg, new_bg = mix_sgr(fg, (0, 0, 0), amount), mix_sgr(bg, (0, 0, 0), amount)
     return new_fg or fg, new_bg or bg, fl if new_fg else fl | DIM, link
@@ -49,24 +49,24 @@ class Buffer:
         n = self.w * self.h
         self.chars: list[str] = [" "] * n
         self.styles: list[CellStyle] = [base] * n
-        # áreas de nós com `id`, na ordem em que foram desenhadas (a última fica por cima)
+        # areas of nodes with an `id`, in drawing order (the last one is on top)
         self.regions: list[tuple[Hashable, Rect]] = []
-        # nós flutuantes (dropdowns, tooltips): desenhados depois da árvore, por cima de tudo
+        # floating nodes (dropdowns, tooltips): drawn after the tree, above everything
         self.floats: list[tuple[Any, Rect]] = []
 
     def float(self, node: object, rect: Rect) -> None:
-        """Agenda `node` para ser desenhado em `rect` depois da árvore (fica por cima)."""
+        """Schedule `node` to be drawn in `rect` after the tree (it goes on top)."""
         self.floats.append((node, rect))
 
     def target_at(self, x: int, y: int) -> Hashable | None:
-        """id do nó desenhado por último na posição (x, y)."""
+        """id of the node drawn last at position (x, y)."""
         for target, r in reversed(self.regions):
             if r.x <= x < r.x + r.w and r.y <= y < r.y + r.h:
                 return target
         return None
 
     def blit(self, src: Buffer, x: int, y: int, src_y: int, h: int, clip: Rect | None = None) -> None:
-        """Copia as linhas src_y..src_y+h de `src` para (x, y). Cor None herda o destino."""
+        """Copy rows src_y..src_y+h of `src` to (x, y). A None color inherits the destination."""
         x0, y0, x1, y1 = self._clip(clip)
         for r in range(h):
             sy, dy = src_y + r, y + r
@@ -84,7 +84,7 @@ class Buffer:
                 self.styles[di] = (fg if fg is not None else old[0], bg if bg is not None else old[1], cs[2], cs[3])
         dy0 = y - src_y
         view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
-        for node, r in src.floats:  # flutuantes de dentro de um Viewport sobem para a tela
+        for node, r in src.floats:  # floats inside a Viewport bubble up to the screen
             self.floats.append((node, Rect(r.x + x, r.y + dy0, r.w, r.h)))
         for target, r in src.regions:
             moved = Rect(r.x + x, r.y + dy0, r.w, r.h)
@@ -94,7 +94,7 @@ class Buffer:
                 self.regions.append((target, Rect(left, top, right - left, bottom - top)))
 
     def recolor(self, rect: Rect, fn: Callable[[CellStyle], CellStyle]) -> None:
-        """Troca o estilo de cada célula da área por `fn(estilo)` (use uma `fn` com cache)."""
+        """Replace the style of each cell in the area with `fn(style)` (use a cached `fn`)."""
         x0, y0, x1, y1 = self._clip(rect)
         styles = self.styles
         for yy in range(y0, y1):
@@ -102,11 +102,11 @@ class Buffer:
             styles[a:b] = map(fn, styles[a:b])
 
     def shade(self, rect: Rect, amount: Amount = SHADE) -> None:
-        """Escurece uma área misturando as cores truecolor com preto; as outras ganham DIM."""
+        """Darken an area by blending truecolor colors with black; the others get DIM."""
         self.recolor(rect, lambda cs: shade_cell(cs, amount))
 
     def shadow(self, rect: Rect, amount: Amount = SHADOW) -> None:
-        """Sombra de um flutuante em `rect`: uma coluna à direita e uma linha abaixo."""
+        """Shadow of a float in `rect`: one column to the right and one row below."""
         self.shade(Rect(rect.x + rect.w, rect.y + 1, 1, rect.h), amount)
         self.shade(Rect(rect.x + 1, rect.y + rect.h, rect.w, 1), amount)
 
@@ -121,7 +121,7 @@ class Buffer:
         )
 
     def _fix_wide(self, i: int, row: int) -> None:
-        """Evita metades órfãs de caracteres largos ao sobrescrever a célula i."""
+        """Avoid orphan halves of wide characters when overwriting cell i."""
         chars = self.chars
         if chars[i] == CONT and i > row:
             chars[i - 1] = " "
@@ -129,7 +129,7 @@ class Buffer:
             chars[i + 1] = " "
 
     def put(self, x: int, y: int, s: str, cs: CellStyle, clip: Rect | None = None) -> int:
-        """Escreve `s` a partir de (x, y). Cor None herda o que já está na célula."""
+        """Write `s` starting at (x, y). A None color inherits what is already in the cell."""
         x0, y0, x1, y1 = self._clip(clip)
         if y < y0 or y >= y1:
             return x
@@ -146,7 +146,7 @@ class Buffer:
                     c, w = " ", 1
                 i = row + x
                 old = styles[i]
-                if not opaque and old is not last_old:  # vizinhas costumam ter o mesmo estilo: reaproveita
+                if not opaque and old is not last_old:  # neighbors usually share the style: reuse it
                     last_old = old
                     st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
                 self._fix_wide(i, row)
@@ -179,7 +179,7 @@ class Buffer:
                 styles[a:b] = [cs] * n
                 continue
             first = styles[a]
-            if styles[a:b].count(first) == n:  # faixa com um estilo só (o comum): uma atribuição
+            if styles[a:b].count(first) == n:  # span with a single style (the common case): one assignment
                 styles[a:b] = [(fg if fg is not None else first[0], bg if bg is not None else first[1], fl, link)] * n
                 continue
             for i in range(a, b):
@@ -187,7 +187,7 @@ class Buffer:
                 styles[i] = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
 
     def lines(self) -> list[str]:
-        """Texto puro, sem estilos (útil em testes)."""
+        """Plain text, without styles (useful in tests)."""
         out = []
         for y in range(self.h):
             row = self.chars[y * self.w : (y + 1) * self.w]
@@ -196,7 +196,7 @@ class Buffer:
 
 
 def _switch(prev: CellStyle | None, cur: CellStyle) -> str:
-    """SGR do novo estilo, fechando e abrindo o link (OSC 8) quando ele muda."""
+    """SGR of the new style, closing and opening the link (OSC 8) when it changes."""
     old_link = cell_link(prev) if prev is not None else None
     link = cell_link(cur)
     if link == old_link:
@@ -206,7 +206,7 @@ def _switch(prev: CellStyle | None, cur: CellStyle) -> str:
 
 
 def diff(prev: Buffer | None, cur: Buffer) -> str:
-    """Sequência ANSI que transforma `prev` em `cur` (frame completo se prev for None)."""
+    """ANSI sequence that turns `prev` into `cur` (full frame if prev is None)."""
     w = cur.w
     if prev is not None and (prev.w != cur.w or prev.h != cur.h):
         prev = None
@@ -214,7 +214,7 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
     last_style: CellStyle | None = None
     cx = cy = -1
     cc, cst = cur.chars, cur.styles
-    full = prev is None  # sem frame anterior: desenha tudo
+    full = prev is None  # no previous frame: draw everything
     pc = [] if prev is None else prev.chars
     pst = [] if prev is None else prev.styles
     for y in range(cur.h):
@@ -232,8 +232,8 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
             if not full and pc[i] == cc[i] and pst[i] == st:
                 x += 1
                 continue
-            # estende o trecho enquanto as células seguintes mudaram e têm o mesmo estilo:
-            # um único "mover + cor + texto" em vez de um por célula
+            # extend the run while the following cells changed and share the style:
+            # a single "move + color + text" instead of one per cell
             j = x + 1
             if full:
                 while j < w and cst[a + j] == st:
@@ -241,7 +241,7 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
             else:
                 while j < w and cst[a + j] == st and (pc[a + j] != cc[a + j] or pst[a + j] != st):
                     j += 1
-            if j < w and cc[a + j] == CONT:  # não corta um caractere largo ao meio
+            if j < w and cc[a + j] == CONT:  # do not split a wide character in half
                 j += 1
             if cy != y or cx != x:
                 out.append(f"\x1b[{y + 1};{x + 1}H")

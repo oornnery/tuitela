@@ -1,16 +1,17 @@
-"""Exporta um frame para SVG (para documentação, README, screenshots).
+"""Export a frame to SVG (for docs, README, screenshots).
 
     from tela.export import to_svg
     open("tela.svg", "w").write(to_svg(app.frame((100, 30))))
 
-`App(screenshot_key="f12")` salva um SVG do frame atual quando a tecla é apertada.
+`App(screenshot_key="f12")` saves an SVG of the current frame when the key is pressed.
 """
 
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 
-from .buffer import CONT, Buffer
+from .buffer import CONT, Buffer, diff
 from .style import ansi16_index, cell_link, xterm_rgb
 from .theme import current_theme
 
@@ -19,7 +20,7 @@ FONT = "ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monosp
 
 
 def sgr_color(code: str | None, default: str) -> str:
-    """'38;2;r;g;b', '48;5;n' ou '91' (16 cores) -> '#rrggbb'."""
+    """'38;2;r;g;b', '48;5;n' or '91' (16 colors) -> '#rrggbb'."""
     if not code:
         return default
     parts = code.split(";")
@@ -30,6 +31,24 @@ def sgr_color(code: str | None, default: str) -> str:
     else:
         r, g, b = xterm_rgb(int(parts[2]))
     return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def to_text(buf: Buffer) -> str:
+    """The frame as plain text, without colors."""
+    return "\n".join(buf.lines()) + "\n"
+
+
+def to_ansi(buf: Buffer) -> str:
+    """The frame with its ANSI color sequences: `cat` the file in a terminal to see it."""
+    return diff(None, buf) + "\x1b[0m\n"
+
+
+def save_frame(buf: Buffer, path: str | Path) -> Path:
+    """Save the frame; the format comes from the suffix: .svg, .ans (ANSI) or anything else as plain text."""
+    path = Path(path)
+    writers = {".svg": to_svg, ".ans": to_ansi, ".ansi": to_ansi}
+    path.write_text(writers.get(path.suffix.lower(), to_text)(buf), encoding="utf-8")
+    return path
 
 
 def to_svg(buf: Buffer, *, title: str | None = None) -> str:

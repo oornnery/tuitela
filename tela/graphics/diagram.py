@@ -1,12 +1,12 @@
-"""Diagramas no terminal: grafos (fluxogramas), diagramas de sequência e uma pequena linguagem de texto.
+"""Diagrams in the terminal: graphs (flowcharts), sequence diagrams and a small text language.
 
     Diagram('''
-    fluxo direita
-      A[Início] --> B{Decisão}
-      B -->|sim| C(Processa)
+    flow right
+      A[Start] --> B{Decision}
+      B -->|yes| C(Process)
     ''')
-    GraphView(grafo, selected="b", id="g")        # alvos de clique: ("g", id_do_nó)
-    SequenceView(Sequence().message("Cliente", "API", "GET").reply("API", "Cliente", "200"))
+    GraphView(graph, selected="b", id="g")        # click targets: ("g", node_id)
+    SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200"))
 """
 
 from __future__ import annotations
@@ -25,9 +25,9 @@ from ..render.style import BORDERS, Style, as_style
 from ..render.text import str_width
 from .graph import EdgeRoute, Graph, GraphEdge, GraphNode, layout_graph
 
-# ---------------------------------------------------------------- caracteres de linha
+# ---------------------------------------------------------------- line characters
 
-N, E, S, W = 1, 2, 4, 8  # direções que saem de uma célula
+N, E, S, W = 1, 2, 4, 8  # directions leaving a cell
 STEP = {N: (0, -1), E: (1, 0), S: (0, 1), W: (-1, 0)}
 OPPOSITE = {N: S, S: N, E: W, W: E}
 LIGHT = {
@@ -44,14 +44,14 @@ DOTTED = {**LIGHT, N | S: "┆", E | W: "┄", N: "┆", S: "┆", E: "┄", W: 
 LINE_CHARS = {"arrow": LIGHT, "line": LIGHT, "dotted": DOTTED, "thick": HEAVY}
 ARROWS = {N: "▲", E: "▶", S: "▼", W: "◀"}
 
-# (topo-esq, topo-dir, base-esq, base-dir, horizontal, vertical) de cada forma de nó
+# (top-left, top-right, bottom-left, bottom-right, horizontal, vertical) of each node shape
 SHAPE_BORDERS = {
     "box": BORDERS["square"],
     "round": BORDERS["rounded"],
     "diamond": ("╱", "╲", "╲", "╱", "─", "│"),
     "circle": BORDERS["double"],
 }
-# junção na borda de onde sai (ou chega sem seta) uma aresta: lado da caixa -> caractere
+# junction on the border an edge leaves from (or arrives at without an arrow): box side -> character
 JUNCTIONS = {"top": "┴", "bottom": "┬", "left": "┤", "right": "├"}
 DOUBLE_JUNCTIONS = {"top": "╧", "bottom": "╤", "left": "╢", "right": "╟"}
 
@@ -68,7 +68,7 @@ def _direction(a: tuple[int, int], b: tuple[int, int]) -> int:
 
 
 def _side(rect: Rect, x: int, y: int) -> str | None:
-    """Lado da caixa em que fica o ponto (x, y), ou None se não estiver na borda."""
+    """Side of the box the point (x, y) sits on, or None if it is not on the border."""
     if y == rect.y:
         return "top"
     if y == rect.y + rect.h - 1:
@@ -87,7 +87,7 @@ def _centered(buf: Buffer, rect: Rect, lines: list[str], cell: tuple, clip: Rect
 
 
 class _Lines:
-    """Rascunho de linhas: junta as direções de cada célula e escolhe o caractere de junção no fim."""
+    """Line sketch: collects the directions of each cell and picks the junction character at the end."""
 
     def __init__(self) -> None:
         self.masks: dict[tuple[int, int], int] = {}
@@ -118,12 +118,12 @@ class _Lines:
 
 
 class GraphView(Node):
-    """Desenho de um `Graph`: caixas, arestas ortogonais com junções, setas e rótulos.
+    """Drawing of a `Graph`: boxes, orthogonal edges with junctions, arrows and labels.
 
         GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")), selected="a", id="g")
 
-    Cada nó é alvo de clique `(id, id_do_nó)`; o `selected` fica destacado com `$primary`. Não rola sozinho:
-    para grafos maiores que a tela, use `Viewport`.
+    Each node is a click target `(id, node_id)`; `selected` is highlighted with `$primary`. It does not scroll
+    on its own: for graphs larger than the screen, use `Viewport`.
     """
 
     __slots__ = ("graph", "selected")
@@ -131,7 +131,7 @@ class GraphView(Node):
     def __init__(self, graph: Graph, *, selected: str | None = None, id: Hashable | None = None, **layout) -> None:
         super().__init__(id=id, **layout)
         if not isinstance(graph, Graph):
-            raise TypeError(f"GraphView: esperava um Graph, recebi {type(graph).__name__}")
+            raise TypeError(f"GraphView: expected a Graph, got {type(graph).__name__}")
         self.graph = graph
         self.selected = selected
 
@@ -160,7 +160,7 @@ class GraphView(Node):
             self._ends(buf, rect, nodes, boxes, route)
 
     def _decorate(self, buf: Buffer, clip: Rect, route: EdgeRoute) -> None:
-        """Seta perto do destino e rótulo sobre a linha."""
+        """Arrow near the target and label over the line."""
         style = (EDGE_STYLE | route.edge.style).cell
         pts = route.points
         if route.edge.kind != "line" and len(pts) >= 2:
@@ -193,7 +193,7 @@ class GraphView(Node):
 
     def _ends(self, buf: Buffer, clip: Rect, nodes: dict[str, GraphNode], boxes: dict[str, Rect],
               route: EdgeRoute) -> None:
-        """Junção na borda de onde a aresta sai (e de onde chega, se não tiver seta)."""
+        """Junction on the border the edge leaves from (and arrives at, if it has no arrow)."""
         ends = [(route.edge.source, route.points[0])]
         if route.edge.kind == "line":
             ends.append((route.edge.target, route.points[-1]))
@@ -208,19 +208,19 @@ class GraphView(Node):
             buf.put(clip.x + x, clip.y + y, table[side], border, clip)
 
 
-# ---------------------------------------------------------------- diagrama de sequência
+# ---------------------------------------------------------------- sequence diagram
 
 STEP_KINDS = ("message", "reply", "note")
-PARTICIPANT_PAD = 1  # espaço dentro da caixa do participante
-PARTICIPANT_GAP = 2  # espaço mínimo entre caixas vizinhas
-MESSAGE_PAD = 2  # espaço entre o texto da mensagem e as linhas de vida
-NOTE_PAD = 1  # espaço dentro da nota
-SELF_LOOP_WIDTH = 3  # "├─┐" de uma mensagem para si mesmo
-HEAD_ROWS = 3  # caixas dos participantes
-MESSAGE_ROWS = 2  # texto e seta
-SELF_ROWS = 4  # respiro e o laço de três linhas
-NOTE_ROWS = 4  # respiro e a caixa de três linhas
-TAIL_ROWS = 1  # linha de vida depois do último passo
+PARTICIPANT_PAD = 1  # space inside the participant box
+PARTICIPANT_GAP = 2  # minimum space between neighbouring boxes
+MESSAGE_PAD = 2  # space between the message text and the lifelines
+NOTE_PAD = 1  # space inside the note
+SELF_LOOP_WIDTH = 3  # "├─┐" of a message to itself
+HEAD_ROWS = 3  # participant boxes
+MESSAGE_ROWS = 2  # text and arrow
+SELF_ROWS = 4  # spacing and the three-row loop
+NOTE_ROWS = 4  # spacing and the three-row box
+TAIL_ROWS = 1  # lifeline after the last step
 SEQUENCE_CACHE = 64
 
 LIFELINE_STYLE = Style(fg="$border")
@@ -230,9 +230,9 @@ NOTE_STYLE = Style(fg="$fg", bg="$surface")
 
 @dataclass(frozen=True)
 class SequenceStep:
-    """Um passo da sequência: mensagem ("message"), resposta ("reply") ou nota ("note", só `source`).
+    """A sequence step: message ("message"), reply ("reply") or note ("note", `source` only).
 
-        SequenceStep("message", "Cliente", "API", "GET /users")
+        SequenceStep("message", "Client", "API", "GET /users")
     """
 
     kind: str
@@ -242,24 +242,24 @@ class SequenceStep:
 
     def __post_init__(self) -> None:
         if self.kind not in STEP_KINDS:
-            raise ValueError(f"passo desconhecido: {self.kind!r} (opções: {', '.join(STEP_KINDS)})")
+            raise ValueError(f"unknown step: {self.kind!r} (options: {', '.join(STEP_KINDS)})")
         if not isinstance(self.source, str) or not self.source.strip():
-            raise ValueError("o participante precisa ser um texto não vazio")
+            raise ValueError("the participant must be a non-empty text")
         if self.kind != "note" and (not isinstance(self.target, str) or not self.target.strip()):
-            raise ValueError("a mensagem precisa de um destino")
+            raise ValueError("the message needs a target")
         if not isinstance(self.text, str) or "\n" in self.text:
-            raise ValueError("o texto de um passo é uma linha só")
+            raise ValueError("a step's text is a single line")
 
 
 @dataclass(frozen=True)
 class Sequence:
-    """Diagrama de sequência (escada): participantes no topo e mensagens em ordem, de cima para baixo.
+    """Sequence diagram (ladder): participants at the top and messages in order, top to bottom.
 
-        s = Sequence(("Cliente", "API")).message("Cliente", "API", "GET /users").reply("API", "Cliente", "200")
-        s = s.note("API", "cache por 60 s")
+        s = Sequence(("Client", "API")).message("Client", "API", "GET /users").reply("API", "Client", "200")
+        s = s.note("API", "cached for 60 s")
 
-    Chamadas são linhas cheias e respostas, tracejadas. Uma resposta fecha a última chamada recebida por quem
-    responde, e o trecho entre as duas vira uma barra de ativação. Participantes novos entram sozinhos.
+    Calls are solid lines and replies are dashed. A reply closes the last call received by whoever replies,
+    and the stretch between the two becomes an activation bar. New participants are added automatically.
     """
 
     participants: tuple[str, ...] = ()
@@ -270,17 +270,17 @@ class Sequence:
         object.__setattr__(self, "steps", tuple(self.steps))
         for p in self.participants:
             if not isinstance(p, str) or not p.strip() or "\n" in p:
-                raise ValueError(f"participante inválido: {p!r} (use um texto de uma linha)")
+                raise ValueError(f"invalid participant: {p!r} (use single-line text)")
         if len(set(self.participants)) != len(self.participants):
-            raise ValueError("participante repetido na sequência")
+            raise ValueError("repeated participant in the sequence")
         known = set(self.participants)
         for step in self.steps:
             for who in (step.source, step.target) if step.kind != "note" else (step.source,):
                 if who not in known:
-                    raise ValueError(f"o participante {who!r} não existe na sequência")
+                    raise ValueError(f"participant {who!r} does not exist in the sequence")
 
     def participant(self, *names: str) -> Sequence:
-        """Sequência nova com os participantes que ainda não existiam (na ordem dada)."""
+        """New sequence with the participants that did not exist yet (in the given order)."""
         new = tuple(dict.fromkeys(n for n in names if n not in self.participants))
         return replace(self, participants=self.participants + new) if new else self
 
@@ -300,7 +300,7 @@ class Sequence:
 
 
 def activations(seq: Sequence) -> tuple[tuple[str, int, int], ...]:
-    """Barras de ativação (participante, passo da chamada, passo da resposta)."""
+    """Activation bars (participant, call step, reply step)."""
     pending: dict[str, tuple[int, ...]] = {}
     bars = []
     for i, step in enumerate(seq.steps):
@@ -315,7 +315,7 @@ def activations(seq: Sequence) -> tuple[tuple[str, int, int], ...]:
 
 @dataclass(frozen=True)
 class SequenceLayout:
-    """Geometria de uma sequência: centro e largura de cada participante e linha de cada passo."""
+    """Geometry of a sequence: center and width of each participant and row of each step."""
 
     centers: tuple[int, ...]
     widths: tuple[int, ...]
@@ -325,7 +325,7 @@ class SequenceLayout:
 
 
 def _reach(seq: Sequence, widths: list[int]) -> tuple[list[int], list[int]]:
-    """Quanto cada participante ocupa à esquerda e à direita da linha de vida (caixa, notas, laços)."""
+    """How much each participant takes left and right of its lifeline (box, notes, loops)."""
     left = [w // 2 for w in widths]
     right = [w - w // 2 - 1 for w in widths]
     index = {p: i for i, p in enumerate(seq.participants)}
@@ -357,7 +357,7 @@ def _centers(seq: Sequence, widths: list[int]) -> tuple[list[int], int]:
 
 @lru_cache(maxsize=SEQUENCE_CACHE)
 def sequence_layout(seq: Sequence) -> SequenceLayout:
-    """Geometria da sequência (guardada em cache: a sequência é imutável)."""
+    """Geometry of the sequence (cached: the sequence is immutable)."""
     widths = [str_width(p) + 2 * (PARTICIPANT_PAD + 1) for p in seq.participants]
     centers, width = _centers(seq, widths)
     rows, y = [], HEAD_ROWS
@@ -374,7 +374,7 @@ def sequence_layout(seq: Sequence) -> SequenceLayout:
 
 
 def _frame(buf: Buffer, area: Rect, corners: tuple[str, ...], cell: tuple, clip: Rect) -> None:
-    """Borda de caixa simples (os seis caracteres de `BORDERS`)."""
+    """Plain box border (the six characters of `BORDERS`)."""
     tl, tr, bl, br, hz, vt = corners
     x, y, w, h = area
     buf.put(x, y, tl + hz * (w - 2) + tr, cell, clip)
@@ -385,11 +385,11 @@ def _frame(buf: Buffer, area: Rect, corners: tuple[str, ...], cell: tuple, clip:
 
 
 class SequenceView(Node):
-    """Desenho de uma `Sequence`: participantes, linhas de vida, mensagens, notas e barras de ativação.
+    """Drawing of a `Sequence`: participants, lifelines, messages, notes and activation bars.
 
-        SequenceView(Sequence().message("Cliente", "API", "GET").reply("API", "Cliente", "200 OK"), id="seq")
+        SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200 OK"), id="seq")
 
-    Com `id`, cada participante é alvo de clique `(id, nome)`.
+    With `id`, each participant is a click target `(id, name)`.
     """
 
     __slots__ = ("sequence",)
@@ -397,7 +397,7 @@ class SequenceView(Node):
     def __init__(self, sequence: Sequence, *, id: Hashable | None = None, **layout) -> None:
         super().__init__(id=id, **layout)
         if not isinstance(sequence, Sequence):
-            raise TypeError(f"SequenceView: esperava uma Sequence, recebi {type(sequence).__name__}")
+            raise TypeError(f"SequenceView: expected a Sequence, got {type(sequence).__name__}")
         self.sequence = sequence
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -471,25 +471,27 @@ class SequenceView(Node):
                 buf.regions.append(((self.id, name), area))
 
 
-# ---------------------------------------------------------------- linguagem de texto
+# ---------------------------------------------------------------- text language
 
 PARSE_CACHE = 128
 COMMENTS = ("#", "%%")
-FLOW_HEADERS = ("fluxo", "graph", "flowchart")
-SEQUENCE_HEADERS = ("sequencia", "sequência", "sequencediagram")
+FLOW_HEADERS = ("flow", "graph", "flowchart", "fluxo")
+SEQUENCE_HEADERS = ("sequence", "sequencediagram", "sequencia", "sequência")
+# Portuguese words are kept as aliases
 FLOW_DIRECTIONS = {
-    "": "down", "baixo": "down", "direita": "right", "cima": "up", "esquerda": "left",
+    "": "down", "down": "down", "right": "right", "up": "up", "left": "left",
+    "baixo": "down", "direita": "right", "cima": "up", "esquerda": "left",
     "td": "down", "tb": "down", "lr": "right", "bt": "up", "rl": "left",
 }
 FLOW_UNSUPPORTED = ("subgraph", "end", "style", "classdef", "class", "click", "linkstyle", "direction")
-SEQUENCE_IGNORED = ("autonumber", "activate", "deactivate")  # a ativação já é automática
+SEQUENCE_IGNORED = ("autonumber", "activate", "deactivate")  # activation is already automatic
 SEQUENCE_UNSUPPORTED = ("loop", "alt", "else", "opt", "par", "and", "end", "rect", "critical", "break", "box")
 SHAPE_OPENERS = (("((", "))", "circle"), ("(", ")", "round"), ("[", "]", "box"), ("{", "}", "diamond"))
 
 NODE_RE = re.compile(r"\s*(?P<id>\w+)(?P<shape>\(\(.*?\)\)|\(.*?\)|\[.*?\]|\{.*?\})?\s*")
 EDGE_RE = re.compile(r"(?P<op>-\.+->?|={2,}>|={3,}|-{2,}>|-{3,})\s*(?:\|(?P<label>[^|]*)\|)?\s*")
-# rótulo no meio da seta, como no Mermaid: `A -- texto --> B`, `A -. texto .-> B`, `A == texto ==> B`
-# shortcut: também casa dentro do texto de um nó (`A[x -- y --> z]`); trocar por um tokenizador se aparecer
+# label in the middle of the arrow, as in Mermaid: `A -- text --> B`, `A -. text .-> B`, `A == text ==> B`
+# shortcut: also matches inside a node's text (`A[x -- y --> z]`); switch to a tokenizer if it shows up
 INLINE_LABEL_RE = re.compile(
     r"(?<![-=.])(?:--(?![-.>])\s*(?P<l1>[^|]+?)\s*(?P<o1>-{2,}>|-{3,})"
     r"|-\.(?![-.>])\s*(?P<l2>[^|]+?)\s*\.+-(?P<o2>>?)"
@@ -504,7 +506,7 @@ Diagramable = Union[Graph, Sequence]
 
 
 def _strip_comment(line: str) -> str:
-    """Tira o comentário (# ou %%) do fim da linha, fora de colchetes, de |rótulos| e do texto depois de ':'."""
+    """Strips the comment (# or %%) at the end of the line, outside brackets, |labels| and the text after ':'."""
     depth, in_label = 0, False
     for i, ch in enumerate(line):
         if ch in "([{":
@@ -516,7 +518,7 @@ def _strip_comment(line: str) -> str:
         elif depth or in_label:
             continue
         elif ch == ":":
-            return line  # texto livre de mensagem ou nota
+            return line  # free text of a message or note
         elif line.startswith(COMMENTS, i) and (i == 0 or line[i - 1].isspace()):
             return line[:i]
     return line
@@ -530,13 +532,13 @@ def _clean_label(text: str) -> str:
 
 
 def _flow_node(text: str, pos: int) -> tuple[GraphNode, bool, int]:
-    """Nó em `pos`: id e forma opcional. Devolve o nó, se a forma foi dada e onde o texto continua."""
+    """Node at `pos`: id and optional shape. Returns the node, whether a shape was given and where the text goes on."""
     m = NODE_RE.match(text, pos)
     if m is None:
-        raise ValueError(f"esperava um nó (como A ou A[texto]) em {text[pos:].strip()!r}")
+        raise ValueError(f"expected a node (like A or A[text]) at {text[pos:].strip()!r}")
     end = m.end()
     if end < len(text) and text[end] in "([{":
-        raise ValueError(f"forma sem fechamento em {text[end:]!r}")
+        raise ValueError(f"unclosed shape at {text[end:]!r}")
     shape_text = m["shape"]
     if not shape_text:
         return GraphNode(m["id"]), False, end
@@ -544,7 +546,7 @@ def _flow_node(text: str, pos: int) -> tuple[GraphNode, bool, int]:
         if shape_text.startswith(opener) and shape_text.endswith(closer):
             label = _clean_label(shape_text[len(opener):-len(closer)])
             return GraphNode(m["id"], label, shape), True, end
-    raise ValueError(f"forma desconhecida em {shape_text!r}")
+    raise ValueError(f"unknown shape at {shape_text!r}")
 
 
 def _edge_kind(op: str) -> str:
@@ -556,7 +558,7 @@ def _edge_kind(op: str) -> str:
 
 
 def _inline_label(m: re.Match) -> str:
-    """`-- texto -->` vira `-->|texto|`, a forma que o resto do parser entende."""
+    """`-- text -->` becomes `-->|text|`, the form the rest of the parser understands."""
     if m["l1"] is not None:
         return f"{m['o1']}|{m['l1']}|"
     if m["l2"] is not None:
@@ -565,14 +567,14 @@ def _inline_label(m: re.Match) -> str:
 
 
 def _flow_statement(text: str) -> tuple[list[tuple[GraphNode, bool]], list[GraphEdge]]:
-    """Uma linha de fluxo: `A[x] --> B --> C`, com rótulos opcionais `-->|texto|`."""
+    """A flow line: `A[x] --> B --> C`, with optional labels `-->|text|`."""
     text = INLINE_LABEL_RE.sub(_inline_label, text)
     node, explicit, pos = _flow_node(text, 0)
     found, edges = [(node, explicit)], []
     while pos < len(text):
         m = EDGE_RE.match(text, pos)
         if m is None:
-            raise ValueError(f"esperava uma seta (-->, ---, -.->, ==>) em {text[pos:]!r}")
+            raise ValueError(f"expected an arrow (-->, ---, -.->, ==>) at {text[pos:]!r}")
         target, explicit, pos = _flow_node(text, m.end())
         edges.append(GraphEdge(found[-1][0].id, target.id, _clean_label(m["label"] or ""), _edge_kind(m["op"])))
         found.append((target, explicit))
@@ -586,19 +588,19 @@ def _parse_flow(direction: str, lines: list[tuple[int, str]]) -> Graph:
         word = text.split()[0].lower()
         try:
             if word in FLOW_UNSUPPORTED:
-                raise ValueError(f"{word!r} ainda não é suportado")
+                raise ValueError(f"{word!r} is not supported yet")
             found, new_edges = _flow_statement(text)
         except ValueError as e:
-            raise ValueError(f"linha {n}: {e}") from None
+            raise ValueError(f"line {n}: {e}") from None
         for node, explicit in found:
-            if explicit or node.id not in nodes:  # a última forma dada vale
+            if explicit or node.id not in nodes:  # the last shape given wins
                 nodes[node.id] = node
         edges.extend(new_edges)
     return Graph(tuple(nodes.values()), tuple(edges), direction)
 
 
 def _sequence_statement(text: str, seq: Sequence, names: dict[str, str]) -> Sequence:
-    """Uma linha de sequência: participante, nota ou mensagem. `names` traduz os apelidos (`as`)."""
+    """A sequence line: participant, note or message. `names` resolves the aliases (`as`)."""
     m = PARTICIPANT_RE.match(text)
     if m:
         name = m["name"].strip()
@@ -613,7 +615,7 @@ def _sequence_statement(text: str, seq: Sequence, names: dict[str, str]) -> Sequ
         a, b = m["a"].strip(), m["b"].strip()
         build = seq.reply if m["op"].startswith("--") else seq.message
         return build(names.get(a, a), names.get(b, b), (m["text"] or "").strip())
-    raise ValueError(f"não entendi {text!r} (esperava 'A -> B: texto', 'A --> B: texto' ou 'nota A: texto')")
+    raise ValueError(f"could not understand {text!r} (expected 'A -> B: text', 'A --> B: text' or 'note A: text')")
 
 
 def _parse_sequence(lines: list[tuple[int, str]]) -> Sequence:
@@ -624,15 +626,15 @@ def _parse_sequence(lines: list[tuple[int, str]]) -> Sequence:
             continue
         try:
             if word in SEQUENCE_UNSUPPORTED:
-                raise ValueError(f"{word!r} ainda não é suportado")
+                raise ValueError(f"{word!r} is not supported yet")
             seq = _sequence_statement(text, seq, names)
         except ValueError as e:
-            raise ValueError(f"linha {n}: {e}") from None
+            raise ValueError(f"line {n}: {e}") from None
     return seq
 
 
 def _source_lines(source: str) -> list[tuple[int, str]]:
-    """(número, texto) das linhas com conteúdo, sem comentários."""
+    """(number, text) of the non-empty lines, without comments."""
     lines = []
     for n, raw in enumerate(source.splitlines(), 1):
         text = raw.strip()
@@ -645,43 +647,46 @@ def _source_lines(source: str) -> list[tuple[int, str]]:
 
 @lru_cache(maxsize=PARSE_CACHE)
 def parse_diagram(source: str) -> Diagramable:
-    """Lê um diagrama em texto e devolve um `Graph` (fluxo) ou uma `Sequence`.
+    """Reads a text diagram and returns a `Graph` (flow) or a `Sequence`.
 
-        parse_diagram("fluxo direita\\n  A[Início] --> B{Decisão}")
-        parse_diagram("sequencia\\n  Cliente -> API: GET /users")
+        parse_diagram("flow right\\n  A[Start] --> B{Decision}")
+        parse_diagram("sequence\\n  Client -> API: GET /users")
 
-    Erros de sintaxe levantam ValueError com o número da linha.
+    Headers: `flow [down|right|up|left]` (or Mermaid `graph`/`flowchart` with TD, LR, BT, RL) and `sequence`
+    (or `sequenceDiagram`). The Portuguese keywords (`fluxo`, `baixo`, `direita`, `cima`, `esquerda`,
+    `sequencia`, `participante`, `ator`, `nota`, `sobre`) still work as aliases.
+    Syntax errors raise ValueError with the line number.
     """
     if not isinstance(source, str):
-        raise TypeError(f"parse_diagram: esperava um texto, recebi {type(source).__name__}")
+        raise TypeError(f"parse_diagram: expected a text, got {type(source).__name__}")
     lines = _source_lines(source)
     if not lines:
-        raise ValueError("linha 1: diagrama vazio (comece com 'fluxo' ou 'sequencia')")
+        raise ValueError("line 1: empty diagram (start with 'flow' or 'sequence')")
     n, head = lines[0]
     word, _, rest = head.partition(" ")
     if word.lower() in FLOW_HEADERS:
         direction = FLOW_DIRECTIONS.get(rest.strip().lower())
         if direction is None:
-            raise ValueError(f"linha {n}: direção desconhecida {rest.strip()!r} (use baixo, direita, cima ou "
-                             "esquerda; ou TD, LR, BT, RL)")
+            raise ValueError(f"line {n}: unknown direction {rest.strip()!r} (use down, right, up or left; "
+                             "or TD, LR, BT, RL)")
         return _parse_flow(direction, lines[1:])
     if word.lower() in SEQUENCE_HEADERS and not rest.strip():
         return _parse_sequence(lines[1:])
-    raise ValueError(f"linha {n}: cabeçalho desconhecido {head!r} (use fluxo, sequencia, graph, flowchart ou "
+    raise ValueError(f"line {n}: unknown header {head!r} (use flow, sequence, graph, flowchart or "
                      "sequenceDiagram)")
 
 
 class Diagram(Component):
-    """Diagrama escrito em texto (fluxo ou sequência). Erros de sintaxe aparecem em `$error`, sem exceção.
+    """Diagram written as text (flow or sequence). Syntax errors show up in `$error`, without an exception.
 
         Diagram('''
-        fluxo direita
-          A[Início] --> B{Decisão}
-          B -->|sim| C(Processa)
-          B -.->|não| D((Fim))
-        ''', selected="B", id="diagrama")
+        flow right
+          A[Start] --> B{Decision}
+          B -->|yes| C(Process)
+          B -.->|no| D((End))
+        ''', selected="B", id="diagram")
 
-    Veja `parse_diagram` para a gramática. Bom para texto digitado ao vivo: o resultado fica em cache.
+    See `parse_diagram` for the grammar. Good for text typed live: the result is cached.
     """
 
     __slots__ = ("diagram_id", "selected", "source")
@@ -689,7 +694,7 @@ class Diagram(Component):
     def __init__(self, source: str, *, selected: str | None = None, id: Hashable | None = None, **layout) -> None:
         super().__init__(**layout)
         if not isinstance(source, str):
-            raise TypeError(f"Diagram: esperava um texto, recebi {type(source).__name__}")
+            raise TypeError(f"Diagram: expected a text, got {type(source).__name__}")
         self.source, self.selected, self.diagram_id = source, selected, id
 
     def build(self) -> Node:

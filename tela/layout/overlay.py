@@ -1,4 +1,4 @@
-"""Camadas, sobreposição e modal."""
+"""Layers, overlay and modal."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .box import Panel, _box_values
 
 
 class Layers(Node):
-    """Desenha os filhos um por cima do outro, na mesma área. O primeiro define o tamanho."""
+    """Draw the children on top of each other, in the same area. The first one sets the size."""
 
     __slots__ = ("children",)
 
@@ -28,10 +28,10 @@ class Layers(Node):
 
 
 class Overlay(Node):
-    """Posiciona um filho dentro da área (para usar em `layers`).
+    """Position a child inside the area (for use in `layers`).
 
-    `margin` afasta das bordas (1, 2 ou 4 valores, como padding). Com `backdrop=True`
-    o fundo escurece; com `id`, a área toda vira alvo de clique (clique fora do filho).
+    `margin` keeps it away from the edges (1, 2 or 4 values, like padding). With `backdrop=True`
+    the background darkens; with `id`, the whole area becomes a click target (click outside the child).
     """
 
     __slots__ = ("align", "backdrop", "child", "margin", "shadow", "valign")
@@ -63,9 +63,9 @@ class Overlay(Node):
 
 
 class Modal(Overlay):
-    """Janela centralizada com fundo escurecido e sombra (`shadow=False` tira). Use dentro de `layers`.
+    """Centered window with a darkened background and a shadow (`shadow=False` removes it). Use inside `layers`.
 
-    Com `id="x"`, clique dentro chega como `target="x"` e fora como `target=("x", "backdrop")`.
+    With `id="x"`, a click inside arrives as `target="x"` and outside as `target=("x", "backdrop")`.
     """
 
     __slots__ = ()
@@ -77,5 +77,5 @@ class Modal(Overlay):
         super().__init__(window, backdrop=True, shadow=shadow, id=None if id is None else (id, "backdrop"))
 
 
-# atalho em minúsculas para montar a view com menos ruído
+# lowercase alias to build the view with less noise
 layers = Layers

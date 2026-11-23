@@ -1,4 +1,4 @@
-"""As páginas do demo, na ordem do menu. Cada módulo exporta um PAGE."""
+"""The demo pages, in menu order. Each module exports a PAGE."""
 
 from __future__ import annotations
 
@@ -34,12 +34,13 @@ from . import (
     timers,
     validation,
     widgets,
+    workers,
 )
 
 PAGES = tuple(m.PAGE for m in (
-    text, layout, component, panes,             # Básico
-    form, fields, editing, validation, autocomplete, controls, choices, pickers,   # Entrada
-    lists, table, tabs, files, jsonview, markdown,      # Dados
+    text, layout, component, panes,             # Basics
+    form, fields, editing, validation, autocomplete, controls, choices, pickers,   # Input
+    lists, table, tabs, files, jsonview, markdown,      # Data
     charts, graphics, diagrams, timers, animations, widgets, dashboard,     # Visual
-    dialogs, dragdrop, async_data, themes, log, events,           # App
+    dialogs, dragdrop, async_data, workers, themes, log, events,           # App
 ))

@@ -1,11 +1,11 @@
-"""Destaque de sintaxe simples, sem dependências, com as cores do tema.
+"""Simple syntax highlighting, with no dependencies, using the theme colors.
 
-    highlight_line('def ola(): return "oi"', "python")   # [(trecho, Style), ...]
-    Code(fonte, language="python", line_numbers=True, highlight_lines={3})
+    highlight_line('def hello(): return "hi"', "python")   # [(span, Style), ...]
+    Code(source, language="python", line_numbers=True, highlight_lines={3})
 
-Funciona linha a linha (regex), então tolera código incompleto enquanto se digita.
-shortcut: strings e comentários de várias linhas (\"\"\"...\"\"\", /* ... */) só ficam coloridos
-na linha em que abrem e fecham; trocar por um lexer com estado se isso incomodar.
+Works line by line (regex), so it tolerates incomplete code while typing.
+shortcut: multiline strings and comments (\"\"\"...\"\"\", /* ... */) are only colored
+on the line where they open and close; swap for a stateful lexer if this gets in the way.
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ def _pattern(lang: Language) -> re.Pattern:
 
 @lru_cache(maxsize=4096)
 def highlight_line(line: str, lang_name: str | None) -> tuple[tuple[str, Style], ...]:
-    """Trechos (texto, estilo) de uma linha. Linguagem desconhecida: a linha sem estilo."""
+    """(text, style) spans of a line. Unknown language: the line without style."""
     lang = language(lang_name)
     if lang is None or not line:
         return ((line, EMPTY),) if line else ()
@@ -138,7 +138,7 @@ def highlight_line(line: str, lang_name: str | None) -> tuple[tuple[str, Style],
 
 
 def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width: int, clip: Rect) -> None:
-    """Desenha trechos pulando `skip` caracteres e parando em `width` colunas."""
+    """Draw spans skipping `skip` characters and stopping at `width` columns."""
     used = 0
     for text, st in spans:
         if skip >= len(text):
@@ -154,7 +154,7 @@ def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width:
 
 
 class Code(Node):
-    """Bloco de código só de leitura, com destaque, números de linha e linhas marcadas."""
+    """Read-only code block, with highlighting, line numbers and marked lines."""
 
     __slots__ = ("highlight_lines", "language", "line_numbers", "lines", "start")
 

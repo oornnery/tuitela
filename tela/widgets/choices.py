@@ -1,8 +1,8 @@
-"""Escolhas: RadioGroup, MultiSelect, Stepper (assistente), KeyValueEditor e ClosableTabs.
+"""Choices: RadioGroup, MultiSelect, Stepper (wizard), KeyValueEditor and ClosableTabs.
 
-    escolhidos: MultiSelectState = MultiSelectState(count=len(OPCOES))   # no model
-    m.set(escolhidos=m.escolhidos.handle(key))                            # no update
-    MultiSelect(OPCOES, m.escolhidos, id="opcoes")                        # na view
+    chosen: MultiSelectState = MultiSelectState(count=len(OPTIONS))      # in the model
+    m.set(chosen=m.chosen.handle(key))                                    # in update
+    MultiSelect(OPTIONS, m.chosen, id="options")                          # in the view
 """
 
 from __future__ import annotations
@@ -25,9 +25,9 @@ from .lists import SELECTED
 
 
 class RadioGroup(Node):
-    """Opções exclusivas: (●) marcada, ( ) as outras. Com `id`, cada opção é alvo `(id, índice)`.
+    """Exclusive options: (●) selected, ( ) the others. With `id`, each option is a target `(id, index)`.
 
-        RadioGroup(["pix", "cartão", "boleto"], m.pagamento.index, focused=True, id="pagamento")
+        RadioGroup(["pix", "card", "invoice"], m.payment.index, focused=True, id="payment")
     """
 
     __slots__ = ("focused", "options", "selected")
@@ -52,13 +52,13 @@ class RadioGroup(Node):
                 buf.regions.append(((self.id, i), line))
 
 
-# ---------------------------------------------------------------- múltipla seleção
+# ---------------------------------------------------------------- multiple selection
 
 _MOVES = {"up": -1, "k": -1, "down": 1, "j": 1}
 
 
 class MultiSelectState(Model):
-    """Cursor e o conjunto de índices escolhidos. ↑/↓ move, espaço marca, `a` todos, `n` nenhum.
+    """Cursor and the set of chosen indices. ↑/↓ moves, space toggles, `a` all, `n` none.
 
         sel = MultiSelectState(count=3).handle(Key(" "))   # sel.chosen == frozenset({0})
     """
@@ -69,7 +69,7 @@ class MultiSelectState(Model):
 
     def __post_init__(self) -> None:
         if self.count < 0:
-            raise ValueError(f"MultiSelectState: count não pode ser negativo (recebi {self.count})")
+            raise ValueError(f"MultiSelectState: count cannot be negative (got {self.count})")
 
     def toggle(self, index: int) -> MultiSelectState:
         return self.set(chosen=self.chosen ^ {index}) if 0 <= index < self.count else self
@@ -91,9 +91,9 @@ class MultiSelectState(Model):
 
 
 class MultiSelect(Node):
-    """Lista com caixas de marcar e cursor `›`. Com `id`, cada linha é alvo `(id, índice)`.
+    """List with checkboxes and a `›` cursor. With `id`, each row is a target `(id, index)`.
 
-        MultiSelect(["python", "rust", "go"], m.linguagens, id="linguagens")
+        MultiSelect(["python", "rust", "go"], m.languages, id="languages")
     """
 
     __slots__ = ("focused", "options", "state")
@@ -120,13 +120,13 @@ class MultiSelect(Node):
                 buf.regions.append(((self.id, i), line))
 
 
-# ---------------------------------------------------------------- assistente
+# ---------------------------------------------------------------- wizard
 
 
 class Stepper(Node):
-    """Cabeçalho de assistente em passos: ✓ feitos, ● atual, ○ pendentes. `current == len(steps)`: tudo feito.
+    """Step wizard header: ✓ done, ● current, ○ pending. `current == len(steps)`: all done.
 
-        Stepper(["Conta", "Endereço", "Pagamento"], m.passo)
+        Stepper(["Account", "Address", "Payment"], m.step)
     """
 
     __slots__ = ("current", "steps")
@@ -134,7 +134,7 @@ class Stepper(Node):
     def __init__(self, steps: Sequence[str], current: int = 0, *, style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
         if not 0 <= current <= len(steps):
-            raise ValueError(f"Stepper: current precisa estar entre 0 e {len(steps)} (recebi {current})")
+            raise ValueError(f"Stepper: current must be between 0 and {len(steps)} (got {current})")
         self.steps, self.current = steps, current
 
     def _text(self) -> Text:
@@ -157,14 +157,14 @@ class Stepper(Node):
         self._text().render(buf, rect)
 
 
-# ---------------------------------------------------------------- chave-valor
+# ---------------------------------------------------------------- key-value
 
-CHECK, KEY, VALUE = 0, 1, 2  # colunas do editor
+CHECK, KEY, VALUE = 0, 1, 2  # editor columns
 CHECK_WIDTH = 4
 
 
 class KeyValueRow(Model):
-    """Uma linha do editor: ligada ou não, chave e valor."""
+    """An editor row: enabled or not, key and value."""
 
     enabled: bool = True
     key: Field = Field()
@@ -172,9 +172,9 @@ class KeyValueRow(Model):
 
 
 class KeyValueState(Model):
-    """Linhas de (ligada, chave, valor), como a tabela de cabeçalhos do Posting.
-    tab/shift+tab andam pelas células, ↑/↓ trocam de linha, enter cria linha, ctrl+d apaga,
-    espaço na caixinha liga/desliga.
+    """Rows of (enabled, key, value), like Posting's headers table.
+    tab/shift+tab move through the cells, ↑/↓ change row, enter adds a row, ctrl+d deletes,
+    space on the checkbox toggles it.
 
         headers = KeyValueState(); m.set(headers=m.headers.handle(key)); headers.pairs()
     """
@@ -187,7 +187,7 @@ class KeyValueState(Model):
         if not self.rows:
             object.__setattr__(self, "rows", (KeyValueRow(),))
         if not 0 <= self.col <= VALUE:
-            raise ValueError(f"KeyValueState: col precisa ser 0, 1 ou 2 (recebi {self.col})")
+            raise ValueError(f"KeyValueState: col must be 0, 1 or 2 (got {self.col})")
         object.__setattr__(self, "row", clamp(self.row, 0, len(self.rows) - 1))
 
     @property
@@ -195,7 +195,7 @@ class KeyValueState(Model):
         return self.rows[self.row]
 
     def pairs(self) -> tuple[tuple[str, str], ...]:
-        """(chave, valor) das linhas ligadas com chave preenchida."""
+        """(key, value) of the enabled rows with a non-empty key."""
         return tuple((r.key.value, r.value.value) for r in self.rows if r.enabled and r.key.value)
 
     def _step(self, delta: int) -> KeyValueState:
@@ -227,12 +227,12 @@ class KeyValueState(Model):
             case "enter":
                 return self.set(rows=insert_at(self.rows, self.row + 1, KeyValueRow()), row=self.row + 1, col=KEY)
             case "ctrl+d":
-                return self.set(rows=remove_at(self.rows, self.row))  # __post_init__ ajusta a linha
+                return self.set(rows=remove_at(self.rows, self.row))  # __post_init__ fixes the row
         return self._edit(key)
 
 
 class KeyValueEditor(Component):
-    """Tabela editável de chave-valor (cabeçalhos, variáveis, parâmetros).
+    """Editable key-value table (headers, variables, parameters).
 
         KeyValueEditor(m.headers, focused=m.focus == "headers")
     """
@@ -250,9 +250,9 @@ class KeyValueEditor(Component):
         check = Text("[✓]" if r.enabled else "[ ]",
                      style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"), width=CHECK_WIDTH)
         dim = Style() if r.enabled else Style(fg="$muted")
-        return Row(check, Input(r.key, placeholder="chave", focused=here(KEY), style=dim, grow=1),
+        return Row(check, Input(r.key, placeholder="key", focused=here(KEY), style=dim, grow=1),
                    Text(" │ ", style="$border"),
-                   Input(r.value, placeholder="valor", focused=here(VALUE), style=dim, grow=1))
+                   Input(r.value, placeholder="value", focused=here(VALUE), style=dim, grow=1))
 
     def build(self) -> Node:
         header = Row(Text("", width=CHECK_WIDTH), Text("key", style="bold $muted", grow=1),
@@ -260,16 +260,16 @@ class KeyValueEditor(Component):
         return Col(header, *(self._line(i, r) for i, r in enumerate(self.state.rows)), style=self.style)
 
 
-# ---------------------------------------------------------------- abas que fecham
+# ---------------------------------------------------------------- closable tabs
 
 CLOSE = "×"
 
 
 class ClosableTabs(Node):
-    """Abas com um × para fechar. Com `id`, o rótulo é alvo `(id, índice)` e o × é `(id, "close", índice)`.
-    Com `drag=` (um `tela.drag.Drag`), as abas se reordenam arrastando o rótulo, como em `Tabs`.
+    """Tabs with a × to close. With `id`, the label is a target `(id, index)` and the × is `(id, "close", index)`.
+    With `drag=` (a `tela.drag.Drag`), tabs reorder by dragging the label, as in `Tabs`.
 
-        ClosableTabs(["main.py", "README.md"], m.aba, id="abas")
+        ClosableTabs(["main.py", "README.md"], m.tab, id="tabs")
     """
 
     __slots__ = ("active", "drag", "labels")

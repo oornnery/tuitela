@@ -1,7 +1,7 @@
-"""Drivers de terminal: modo raw, tela alternativa, mouse e leitura da entrada.
+"""Terminal drivers: raw mode, alternate screen, mouse and input reading.
 
-`open_terminal()` escolhe o driver do sistema. Os dois entregam bytes no formato VT
-(o mesmo que o KeyParser entende), então o resto da lib não muda por plataforma.
+`open_terminal()` picks the driver for the system. Both deliver bytes in VT format
+(the same one KeyParser understands), so the rest of the lib does not change per platform.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class _Base:
 
     def _enter_seq(self) -> str:
         seq = "\x1b[?1049h" if self.alt_screen else ""
-        seq += "\x1b[?25l\x1b[?2004h"  # esconde o cursor; liga bracketed paste
+        seq += "\x1b[?25l\x1b[?2004h"  # hide the cursor; enable bracketed paste
         if self.mouse:
             seq += _MOUSE_ON + (_HOVER_ON if self.hover else "")
         return seq + "\x1b[2J"
@@ -70,7 +70,7 @@ class _Base:
 
 
 class PosixTerminal(_Base):
-    """Linux e macOS (termios)."""
+    """Linux and macOS (termios)."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -80,14 +80,14 @@ class PosixTerminal(_Base):
 
     def __enter__(self) -> PosixTerminal:
         if not os.isatty(self.fd_in):
-            raise RuntimeError("tela precisa de um terminal interativo (stdin não é um TTY)")
+            raise RuntimeError("tela needs an interactive terminal (stdin is not a TTY)")
         self._saved = termios.tcgetattr(self.fd_in)
         try:
             tty.setraw(self.fd_in)
             os.set_blocking(self.fd_in, False)
             self.write(self._enter_seq())
         except BaseException:
-            self._restore()  # o `with` não chama __exit__ se o __enter__ falhar
+            self._restore()  # `with` does not call __exit__ if __enter__ fails
             raise
         return self
 
@@ -121,7 +121,7 @@ class PosixTerminal(_Base):
 
 
 def _kernel32():
-    """kernel32 com tipos declarados: sem `restype`/`argtypes` o ctypes corta HANDLEs de 64 bits para `int`."""
+    """kernel32 with declared types: without `restype`/`argtypes` ctypes truncates 64-bit HANDLEs to `int`."""
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     handle, dword = wintypes.HANDLE, wintypes.DWORD
     k.GetStdHandle.restype = handle
@@ -135,17 +135,17 @@ def _kernel32():
 
 
 class WindowsTerminal(_Base):
-    """Windows 10+ (console com sequências VT). Lê a entrada numa thread."""
+    """Windows 10+ (console with VT sequences). Reads the input in a thread."""
 
     _ENABLE_VT_INPUT = 0x0200
     _ENABLE_EXTENDED_FLAGS = 0x0080
     _ENABLE_PROCESSED_OUTPUT = 0x0001
     _ENABLE_VT_PROCESSING = 0x0004
     _DISABLE_NEWLINE_AUTO_RETURN = 0x0008
-    _STD_INPUT, _STD_OUTPUT = -10 & 0xFFFFFFFF, -11 & 0xFFFFFFFF  # DWORD sem sinal
+    _STD_INPUT, _STD_OUTPUT = -10 & 0xFFFFFFFF, -11 & 0xFFFFFFFF  # unsigned DWORD
     _UTF8_CP = 65001
     _WAIT_OBJECT_0, _WAIT_TIMEOUT = 0x0, 0x102
-    _READ_WAIT_MS = 100  # de quanto em quanto tempo a thread de leitura confere se deve parar
+    _READ_WAIT_MS = 100  # how often the reader thread checks whether it should stop
     _READ_CHARS = 1024
     _RESIZE_POLL = 0.2
 
@@ -161,13 +161,13 @@ class WindowsTerminal(_Base):
     def _mode(self, handle) -> int:
         mode = wintypes.DWORD()
         if not self._k32.GetConsoleMode(handle, ctypes.byref(mode)):
-            raise RuntimeError("tela precisa de um console interativo (GetConsoleMode falhou)")
+            raise RuntimeError("tela needs an interactive console (GetConsoleMode failed)")
         return mode.value
 
     def _set_mode(self, handle, mode: int) -> None:
         if not self._k32.SetConsoleMode(handle, mode):
-            raise RuntimeError(f"SetConsoleMode falhou (erro {ctypes.get_last_error()}): o console precisa "
-                               "aceitar sequências VT (Windows 10 1809 ou mais novo)")
+            raise RuntimeError(f"SetConsoleMode failed (error {ctypes.get_last_error()}): the console must "
+                               "support VT sequences (Windows 10 1809 or newer)")
 
     def __enter__(self) -> WindowsTerminal:
         k = self._k32
@@ -176,13 +176,13 @@ class WindowsTerminal(_Base):
         try:
             k.SetConsoleCP(self._UTF8_CP)
             k.SetConsoleOutputCP(self._UTF8_CP)
-            # sem eco, sem modo linha, sem quick edit, ctrl+c como tecla: só sequências VT
+            # no echo, no line mode, no quick edit, ctrl+c as a key: VT sequences only
             self._set_mode(self._in, self._ENABLE_VT_INPUT | self._ENABLE_EXTENDED_FLAGS)
             self._set_mode(self._out, out_mode | self._ENABLE_PROCESSED_OUTPUT | self._ENABLE_VT_PROCESSING
                            | self._DISABLE_NEWLINE_AUTO_RETURN)
             self.write(self._enter_seq())
         except BaseException:
-            self._restore()  # o `with` não chama __exit__ se o __enter__ falhar
+            self._restore()  # `with` does not call __exit__ if __enter__ fails
             raise
         return self
 
@@ -203,9 +203,9 @@ class WindowsTerminal(_Base):
         k.SetConsoleOutputCP(out_cp)
 
     def _read_loop(self, loop: asyncio.AbstractEventLoop, on_data: OnData) -> None:
-        buf = (ctypes.c_uint16 * self._READ_CHARS)()  # unidades UTF-16 cruas
+        buf = (ctypes.c_uint16 * self._READ_CHARS)()  # raw UTF-16 units
         n = wintypes.DWORD()
-        # ReadConsoleW entrega UTF-16; um par substituto (emoji) pode chegar partido entre duas leituras
+        # ReadConsoleW delivers UTF-16; a surrogate pair (emoji) may arrive split across two reads
         decoder = codecs.getincrementaldecoder("utf-16-le")("replace")
         while not self._stop.is_set():
             waited = self._k32.WaitForSingleObject(self._in, self._READ_WAIT_MS)
@@ -220,7 +220,7 @@ class WindowsTerminal(_Base):
                 continue
             try:
                 loop.call_soon_threadsafe(on_data, text.encode("utf-8"))
-            except RuntimeError:  # o loop já fechou
+            except RuntimeError:  # the loop is already closed
                 break
 
     async def _watch_size(self, on_resize: OnResize) -> None:
@@ -238,14 +238,52 @@ class WindowsTerminal(_Base):
         self._resize_task = loop.create_task(self._watch_size(on_resize))
 
     def detach(self) -> None:
-        # a thread espera no máximo _READ_WAIT_MS e sai; não fica presa no ReadConsoleW roubando a próxima tecla
+        # the thread waits at most _READ_WAIT_MS and exits; it does not hang in ReadConsoleW stealing the next key
         self._stop.set()
         if self._resize_task is not None:
             self._resize_task.cancel()
 
 
+class HeadlessTerminal:
+    """A terminal that is not there: fixed size, output kept in memory. For automation and tests."""
+
+    def __init__(self, size: tuple[int, int] = (100, 30)) -> None:
+        self._size = size
+        self.output: list[str] = []
+        self._on_data: OnData | None = None
+        self._on_resize: OnResize | None = None
+
+    def __enter__(self) -> HeadlessTerminal:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def size(self) -> tuple[int, int]:
+        return self._size
+
+    def write(self, s: str) -> None:
+        self.output.append(s)
+
+    def attach(self, loop: asyncio.AbstractEventLoop, on_data: OnData, on_resize: OnResize) -> None:
+        self._on_data, self._on_resize = on_data, on_resize
+
+    def detach(self) -> None:
+        self._on_data = self._on_resize = None
+
+    def feed(self, data: bytes) -> None:
+        """Deliver raw input bytes, as if typed."""
+        if self._on_data is not None:
+            self._on_data(data)
+
+    def resize(self, width: int, height: int) -> None:
+        self._size = (width, height)
+        if self._on_resize is not None:
+            self._on_resize(width, height)
+
+
 def open_terminal(alt_screen: bool = True, mouse: bool = False,
                   hover: bool = False) -> PosixTerminal | WindowsTerminal:
-    """O driver de terminal deste sistema."""
+    """The terminal driver for this system."""
     cls = WindowsTerminal if os.name == "nt" else PosixTerminal
     return cls(alt_screen, mouse, hover)

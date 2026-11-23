@@ -1,4 +1,4 @@
-"""Temas: as paletas que vêm com a lib e o seletor com prévia."""
+"""Themes: the palettes that ship with the library and the picker with preview."""
 
 from __future__ import annotations
 
@@ -16,15 +16,15 @@ def view(_state, ctx: Ctx):
             for name, theme in THEMES.items()]
     legend = Text("   ".join(t[:3] for t in TOKENS), style="$muted", wrap=False)
     return col(row(Text("", width=NAME_WIDTH), legend), *rows, Text(""),
-               row(Button("Escolher tema (enter)", variant="primary", id="pick-theme"),
-                   Text("  ctrl+t abre o seletor em qualquer página", style="$muted")),
-               Text(f"modo de cor do terminal: {color_mode()} (set_color_mode muda)", style="$muted"))
+               row(Button("Pick a theme (enter)", variant="primary", id="pick-theme"),
+                   Text("  ctrl+t opens the picker on any page", style="$muted")),
+               Text(f"terminal color mode: {color_mode()} (set_color_mode changes it)", style="$muted"))
 
 
 update = Update()
 
 
-@update.key("enter", " ", help="abre o seletor")
+@update.key("enter", " ", help="open the picker")
 def pick(state):
     return state, pick_theme()
 
@@ -34,9 +34,9 @@ def click(state):
     return state, pick_theme()
 
 
-PAGE = Page("Temas", "App", "os temas da lib e o seletor com prévia", view, '''
+PAGE = Page("Themes", "App", "the library themes and the picker with preview", view, '''
 App(model, update, view, theme="nord", theme_key="ctrl+t")
-return m, pick_theme()       # prévia ao passar; Picked("theme", nome) no fim
-Theme("meu", bg="#101010", primary="#ff8800", ...)
-color_mode()        # "truecolor", "256", "16" ou "none"; set_color_mode("256")
+return m, pick_theme()       # previews while moving; Picked("theme", name) at the end
+Theme("mine", bg="#101010", primary="#ff8800", ...)
+color_mode()        # "truecolor", "256", "16" or "none"; set_color_mode("256")
 ''', update=update)

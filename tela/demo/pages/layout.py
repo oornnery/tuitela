@@ -1,4 +1,4 @@
-"""Layout: Row/Col com grow, porcentagem e alinhamento; Grid; bordas; Panel."""
+"""Layout: Row/Col with grow, percentage and alignment; Grid; borders; Panel."""
 
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ def view(_state, ctx: Ctx):
             row(tag("start", "$border"), dot, align="start", height=3, grow=1),
             row(tag("center", "$border"), dot, align="center", height=3, grow=1),
             row(tag("end", "$border"), dot, align="end", height=3, grow=1), gap=1),
-        Rule("Grid com bordas"),
+        Rule("Grid with borders"),
         Grid(*[Box(Text(name, align="center"), border=name, border_style="$border") for name in BORDERS],
-             Panel("Panel com título", title="título", focused=True), columns=3, gap=1),
+             Panel("Panel with a title", title="title", focused=True), columns=3, gap=1),
         gap=1,
     )
 
 
-PAGE = Page("Layout", "Básico", "Row/Col, grow, %, align, Grid, Box e Panel", view, '''
-Row(Box("a", grow=1), Box("b", grow=2), Box("c", width="20%"), gap=1)    # ou row(...)
-Row(a, b, align="center")                 # posição no outro eixo
-Grid(*cards, columns=3)     App(..., border="square")   # borda padrão do app
+PAGE = Page("Layout", "Basics", "Row/Col, grow, %, align, Grid, Box and Panel", view, '''
+Row(Box("a", grow=1), Box("b", grow=2), Box("c", width="20%"), gap=1)    # or row(...)
+Row(a, b, align="center")                 # position on the cross axis
+Grid(*cards, columns=3)     App(..., border="square")   # app default border
 ''')

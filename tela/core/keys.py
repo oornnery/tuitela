@@ -1,4 +1,4 @@
-"""Converte bytes da entrada do terminal em mensagens: Key, Click, Release, Scroll, MouseMove e Paste."""
+"""Turn terminal input bytes into messages: Key, Click, Release, Scroll, MouseMove and Paste."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from typing import Any, Union
 
 @dataclass(frozen=True, slots=True)
 class Key:
-    """Uma tecla. Caracteres comuns usam o próprio caractere ("a", "+", " ");
-    especiais usam nomes ("enter", "up", "ctrl+c", "shift+tab", ...)."""
+    """A key. Plain characters use the character itself ("a", "+", " ");
+    special keys use names ("enter", "up", "ctrl+c", "shift+tab", ...)."""
 
     name: str
 
@@ -24,7 +24,7 @@ class Key:
 
 @dataclass(frozen=True, slots=True)
 class Click:
-    """Clique (botão apertado). `target` é o `id` do nó desenhado ali, ou None."""
+    """Click (button pressed). `target` is the `id` of the node drawn there, or None."""
 
     x: int
     y: int
@@ -34,7 +34,7 @@ class Click:
 
 @dataclass(frozen=True, slots=True)
 class Release:
-    """Botão solto (fim de um clique ou de um arrasto). `target` é o `id` do nó desenhado ali, ou None."""
+    """Button released (end of a click or a drag). `target` is the `id` of the node drawn there, or None."""
 
     x: int
     y: int
@@ -44,7 +44,7 @@ class Release:
 
 @dataclass(frozen=True, slots=True)
 class Scroll:
-    """Roda do mouse: delta -1 sobe, +1 desce."""
+    """Mouse wheel: delta -1 scrolls up, +1 down."""
 
     x: int
     y: int
@@ -54,7 +54,7 @@ class Scroll:
 
 @dataclass(frozen=True, slots=True)
 class MouseMove:
-    """Movimento com botão apertado (arrastar) ou, com `App(hover=True)`, sem botão."""
+    """Movement with a button pressed (dragging) or, with `App(hover=True)`, without one."""
 
     x: int
     y: int
@@ -64,7 +64,7 @@ class MouseMove:
 
 @dataclass(frozen=True, slots=True)
 class Paste:
-    """Texto colado de uma vez (bracketed paste): não vira uma tecla por caractere."""
+    """Text pasted at once (bracketed paste): it does not become one key per character."""
 
     text: str
 
@@ -75,7 +75,7 @@ _BUTTONS = {0: "left", 1: "middle", 2: "right"}
 
 
 def _mouse(params: str, pressed: bool) -> Event | None:
-    """SGR 1006: params 'b;x;y' (coordenadas começam em 1); `pressed` False é o 'm' minúsculo (soltou)."""
+    """SGR 1006: params 'b;x;y' (coordinates start at 1); `pressed` False is the lowercase 'm' (released)."""
     try:
         b, x, y = (int(v) for v in params.split(";"))
     except ValueError:
@@ -110,7 +110,7 @@ def _modifiers(code: str) -> str:
 
 
 def _csi(seq: str) -> str | None:
-    """seq sem o ESC inicial, ex.: '[A', '[1;5C', '[3~', 'OP'."""
+    """seq without the leading ESC, e.g. '[A', '[1;5C', '[3~', 'OP'."""
     final = seq[-1]
     params = seq[1:-1].split(";") if len(seq) > 2 else []
     if final == "~":
@@ -124,16 +124,16 @@ def _csi(seq: str) -> str | None:
     return name
 
 
-# Bytes de controle com nome próprio. 0x08 fica como backspace comum: muitos terminais mandam esse
-# byte em ctrl+backspace, mas outros mandam no backspace simples ("backspace manda ^H"), e tratar como
-# "apagar palavra" faria cada backspace apagar uma palavra inteira. Para apagar a palavra anterior
-# use ctrl+w ou alt+backspace, que todo terminal informa.
+# Control bytes with their own name. 0x08 stays a plain backspace: many terminals send this
+# byte on ctrl+backspace, but others send it on plain backspace ("backspace sends ^H"), and treating it as
+# "delete word" would make every backspace delete a whole word. To delete the previous word
+# use ctrl+w or alt+backspace, which every terminal reports.
 _CONTROL = {"\r": "enter", "\n": "enter", "\t": "tab", "\x7f": "backspace", "\x08": "backspace",
             "\x00": "ctrl+space"}
 
 
 def _plain(c: str) -> Key:
-    """Um caractere fora de sequência de escape: controle (ctrl+x) ou texto."""
+    """A character outside an escape sequence: control (ctrl+x) or text."""
     name = _CONTROL.get(c)
     if name is None:
         name = "ctrl+" + chr(ord(c) + 96) if ord(c) < 32 else c
@@ -141,7 +141,7 @@ def _plain(c: str) -> Key:
 
 
 def _escape(s: str, i: int) -> tuple[Event | None, int]:
-    """Lê a sequência que começa no ESC em s[i]. Devolve (evento ou None, próxima posição)."""
+    """Read the sequence starting at the ESC in s[i]. Return (event or None, next position)."""
     n = len(s)
     if i + 1 >= n or s[i + 1] == "\x1b":
         return Key("esc"), i + 1
@@ -164,7 +164,7 @@ def _escape(s: str, i: int) -> tuple[Event | None, int]:
 class KeyParser:
     def __init__(self) -> None:
         self._dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        self._paste: list[str] | None = None  # trechos de uma colagem que ainda não terminou
+        self._paste: list[str] | None = None  # chunks of a paste that has not finished yet
 
     def feed(self, data: bytes) -> list[Event]:
         s = self._dec.decode(data)
@@ -177,7 +177,7 @@ class KeyParser:
         return events
 
     def _step(self, s: str, i: int) -> tuple[Event | None, int]:
-        """Lê um evento a partir de s[i]. Devolve (evento ou None, próxima posição)."""
+        """Read one event starting at s[i]. Return (event or None, next position)."""
         if self._paste is not None:
             return self._pasting(self._paste, s, i)
         if s.startswith(PASTE_START, i):
@@ -188,7 +188,7 @@ class KeyParser:
         return _plain(s[i]), i + 1
 
     def _pasting(self, chunks: list[str], s: str, i: int) -> tuple[Event | None, int]:
-        """Dentro de uma colagem: junta tudo até o marcador de fim (que pode vir noutro `feed`)."""
+        """Inside a paste: gather everything up to the end marker (which may come in another `feed`)."""
         end = s.find(PASTE_END, i)
         if end < 0:
             chunks.append(s[i:])

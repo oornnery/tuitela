@@ -1,35 +1,35 @@
-"""`Update`: monta a função update com decoradores, no lugar de um `match` gigante.
+"""`Update`: builds the update function with decorators, instead of a giant `match`.
 
     update = Update()
 
     @update.on(Tick)
     def tick(m): ...
 
-    @update.on(Click, target="salvar")
-    def salvar(m): ...
+    @update.on(Click, target="save")
+    def save(m): ...
 
-    @update.on(Click, target=("todos", int))      # tipos casam por isinstance
-    def clicou(m, msg): ...                        # (m) ou (m, msg)
+    @update.on(Click, target=("todos", int))      # types match by isinstance
+    def clicked(m, msg): ...                       # (m) or (m, msg)
 
-    @update.key("up", "k", help="sobe")
-    def sobe(m): ...
+    @update.key("up", "k", help="up")
+    def up(m): ...
 
-    @update.on(Key, when=lambda m: m.digitando)   # `when` olha o model
-    def digita(m, msg): ...
+    @update.on(Key, when=lambda m: m.typing)      # `when` looks at the model
+    def type_key(m, msg): ...
 
-    App(Model(), update, view)                     # Update é chamável: update(m, msg)
-    update.help()                                  # rodapé com os atalhos (help=...)
+    App(Model(), update, view)                     # Update is callable: update(m, msg)
+    update.help()                                  # footer with the shortcuts (help=...)
 
-O primeiro handler que casa vence; se ele devolver None, a mensagem segue para o próximo.
-Sem handler, o model volta sem mudar.
-`update.include(outro)` junta outro Update (útil para separar por tela).
+The first matching handler wins; if it returns None, the message moves on to the next one.
+With no handler, the model comes back unchanged.
+`update.include(other)` adds another Update (useful to split by screen).
 
-Estado de widget e sub-modelos sem handler escrito à mão:
+Widget state and sub-models without a hand-written handler:
 
-    update.bind("nome")                            # Field/Selection/TagsState tratam as próprias teclas
-    update.bind("cidade", args=lambda m: (CIDADES,))   # Suggest recebe os itens
-    update.focus("focus")                          # tab/shift+tab e clique no id movem um Focus
-    update.mount(lambda m: m.lista, lambda m, s: m.set(lista=s), lista_update)
+    update.bind("name")                            # Field/Selection/TagsState handle their own keys
+    update.bind("city", args=lambda m: (CITIES,))  # Suggest receives the items
+    update.focus("focus")                          # tab/shift+tab and a click on the id move a Focus
+    update.mount(lambda m: m.list, lambda m, s: m.set(list=s), list_update)
 """
 
 from __future__ import annotations
@@ -45,9 +45,9 @@ from .keys import Click, Key, MouseMove, Paste, Release, Scroll
 
 Handler = Callable[..., Any]
 When = Callable[[Any], bool]
-_INPUT = (Key, Paste, Click, MouseMove, Release, Scroll)  # o que `bind` oferece ao estado
-UNHANDLED = object()  # devolvido por `dispatch` quando nenhum handler casou
-_MIN_ARGS_WITH_MSG = 2  # handler (model, msg) em vez de (model)
+_INPUT = (Key, Paste, Click, MouseMove, Release, Scroll)  # what `bind` offers to the state
+UNHANDLED = object()  # returned by `dispatch` when no handler matched
+_MIN_ARGS_WITH_MSG = 2  # handler (model, msg) instead of (model)
 
 
 def _arity(fn: Handler) -> int:
@@ -59,7 +59,7 @@ def _arity(fn: Handler) -> int:
 
 
 def matches(value: Any, pattern: Any) -> bool:
-    """Casa um valor com um padrão: tipo (isinstance), tupla (item a item), função (predicado) ou igualdade."""
+    """Match a value against a pattern: type (isinstance), tuple (item by item), function (predicate) or equality."""
     if isinstance(pattern, type):
         return isinstance(value, pattern)
     if isinstance(pattern, tuple):
@@ -91,7 +91,7 @@ class Rule:
 
 @dataclass(frozen=True)
 class KeyRule:
-    """Atalho: teclas, ação e o texto da ajuda (None esconde do rodapé)."""
+    """Shortcut: keys, action and help text (None hides it from the footer)."""
 
     keys: tuple[str, ...]
     fn: Handler
@@ -112,7 +112,7 @@ class KeyRule:
 
 def _check_field(method: str, name: str) -> None:
     if not isinstance(name, str) or not name:
-        raise ValueError(f"{method}: passe o nome do campo do model, ex.: {method}(\"busca\")")
+        raise ValueError(f"{method}: pass the name of the model field, e.g. {method}(\"search\")")
 
 
 class Update:
@@ -122,11 +122,11 @@ class Update:
         self._included: list[Update] = []
         self._fallback: Rule | None = None
 
-    # ------------------------------------------------------------ registro
+    # ------------------------------------------------------------ registration
 
     def on(self, kind: type | tuple[type, ...], *, when: When | None = None,
            **attrs: Any) -> Callable[[Handler], Handler]:
-        """Handler para mensagens do tipo `kind` cujos atributos casam com `attrs`."""
+        """Handler for messages of type `kind` whose attributes match `attrs`."""
 
         def deco(fn: Handler) -> Handler:
             self._rules.append(Rule(kind, tuple(attrs.items()), when, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG))
@@ -135,13 +135,13 @@ class Update:
         return deco
 
     def key(self, *keys: str, help: str | None = None, when: When | None = None) -> Callable[[Handler], Handler]:
-        """Atalho de teclado. Aparece em `help()` quando tem `help`. A ação recebe (model) ou (model, key)."""
+        """Keyboard shortcut. Shows in `help()` when it has `help`. The action receives (model) or (model, key)."""
         if not keys:
-            raise ValueError("key precisa de pelo menos uma tecla")
+            raise ValueError("key needs at least one key")
         names = key_names(keys)
         for k in names:
             if any(k in rule.keys and rule.when is when for rule in self._keys):
-                raise ValueError(f"tecla {k!r} já tem atalho")
+                raise ValueError(f"key {k!r} already has a shortcut")
 
         def deco(fn: Handler) -> Handler:
             self._keys.append(KeyRule(names, fn, help, when, _arity(fn) >= _MIN_ARGS_WITH_MSG))
@@ -150,7 +150,7 @@ class Update:
         return deco
 
     def fallback(self, fn: Handler) -> Handler:
-        """Handler para qualquer mensagem que nada mais tratou."""
+        """Handler for any message nothing else handled."""
         self._fallback = Rule(object, (), None, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG)
         return fn
 
@@ -160,10 +160,10 @@ class Update:
 
     def bind(self, name: str, *, when: When | None = None,
              args: Callable[[Any], tuple] | None = None) -> None:
-        """Liga teclas e colagens ao estado `model.<name>` (qualquer `Handles`: Field, Selection...).
+        """Wire keys and pastes to the state `model.<name>` (any `Handles`: Field, Selection...).
 
-        Se o estado trata a tecla, o model volta com o estado novo; senão a tecla segue adiante.
-        `args(model)` dá argumentos extras para handle/handles (o `Suggest` recebe os itens).
+        If the state handles the key, the model comes back with the new state; otherwise the key moves on.
+        `args(model)` gives extra arguments to handle/handles (`Suggest` receives the items).
         """
         _check_field("bind", name)
 
@@ -178,13 +178,13 @@ class Update:
 
     def mount(self, get: Callable[[Any], Any], set: Callable[[Any, Any], Any], sub_update: Update, *,
               when: When | None = None) -> None:
-        """Entrega as mensagens a um sub-model com Update próprio e guarda o resultado de volta.
+        """Deliver messages to a sub-model with its own Update and store the result back.
 
-        `get(model)` lê o sub-model, `set(model, sub)` devolve o model com o sub novo. Um `(sub, cmd)`
-        do sub-update vira `(model, cmd)`. O que o sub-update não trata segue adiante.
+        `get(model)` reads the sub-model, `set(model, sub)` returns the model with the new sub. A `(sub, cmd)`
+        from the sub-update becomes `(model, cmd)`. What the sub-update does not handle moves on.
         """
         if not isinstance(sub_update, Update):
-            raise ValueError(f"mount: sub_update precisa ser um Update, não {type(sub_update).__name__}")
+            raise ValueError(f"mount: sub_update must be an Update, not {type(sub_update).__name__}")
 
         def handler(model: Any, msg: Any) -> Any:
             result = sub_update.dispatch(get(model), msg)
@@ -199,12 +199,12 @@ class Update:
 
     def focus(self, name: str, *, next: tuple[str, ...] = ("tab",), prev: tuple[str, ...] = ("shift+tab",),
               help: str | None = None, when: When | None = None) -> None:
-        """Move o `Focus` em `model.<name>`: `next`/`prev` andam pelos nomes e um `Click` cujo
-        `target` é um dos nomes leva o foco para lá.
+        """Move the `Focus` in `model.<name>`: `next`/`prev` walk through the names and a `Click` whose
+        `target` is one of the names moves the focus there.
 
-        Com `when`, só vale enquanto a condição for verdadeira (ex.: quando um widget que usa tab
-        por conta própria não está em foco). As teclas entram como atalhos (vêm antes dos handlers `on`).
-        O clique é um handler `on` comum: só age se nenhum handler registrado antes casou com o mesmo clique.
+        With `when`, it only applies while the condition is true (e.g. when a widget that uses tab
+        on its own is not focused). The keys go in as shortcuts (they come before the `on` handlers).
+        The click is a plain `on` handler: it only acts if no handler registered earlier matched the same click.
         """
         _check_field("focus", name)
         self.key(*next, help=help, when=when)(lambda m: m.set(**{name: getattr(m, name).next()}))
@@ -216,12 +216,12 @@ class Update:
 
         self._rules.append(Rule(Click, (), when, click, True))
 
-    # ------------------------------------------------------------ uso
+    # ------------------------------------------------------------ use
 
     def dispatch(self, model: Any, msg: Any) -> Any:
-        """Como `__call__`, mas devolve `UNHANDLED` se nenhum handler tratou.
+        """Like `__call__`, but returns `UNHANDLED` if no handler handled it.
 
-        Um handler que devolve None passa a mensagem para o próximo que casar.
+        A handler that returns None passes the message to the next one that matches.
         """
         if isinstance(msg, Key):
             for key_rule in self._keys:
@@ -252,7 +252,7 @@ class Update:
         return model if result is UNHANDLED else result
 
     def bindings(self, model: Any = None) -> list[tuple[str, str]]:
-        """Pares (tecla, ajuda) dos atalhos ativos para `model` (todos, se model for None)."""
+        """(key, help) pairs of the shortcuts active for `model` (all of them, if model is None)."""
         pairs = [(rule.label, rule.help) for rule in self._keys
                  if rule.help and (model is None or rule.when is None or rule.when(model))]
         for other in self._included:

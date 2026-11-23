@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tela"
-version = "0.0.3"
-description = "TUI em Python com arquitetura Elm, estilos encadeáveis e render por diff"
+version = "0.0.4"
+description = "Python TUI with Elm architecture, chainable styles and diff rendering"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -15,7 +15,7 @@ classifiers = [
     "Environment :: Console",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
-    "Natural Language :: Portuguese (Brazilian)",
+    "Natural Language :: English",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows :: Windows 10",
     "Operating System :: POSIX :: Linux",
@@ -31,11 +31,11 @@ classifiers = [
 ]
 dependencies = []
 
-# TODO: preencher quando o repositório público existir (não inventar URL).
+# TODO: fill in when the public repository exists (do not make up a URL).
 # [project.urls]
-# Homepage = "https://<host>/<dono>/tela"
-# Source = "https://<host>/<dono>/tela"
-# Issues = "https://<host>/<dono>/tela/issues"
+# Homepage = "https://<host>/<owner>/tela"
+# Source = "https://<host>/<owner>/tela"
+# Issues = "https://<host>/<owner>/tela/issues"
 
 [project.scripts]
 tela = "tela.demo:main"
@@ -44,7 +44,7 @@ tela = "tela.demo:main"
 dev = ["pytest", "pytest-cov"]
 chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
 
-# Descoberta automática: sem ela o wheel perde tela.demo e tela.demo.pages e o comando `tela` quebra.
+# Automatic discovery: without it the wheel loses tela.demo and tela.demo.pages and the `tela` command breaks.
 [tool.setuptools.packages.find]
 include = ["tela*"]
 
@@ -58,25 +58,25 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "PIE", "PT"]
 ignore = [
-    # Aliases em tempo de execução (`Event = Union[...]`, 7 casos). No 3.10 `A | B` também funciona em runtime,
-    # então este ignore pode sair quando os 7 forem convertidos (depois do merge dos outros ramos).
+    # Runtime aliases (`Event = Union[...]`, 7 cases). On 3.10 `A | B` also works at runtime,
+    # so this ignore can go once the 7 are converted (after the other branches are merged).
     "UP007",
-    # Texto de interface e docstrings em português, com `×`, `›`, `–` e afins de propósito.
+    # Interface text and docstrings use `×`, `›`, `–` and similar characters on purpose.
     "RUF001",
     "RUF002",
     "RUF003",
-    # `itens + (novo,)` é o jeito de acrescentar a uma tupla imutável do model.
+    # `items + (new,)` is how to append to an immutable tuple in the model.
     "RUF005",
-    # Defaults imutáveis de model (`Field()`, `Selection()`): são congelados, compartilhar é seguro.
+    # Immutable model defaults (`Field()`, `Selection()`): they are frozen, so sharing them is safe.
     "RUF009",
-    # Testes juntam várias checagens num assert para caber na tela; a mensagem do pytest já mostra qual falhou.
+    # Tests join several checks in one assert to fit on screen; pytest's message already shows which one failed.
     "PT018",
-    # `pytest.raises(ValueError)` sem `match` em casos em que a mensagem não importa.
+    # `pytest.raises(ValueError)` without `match` where the message does not matter.
     "PT011",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Estes arquivos ajustam o sys.path antes de importar o pacote do exemplo.
+# These files adjust sys.path before importing the example package.
 "examples/chat/__main__.py" = ["E402"]
 "tests/examples/test_chat.py" = ["E402"]
 

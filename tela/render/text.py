@@ -1,4 +1,4 @@
-"""Medição de largura, quebra e corte de texto no terminal."""
+"""Width measurement, wrapping and truncation of text in the terminal."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ _ZERO_WIDTH = {0x200B, 0x200C, 0x200D, 0xFE0E, 0xFE0F}
 
 @lru_cache(maxsize=8192)
 def char_width(ch: str) -> int:
-    """Quantas colunas um caractere ocupa (0, 1 ou 2)."""
+    """How many columns a character takes (0, 1 or 2)."""
     o = ord(ch)
     if o < 0x20 or 0x7F <= o < 0xA0:
         return 0
@@ -33,7 +33,7 @@ def str_width(s: str) -> int:
 
 
 def clusters(s: str) -> list[tuple[str, int]]:
-    """Divide em células: (texto, largura). Caracteres de largura 0 grudam no anterior."""
+    """Split into cells: (text, width). Zero-width characters stick to the previous one."""
     if s.isascii():
         return [(c, 1) for c in s]
     out: list[tuple[str, int]] = []
@@ -65,7 +65,7 @@ def truncate(s: str, width: int, ellipsis: str = "…") -> str:
 
 
 def _hard_cut(s: str, a: int, b: int, width: int) -> int:
-    """Índice onde cortar s[a:b] para caber em `width` colunas (pelo menos 1 caractere)."""
+    """Index where to cut s[a:b] to fit in `width` columns (at least 1 character)."""
     used = 0
     pos = a
     for c, w in clusters(s[a:b]):
@@ -88,7 +88,7 @@ _TOKENS = re.compile(r"\s+|\S+")
 
 
 def wrap_ranges(s: str, width: int) -> list[tuple[int, int]]:
-    """Como `wrap`, mas devolve (início, fim) de cada linha em `s` (sem expandir tabs)."""
+    """Like `wrap`, but returns (start, end) of each line in `s` (without expanding tabs)."""
     if width <= 0:
         return []
     out: list[tuple[int, int]] = []
@@ -132,13 +132,13 @@ def wrap_ranges(s: str, width: int) -> list[tuple[int, int]]:
 
 
 def wrap(s: str, width: int) -> list[str]:
-    """Quebra por palavras; palavras maiores que a largura são cortadas."""
+    """Wrap by words; words longer than the width are cut."""
     s = s.expandtabs(4)
     return [s[a:b] for a, b in wrap_ranges(s, width)]
 
 
 def fit(s: str, a: int, b: int, width: int) -> tuple[int, bool]:
-    """Fim do trecho s[a:b] que cabe em `width`; True se precisa de reticências."""
+    """End of the part of s[a:b] that fits in `width`; True if it needs an ellipsis."""
     if str_width(s[a:b]) <= width:
         return b, False
     if width <= 0:

@@ -1,4 +1,4 @@
-"""Comandos com /, o popup de / e @, e os diálogos de ajuda, limpar e sair."""
+"""Slash commands, the / and @ popup, and the help, clear and quit dialogs."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from typing import Any
 
 from tela import THEMES, Key, SetTheme, Setting, Text, alert, confirm, palette, pick_theme, prompt, send, settings
 
+from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
 from ..agent.store import list_sessions, new_session_id
+from ..agent.stream import compact
 from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
 
@@ -21,6 +23,7 @@ SHORTCUTS = (
     ("/", "open the command menu"),
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
+    ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
     ("f2", "open settings (what is shown, permissions, thinking)"),
     ("shift+tab", "switch the permission mode"),
     ("ctrl+b", "show/hide the side panel"),
@@ -74,14 +77,25 @@ MAX_TITLE = 60
 
 
 def cmd_rename(m: Chat, arg: str = ""):
-    """/rename nome: dá um nome à conversa. Sem nome, abre um campo para digitar."""
+    """/rename name: name the conversation. Without a name, open a field to type one."""
     if not arg:
         return m, prompt("Conversation name", title="Rename", value=m.name, tag="rename")
     return m.set(title=arg.strip()[:MAX_TITLE])
 
 
+def cmd_compact(m: Chat, _arg: str = ""):
+    """/compact: replace the history sent to the model by a summary written by the model."""
+    if not m.history:
+        return m.add(Entry("info", "nothing to compact yet"))
+    if not m.ready:
+        return m.add(Entry("error", "set OPENROUTER_API_KEY to chat"))
+    run = m.run + 1
+    return (m.set(busy=True, run=run, started=m.frame, token=None, scroll=0),
+            compact(resolve_model(m.model, m.api_key), m.history, run))
+
+
 def cmd_resume(m: Chat, _arg: str):
-    sessions = list_sessions()  # lê só a pasta de conversas; rápido o bastante para o update
+    sessions = list_sessions()  # reads only the conversations folder; fast enough for the update
     if not sessions:
         return m.add(Entry("info", "no saved conversations yet"))
     return m, palette(sessions, title="Resume conversation", tag="resume")
@@ -101,12 +115,13 @@ def cmd_theme(m: Chat, arg: str):
     return m, send(SetTheme(arg))
 
 
-PREFS = (  # (campo de Prefs, rótulo, ajuda)
+PREFS = (  # (Prefs field, label, help)
     ("markdown", "Markdown", "format answers: headings, lists, tables and code"),
     ("thinking", "Show thinking", "show the model's thinking (collapsed, click to open)"),
     ("tools", "Show tools", "show tool calls and files read"),
     ("header", "Header", "folder, mode, thinking, model and tokens at the top"),
     ("sidebar", "Side panel", "session, files read and tools used (ctrl+b)"),
+    ("intro", "Opening animation", "the pixel logo when the chat opens"),
     ("compact", "Compact", "group the agent steps (thinking, tools); the rest stays apart"),
 )
 
@@ -121,7 +136,7 @@ def cmd_settings(m: Chat, _arg: str = ""):
 
 
 def next_mode(m: Chat) -> Chat:
-    """shift+tab: passa para o próximo modo de permissão."""
+    """shift+tab: move to the next permission mode."""
     names = tuple(dict(MODES))
     return m.set(mode=names[(names.index(m.mode) + 1) % len(names)])
 
@@ -150,6 +165,7 @@ COMMANDS = (
     Command("new", "start a new conversation (the current one stays saved)", cmd_new),
     Command("resume", "resume a saved conversation", cmd_resume),
     Command("rename", "name the conversation", cmd_rename),
+    Command("compact", "summarize the conversation to free context", cmd_compact),
     Command("model", "switch the model (type to filter)", cmd_model,
             lambda m: [(name, f"{desc}  {_mark(m.model_name, name)}") for name, desc in m.models]),
     Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
@@ -164,7 +180,7 @@ COMMANDS = (
 BY_NAME = {c.name: c for c in COMMANDS}
 
 
-# ---------------------------------------------------------------- popup de / e @
+# ---------------------------------------------------------------- / and @ popup
 
 
 @dataclass(frozen=True)
@@ -172,12 +188,12 @@ class MenuItem:
     label: str
     help: str
     command: Command | None = None
-    value: str | None = None  # None: o próprio comando; str: uma opção dele
-    file: str | None = None  # menção: arquivo a inserir no lugar do "@..."
+    value: str | None = None  # None: the command itself; str: one of its options
+    file: str | None = None  # mention: file to insert in place of "@..."
 
 
 def menu_items(m: Chat) -> list[MenuItem]:
-    """Itens do popup, derivados do texto: "/mo" filtra comandos, "/model " lista opções, "@rea" lista arquivos."""
+    """Popup items, derived from the text: "/mo" filters commands, "/model " lists options, "@rea" lists files."""
     if m.busy or m.menu < 0:
         return []
     mention = mention_at_cursor(m.draft.value, m.draft.cursor)
@@ -194,15 +210,24 @@ def menu_items(m: Chat) -> list[MenuItem]:
     return [MenuItem(v, d, cmd, v) for v, d in cmd.options(m) if arg.strip().lower() in v.lower()]
 
 
+def menu_query(m: Chat) -> str:
+    """The part of the text the dropdown rows are matched against (highlighted in each row)."""
+    mention = mention_at_cursor(m.draft.value, m.draft.cursor)
+    if mention:
+        return f"@{mention.group(1)}"
+    _name, sep, arg = m.draft.value.partition(" ")
+    return arg.strip() if sep else m.draft.value
+
+
 def run_command(m: Chat):
-    """Enter com o texto começando em "/": executa o item marcado ou o comando digitado."""
+    """Enter with text starting with "/": run the marked item or the typed command."""
     items = menu_items(m)
     name, _, arg = m.draft.value[1:].partition(" ")
     cleared = m.set(draft=m.draft.clear(), menu=0)
     if items:
         item = items[min(m.menu, len(items) - 1)]
         if item.value is None and item.command.options is not None and not arg:
-            return complete(m)  # abre o submenu de opções
+            return complete(m)  # opens the options submenu
         return item.command.run(cleared, item.value or arg.strip())
     cmd = BY_NAME.get(name)
     if cmd is None:
@@ -211,13 +236,13 @@ def run_command(m: Chat):
 
 
 def complete(m: Chat) -> Chat:
-    """Tab: completa o comando, a opção ou o arquivo marcado."""
+    """Tab: complete the marked command, option or file."""
     items = menu_items(m)
     if not items:
         return m
     item = items[min(m.menu, len(items) - 1)]
     if item.file is not None:
-        start = mention_at_cursor(m.draft.value, m.draft.cursor).start(1) - 1  # posição do "@"
+        start = mention_at_cursor(m.draft.value, m.draft.cursor).start(1) - 1  # position of the "@"
         text, cursor = m.draft.value, m.draft.cursor
         head = text[:start] + f"@{item.file} "
         return m.set(draft=m.draft.set_text(head + text[cursor:].lstrip(), len(head)), menu=0)
@@ -238,7 +263,7 @@ def on_menu_key(m: Chat, key: Key, items: list[MenuItem]):
         case "enter" if items[0].file is not None:
             return complete(m)
         case "esc" if items[0].file is not None:
-            return m.set(menu=-1)  # fecha o popup de arquivos sem apagar o texto
+            return m.set(menu=-1)  # closes the file popup without erasing the text
         case "esc":
             return m.set(draft=m.draft.clear(), menu=0)
     return None

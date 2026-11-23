@@ -14,17 +14,17 @@ Todo, Todos = todo.Todo, todo.Todos
 
 
 def test_add_toggle_edit_delete_and_clear():
-    m = press(todo.update, Todos(todos=()), "a", *"leite", "enter")
-    assert m.todos == (Todo("leite"),) and m.mode == "list"
+    m = press(todo.update, Todos(todos=()), "a", *"milk", "enter")
+    assert m.todos == (Todo("milk"),) and m.mode == "list"
 
     m = press(todo.update, m, " ")
     assert m.todos[0].done
 
-    m = press(todo.update, m, "e", *["backspace"] * 5, *"pão", "enter")
-    assert m.todos == (Todo("pão", done=True),)
+    m = press(todo.update, m, "e", *["backspace"] * 4, *"bread", "enter")
+    assert m.todos == (Todo("bread", done=True),)
 
     m = press(todo.update, m, "a", "x", "enter")
-    m = todo.update(m, todo.Confirmed("clear"))  # o "c" pede confirmação; aqui confirmamos direto
+    m = todo.update(m, todo.Confirmed("clear"))  # "c" asks for confirmation; here we confirm directly
     assert m.todos == (Todo("x"),) and m.sel.index == 0
 
     m = press(todo.update, m, "d")
@@ -60,6 +60,6 @@ def test_clear_done_asks_confirmation_through_the_app():
 
     t = Tester(App(Todos(), todo.update, todo.view), (60, 16))
     t.press("c")
-    assert "Remover 1 tarefa(s) feita(s)?" in t.screen()
+    assert "Remove 1 done task(s)?" in t.screen()
     t.press("left", "enter")
-    assert t.model.todos == (Todo("aprender o tela"),)
+    assert t.model.todos == (Todo("learn tela"),)

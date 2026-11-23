@@ -1,4 +1,4 @@
-"""Campos: variações de Input e TextArea, incluindo um editor de código com destaque."""
+"""Fields: variations of Input and TextArea, including a code editor with highlighting."""
 
 from __future__ import annotations
 
@@ -11,20 +11,20 @@ CODE = '''from dataclasses import dataclass
 
 
 @dataclass
-class Ponto:
+class Point:
     x: float = 0.0
     y: float = 0.0
 
-    def distancia(self, outro: "Ponto") -> float:
-        # teorema de Pitágoras
-        return ((self.x - outro.x) ** 2 + (self.y - outro.y) ** 2) ** 0.5
+    def distance(self, other: "Point") -> float:
+        # Pythagorean theorem
+        return ((self.x - other.x) ** 2 + (self.y - other.y) ** 2) ** 0.5
 '''
-# (título, várias linhas?, argumentos do widget, valor inicial)
+# (title, multiline?, widget arguments, initial value)
 KINDS: tuple[tuple[str, bool, dict[str, Any], str], ...] = (
-    ("Input", False, {"placeholder": "digite algo…"}, ""),
-    ("Input(password=True)", False, {"password": True}, "segredo"),
-    ("TextArea", True, {}, "texto livre\nsem números de linha"),
-    ("TextArea(line_numbers=True)", True, {"line_numbers": True}, "uma\nduas\ntrês"),
+    ("Input", False, {"placeholder": "type something…"}, ""),
+    ("Input(password=True)", False, {"password": True}, "secret"),
+    ("TextArea", True, {}, "free text\nwithout line numbers"),
+    ("TextArea(line_numbers=True)", True, {"line_numbers": True}, "one\ntwo\nthree"),
     ('TextArea(language="python", line_numbers=True)', True, {"language": "python", "line_numbers": True}, CODE),
 )
 EDITOR = len(KINDS) - 1
@@ -54,7 +54,7 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("tab", help="próximo campo")
+@update.key("tab", help="next field")
 def next_field(s: State) -> State:
     return s.set(sel=(s.sel + 1) % len(KINDS))
 
@@ -75,8 +75,8 @@ def click(s: State, msg: Click) -> State:
     return s.set(sel=msg.target[1])
 
 
-PAGE = Page("Campos", "Entrada", "variações de Input e TextArea, com editor de código", view, '''
-Input(m.texto, placeholder="digite algo…")      Input(m.senha, password=True)
-TextArea(m.notas)                               TextArea(m.notas, line_numbers=True)
-TextArea(m.codigo, language="python", line_numbers=True)   # editor com destaque
+PAGE = Page("Fields", "Input", "variations of Input and TextArea, with a code editor", view, '''
+Input(m.text, placeholder="type something…")    Input(m.password, password=True)
+TextArea(m.notes)                               TextArea(m.notes, line_numbers=True)
+TextArea(m.code, language="python", line_numbers=True)     # editor with highlighting
 ''', State(), update, typing=lambda s: True)

@@ -1,4 +1,4 @@
-"""Lista de modelos do OpenRouter (só os que aceitam ferramentas)."""
+"""List of OpenRouter models (only those that accept tools)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ PER_MILLION = 1_000_000
 @dataclass(frozen=True)
 class ModelsLoaded:
     models: tuple[tuple[str, str], ...]
-    # id -> (janela de contexto em tokens, preço por token de entrada, preço por token de saída)
+    # id -> (context window in tokens, price per input token, price per output token)
     limits: dict[str, tuple[int, float, float]] = field(default_factory=dict)
 
 
@@ -22,7 +22,7 @@ class ModelsFailed:
 
 
 def _model_entry(item: object) -> tuple[str, str] | None:
-    """(id, descrição) de um modelo da API, ou None se não serve (sem ferramentas ou dados estranhos)."""
+    """(id, description) of a model from the API, or None if unusable (no tools, or odd data)."""
     if not isinstance(item, dict) or not isinstance(item.get("id"), str):
         return None
     params = item.get("supported_parameters") or []
@@ -43,7 +43,7 @@ def _model_entry(item: object) -> tuple[str, str] | None:
 
 
 def _model_limits(item: dict) -> tuple[int, float, float]:
-    """(janela de contexto, preço por token de entrada, de saída); zero no que a API não informou."""
+    """(context window, price per input token, per output token); zero for what the API did not give."""
     ctx = item.get("context_length")
     pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
     try:
@@ -54,7 +54,7 @@ def _model_limits(item: dict) -> tuple[int, float, float]:
 
 
 def fetch_models():
-    """Cmd (roda numa thread): busca todos os modelos do OpenRouter que aceitam ferramentas."""
+    """Cmd (runs in a thread): fetch every OpenRouter model that accepts tools."""
     import json
     import urllib.request
 

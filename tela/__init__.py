@@ -1,4 +1,4 @@
-"""tela: TUI em Python com arquitetura Elm, temas, componentes e render por diff."""
+"""tela: a Python TUI with the Elm architecture, themes, components and diff-based rendering."""
 
 from .core.app import App, Quit, Resize, quit, tick
 from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
@@ -23,10 +23,12 @@ from .core.effects import (
 )
 from .core.focus import Focus
 from .core.keys import Click, Key, MouseMove, Paste, Release, Scroll
+from .core.pilot import Pilot
 from .core.protocols import Handles
 from .core.resource import Loaded, Resource, load
 from .core.state import Field, Model, Selection, approach, clamp, insert_at, move, remove_at, set_at
 from .core.update import Update
+from .core.worker import WorkCancelled, WorkDone, WorkFailed, WorkProgress, cancel, work
 from .graphics.canvas import Canvas
 from .graphics.diagram import Diagram, GraphView, Sequence, SequenceView, parse_diagram
 from .graphics.graph import Graph, GraphEdge, GraphNode, layout_graph
@@ -41,9 +43,11 @@ from .layout.stack import Center, Col, Grid, Row, Spacer, Stack, center, col, ro
 from .layout.viewport import Viewport
 from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, gradient, linear, pulse
 from .render.buffer import Buffer, diff
+from .render.export import save_frame, to_ansi, to_svg, to_text
 from .render.geometry import Rect
 from .render.markup import markup
 from .render.node import Component, Node, Text, render, render_to_string
+from .render.record import Recorder
 from .render.style import Style, cell_link, color_mode, default_border, safe_link, set_border, set_color_mode
 from .render.syntax import Code, highlight_line
 from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
@@ -165,6 +169,7 @@ __all__ = [
     "Panel",
     "Paste",
     "Picked",
+    "Pilot",
     "Pixels",
     "Plot",
     "Progress",
@@ -172,6 +177,7 @@ __all__ = [
     "QRCode",
     "Quit",
     "RadioGroup",
+    "Recorder",
     "Rect",
     "Release",
     "Resize",
@@ -214,11 +220,16 @@ __all__ = [
     "Tween",
     "Update",
     "Viewport",
+    "WorkCancelled",
+    "WorkDone",
+    "WorkFailed",
+    "WorkProgress",
     "alert",
     "approach",
     "blend",
     "bounce",
     "box",
+    "cancel",
     "cell_link",
     "center",
     "choose",
@@ -269,6 +280,7 @@ __all__ = [
     "reorder",
     "row",
     "safe_link",
+    "save_frame",
     "send",
     "set_at",
     "set_border",
@@ -280,5 +292,9 @@ __all__ = [
     "spinner",
     "theme_names",
     "tick",
+    "to_ansi",
+    "to_svg",
+    "to_text",
     "toast",
+    "work",
 ]

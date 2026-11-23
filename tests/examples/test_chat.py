@@ -9,11 +9,14 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
-from chat.agent.stream import Delta, Done, Thought
+from chat.agent.stream import Compacted, Delta, Done, Thought, ToolCall, ToolResult, compact
 from chat.ui import commands, mentions
-from chat.ui.state import Chat, Entry, Tick
+from chat.ui import view as chat_view
+from chat.ui.config import INTRO_FRAMES
+from chat.ui.state import Chat, Entry, IntroTick, Tick
 from chat.ui.update import subscriptions, update
 from chat.ui.view import view
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
@@ -23,8 +26,12 @@ from tela.testing import Tester, press
 
 @pytest.fixture(autouse=True)
 def no_disk_writes(tmp_path, monkeypatch):
-    """Nada de escrever no ~/.local/state de verdade durante os testes."""
+    """No writing to the real ~/.local/state during the tests."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    # the header and the side panel show the folder and the branch: fix them so the screen does not depend
+    # on where the tests run (a long folder name pushes text out of the header)
+    monkeypatch.setattr(chat_view, "ROOT", Path("/work/project"))
+    monkeypatch.setattr(chat_view, "BRANCH", "main")
 
 
 def make_tester(**kw):
@@ -32,13 +39,13 @@ def make_tester(**kw):
 
 
 def send(m: Chat, text: str):
-    """Digita e envia; devolve (model, stream)."""
+    """Types and sends; returns (model, stream)."""
     m, cmds = update(press(update, m, *text), Key("enter"))
     return m, cmds[0]
 
 
 def drive(m: Chat, stream, answers=()):
-    """Roda o stream; cada pedido do agente (Ask) é respondido pelo update com a próxima resposta."""
+    """Runs the stream; each agent request (Ask) is answered through update with the next answer."""
     answers = list(answers)
     asked = []
 
@@ -58,40 +65,40 @@ def tool_entry(m: Chat) -> Entry:
     return next(e for e in m.entries if e.role == "tool")
 
 
-# ---------------------------------------------------------------- agente com o harness
+# ---------------------------------------------------------------- agent with the harness
 
 
 def test_reading_tools_run_without_asking():
-    m, stream = send(Chat(model=TestModel(call_tools=["list_directory"])), "oi")
-    assert m.busy and subscriptions(m)  # spinner liga enquanto responde
+    m, stream = send(Chat(model=TestModel(call_tools=["list_directory"])), "hi")
+    assert m.busy and subscriptions(m)  # the spinner runs while it answers
     m, asked = drive(m, stream)
     assert asked == [] and tool_entry(m).text == "list_directory"
     assert m.entries[-1].role == "assistant" and not m.busy and m.history and not subscriptions(m)
 
 
 def test_command_asks_and_denial_reaches_the_model():
-    m, stream = send(Chat(model=TestModel(call_tools=["run_command"])), "rode")
+    m, stream = send(Chat(model=TestModel(call_tools=["run_command"])), "run it")
     m, asked = drive(m, stream, [NO])
     assert asked[0].title == "Run command?" and asked[0].options == (YES, ALWAYS, NO)
     assert "denied" in tool_entry(m).detail and m.asks == ()
 
 
 def test_dont_ask_again_is_remembered_for_the_conversation(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # o TestModel escreve num arquivo "a" na pasta do workspace
+    monkeypatch.chdir(tmp_path)  # TestModel writes to a file "a" in the workspace folder
     monkeypatch.setattr(build, "ROOT", tmp_path)
     m = Chat(model=TestModel(call_tools=["write_file"]))
-    m, stream = send(m, "escreva")
+    m, stream = send(m, "write")
     m, asked = drive(m, stream, [ALWAYS])
-    assert len(asked) == 1 and m.remembered  # o harness guardou a liberação no nosso conjunto
-    m, stream = send(m, "de novo")
+    assert len(asked) == 1 and m.remembered  # the harness stored the approval in our set
+    m, stream = send(m, "again")
     m, asked = drive(m, stream, [])
-    assert asked == []  # mesmo arquivo: não pergunta de novo
+    assert asked == []  # same file: does not ask again
 
 
 def test_full_mode_never_asks_and_search_rule_asks():
     m, stream = send(Chat(model=TestModel(call_tools=["list_directory"]), mode="full"), "x")
     assert drive(m, stream)[1] == []
-    m, stream = send(Chat(model=TestModel(call_tools=["duckduckgo_search"])), "busque")
+    m, stream = send(Chat(model=TestModel(call_tools=["duckduckgo_search"])), "search")
     m, asked = drive(m, stream, [NO])
     assert asked[0].title == "Allow tool?" and "duckduckgo_search" in asked[0].subject
 
@@ -99,29 +106,29 @@ def test_full_mode_never_asks_and_search_rule_asks():
 def test_ask_user_question_becomes_a_choice_dialog():
     async def go():
         bridge = Bridge(run=1)
-        request = AskUserRequest(questions=(Question(header="Cor", question="Qual cor?", options=(
-            QuestionOption(label="azul"), QuestionOption(label="verde"))),), id="q1")
+        request = AskUserRequest(questions=(Question(header="Color", question="Which color?", options=(
+            QuestionOption(label="blue"), QuestionOption(label="green"))),), id="q1")
         task = asyncio.ensure_future(bridge.answer(request))
         msg = await bridge.queue.get()
         t = make_tester(run=1)
         t.send(msg)
-        assert "The assistant asks:" in t.screen() and "Qual cor?" in t.screen() and "2. verde" in t.screen()
+        assert "The assistant asks:" in t.screen() and "Which color?" in t.screen() and "2. green" in t.screen()
         t.press("2")
         response = await task
         return response.answers[0].selected
 
-    assert asyncio.run(go()) == ("verde",)
+    assert asyncio.run(go()) == ("green",)
 
 
 def test_stale_ask_is_answered_with_none():
     loop = asyncio.new_event_loop()
     future = loop.create_future()
-    m = update(Chat(run=2), Ask(1, "permission", "x", "y", "", ("Sim",), future=future))
+    m = update(Chat(run=2), Ask(1, "permission", "x", "y", "", ("Yes",), future=future))
     assert future.result() is None and m == Chat(run=2)
     loop.close()
 
 
-# ---------------------------------------------------------------- comandos e diálogos
+# ---------------------------------------------------------------- commands and dialogs
 
 
 def test_slash_menu_and_submenus():
@@ -140,7 +147,7 @@ def test_slash_menu_and_submenus():
 
 
 def test_help_theme_clear_and_exit_dialogs():
-    t = make_tester(entries=(Entry("user", "oi"),))
+    t = make_tester(entries=(Entry("user", "hi"),))
     t.press("?")
     assert "Help" in t.screen() and "/permissions" in t.screen()
     t.press("esc")
@@ -171,16 +178,16 @@ def test_ctrl_c_and_esc_interrupt_while_busy():
 
 def test_each_thinking_opens_on_its_own():
     m = Chat(run=1, busy=True, entries=(Entry("user", "a"),))
-    for msg in (Thought(1, "passo 1"), Delta(1, "r1"), Thought(1, "passo 2"), Delta(1, "r2")):
+    for msg in (Thought(1, "musing 1"), Delta(1, "r1"), Thought(1, "musing 2"), Delta(1, "r2")):
         m = update(m, msg)
     t = make_tester()
     t.app.model = m.set(busy=False)
     t.send(Tick())
-    assert "passo" not in t.screen() and "click to view" in t.screen()
+    assert "musing" not in t.screen() and "click to view" in t.screen()
     t.press("ctrl+o")
-    assert "passo 2" in t.screen() and "passo 1" not in t.screen()
+    assert "musing 2" in t.screen() and "musing 1" not in t.screen()
     t.click(("entry", 1))
-    assert "passo 1" in t.screen()
+    assert "musing 1" in t.screen()
 
 
 def test_without_key_shows_error():
@@ -188,44 +195,44 @@ def test_without_key_shows_error():
     assert m.entries[-1].role == "error" and "OPENROUTER_API_KEY" in m.entries[-1].text
 
 
-# ---------------------------------------------------------------- @, histórico, modelos
+# ---------------------------------------------------------------- @, history, models
 
 
 def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "app.py").write_text("print(1)\nprint(2)\n")
-    (tmp_path / ".env").write_text("SEGREDO=1")
-    (tmp_path / "chave.pem").write_text("x")
+    (tmp_path / ".env").write_text("SECRET=1")
+    (tmp_path / "key.pem").write_text("x")
     monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
     try:
-        m = press(update, Chat(), *"veja @ap")
+        m = press(update, Chat(), *"see @ap")
         assert [i.label for i in commands.menu_items(m)] == ["@src/app.py"]
-        assert press(update, m, "enter").draft.value == "veja @src/app.py "
-        full, read = mentions.attach_files("@src/app.py @.env @chave.pem @../fora @nada")
-        assert read == [("src/app.py", 3)] and "SEGREDO" not in full
+        assert press(update, m, "enter").draft.value == "see @src/app.py "
+        full, read = mentions.attach_files("@src/app.py @.env @key.pem @../outside @nothing")
+        assert read == [("src/app.py", 3)] and "SECRET" not in full
         m = press(update, Chat(), *"@ap", "esc")
-        assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc só fecha o popup
+        assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:
         mentions.refresh_files()
 
 
 def test_prompt_history_and_sessions():
-    m = press(update, Chat(prompts=("primeiro", "segundo")), "up", "up")
-    assert m.draft.value == "primeiro"
+    m = press(update, Chat(prompts=("first", "second")), "up", "up")
+    assert m.draft.value == "first"
     assert press(update, m, "down", "down").draft.value == ""
     assert press(update, Chat(prompts=("x",)), "a", "up").draft.value == "a"
 
     from pydantic_ai.messages import ModelRequest, UserPromptPart
 
-    store.save_session("20261123-100000", "x/y", [{"role": "user", "text": "oi", "detail": "", "open": False}],
-                       (ModelRequest(parts=[UserPromptPart("oi")]),))()
-    assert store.list_sessions() == [("20261123-100000", "oi")]
+    store.save_session("20261123-100000", "x/y", [{"role": "user", "text": "hi", "detail": "", "open": False}],
+                       (ModelRequest(parts=[UserPromptPart("hi")]),))()
+    assert store.list_sessions() == [("20261123-100000", "hi")]
     t = make_tester()
     t.type("/resume").press("enter")
     assert "Resume conversation" in t.screen()
     t.send(store.load_session("20261123-100000")())
-    assert t.model.entries[0].text == "oi" and len(t.model.history) == 1
+    assert t.model.entries[0].text == "hi" and len(t.model.history) == 1
     assert isinstance(store.load_session("../../etc/passwd")(), store.SessionFailed)
 
 
@@ -234,22 +241,22 @@ def test_model_list_from_api_is_validated():
             "pricing": {"prompt": "0.000002", "completion": "0.00001"}}
     assert models._model_entry(good) == ("x/y", "200k · $2/$10 per 1M")
     assert models._model_entry({**good, "supported_parameters": []}) is None
-    assert models._model_entry("lixo") is None
-    m = update(Chat(), models.ModelsLoaded((("a/um", "1k"), ("b/dois", "2k"))))
-    assert [i.value for i in commands.menu_items(press(update, m, *"/model do"))] == ["b/dois"]
+    assert models._model_entry("junk") is None
+    m = update(Chat(), models.ModelsLoaded((("a/one", "1k"), ("b/two", "2k"))))
+    assert [i.value for i in commands.menu_items(press(update, m, *"/model tw"))] == ["b/two"]
 
 
 def test_view_renders_every_entry_kind():
-    entries = (Entry("user", "oi @a.py"), Entry("read", "a.py", "3 linhas"), Entry("thinking", "hm"),
-               Entry("tool", "run_command", '{"command":"ls"}\n2 linhas'), Entry("assistant", "**olá**"),
-               Entry("info", "nota"), Entry("error", "falhou"))
+    entries = (Entry("user", "hi @a.py"), Entry("read", "a.py", "3 lines"), Entry("thinking", "hm"),
+               Entry("tool", "run_command", '{"command":"ls"}\n2 lines'), Entry("assistant", "**hello**"),
+               Entry("info", "note"), Entry("error", "failed"))
     out = make_tester(entries=entries).screen()
-    for piece in ("> oi @a.py", "Read a.py", "Thinking", "run_command", "└ 2 linhas", "olá", "nota", "falhou"):
+    for piece in ("> hi @a.py", "Read a.py", "Thinking", "run_command", "└ 2 lines", "hello", "note", "failed"):
         assert piece in out, piece
 
 
 def test_agent_package_never_imports_tela():
-    """agent/ é só Pydantic AI + harness; a interface fica em ui/."""
+    """agent/ is only Pydantic AI + harness; the interface lives in ui/."""
     folder = Path(__file__).parents[2] / "examples" / "chat" / "agent"
     for path in folder.glob("*.py"):
         code = path.read_text()
@@ -258,55 +265,55 @@ def test_agent_package_never_imports_tela():
 
 def test_settings_hide_parts_change_mode_and_are_saved():
     t = make_tester()
-    entries = (Entry("thinking", "hum"), Entry("tool", "ler", "a.py"),
+    entries = (Entry("thinking", "hmm"), Entry("tool", "lookup", "a.py"),
                Entry("assistant", "| a | b |\n|---|---|\n| 1 | 2 |"))
     t.app.model = t.model.set(entries=entries)
     t.press("f2")
     assert "Settings" in t.screen() and "Side panel" in t.screen()
-    t.press("down", " ", "down", " ", "esc")  # desliga Pensamento e Ferramentas
+    t.press("down", " ", "down", " ", "esc")  # turns off Thinking and Tools
     assert not t.model.prefs.thinking and not t.model.prefs.tools
     screen = t.screen()
-    assert "click to view" not in screen and "ler(" not in screen and "│ b" in screen and "|---|" not in screen
-    _, save = update(t.model, Changed("settings", "compact", True))  # o Tester não roda cmds: roda aqui
+    assert "click to view" not in screen and "lookup(" not in screen and "│ b" in screen and "|---|" not in screen
+    _, save = update(t.model, Changed("settings", "compact", True))  # the Tester does not run cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "compact": True}
+                                  "sidebar": True, "intro": True, "compact": True}
     assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
     t.press("shift+tab")
-    assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # só no cabeçalho
+    assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header
     t.press("ctrl+b")
     assert not t.model.prefs.sidebar and "▾ Files" not in t.screen() and "● auto" in t.screen()
-    t.press("f2", *["down"] * 3, " ", "esc")  # desliga o cabeçalho
+    t.press("f2", *["down"] * 3, " ", "esc")  # turns off the header
     assert "● auto" not in t.screen() and "permissions: auto" in t.screen()
     t.press(*"/settings", "enter")
     assert "Settings" in t.screen()
 
 
 def test_compact_glues_agent_steps_but_keeps_turns_apart():
-    entries = (Entry("assistant", "resposta um"), Entry("user", "pergunta"), Entry("tool", "busca", "x"),
-               Entry("tool", "busca", "y"), Entry("assistant", "resposta dois"))
+    entries = (Entry("assistant", "first reply"), Entry("user", "my question"), Entry("tool", "lookup", "x"),
+               Entry("tool", "lookup", "y"), Entry("assistant", "second reply"))
     t = make_tester(entries=entries)
     t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True))
     lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.send(Tick()).screen().split("\n")]
     at = {name: next(i for i, line in enumerate(lines) if name in line)
-          for name in ("resposta um", "pergunta", "busca(x)", "busca(y)", "resposta dois")}
-    assert at["pergunta"] - at["resposta um"] == 2 and at["busca(x)"] - at["pergunta"] == 2
-    assert at["busca(y)"] - at["busca(x)"] == 1 and at["resposta dois"] - at["busca(y)"] == 2
+          for name in ("first reply", "my question", "lookup(x)", "lookup(y)", "second reply")}
+    assert at["my question"] - at["first reply"] == 2 and at["lookup(x)"] - at["my question"] == 2
+    assert at["lookup(y)"] - at["lookup(x)"] == 1 and at["second reply"] - at["lookup(y)"] == 2
 
 
 def test_side_panel_shows_context_cost_and_collapses_sections():
     limits = {"x/y": (200_000, 1e-6, 5e-6)}
     assert models._model_limits({"context_length": 200_000, "pricing": {"prompt": "0.000001", "completion": "5e-6"}}) \
         == limits["x/y"]
-    assert models._model_limits({"pricing": "lixo"}) == (0, 0.0, 0.0)
+    assert models._model_limits({"pricing": "junk"}) == (0, 0.0, 0.0)
     m = update(Chat(model="x/y", api_key="k"), models.ModelsLoaded((("x/y", "200k"),), limits))
-    m = update(m.set(entries=(Entry("user", "primeira pergunta"), Entry("read", "README.md", "9 linhas")), run=1),
+    m = update(m.set(entries=(Entry("user", "first question"), Entry("read", "README.md", "9 lines")), run=1),
                Done(1, (), (10_000, 2_000), 50_000))[0]
     assert m.context == 50_000 and m.cost == pytest.approx(0.02)
     t = make_tester()
     t.app.model = m
     screen = t.send(Tick()).screen()
-    assert "primeira pergunta" in screen and "25% used" in screen and "50K / 200K" in screen
+    assert "first question" in screen and "25% used" in screen and "50K / 200K" in screen
     assert "spent $0.02" in screen and "README.md" in screen and "branch" in screen
     t.click(("side", "Files"))
     assert "▸ Files  1" in t.screen() and t.model.closed == {"Files"}
@@ -316,17 +323,78 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
 
 
 def test_rename_by_click_and_by_command_is_saved_with_the_session():
-    t = make_tester(entries=(Entry("user", "primeira pergunta"),), session="20261123-101010")
+    t = make_tester(entries=(Entry("user", "first question"),), session="20261123-101010")
     screen = t.send(Tick()).screen()
-    assert "primeira pergunta" in screen and "✎" in screen and "▾ Environment" not in screen and "branch" in screen
+    assert "first question" in screen and "✎" in screen and "▾ Environment" not in screen and "branch" in screen
     t.click("title")
     assert "Rename" in t.screen()
-    t.press("ctrl+a", *"Jogo do Palmeiras", "enter")
-    assert t.model.title == "Jogo do Palmeiras" and "Jogo do Palmeiras" in t.screen()
-    t.press(*"/rename Outro nome", "enter")
-    assert t.model.title == "Outro nome" and t.model.name == "Outro nome"
+    t.press("ctrl+a", *"Palmeiras match", "enter")
+    assert t.model.title == "Palmeiras match" and "Palmeiras match" in t.screen()
+    t.press(*"/rename Another name", "enter")
+    assert t.model.title == "Another name" and t.model.name == "Another name"
     store.save_session(t.model.session, "x/y", [], (), t.model.title)()
-    assert store.list_sessions() == [("20261123-101010", "Outro nome")]
+    assert store.list_sessions() == [("20261123-101010", "Another name")]
     loaded = store.load_session("20261123-101010")()
-    assert update(t.model.set(title=""), loaded).title == "Outro nome"
+    assert update(t.model.set(title=""), loaded).title == "Another name"
     assert commands.do_clear(t.model).name == "New conversation"
+
+
+def test_intro_plays_pixel_by_pixel_and_any_key_skips_it():
+    t = make_tester(intro=0)
+    assert subscriptions(t.model) and "press any key to skip" in t.screen()
+    early = t.send(IntroTick()).screen().count("█")
+    for _ in range(INTRO_FRAMES // 2):
+        t.send(IntroTick())
+    assert t.screen().count("█") > early
+    t.press("x")
+    assert not t.model.playing_intro and "Welcome" in t.screen() and t.model.draft.value == ""
+    off = make_tester(intro=0)
+    off.app.model = off.model.set(prefs=off.model.prefs.set(intro=False))
+    assert "Welcome" in off.send(Tick()).screen() and not subscriptions(off.model)
+
+
+def test_raw_view_shows_content_as_received_for_answers_and_tools():
+    m = Chat(run=1, entries=(Entry("user", "hi"),), busy=True)
+    m = update(m, ToolCall(1, "read_file", '{"path":"a.py"}'))
+    m = update(m, ToolResult(1, "line one\nline two\nline three"))
+    m = update(m, Delta(1, "**bold** answer"))
+    t = make_tester()
+    t.app.model = m.set(busy=False)
+    assert "**bold**" not in t.send(Tick()).screen() and "line two" not in t.screen()
+    t.press("ctrl+r")
+    assert "**bold** answer" in t.screen() and "raw ·" in t.screen()
+    t.press("ctrl+r").click(("raw", 1))
+    assert "**bold**" not in t.screen() and "line two" in t.screen()
+
+
+def test_compact_replaces_history_with_a_summary():
+    m = Chat(model=TestModel(custom_output_text="- user said hi"), history=("old",) * 0)
+    assert "nothing to compact" in commands.cmd_compact(m).entries[-1].text
+    m = m.set(history=(ModelRequest(parts=[UserPromptPart(content="hello")]),
+                       ModelResponse(parts=[TextPart(content="hi")])))
+    busy, cmd = commands.cmd_compact(m.set(context=5_000))
+    assert busy.busy and busy.run == m.run + 1
+    msg = asyncio.run(cmd())
+    assert isinstance(msg, Compacted) and msg.summary == "- user said hi" and len(msg.history) == 2
+    done = update(busy, msg)[0]
+    assert not done.busy and done.history == msg.history and "compacted: 5,000" in done.entries[-1].text
+    assert update(busy, Compacted(0, "old run", (), (0, 0))) == busy  # an answer from a stopped run is ignored
+    stopped = update(busy, Key("esc"))
+    assert not stopped.busy and stopped.run == busy.run + 1
+    failed = asyncio.run(compact(TestModel(custom_output_text="x"), ("not a message",), 9)())
+    assert type(failed).__name__ == "Failed" and failed.run == 9
+
+
+def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(tmp_path, monkeypatch):
+    (tmp_path / "notes.md").write_text("x")
+    monkeypatch.setattr(mentions, "ROOT", tmp_path)
+    mentions.refresh_files()
+    t = make_tester()
+    t.type("/re")
+    assert "/resume" in t.screen() and "/rename" in t.screen() and "name the conversation" in t.screen()
+    t.click(("menu", 1))  # /rename has no options: clicking runs it
+    assert "Rename" in t.screen()
+    t.press("esc").type("see @no")
+    assert "@notes.md" in t.screen()
+    t.click(("menu", 0))
+    assert t.model.draft.value == "see @notes.md "

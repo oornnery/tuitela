@@ -1,10 +1,10 @@
-"""O agente: modelo no OpenRouter + capacidades do Pydantic AI Harness.
+"""The agent: an OpenRouter model + Pydantic AI Harness capabilities.
 
-- LocalWorkspace + FileSystem: ler, buscar e editar arquivos só dentro da pasta atual
-- Shell: rodar comandos (rm e afins bloqueados pelo próprio Shell)
-- Permissions: pergunta antes de escritas/comandos conforme o modo; "não perguntar de novo" vale na conversa
-- AskUser: o modelo pode fazer perguntas de múltipla escolha
-- CurrentTime e busca na web (DuckDuckGo), que pede permissão por uma regra 'ask'
+- LocalWorkspace + FileSystem: read, search and edit files only inside the current folder
+- Shell: run commands (rm and the like are blocked by the Shell itself)
+- Permissions: asks before writes/commands according to the mode; "don't ask again" lasts for the conversation
+- AskUser: the model can ask multiple-choice questions
+- CurrentTime and web search (DuckDuckGo), which asks for permission through an 'ask' rule
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ SEARCH_TOOL = "duckduckgo_search"
 
 
 def resolve_model(model: Any, api_key: str | None) -> Any:
-    """Nome do OpenRouter vira OpenRouterModel; um Model pronto (ex.: TestModel nos testes) passa direto."""
+    """An OpenRouter name becomes an OpenRouterModel; a ready Model (e.g. TestModel in tests) passes through."""
     if not isinstance(model, str):
         return model
     return OpenRouterModel(model, provider=OpenRouterProvider(api_key=api_key, app_title="tela chat"))
@@ -36,8 +36,8 @@ def resolve_model(model: Any, api_key: str | None) -> Any:
 
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet,
                 root: Path | None = None) -> Agent:
-    """Um agente por pergunta: a ponte (fila de pedidos para a tela) é dessa execução."""
-    root = root or ROOT  # lido na chamada, para os testes poderem trocar a pasta
+    """One agent per question: the bridge (queue of requests to the screen) belongs to that run."""
+    root = root or ROOT  # read at call time, so tests can swap the folder
     permissions = Permissions(
         mode,
         remembered=remembered,

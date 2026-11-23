@@ -1,4 +1,4 @@
-"""Geometria: o retângulo usado por nós e pelo buffer."""
+"""Geometry: the rectangle used by nodes and the buffer."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Arrastar: kanban com Drag e ListView(drag=...), abas reordenáveis e arquivos soltos no terminal."""
+"""Drag and drop: kanban with Drag and ListView(drag=...), reorderable tabs and files dropped on the terminal."""
 
 from __future__ import annotations
 
@@ -25,25 +25,25 @@ from ... import (
 )
 from ..page import Ctx, Page
 
-LISTS = ("afazer", "feito")
-MAX_FILES = 4  # arquivos soltos mostrados (os últimos)
+LISTS = ("todo", "done")
+MAX_FILES = 4  # dropped files shown (the latest)
 LIST_ROWS = 5
 MOUSE = (Click, MouseMove, Release)
 
 
 class State(Model):
-    afazer: tuple[str, ...] = ("lavar a louça", "regar as plantas", "ler um livro", "comprar frutas")
-    feito: tuple[str, ...] = ("arrumar a mesa",)
+    todo: tuple[str, ...] = ("wash the dishes", "water the plants", "read a book", "buy fruit")
+    done: tuple[str, ...] = ("set the table",)
     cards: Drag = Drag(accepts=LISTS)
-    tabs: tuple[str, ...] = ("segunda", "terça", "quarta", "quinta", "sexta")
+    tabs: tuple[str, ...] = ("monday", "tuesday", "wednesday", "thursday", "friday")
     tab: int = 0
-    tab_drag: Drag = Drag(accepts=("dias",))
+    tab_drag: Drag = Drag(accepts=("days",))
     files: tuple[str, ...] = ()
 
 
 def column(s: State, name: str) -> Panel:
     items = getattr(s, name)
-    body = ListView(items, -1, focused=False, drag=s.cards, id=name) if items else Text("solte aqui", style="$muted")
+    body = ListView(items, -1, focused=False, drag=s.cards, id=name) if items else Text("drop here", style="$muted")
     return Panel(Box(body, id=name, height=LIST_ROWS), title=f"{name} ({len(items)})", grow=1)
 
 
@@ -56,11 +56,11 @@ def ghost(s: State):
 
 
 def view(s: State, ctx: Ctx):
-    files = "\n".join(s.files[-MAX_FILES:]) or "arraste arquivos do gerenciador de arquivos para o terminal"
+    files = "\n".join(s.files[-MAX_FILES:]) or "drag files from the file manager onto the terminal"
     page = col(
-        Tabs(s.tabs, s.tab, drag=s.tab_drag, id="dias"),
-        row(column(s, "afazer"), column(s, "feito"), gap=1),
-        Panel(Text(files, style="$muted" if not s.files else None), title=f"arquivos soltos ({len(s.files)})"),
+        Tabs(s.tabs, s.tab, drag=s.tab_drag, id="days"),
+        row(column(s, "todo"), column(s, "done"), gap=1),
+        Panel(Text(files, style="$muted" if not s.files else None), title=f"dropped files ({len(s.files)})"),
         gap=1,
     )
     return layers(page, ghost(s))
@@ -72,7 +72,7 @@ update = Update()
 @update.on(MOUSE)
 def drag_cards(s: State, msg):
     if not s.cards.handles(msg):
-        return None  # não é um cartão: segue para as abas
+        return None  # not a card: falls through to the tabs
     drag = s.cards.handle(msg)
     lists = move_between({n: getattr(s, n) for n in LISTS}, *drag.dropped) if drag.dropped else {}
     return s.set(cards=drag, **lists)
@@ -83,7 +83,7 @@ def drag_tabs(s: State, msg):
     if not s.tab_drag.handles(msg):
         return None
     drag = s.tab_drag.handle(msg)
-    if isinstance(msg, Click) and s.tab_drag.draggable(msg.target):  # clicar escolhe a aba; arrastar reordena
+    if isinstance(msg, Click) and s.tab_drag.draggable(msg.target):  # a click picks the tab; a drag reorders
         return s.set(tab_drag=drag, tab=msg.target[1])
     if not drag.dropped:
         return s.set(tab_drag=drag)
@@ -92,7 +92,7 @@ def drag_tabs(s: State, msg):
     return s.set(tab_drag=drag, tabs=reorder(s.tabs, src, dst), tab=dst)
 
 
-@update.key("left", "right", help="troca de dia")
+@update.key("left", "right", help="switch day")
 def switch_tab(s: State, key) -> State:
     return s.set(tab=(s.tab + (1 if key.name == "right" else -1)) % len(s.tabs))
 
@@ -103,8 +103,8 @@ def dropped(s: State, msg: Paste):
     return s.set(files=s.files + tuple(p.name for p in paths)) if paths else None
 
 
-PAGE = Page("Arrastar", "App", "kanban, abas reordenáveis e arquivos soltos no terminal", view, '''
-drag = Drag(accepts=("afazer", "feito"))  ListView(m.afazer, drag=m.drag, id="afazer")
-d = m.drag.handle(msg); m.set(drag=d, **move_between(listas, *d.dropped))
-layers(tela, drag_ghost(m.drag, "movendo"))      dropped_paths(paste.text)
+PAGE = Page("Drag and drop", "App", "kanban, reorderable tabs and files dropped on the terminal", view, '''
+drag = Drag(accepts=("todo", "done"))     ListView(m.todo, drag=m.drag, id="todo")
+d = m.drag.handle(msg); m.set(drag=d, **move_between(lists, *d.dropped))
+layers(screen, drag_ghost(m.drag, "moving"))     dropped_paths(paste.text)
 ''', State(), update)

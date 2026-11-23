@@ -1,4 +1,4 @@
-"""Cmd de streaming: eventos do agente e pedidos da ponte viram mensagens para o update."""
+"""Streaming cmd: agent events and bridge requests become messages for the update."""
 
 from __future__ import annotations
 
@@ -7,16 +7,19 @@ from collections.abc import MutableSet
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic_ai import AgentRunResultEvent, CancellationToken, RunCancelled
+from pydantic_ai import Agent, AgentRunResultEvent, CancellationToken, RunCancelled
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
+    ModelRequest,
+    ModelResponse,
     PartDeltaEvent,
     PartStartEvent,
     TextPart,
     TextPartDelta,
     ThinkingPart,
     ThinkingPartDelta,
+    UserPromptPart,
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 
@@ -54,7 +57,7 @@ class Done:
     run: int
     history: tuple
     tokens: tuple[int, int]
-    context: int = 0  # tokens que a conversa ocupa agora (o último pedido ao modelo e a resposta dele)
+    context: int = 0  # tokens the conversation takes now (the last request to the model and its answer)
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,7 @@ class Failed:
 
 
 def translate(ev: Any, run: int):
-    """Evento do Pydantic AI -> mensagem do chat (ou None se não interessa à tela)."""
+    """Pydantic AI event -> chat message (or None when the screen does not care)."""
     match ev:
         case PartStartEvent(part=TextPart(content=text)) if text:
             return Delta(run, text)
@@ -80,7 +83,7 @@ def translate(ev: Any, run: int):
             return ToolResult(run, str(getattr(part, "content", part)))
         case AgentRunResultEvent(result=result):
             u = result.usage
-            last = getattr(result.all_messages()[-1], "usage", None)  # uso só da última resposta do modelo
+            last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only
             context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
             return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens), context)
     return None
@@ -88,7 +91,7 @@ def translate(ev: Any, run: int):
 
 @dataclass(frozen=True)
 class Request:
-    """O que uma pergunta precisa para rodar."""
+    """What a question needs to run."""
 
     model: Any
     prompt: str
@@ -118,7 +121,7 @@ def ask(req: Request):
                 while True:
                     done, _ = await asyncio.wait({next_event, next_ask}, return_when=asyncio.FIRST_COMPLETED)
                     if next_ask in done:
-                        yield next_ask.result()  # o Ask vai direto para o update
+                        yield next_ask.result()  # the Ask goes straight to the update
                         next_ask = asyncio.ensure_future(bridge.queue.get())
                     if next_event in done:
                         try:
@@ -131,7 +134,7 @@ def ask(req: Request):
                         next_event = asyncio.ensure_future(it.__anext__())
                     pending = {next_event, next_ask}
         except RunCancelled:
-            yield Failed(req.run, "interrompido")
+            yield Failed(req.run, "stopped")
         except Exception as e:
             yield Failed(req.run, f"{type(e).__name__}: {e}")
         finally:
@@ -139,3 +142,41 @@ def ask(req: Request):
                 f.cancel()
 
     return stream
+
+
+COMPACT_INSTRUCTIONS = "You write faithful, compact summaries of conversations between a user and a coding assistant."
+COMPACT_PROMPT = (
+    "Summarize the conversation so far so that it can continue from the summary alone. Keep: what the user "
+    "wants, decisions made, files and facts found, results of commands, and what is still open. Use short "
+    "bullet points. Reply with the summary only."
+)
+SUMMARY_HEADER = "Summary of the conversation so far:"
+SUMMARY_ACK = "Understood. I will continue from this summary."
+
+
+@dataclass(frozen=True)
+class Compacted:
+    """The history was replaced by a summary (two messages: the summary and an acknowledgement)."""
+
+    run: int
+    summary: str
+    history: tuple
+    tokens: tuple[int, int]
+
+
+def compact(model: Any, history: tuple, run: int):
+    """Cmd: ask the model for a summary of `history` and return the short history that replaces it."""
+
+    async def summarize() -> Any:
+        try:
+            result = await Agent(model, instructions=COMPACT_INSTRUCTIONS).run(COMPACT_PROMPT,
+                                                                              message_history=list(history))
+        except Exception as e:
+            return Failed(run, f"{type(e).__name__}: {e}")
+        summary = str(result.output).strip()
+        short = (ModelRequest(parts=[UserPromptPart(content=f"{SUMMARY_HEADER}\n{summary}")]),
+                 ModelResponse(parts=[TextPart(content=SUMMARY_ACK)]))
+        usage = result.usage
+        return Compacted(run, summary, short, (usage.input_tokens, usage.output_tokens))
+
+    return summarize

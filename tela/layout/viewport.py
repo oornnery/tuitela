@@ -1,4 +1,4 @@
-"""Rolagem: Viewport."""
+"""Scrolling: Viewport."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from ..render.style import StyleLike, as_style
 
 
 class Viewport(Node):
-    """Área com rolagem vertical. O deslocamento (`offset`) fica no seu model.
+    """Area with vertical scrolling. The scroll position (`offset`) lives in your model.
 
-    `offset` maior que o possível é ajustado na hora de desenhar. Com `anchor="bottom"`
-    o offset conta a partir do fim (0 = mostra o final, como num chat ou log).
+    An `offset` larger than possible is clamped at draw time. With `anchor="bottom"`
+    the offset counts from the end (0 = shows the end, like in a chat or log).
     """
 
     __slots__ = ("anchor", "child", "offset", "scrollbar")
@@ -20,7 +20,7 @@ class Viewport(Node):
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
         if anchor not in ("top", "bottom"):
-            raise ValueError("anchor: top ou bottom")
+            raise ValueError("anchor: top or bottom")
         self.child = as_node(child)
         self.offset = max(0, offset)
         self.scrollbar = scrollbar

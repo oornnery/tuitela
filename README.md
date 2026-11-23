@@ -1,32 +1,32 @@
 # tela
 
-Framework de TUI em Python puro (3.10+, sem dependências) com arquitetura Elm: um model imutável, um `update`
-que recebe mensagens e uma `view` que devolve a árvore de widgets.
+A pure-Python TUI framework (3.10+, no dependencies) with the Elm architecture: an immutable model, an `update`
+that receives messages and a `view` that returns the widget tree.
 
-Os objetivos:
+The goals:
 
-- **Bonito**: temas com tokens (`$primary`, `$muted`...), bordas arredondadas, gradientes, sombras e animação.
-- **Simples**: estado imutável, `Update` com decoradores e efeitos prontos (diálogos, toasts, área de
-  transferência). O estado dos widgets se liga ao model com uma linha (`update.bind("nome")`).
-- **Rápido**: render por diff (só as células que mudaram vão para o terminal), com synchronized output.
+- **Good-looking**: themes with tokens (`$primary`, `$muted`...), rounded borders, gradients, shadows and animation.
+- **Simple**: immutable state, `Update` with decorators and ready-made effects (dialogs, toasts,
+  clipboard). Widget state binds to the model in one line (`update.bind("name")`).
+- **Fast**: diff rendering (only the cells that changed go to the terminal), with synchronized output.
 
-Roda no Linux, no macOS e no Windows 10+.
+Runs on Linux, macOS and Windows 10+.
 
-## Rodar
+## Run
 
 ```bash
-uv run tela                                        # galeria: cada recurso com exemplo vivo e código
-uv run python examples/counter.py                  # o menor app possível
-uv run python examples/todo.py                     # lista de tarefas
-uv run python examples/pomodoro.py                 # relógio grande, animação e assinaturas
-uv run python examples/explorer.py                 # árvore de arquivos, breadcrumbs e prévia com cores
-uv run python examples/monitor.py                  # CPU, memória e processos com gráficos ao vivo
-uv run --group chat python examples/chat           # chat com IA (precisa de OPENROUTER_API_KEY)
-uv run --group dev pytest -q                       # testes
-uv run python bench.py                             # custo por frame
+uv run tela                                        # gallery: every feature with a live example and its code
+uv run python examples/counter.py                  # the smallest possible app
+uv run python examples/todo.py                     # todo list
+uv run python examples/pomodoro.py                 # big clock, animation and subscriptions
+uv run python examples/explorer.py                 # file tree, breadcrumbs and a colored preview
+uv run python examples/monitor.py                  # CPU, memory and processes with live charts
+uv run --group chat python examples/chat           # AI chat (needs OPENROUTER_API_KEY)
+uv run --group dev pytest -q                       # tests
+uv run python bench.py                             # cost per frame
 ```
 
-## Exemplo
+## Example
 
 ```python
 from tela import App, Confirmed, Footer, Model, Panel, Update, center, col, confirm, markup, quit, toast
@@ -39,24 +39,24 @@ class Counter(Model):
 update = Update()
 
 
-@update.key("+", "up", help="soma")
+@update.key("+", "up", help="add")
 def inc(m: Counter):
-    return m.set(count=m.count + 1), toast(f"agora {m.count + 1}")
+    return m.set(count=m.count + 1), toast(f"now {m.count + 1}")
 
 
-@update.key("q", help="sai")
+@update.key("q", help="quit")
 def ask_quit(m: Counter):
-    return m, confirm("Sair?", tag="sair")
+    return m, confirm("Quit?", tag="quit")
 
 
-@update.on(Confirmed, tag="sair")
+@update.on(Confirmed, tag="quit")
 def bye(m: Counter):
     quit()
 
 
 def view(m: Counter):
     return col(
-        center(Panel(markup(f"valor: [bold $primary]{m.count}[/]"), title="Contador", focused=True), grow=1),
+        center(Panel(markup(f"value: [bold $primary]{m.count}[/]"), title="Counter", focused=True), grow=1),
         Footer(update),
     )
 
@@ -64,107 +64,123 @@ def view(m: Counter):
 App(Counter(), update, view, theme_key="ctrl+t").run()
 ```
 
-`update(model, msg)` devolve o model novo ou `(model, cmd)`. Um cmd pode ser uma função comum (roda numa
-thread), uma função async, um gerador async (cada `yield` vira uma mensagem), um efeito ou uma lista disso tudo.
+`update(model, msg)` returns the new model or `(model, cmd)`. A cmd can be a plain function (runs in a
+thread), an async function, an async generator (each `yield` becomes a message), an effect or a list of any of these.
 
-## Update: decoradores, `bind`, `focus` e `mount`
-
-```python
-@update.key("ctrl+s", help="salva", when=lambda m: m.sujo)    # atalho; aparece no Footer(update)
-@update.on(Click, target=("itens", int))                       # padrões: igualdade, tipo, tupla ou função
-update.bind("nome")                                            # Field, Selection, TagsState... tratam as teclas
-update.bind("cidade", args=lambda m: (CIDADES,))               # Suggest recebe os itens
-update.focus("foco")                                           # tab/shift+tab e clique no id movem o Focus
-update.mount(lambda m: m.lista, lambda m, s: m.set(lista=s), lista_update)   # sub-model com Update próprio
-```
-
-O primeiro handler que casa vence; um handler que devolve `None` passa a mensagem adiante. Os atalhos (`key`)
-vêm antes dos handlers `on`. `update.help()` e `Footer(update, model=m)` mostram os atalhos ativos.
-
-## Efeitos e diálogos
+## Update: decorators, `bind`, `focus` and `mount`
 
 ```python
-return m, toast("salvo", "success")                    # aviso que some sozinho
-return m, confirm("Apagar?", danger=True, tag="apagar")    # Confirmed("apagar") ou Cancelled("apagar")
-return m, choose("Formato?", ["csv", "json"], tag="fmt")   # Picked("fmt", "json")
-return m, prompt("Nome?", tag="nome")                  # Prompted("nome", texto)
-return m, palette(["abrir", "salvar"], tag="cmd")      # paleta com busca aproximada
-return m, alert("Feito.", title="Info")                # Closed("alert")
-return m, pick_theme()                                 # seletor de tema com prévia
-return m, pick_file(".", tag="arq")                    # Picked("arq", Path); only_dirs=True escolhe pasta
-return m, pick_file(".", save=True, name="notas.txt")   # salvar: pede o nome e confirma antes de sobrescrever
-return m, settings([Setting("md", "Markdown", m.md), Setting("modo", "Modo", m.modo, options=MODOS)])
-#   cada mudança manda Changed(tag, key, value) na hora; esc manda Closed(tag)
-return m, pick_date(tag="dia")                         # Picked("dia", date)
-return m, pick_color("#7aa2f7", tag="cor")             # Picked("cor", "#rrggbb")
-return m, menu(["Abrir", ("Copiar", "ctrl+c"), None, "Apagar"], tag="ctx", at=(msg.x, msg.y))
-return m, menu(["Abrir", ("Exportar", ["PNG", "SVG"])], at=(x, y))           # (rótulo, [itens]) é um submenu
-return m, [copy(m.texto.copy()), toast("copiado")]     # área de transferência (OSC 52)
+@update.key("ctrl+s", help="save", when=lambda m: m.dirty)    # shortcut; shows up in Footer(update)
+@update.on(Click, target=("items", int))                       # patterns: equality, type, tuple or function
+update.bind("name")                                            # Field, Selection, TagsState... handle the keys
+update.bind("city", args=lambda m: (CITIES,))                  # Suggest receives the items
+update.focus("focus")                                          # tab/shift+tab and a click on the id move the Focus
+update.mount(lambda m: m.list, lambda m, s: m.set(list=s), list_update)   # sub-model with its own Update
 ```
 
-As respostas chegam como mensagens (`Confirmed`, `Cancelled`, `Picked`, `Prompted`, `Closed`) com o `tag` que
-você passou: `@update.on(Picked, tag="cor")`. `send(msg)` entrega uma mensagem sua.
+The first handler that matches wins; a handler that returns `None` passes the message on. Shortcuts (`key`)
+come before `on` handlers. `update.help()` and `Footer(update, model=m)` show the active shortcuts.
 
-## Assinaturas
+## Effects and dialogs
+
+```python
+return m, toast("saved", "success")                    # notice that fades out on its own
+return m, confirm("Delete?", danger=True, tag="delete")    # Confirmed("delete") or Cancelled("delete")
+return m, choose("Format?", ["csv", "json"], tag="fmt")    # Picked("fmt", "json")
+return m, prompt("Name?", tag="name")                  # Prompted("name", text)
+return m, palette(["open", "save"], tag="cmd")         # palette with fuzzy search
+return m, alert("Done.", title="Info")                 # Closed("alert")
+return m, pick_theme()                                 # theme picker with preview
+return m, pick_file(".", tag="file")                   # Picked("file", Path); only_dirs=True picks a folder
+return m, pick_file(".", save=True, name="notes.txt")  # save: asks for the name and confirms before overwriting
+return m, settings([Setting("md", "Markdown", m.md), Setting("mode", "Mode", m.mode, options=MODES)])
+#   each change sends Changed(tag, key, value) right away; esc sends Closed(tag)
+return m, pick_date(tag="day")                         # Picked("day", date)
+return m, pick_color("#7aa2f7", tag="color")           # Picked("color", "#rrggbb")
+return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], tag="ctx", at=(msg.x, msg.y))
+return m, menu(["Open", ("Export", ["PNG", "SVG"])], at=(x, y))              # (label, [items]) is a submenu
+return m, [copy(m.text.copy()), toast("copied")]       # clipboard (OSC 52)
+```
+
+The answers arrive as messages (`Confirmed`, `Cancelled`, `Picked`, `Prompted`, `Closed`) with the `tag` you
+passed: `@update.on(Picked, tag="color")`. `send(msg)` delivers a message of your own.
+
+## Subscriptions
 
 ```python
 @dataclass(frozen=True)
 class Tick: ...
 
-App(Relogio(), update, view, subscriptions=lambda m: [every(0.1, Tick())] if m.rodando else [])
+App(Clock(), update, view, subscriptions=lambda m: [every(0.1, Tick())] if m.running else [])
 ```
 
-O App liga e desliga os timers sozinho, comparando a lista a cada mensagem.
+The App starts and stops the timers on its own, comparing the list after each message.
 
-## Ajudas de estado
+## State helpers
 
-Todas são models imutáveis com `handles(msg)` e `handle(msg)`, prontas para `update.bind`:
+All of them are immutable models with `handles(msg)` and `handle(msg)`, ready for `update.bind`:
 
 ```python
-class Tela(Model):
-    texto: Field = Field(multiline=True)        # ctrl+z/ctrl+y, shift+setas, ctrl+←/→, ctrl+a, find("x")
-    lista: Selection = Selection(count=10)      # ↑/↓, j/k, home/end, pgup/pgdn
-    cidade: Suggest = Suggest(fuzzy=True)       # Autocomplete
+class Screen(Model):
+    text: Field = Field(multiline=True)         # ctrl+z/ctrl+y, shift+arrows, ctrl+←/→, ctrl+a, find("x")
+    items: Selection = Selection(count=10)      # ↑/↓, j/k, home/end, pgup/pgdn
+    city: Suggest = Suggest(fuzzy=True)         # Autocomplete
     tags: TagsState = TagsState(tags=("python",))
-    dia: DateState = DateState()                # Calendar: setas, pgup/pgdn, t (hoje)
-    foco: Focus = Focus(("busca", "lista"))     # m.foco.is_on("busca")
-    dados: Resource = Resource.loading()        # load(fn, "dados") -> Loaded("dados", resource)
-    arrasto: Drag = Drag(accepts=("afazer", "feito"))
+    day: DateState = DateState()                # Calendar: arrows, pgup/pgdn, t (today)
+    focus: Focus = Focus(("search", "items"))   # m.focus.is_on("search")
+    data: Resource = Resource.loading()         # load(fn, "data") -> Loaded("data", resource)
+    drag: Drag = Drag(accepts=("todo", "done"))
 ```
 
-`m.texto.find("estudar")` seleciona a próxima ocorrência; `m.texto.copy()` devolve o trecho selecionado.
+`m.text.find("study")` selects the next match; `m.text.copy()` returns the selected text.
 
-## Componentes
+## Components
 
-| Grupo | Classes |
+| Group | Classes |
 |---|---|
-| Layout | `Row`, `Col`, `Box`, `Panel` (`dim=True`), `Grid`, `Center`, `Spacer`, `Rule`, `Stack`, `Viewport`, `Collapsible`, `Layers`, `Overlay`, `Modal` (com sombra), `SplitPane` |
-| Moldura | `Header`, `Footer`, `Help`, `Breadcrumbs`, `Toast`, `Toasts`, `Tooltip`, `Menu`, `MenuItem` |
-| Texto | `Text`, `Markdown` (tabelas, código colorido e links), `Code`, `BigText`, `Shimmer` |
-| Navegação | `ListView`, `Table`, `Tabs`, `ClosableTabs`, `Tree`, `TreeNode`, `JsonView`, `Select`, `Paginator`, `Stepper` |
-| Formulário | `Input`, `TextArea`, `Autocomplete`, `FormField`, `Checkbox`, `Switch`, `Slider`, `Tags`, `Button`, `RadioGroup`, `MultiSelect`, `KeyValueEditor`, `ThemePicker` |
-| Indicadores e gráficos | `Progress`, `Sparkline`, `BarChart`, `LineChart`, `Spinner`, `Gauge`, `Heatmap`, `Calendar`, `Diff`, `Canvas`, `BrailleCanvas`, `Plot`, `QRCode`, `Image`, `Bitmap`, `Pixels` |
-| Estado | `Model`, `Field`, `Selection`, `Suggest`, `TagsState`, `DateState`, `Focus`, `Resource`, `Drag`, `SplitState`, `MenuState`, `MultiSelectState`, `KeyValueState`, `KeyValueRow`, `Stopwatch`, `Countdown` |
-| Animação | `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `approach` |
+| Layout | `Row`, `Col`, `Box`, `Panel` (`dim=True`), `Grid`, `Center`, `Spacer`, `Rule`, `Stack`, `Viewport`, `Collapsible`, `Layers`, `Overlay`, `Modal` (with shadow), `SplitPane` |
+| Frame | `Header`, `Footer`, `Help`, `Breadcrumbs`, `Toast`, `Toasts`, `Tooltip`, `Menu`, `MenuItem` |
+| Text | `Text`, `Markdown` (tables, colored code and links), `Code`, `BigText`, `Shimmer` |
+| Navigation | `ListView`, `Table`, `Tabs`, `ClosableTabs`, `Tree`, `TreeNode`, `JsonView`, `Select`, `Paginator`, `Stepper` |
+| Form | `Input`, `TextArea`, `Autocomplete`, `FormField`, `Checkbox`, `Switch`, `Slider`, `Tags`, `Button`, `RadioGroup`, `MultiSelect`, `KeyValueEditor`, `ThemePicker` |
+| Indicators and charts | `Progress`, `Sparkline`, `BarChart`, `LineChart`, `Spinner`, `Gauge`, `Heatmap`, `Calendar`, `Diff`, `Canvas`, `BrailleCanvas`, `Plot`, `QRCode`, `Image`, `Bitmap`, `Pixels` |
+| State | `Model`, `Field`, `Selection`, `Suggest`, `TagsState`, `DateState`, `Focus`, `Resource`, `Drag`, `SplitState`, `MenuState`, `MultiSelectState`, `KeyValueState`, `KeyValueRow`, `Stopwatch`, `Countdown` |
+| Animation | `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `approach` |
 
-Barra de menus e tabela a partir de dados:
+Menu bar and a table from data:
 
 ```python
-barra: MenuState = MenuState(items=[("Arquivo", ["Novo", ("Salvar", "ctrl+s")]), ("Ajuda", ["Sobre"])],
-                             horizontal=True, id="barra")      # no model
-Menu(m.barra)                                                  # na view; o submenu aberto flutua por cima
-item = m.barra.picked(ev)                                      # no update, antes de update.bind("barra")
+bar: MenuState = MenuState(items=[("File", ["New", ("Save", "ctrl+s")]), ("Help", ["About"])],
+                           horizontal=True, id="bar")          # in the model
+Menu(m.bar)                                                    # in the view; the open submenu floats on top
+item = m.bar.picked(ev)                                        # in update, before update.bind("bar")
 
-Table.from_records([{"nome": "ana", "idade": 31}])             # dicts ou dataclasses; números à direita
-Table.from_csv(Path("dados.csv"), align=("left", "right"))     # ou o texto do CSV
+Table.from_records([{"name": "ana", "age": 31}])               # dicts or dataclasses; numbers right-aligned
+Table.from_csv(Path("data.csv"), align=("left", "right"))      # or the CSV text
 ```
 
-Todo widget é uma classe. `row`, `col`, `box`, `center`, `spacer`, `layers` e `spinner` são apelidos em minúsculas,
-para a view ficar com menos ruído.
+Workers, automation and recording:
 
-## Seu próprio widget
+```python
+return m, work(build_index, name="index")          # background job: WorkProgress, WorkDone, WorkFailed
+return m, cancel("index")                          # WorkCancelled("index")
 
-Herde de `Component` e devolva a árvore em `build()`:
+async def script(pilot):                           # drive the real app: workflows and pytest
+    await pilot.press("a"); await pilot.type("buy milk"); await pilot.press("enter")
+    await pilot.click(("todos", 0)); await pilot.wait_for("1/3")
+    pilot.screenshot("todo.svg")                   # .svg, .ans (ANSI) or plain text
+
+App(model, update, view).run(autopilot=script, headless=True)   # no terminal needed
+App(model, update, view, record="demo.cast").run()              # asciicast: asciinema play demo.cast
+App(model, update, view, record_key="f11").run()                # f11 starts and stops a recording
+```
+
+Every widget is a class. `row`, `col`, `box`, `center`, `spacer`, `layers` and `spinner` are lowercase aliases,
+so the view has less noise.
+
+## Your own widget
+
+Subclass `Component` and return the tree from `build()`:
 
 ```python
 class Stat(Component):
@@ -176,65 +192,65 @@ class Stat(Component):
         return Panel(Text(self.value, style="bold $primary"), title=self.title)
 ```
 
-## Temas, cores e links
+## Themes, colors and links
 
 ```python
-App(model, update, view, theme="nord", theme_key="ctrl+t")     # tema inicial e seletor com prévia
-send(SetTheme("gruvbox"))                                      # troca direto
-Theme("meu", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#808080", border="#303030",
+App(model, update, view, theme="nord", theme_key="ctrl+t")     # initial theme and picker with preview
+send(SetTheme("gruvbox"))                                      # switch directly
+Theme("mine", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#808080", border="#303030",
       primary="#ff8800", secondary="#00aaff", success="#00c060", warning="#e0b000", error="#e04040")
-Style(fg="$error", strike=True) | "italic"                     # estilos com tokens; "bold $primary on $surface"
-Text(("documentação", Style(link="https://example.com")))      # link clicável (OSC 8)
-color_mode()                                                   # "truecolor", "256", "16" ou "none"
+Style(fg="$error", strike=True) | "italic"                     # styles with tokens; "bold $primary on $surface"
+Text(("docs", Style(link="https://example.com")))              # clickable link (OSC 8)
+color_mode()                                                   # "truecolor", "256", "16" or "none"
 ```
 
-O modo de cor é detectado pelo terminal; `set_color_mode("256")` força outro. Links em `Markdown`
-(`[texto](https://...)`) também viram clicáveis; só `http`, `https` e `mailto` passam (`safe_link`).
+The color mode is detected from the terminal; `set_color_mode("256")` forces another one. Links in `Markdown`
+(`[text](https://...)`) become clickable too; only `http`, `https` and `mailto` pass (`safe_link`).
 
-## Arrastar e soltar
+## Drag and drop
 
 ```python
 @update.on((Click, MouseMove, Release))
-def arrasta(m, msg):
-    if not m.arrasto.handles(msg):
+def drag(m, msg):
+    if not m.drag.handles(msg):
         return None
-    d = m.arrasto.handle(msg)
-    listas = move_between({"afazer": m.afazer, "feito": m.feito}, *d.dropped) if d.dropped else {}
-    return m.set(arrasto=d, **listas)
+    d = m.drag.handle(msg)
+    lists = move_between({"todo": m.todo, "done": m.done}, *d.dropped) if d.dropped else {}
+    return m.set(drag=d, **lists)
 ```
 
-Na view: `ListView(m.afazer, drag=m.arrasto, id="afazer")`, `Tabs(abas, drag=...)` (reordene com `reorder`) e
-`layers(tela, drag_ghost(m.arrasto, "movendo"))`. Arquivos arrastados do gerenciador de arquivos para o terminal
-chegam como `Paste`; `dropped_paths(msg.text)` devolve os caminhos.
+In the view: `ListView(m.todo, drag=m.drag, id="todo")`, `Tabs(tabs, drag=...)` (reorder with `reorder`) and
+`layers(screen, drag_ghost(m.drag, "moving"))`. Files dragged from the file manager onto the terminal
+arrive as `Paste`; `dropped_paths(msg.text)` returns the paths.
 
-## Testes
+## Tests
 
 ```python
 from tela.testing import Tester, assert_snapshot, press
 
-m = press(update, Model(), "a", *"leite", "enter")          # só o update
-t = Tester(App(Model(), update, view))                       # o App inteiro: diálogos, toasts, send
+m = press(update, Model(), "a", *"milk", "enter")            # just the update
+t = Tester(App(Model(), update, view))                       # the whole App: dialogs, toasts, send
 t.press("q").press("left", "enter"); assert not t.running
-t.click("salvar"); assert "salvo" in t.toasts[-1]
+t.click("save"); assert "saved" in t.toasts[-1]
 assert_snapshot(view(m), 60, 12, "tests/snapshots/todo.txt", colors=True)
 ```
 
-Para regravar os snapshots, rode `TELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest`.
+To rewrite the snapshots, run `TELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest`.
 
-## Ferramentas de desenvolvimento
+## Development tools
 
-- `App(..., hot_reload=True)` recarrega `view` e `update` quando o arquivo muda, sem perder o model.
-- `App(..., screenshot_key="f12")` salva um SVG da tela; `tela.render.export.to_svg(buffer)` faz o mesmo direto.
-- `uv run python bench.py` mede o custo por frame (`--json` para comparar).
+- `App(..., hot_reload=True)` reloads `view` and `update` when the file changes, without losing the model.
+- `App(..., screenshot_key="f12")` saves an SVG of the screen; `tela.render.export.to_svg(buffer)` does the same directly.
+- `uv run python bench.py` measures the cost per frame (`--json` to compare).
 
-## Chat de exemplo
+## Example chat
 
-`examples/chat/` é um chat no estilo Claude Code, feito com Pydantic AI, Pydantic AI Harness e OpenRouter:
+`examples/chat/` is a Claude Code style chat, built with Pydantic AI, Pydantic AI Harness and OpenRouter:
 
-- respostas em streaming, com o pensamento do modelo recolhido por resposta;
-- `@arquivo` para citar arquivos e `/comandos` (`/model` lista todos os modelos da API);
-- ferramentas do harness: `FileSystem`, `Shell`, `AskUser` e `CurrentTime`, mais a busca DuckDuckGo;
-- permissões: `/permissions` escolhe entre `read-only`, `auto` e `full`;
-- histórico: `↑`/`↓` traz prompts anteriores, e `/resume` retoma conversas salvas em `~/.local/state/tela-chat`.
+- streaming answers, with the model's thinking collapsed per answer;
+- `@file` to mention files and `/commands` (`/model` lists every model from the API);
+- harness tools: `FileSystem`, `Shell`, `AskUser` and `CurrentTime`, plus DuckDuckGo search;
+- permissions: `/permissions` picks between `read-only`, `auto` and `full`;
+- history: `↑`/`↓` brings back earlier prompts, and `/resume` resumes conversations saved in `~/.local/state/tela-chat`.
 
-`agent/` não importa o tela, e `ui/` fala com o agente só por mensagens.
+`agent/` does not import tela, and `ui/` talks to the agent only through messages.

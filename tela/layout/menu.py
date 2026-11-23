@@ -1,15 +1,15 @@
-"""Menus: de contexto, com submenus, e barra de menus (`horizontal=True`).
+"""Menus: context menus, with submenus, and a menu bar (`horizontal=True`).
 
-    barra = MenuState(items=[("Arquivo", ["Abrir", ("Salvar", "ctrl+s")]), ("Ajuda", ["Sobre"])],
-                      horizontal=True, id="barra")
-    Menu(m.barra)                      # desenha a barra e o submenu aberto por cima do resto
+    bar = MenuState(items=[("File", ["Open", ("Save", "ctrl+s")]), ("Help", ["About"])],
+                    horizontal=True, id="bar")
+    Menu(m.bar)                        # draws the bar and the open submenu above the rest
 
-    @update.on((Key, Click))           # antes do bind: o item escolhido, se houver
-    def escolheu(m, ev):
-        item = m.barra.picked(ev)
-        return (m.set(barra=m.barra.close()), toast(item.label)) if item else None
+    @update.on((Key, Click))           # before bind: the chosen item, if any
+    def chose(m, ev):
+        item = m.bar.picked(ev)
+        return (m.set(bar=m.bar.close()), toast(item.label)) if item else None
 
-    update.bind("barra")               # setas, enter, esc, clique e mouse por cima
+    update.bind("bar")                 # arrows, enter, esc, click and mouse hover
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from ..render.style import Style, StyleLike
 from ..render.text import str_width, truncate
 from .box import Box
 
-SHORTCUT_GAP = 3  # espaço mínimo entre o rótulo e o atalho
+SHORTCUT_GAP = 3  # minimum space between the label and the shortcut
 SUBMENU_MARK = "▸"
 PICK_KEYS = ("enter", " ")
 BACK_KEYS = ("left", "h")
@@ -39,9 +39,9 @@ DOWN_KEYS = ("down", "j")
 
 @dataclass(frozen=True)
 class MenuItem:
-    """Item de menu: rótulo, atalho mostrado à direita, se está desabilitado e os itens do submenu.
+    """Menu item: label, shortcut shown on the right, whether it is disabled and the submenu items.
 
-        MenuItem("Salvar", "ctrl+s"); MenuItem("Apagar", disabled=True); MenuItem("Exportar", items=["PNG", "SVG"])
+        MenuItem("Save", "ctrl+s"); MenuItem("Delete", disabled=True); MenuItem("Export", items=["PNG", "SVG"])
     """
 
     label: str
@@ -53,11 +53,11 @@ class MenuItem:
         object.__setattr__(self, "items", tuple(menu_item(i) for i in self.items))
 
 
-ItemLike = Union[str, tuple, MenuItem, None]  # None é um separador
+ItemLike = Union[str, tuple, MenuItem, None]  # None is a separator
 
 
 def menu_item(item: ItemLike) -> MenuItem | None:
-    """Normaliza um item: str, (rótulo, atalho), (rótulo, [itens do submenu]), MenuItem ou None (separador)."""
+    """Normalize an item: str, (label, shortcut), (label, [submenu items]), MenuItem or None (separator)."""
     if item is None or isinstance(item, MenuItem):
         return item
     if isinstance(item, str):
@@ -67,8 +67,8 @@ def menu_item(item: ItemLike) -> MenuItem | None:
             return MenuItem(item[0], item[1])
         if isinstance(item[1], (list, tuple)):
             return MenuItem(item[0], items=tuple(item[1]))
-    raise ValueError(f"item de menu inválido: {item!r} (use str, (rótulo, atalho), (rótulo, [itens]), "
-                     "MenuItem ou None)")
+    raise ValueError(f"invalid menu item: {item!r} (use str, (label, shortcut), (label, [items]), "
+                     "MenuItem or None)")
 
 
 def _enabled(item: MenuItem | None) -> bool:
@@ -76,12 +76,12 @@ def _enabled(item: MenuItem | None) -> bool:
 
 
 class MenuState(Model):
-    """Itens do menu, o marcado e o submenu aberto (`sub`). As setas pulam separadores e desabilitados.
+    """Menu items, the marked one and the open submenu (`sub`). Arrows skip separators and disabled items.
 
-        ctx = MenuState(items=["Abrir", None, "Sair"]); ctx.handle(Key("down")).current.label == "Sair"
+        ctx = MenuState(items=["Open", None, "Quit"]); ctx.handle(Key("down")).current.label == "Quit"
 
-    `horizontal=True` é uma barra: ←/→ trocam de menu, ↓ ou enter abrem, esc fecha. Com `id`, cliques e
-    o mouse por cima dos alvos `(id, índice, ...)` também são tratados. `picked(ev)` diz o item escolhido.
+    `horizontal=True` is a bar: ←/→ switch menus, ↓ or enter open, esc closes. With `id`, clicks and
+    mouse hover over the `(id, index, ...)` targets are handled too. `picked(ev)` tells the chosen item.
     """
 
     items: tuple = ()
@@ -94,7 +94,7 @@ class MenuState(Model):
         items = tuple(menu_item(i) for i in self.items)
         usable = [i for i, item in enumerate(items) if _enabled(item)]
         if not usable:
-            raise ValueError("menu precisa de pelo menos um item habilitado")
+            raise ValueError("menu needs at least one enabled item")
         object.__setattr__(self, "items", items)
         if not (0 <= self.index < len(items) and _enabled(items[self.index])):
             object.__setattr__(self, "index", usable[0])
@@ -105,7 +105,7 @@ class MenuState(Model):
 
     @property
     def leaf(self) -> MenuState:
-        """O submenu aberto mais fundo (ou o próprio menu)."""
+        """The deepest open submenu (or the menu itself)."""
         return self.sub.leaf if self.sub is not None else self
 
     def move(self, delta: int) -> MenuState:
@@ -121,7 +121,7 @@ class MenuState(Model):
         return self.set(index=index, sub=None) if ok else self
 
     def open(self) -> MenuState:
-        """Abre o submenu do item marcado (se ele tiver um com itens habilitados)."""
+        """Open the submenu of the marked item (if it has one with enabled items)."""
         items = self.current.items
         return self.set(sub=MenuState(items=items)) if any(_enabled(i) for i in items) else self
 
@@ -129,7 +129,7 @@ class MenuState(Model):
         return self.set(sub=None)
 
     def at(self, path: Sequence[int]) -> MenuState:
-        """Marca o item no caminho de índices, abrindo os submenus pelo caminho."""
+        """Mark the item at the index path, opening the submenus along the way."""
         marked = self.to(path[0])
         if marked.index != path[0]:
             return self
@@ -139,7 +139,7 @@ class MenuState(Model):
         return opened.set(sub=opened.sub.at(path[1:]))
 
     def _path(self, target: Any) -> tuple[int, ...] | None:
-        """Caminho de índices de um alvo `(id, i, j, ...)` deste menu; None se o alvo é de outro nó."""
+        """Index path of a target `(id, i, j, ...)` of this menu; None if the target belongs to another node."""
         if self.id is None or not isinstance(target, tuple) or len(target) < 2 or target[0] != self.id:
             return None
         path = target[1:]
@@ -155,7 +155,7 @@ class MenuState(Model):
         return item
 
     def picked(self, ev: Any) -> MenuItem | None:
-        """O item escolhido por `ev` (enter no item marcado ou clique num item sem submenu), ou None."""
+        """The item chosen by `ev` (enter on the marked item or a click on an item without a submenu), or None."""
         match ev:
             case Key(name=name) if name in PICK_KEYS:
                 item = self.leaf.current
@@ -166,7 +166,7 @@ class MenuState(Model):
         return item if item is not None and not item.items else None
 
     def _wants(self, name: str) -> bool:
-        """Um submenu aberto trata esta tecla? (senão ela fica com o menu pai)"""
+        """Does an open submenu handle this key? (otherwise it stays with the parent menu)"""
         if self.sub is not None:
             return name == "esc" or name in BACK_KEYS or self.sub._wants(name)
         if name in UP_KEYS + DOWN_KEYS:
@@ -203,21 +203,21 @@ class MenuState(Model):
                 return self._key(name)
             case Click(target=target) if (path := self._path(target)):
                 again = self.horizontal and self.sub is not None and path == (self.index,)
-                return self.close() if again else self.at(path)  # clicar de novo no menu aberto fecha
+                return self.close() if again else self.at(path)  # clicking the open menu again closes it
             case MouseMove(target=target) if (path := self._path(target)):
-                closed_bar = self.horizontal and self.sub is None  # a barra só abre com clique ou tecla
+                closed_bar = self.horizontal and self.sub is None  # the bar only opens on a click or a key
                 return self if closed_bar else self.at(path)
         return self
 
 
 class Menu(Node):
-    """Menu: separadores, itens desabilitados em cinza, atalhos à direita e submenus (`▸`).
-    Com `id`, cada item habilitado é alvo `(id, índice)`; itens de submenu, `(id, índice, índice, ...)`.
+    """Menu: separators, disabled items in gray, shortcuts on the right and submenus (`▸`).
+    With `id`, each enabled item is a target `(id, index)`; submenu items, `(id, index, index, ...)`.
 
-        Menu(m.ctx.items, m.ctx.index, id="ctx")     # vertical, sem submenu aberto
-        Menu(m.barra)                                # um MenuState: barra ou vertical, com o submenu aberto
+        Menu(m.ctx.items, m.ctx.index, id="ctx")     # vertical, no open submenu
+        Menu(m.bar)                                  # a MenuState: bar or vertical, with the open submenu
 
-    `horizontal=True` desenha uma barra de uma linha; o submenu aberto flutua embaixo do item.
+    `horizontal=True` draws a one-line bar; the open submenu floats below the item.
     """
 
     __slots__ = ("focused", "horizontal", "items", "path", "selected", "sub")
@@ -235,7 +235,7 @@ class Menu(Node):
         self.selected = selected
         self.horizontal = horizontal
         self.focused = focused
-        self.path: tuple[int, ...] = ()  # índices dos menus pais (preenchido nos submenus)
+        self.path: tuple[int, ...] = ()  # indices of the parent menus (filled in submenus)
 
     def _hint(self, item: MenuItem) -> str:
         return item.shortcut or (SUBMENU_MARK if item.items else "")
@@ -270,7 +270,7 @@ class Menu(Node):
             self._item(buf, line, item, row == self.selected and not item.disabled)
             self._target(buf, row, item, line)
             if self.sub is not None and row == self.selected:
-                # shortcut: abre sempre à direita, perto da borda da tela cobre o pai; abrir à esquerda se incomodar
+                # shortcut: always opens right, so near the screen edge it covers the parent; open left if that bothers
                 self._float_sub(buf, self.sub, line.x + line.w + 1, line.y - 1)
 
     def _bar(self, buf: Buffer, rect: Rect) -> None:
@@ -308,7 +308,7 @@ class Menu(Node):
 
 
 class _FloatAt(Node):
-    """Tela inteira como alvo `(id, "backdrop")` e o filho flutuando em (x, y)."""
+    """Whole screen as the `(id, "backdrop")` target and the child floating at (x, y)."""
 
     __slots__ = ("at", "child")
 
@@ -346,8 +346,8 @@ class MenuDialog:
 
 
 def menu(items: Sequence[ItemLike], *, tag: Hashable = "menu", at: tuple[int, int] = (0, 0)) -> OpenDialog:
-    """Menu de contexto flutuando em `at` (x, y), com submenus se os itens tiverem `items`.
-    Responde Picked(tag, rótulo) ou Cancelled(tag)."""
+    """Context menu floating at `at` (x, y), with submenus if the items have `items`.
+    Replies Picked(tag, label) or Cancelled(tag)."""
     if len(at) != 2 or any(not isinstance(v, int) or v < 0 for v in at):
-        raise ValueError(f"menu: at precisa ser (x, y) com inteiros >= 0 (recebi {at!r})")
+        raise ValueError(f"menu: at must be (x, y) with integers >= 0 (got {at!r})")
     return OpenDialog(MenuDialog(MenuState(items=tuple(items), id="menu"), tag, tuple(at)))

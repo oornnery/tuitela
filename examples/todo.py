@@ -1,4 +1,4 @@
-"""Lista de tarefas: adiciona, edita, marca, remove, limpa as feitas (com confirmação), mouse e temas."""
+"""Todo list: add, edit, check, remove, clear the done ones (with confirmation), mouse and themes."""
 
 from __future__ import annotations
 
@@ -36,13 +36,13 @@ class Todo(Model):
     done: bool = False
 
 
-INITIAL = (Todo("aprender o tela"), Todo("fazer um TODO app", done=True))
+INITIAL = (Todo("learn tela"), Todo("build a TODO app", done=True))
 
 
 class Todos(Model):
     todos: tuple[Todo, ...] = INITIAL
     sel: Selection = Selection(count=len(INITIAL))
-    mode: str = "list"  # "list", "add" ou "edit"
+    mode: str = "list"  # "list", "add" or "edit"
     draft: Field = Field()
 
     @property
@@ -63,7 +63,7 @@ listing = lambda m: m.mode == "list"  # noqa: E731
 typing = lambda m: m.mode != "list"  # noqa: E731
 
 
-# ---------------------------------------------------------------- lista
+# ---------------------------------------------------------------- list
 
 
 @update.key("up", "k", "down", "j", help="move", when=listing)
@@ -71,18 +71,18 @@ def move(m: Todos, key: Key) -> Todos:
     return m.set(sel=m.sel.handle(key))
 
 
-@update.key(" ", "x", "enter", help="marca", when=listing)
+@update.key(" ", "x", "enter", help="check", when=listing)
 def toggle(m: Todos) -> Todos:
     t = m.current
     return m.with_todos(set_at(m.todos, m.sel.index, t.set(done=not t.done))) if t else m
 
 
-@update.key("a", help="nova", when=listing)
+@update.key("a", help="new", when=listing)
 def add(m: Todos) -> Todos:
     return m.set(mode="add", draft=Field())
 
 
-@update.key("e", help="edita", when=listing)
+@update.key("e", help="edit", when=listing)
 def rename(m: Todos) -> Todos:
     return m.set(mode="edit", draft=Field(m.current.title)) if m.current else m
 
@@ -91,14 +91,14 @@ def rename(m: Todos) -> Todos:
 def delete(m: Todos):
     if not m.current:
         return m
-    return m.with_todos(remove_at(m.todos, m.sel.index)), toast(f"removida: {m.current.title}", "warning")
+    return m.with_todos(remove_at(m.todos, m.sel.index)), toast(f"removed: {m.current.title}", "warning")
 
 
-@update.key("c", help="limpa feitas", when=listing)
+@update.key("c", help="clear done", when=listing)
 def clear_done(m: Todos):
     if not m.done:
-        return m, toast("nenhuma tarefa feita", "info")
-    return m, confirm(f"Remover {m.done} tarefa(s) feita(s)?", yes="Remover", danger=True, tag="clear")
+        return m, toast("no task is done", "info")
+    return m, confirm(f"Remove {m.done} done task(s)?", yes="Remove", danger=True, tag="clear")
 
 
 @update.on(Confirmed, tag="clear")
@@ -106,12 +106,12 @@ def confirmed_clear(m: Todos) -> Todos:
     return m.with_todos(tuple(t for t in m.todos if not t.done))
 
 
-@update.key("t", help="tema", when=listing)
+@update.key("t", help="theme", when=listing)
 def theme(m: Todos):
     return m, pick_theme()
 
 
-update.key("q", help="sai", when=listing)(quit)
+update.key("q", help="quit", when=listing)(quit)
 
 
 @update.on(Click, target=("todos", int))
@@ -125,20 +125,20 @@ def wheel(m: Todos, msg: Scroll) -> Todos:
     return m.set(sel=m.sel.move(msg.delta))
 
 
-# ---------------------------------------------------------------- campo de texto
+# ---------------------------------------------------------------- text field
 
 
-@update.key("enter", help="salva", when=typing)
+@update.key("enter", help="save", when=typing)
 def save(m: Todos):
     title = m.draft.value.strip()
     if not title:
         return m
     if m.mode == "add":
-        return m.with_todos(m.todos + (Todo(title),), len(m.todos)).set(mode="list"), toast("tarefa criada", "success")
+        return m.with_todos(m.todos + (Todo(title),), len(m.todos)).set(mode="list"), toast("task created", "success")
     return m.with_todos(set_at(m.todos, m.sel.index, m.current.set(title=title))).set(mode="list")
 
 
-@update.key("esc", help="cancela", when=typing)
+@update.key("esc", help="cancel", when=typing)
 def cancel(m: Todos) -> Todos:
     return m.set(mode="list")
 
@@ -159,17 +159,17 @@ def item(t: Todo) -> Text:
 
 def view(m: Todos):
     total = len(m.todos)
-    header = row(markup("[bold $primary]✓ tela[/] [$muted]· tarefas"), spacer(),
-                 Text(f"{m.done}/{total} feitas", style="$muted"))
+    header = row(markup("[bold $primary]✓ tela[/] [$muted]· tasks"), spacer(),
+                 Text(f"{m.done}/{total} done", style="$muted"))
     body = (ListView(m.todos, m.sel.index, render=item, focused=m.mode == "list", id="todos")
-            if m.todos else Text("nada a fazer; aperte a para adicionar", style="$muted"))
+            if m.todos else Text("nothing to do; press a to add", style="$muted"))
     footer = (update.help(m, wrap=False) if m.mode == "list"
-              else Panel(Input(m.draft, placeholder="título da tarefa"), title="nova" if m.mode == "add" else "editar",
+              else Panel(Input(m.draft, placeholder="task title"), title="new" if m.mode == "add" else "edit",
                          focused=True))
     return Box(col(
         header,
         Progress(m.done / total if total else 0, style="$success", label=True),
-        Panel(body, title="Tarefas", focused=m.mode == "list", grow=1),
+        Panel(body, title="Tasks", focused=m.mode == "list", grow=1),
         footer,
         gap=1,
     ), padding=(1, 2))
@@ -177,4 +177,4 @@ def view(m: Todos):
 
 if __name__ == "__main__":
     final = App(Todos(), update, view).run()
-    print(f"{final.done}/{len(final.todos)} tarefas feitas")
+    print(f"{final.done}/{len(final.todos)} tasks done")

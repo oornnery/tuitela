@@ -1,31 +1,29 @@
-"""A tela do chat: cabeçalho, conversa, painel lateral, campo de texto, popup e rodapé."""
+"""The chat screen: header, conversation, side panel, text field, popup and footer."""
 
 from __future__ import annotations
 
 from tela import (
+    Autocomplete,
     Box,
+    Code,
     Collapsible,
     Footer,
     Header,
-    Input,
-    ListView,
     Markdown,
-    Overlay,
     Panel,
     Progress,
-    Style,
     Text,
     Viewport,
     col,
-    layers,
     markup,
     row,
     spacer,
 )
 
 from ..agent.config import BRANCH, ROOT
-from .commands import MenuItem, menu_items
+from .commands import menu_items, menu_query
 from .config import BULLET, LOGO, MENU_ROWS, PENCIL, RESULT, SPINNER, THINK_PREVIEW, TICK
+from .intro import intro_view
 from .mentions import MENTIONED
 from .state import Chat, Entry
 
@@ -33,13 +31,13 @@ FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "fil
                ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+b", "panel"), ("?", "help"), ("pgup/pgdn", "scroll"),
                ("ctrl+c", "quit"))
 SIDEBAR_WIDTH = 36
-CONTEXT_WARN = 0.8  # fração da janela a partir da qual a barra muda de cor
+CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
-HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # papel da mensagem: preferência que o esconde
+HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
-STEPS = ("thinking", "tool", "read")  # passos do agente: no modo compacto ficam sem linha em branco entre si
-# rodapé (1) + espaço (1) + caixa do campo (3) + padding de baixo (1): o popup fica logo acima do campo
-POPUP_BOTTOM = 6
+STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
+MENU_WIDTH = 80  # widest the / and @ dropdown gets
+MENU_PADDING = 6  # margins plus the gap between the label and its description
 
 
 def welcome(m: Chat):
@@ -47,7 +45,7 @@ def welcome(m: Chat):
         markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tela chat[/]!"),
         Text(""),
         markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help"),
-        *([] if m.prefs.header else  # sem cabeçalho, o estado aparece aqui
+        *([] if m.prefs.header else  # without the header, the state shows here
           [Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")]),
         Text(f"  folder: {ROOT}", style="$muted"),
         border_style="$secondary",
@@ -57,7 +55,7 @@ def welcome(m: Chat):
 
 
 def thinking_view(e: Entry, i: int, live: bool):
-    """Enquanto pensa: as últimas linhas. Depois: recolhido; clique (ou ctrl+o no mais recente) abre."""
+    """While thinking: the last lines. Afterwards: collapsed; a click (or ctrl+o for the latest) opens it."""
     lines = e.text.strip().split("\n")
     if live:
         body = Text("\n".join(lines[-THINK_PREVIEW:]), style="italic $muted")
@@ -74,9 +72,22 @@ def user_view(e: Entry):
     return Box(Text(*parts, e.text[pos:]), style="on $surface", padding=(0, 1))
 
 
-def tool_view(e: Entry):
-    call = Text((f"{BULLET} ", "$success"), (e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted"))
+def bullet(color: str, i: int) -> Text:
+    """The bullet of a message; clicking it shows the content as received."""
+    return Text(f"{BULLET} ", style=color, id=("raw", i))
+
+
+def raw_box(text: str):
+    """Content exactly as received: no markdown, numbered lines."""
+    title = Text(f"raw · {len(text):,} chars · click the bullet to close", style="$muted")
+    return Box(col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
+
+
+def tool_view(e: Entry, i: int):
+    call = row(bullet("$success", i), Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
     results = [r for r in e.detail.split("\n")[1:] if r]
+    if e.raw and e.received:
+        return col(call, row(Text("  "), raw_box(e.received)))
     if not results:
         return call
     return col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
@@ -92,11 +103,11 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
             return Text((f"{BULLET} ", "$success"), ("Read ", "bold"), (e.text, "$secondary"),
                         (f"  ({e.detail})", "$muted"))
         case "assistant":
-            return row(Text(f"{BULLET} ", style="$fg"), body(e.text, markdown))
+            return row(bullet("$fg", i), raw_box(e.text) if e.raw else body(e.text, markdown))
         case "info":
             return row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
-            return tool_view(e)
+            return tool_view(e, i)
         case _:
             return Text((f"{BULLET} ", "$error"), (e.text, "$error"))
 
@@ -111,7 +122,7 @@ def mode_badge(m: Chat) -> Text:
 
 
 def header(m: Chat):
-    """Topo: onde você está à esquerda; à direita, o que está valendo: modo, pensamento, modelo e contexto."""
+    """Top: where you are on the left; on the right, what is in effect: mode, thinking, model and context."""
     i, o = m.tokens
     right = Text(mode_badge(m), SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
                  (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
@@ -123,13 +134,13 @@ def fact(label: str, value: str) -> Text:
 
 
 def side_section(m: Chat, name: str, summary: str, *lines):
-    """Seção do painel que abre e fecha com um clique no título."""
+    """Panel section that opens and closes with a click on its title."""
     return Collapsible(Text(name, style="bold"), *lines, open=name not in m.closed, summary=summary,
                        id=("side", name))
 
 
 def context_section(m: Chat):
-    """Quanto da janela do modelo a conversa ocupa, os tokens gastos e o custo."""
+    """How much of the model's window the conversation takes, the tokens spent and the cost."""
     window = m.limits.get(m.model_name, (0, 0.0, 0.0))[0]
     used = f"{m.context:,} tokens"
     lines = [Text(used, style="$muted")]
@@ -152,8 +163,8 @@ def compact(n: int) -> str:
 
 
 def sidebar(m: Chat):
-    """Painel lateral: nome da conversa (clique renomeia), ambiente, contexto, arquivos e ferramentas.
-    As seções recolhem com um clique, para as listas longas não tomarem o painel."""
+    """Side panel: conversation name (click to rename), environment, context, files and tools.
+    Sections collapse with a click, so long lists do not take over the panel."""
     files = list(dict.fromkeys(e.text for e in m.entries if e.role == "read"))
     tools: dict[str, int] = {}
     for e in m.entries:
@@ -187,29 +198,19 @@ def status(m: Chat):
     )
 
 
-def menu_popup(m: Chat, items: list[MenuItem]):
-    """Popup de / ou @ flutuando logo acima do campo de texto."""
-    files = items[0].file is not None
-    width = max(len(i.label) for i in items) + 3
-    if files:
-        width = min(width, 60)
-    sel = min(m.menu, len(items) - 1)
-    start = max(0, sel - MENU_ROWS + 1)
-    menu = ListView(
-        items[start : start + MENU_ROWS],
-        sel - start,
-        render=lambda i: Text((i.label.ljust(width), "bold"), (i.help, "$muted")),
-        selected_style=Style(fg="$bg", bg="$primary", bold=True),
-        marker=" ",
-    )
-    extra = 6 if files else max(len(i.help) for i in items) + 6  # cabe a descrição mais longa
-    popup = Panel(menu, style="on $surface", border_style="$border", padding=0, width=min(80, width + extra))
-    return Overlay(popup, align="left", valign="bottom", margin=(0, 0, POPUP_BOTTOM, 2))
+def prompt_field(m: Chat):
+    """The text field. While typing "/" or "@", the suggestions float next to it (the lib's Autocomplete)."""
+    items = menu_items(m)
+    rows = [(i.label, i.help) for i in items]
+    width = min(MENU_WIDTH, max((len(a) + len(b) for a, b in rows), default=0) + MENU_PADDING)
+    return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
+                        placeholder="ask something…", focused=not m.busy, max_rows=MENU_ROWS,
+                        dropdown_width=width, id="menu", grow=1)
 
 
 def spaced(m: Chat, last: int) -> list:
-    """As mensagens com uma linha em branco entre elas. No modo compacto, só os passos do agente
-    (pensamento, ferramentas, arquivos lidos) ficam juntos; perguntas e respostas continuam separadas."""
+    """The messages with a blank line between them. In compact mode only the agent steps
+    (thinking, tools, files read) stay together; prompts and answers remain apart."""
     out: list = []
     before = None
     for i, e in enumerate(m.entries):
@@ -224,10 +225,12 @@ def spaced(m: Chat, last: int) -> list:
 
 
 def view(m: Chat):
+    if m.playing_intro:
+        return intro_view(m.intro)
     last = len(m.entries) - 1
     log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", grow=1)
     prompt = Panel(
-        row(Text("> ", style="$muted"), Input(m.draft, placeholder="ask something…", focused=not m.busy, grow=1)),
+        row(Text("> ", style="$muted"), prompt_field(m)),
         border_style="$border",
         padding=(0, 1),
     )
@@ -237,5 +240,4 @@ def view(m: Chat):
     footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
     main = Box(col(*(p for p in (header(m) if m.prefs.header else None, body, footer) if p is not None), gap=1),
                padding=(1, 2))
-    items = menu_items(m)
-    return layers(main, menu_popup(m, items) if items else None)
+    return main

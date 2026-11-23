@@ -1,5 +1,5 @@
-"""Chat de exemplo do tela. Rode com: uv run --group chat python examples/chat
+"""Example chat for tela. Run with: uv run --group chat examples/chat
 
-  agent/   o agente: Pydantic AI + Pydantic AI Harness + OpenRouter (não importa o tela)
-  ui/      a interface, feita com o tela (fala com o agente só por mensagens)
+  agent/   the agent: Pydantic AI + Pydantic AI Harness + OpenRouter (does not import tela)
+  ui/      the interface, built with tela (talks to the agent only through messages)
 """

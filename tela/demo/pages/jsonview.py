@@ -1,4 +1,4 @@
-"""JSON: árvore com chaves e valores coloridos, que abre e fecha; e cópia para a área de transferência."""
+"""JSON: a tree with colored keys and values that opens and closes; and copy to the clipboard."""
 
 from __future__ import annotations
 
@@ -49,8 +49,8 @@ def view(s: State, ctx: Ctx):
     return col(
         Panel(JsonView(DATA, s.sel, s.open, focused=ctx.focused, id="json"), title="JsonView", focused=ctx.focused,
               grow=1),
-        Text(f"caminho: {node.key}", style="$muted"),
-        Shimmer("c copia o JSON inteiro para a área de transferência", ctx.frame),
+        Text(f"path: {node.key}", style="$muted"),
+        Shimmer("c copies the whole JSON to the clipboard", ctx.frame),
         grow=1,
     )
 
@@ -64,15 +64,15 @@ def move(s: State, key: Key) -> State:
     return s.set(sel=clamp(s.sel + step, 0, len(rows_of(s)) - 1))
 
 
-@update.key("enter", " ", "right", "left", help="abre/fecha")
+@update.key("enter", " ", "right", "left", help="open/close")
 def toggle(s: State) -> State:
     node = rows_of(s)[s.sel].node
     return s.set(open=s.open ^ {node.key}) if node.children else s
 
 
-@update.key("c", help="copia")
+@update.key("c", help="copy")
 def copy_json(s: State):
-    return s, [copy(json.dumps(DATA, ensure_ascii=False, indent=2)), toast("JSON copiado", "success")]
+    return s, [copy(json.dumps(DATA, ensure_ascii=False, indent=2)), toast("JSON copied", "success")]
 
 
 @update.on(Click, target=("json", int))
@@ -81,8 +81,8 @@ def click(s: State, msg: Click) -> State:
     return toggle(clicked) if msg.target[1] == s.sel else clicked
 
 
-PAGE = Page("JSON", "Dados", "JsonView, cópia para a área de transferência e Shimmer", view, '''
-JsonView(dados, m.sel, m.abertos)             flatten_tree(json_tree(dados), m.abertos)
-return m, copy(texto)                         # área de transferência (OSC 52)
-Shimmer("carregando…", m.frame)
+PAGE = Page("JSON", "Data", "JsonView, copy to the clipboard and Shimmer", view, '''
+JsonView(data, m.sel, m.open)                 flatten_tree(json_tree(data), m.open)
+return m, copy(text)                          # clipboard (OSC 52)
+Shimmer("loading…", m.frame)
 ''', State(), update)

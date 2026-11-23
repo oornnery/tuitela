@@ -1,4 +1,4 @@
-"""Menções com @: índice dos arquivos do projeto, busca e anexos no prompt."""
+"""@ mentions: index of the project files, search and attachments in the prompt."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from pathlib import Path
 from ..agent.config import ROOT
 
 MAX_INDEX = 5000
-INDEX_TTL = 2.0  # segundos até varrer a pasta de novo (arquivos novos aparecem no @)
+INDEX_TTL = 2.0  # seconds until the folder is scanned again (new files show up in @)
 MAX_MENTIONS = 10
 MAX_FILE_BYTES = 20_000
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
              ".ruff_cache", "dist", "build"}
-# nunca anexar segredos, mesmo citados (o mesmo cuidado do FileSystem do harness)
+# never attach secrets, even when mentioned (the same care as the harness FileSystem)
 SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "secrets*", "id_rsa*", "id_ed25519*")
 
 MENTION = re.compile(r"(?:^|(?<=\s))@(\S*)$")
@@ -26,7 +26,7 @@ _index: tuple[float, tuple[str, ...]] = (0.0, ())
 
 
 def project_files() -> tuple[str, ...]:
-    """Arquivos do projeto, varridos de novo quando a lista tem mais de INDEX_TTL segundos."""
+    """Project files, scanned again when the list is older than INDEX_TTL seconds."""
     global _index
     stamp = _index[0]
     now = time.monotonic()
@@ -36,7 +36,7 @@ def project_files() -> tuple[str, ...]:
 
 
 def refresh_files() -> None:
-    """Força a próxima chamada de project_files() a varrer a pasta de novo."""
+    """Force the next project_files() call to scan the folder again."""
     global _index
     _index = (0.0, ())
 
@@ -53,12 +53,12 @@ def _scan_files() -> tuple[str, ...]:
 
 
 def mention_at_cursor(draft: str, cursor: int) -> re.Match | None:
-    """A menção sendo digitada antes do cursor ("veja @src/ap|")."""
+    """The mention being typed before the cursor ("see @src/ap|")."""
     return MENTION.search(draft[:cursor])
 
 
 def match_files(query: str) -> list[str]:
-    """Arquivos que contêm `query`; os que começam com ela (no caminho ou no nome) vêm primeiro."""
+    """Files that contain `query`; those starting with it (in the path or the name) come first."""
     q = query.lower()
     hits = [f for f in project_files() if q in f.lower()]
 
@@ -70,7 +70,7 @@ def match_files(query: str) -> list[str]:
 
 
 def _readable(name: str) -> Path | None:
-    """Caminho do arquivo citado, se estiver dentro do projeto e não for segredo."""
+    """Path of the mentioned file, if it is inside the project and not a secret."""
     path = (ROOT / name).resolve()
     if ROOT not in path.parents or not path.is_file():
         return None
@@ -80,7 +80,7 @@ def _readable(name: str) -> Path | None:
 
 
 def attach_files(prompt: str) -> tuple[str, list[tuple[str, int]]]:
-    """Junta ao prompt o conteúdo dos arquivos citados com @. Devolve (prompt, [(arquivo, linhas)])."""
+    """Add to the prompt the content of the files mentioned with @. Returns (prompt, [(file, lines)])."""
     blocks, read = [], []
     for name in dict.fromkeys(MENTIONED.findall(prompt)):
         if len(read) >= MAX_MENTIONS:

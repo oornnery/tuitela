@@ -1,14 +1,14 @@
-"""Mede o custo por frame: montar a view + layout + render + diff.
+"""Measures the cost per frame: building the view + layout + render + diff.
 
-Cenário 1: tabela com 5 mil linhas numa tela 160x50, com a seleção andando
-uma linha por frame (o caso típico de rolar uma lista).
+Scenario 1: a table with 5 thousand rows on a 160x50 screen, with the selection moving
+one row per frame (the typical case of scrolling a list).
 
-Cenário 2: formulário 120x40 com muitos widgets pequenos (campos, checkboxes,
-switches, botões) e texto com quebra de linha; o foco anda um campo por frame
-e o campo focado recebe uma letra nova.
+Scenario 2: a 120x40 form with many small widgets (fields, checkboxes,
+switches, buttons) and wrapped text; the focus moves one field per frame
+and the focused field gets a new letter.
 
-    uv run python bench.py           # resultado para ler
-    uv run python bench.py --json    # resultado para máquina (os dois cenários)
+    uv run python bench.py           # human-readable result
+    uv run python bench.py --json    # machine-readable result (both scenarios)
 """
 
 import argparse
@@ -19,7 +19,7 @@ from tela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, col,
 
 W, H, FRAMES = 160, 50, 300
 ROWS = [
-    [f"rota-{i:05d}", f"10.0.{i % 255}.{i % 7}", f"{(i * 37) % 100}%", "ok" if i % 9 else "alta"] for i in range(5000)
+    [f"route-{i:05d}", f"10.0.{i % 255}.{i % 7}", f"{(i * 37) % 100}%", "ok" if i % 9 else "high"] for i in range(5000)
 ]
 
 FORM_W, FORM_H = 120, 40
@@ -27,16 +27,16 @@ FORM_FIELDS = 24
 FORM_COLUMNS = 3
 FORM_TOGGLES = 12
 LOREM = (
-    "O tela desenha a árvore de nós inteira a cada mensagem e manda para o terminal só as células que mudaram. "
-    "Este parágrafo existe para medir a quebra de linha do Text numa largura que não é múltipla do texto. "
+    "tela draws the whole node tree on every message and sends only the cells that changed to the terminal. "
+    "This paragraph exists to measure Text line wrapping at a width that is not a multiple of the text. "
 )
 
 
 def view(sel: int):
     return col(
-        row(Text("tela bench", style="bold $primary"), spacer(), Text(f"linha {sel}")),
-        Panel(Table(["rota", "ip", "carga", "status"], ROWS, selected=sel, zebra=True), title="rotas", grow=1),
-        Text("rodapé", style="$muted"),
+        row(Text("tela bench", style="bold $primary"), spacer(), Text(f"row {sel}")),
+        Panel(Table(["route", "ip", "load", "status"], ROWS, selected=sel, zebra=True), title="routes", grow=1),
+        Text("footer", style="$muted"),
     )
 
 
@@ -44,26 +44,26 @@ def form_view(frame: int):
     focus = frame % FORM_FIELDS
     fields = [
         col(
-            Text(f"campo {i:02d}", style="$muted"),
-            Input("x" * ((frame + i) % 20), focused=i == focus, placeholder="vazio"),
+            Text(f"field {i:02d}", style="$muted"),
+            Input("x" * ((frame + i) % 20), focused=i == focus, placeholder="empty"),
         )
         for i in range(FORM_FIELDS)
     ]
     toggles = [
-        Checkbox(f"opção {i}", i % 2 == frame % 2) if i % 2 else Switch(i % 3 == 0, f"aviso {i}")
+        Checkbox(f"option {i}", i % 2 == frame % 2) if i % 2 else Switch(i % 3 == 0, f"notice {i}")
         for i in range(FORM_TOGGLES)
     ]
     return col(
-        row(Text("formulário", style="bold $primary"), spacer(), Text(f"foco {focus}")),
-        Panel(Grid(*fields, columns=FORM_COLUMNS, gap=1), title="dados"),
-        Panel(Grid(*toggles, columns=FORM_TOGGLES // 2), title="opções"),
-        Panel(Text(LOREM * 4, style="$muted"), title="ajuda", grow=1),
-        row(spacer(), Button("Cancelar"), Button("Salvar", variant="primary", focused=focus == 0), gap=2),
+        row(Text("form", style="bold $primary"), spacer(), Text(f"focus {focus}")),
+        Panel(Grid(*fields, columns=FORM_COLUMNS, gap=1), title="data"),
+        Panel(Grid(*toggles, columns=FORM_TOGGLES // 2), title="options"),
+        Panel(Text(LOREM * 4, style="$muted"), title="help", grow=1),
+        row(spacer(), Button("Cancel"), Button("Save", variant="primary", focused=focus == 0), gap=2),
     )
 
 
 def measure(build, width: int, height: int, frames: int) -> dict:
-    """Roda `frames` frames e devolve os tempos médios (o primeiro, completo, fica de fora)."""
+    """Runs `frames` frames and returns the average times (the first, full one is left out)."""
     prev = None
     t_render = t_diff = 0.0
     total_bytes = 0
@@ -73,7 +73,7 @@ def measure(build, width: int, height: int, frames: int) -> dict:
         t1 = time.perf_counter()
         out = diff(prev, buf)
         t2 = time.perf_counter()
-        if f:  # ignora o primeiro frame (completo)
+        if f:  # skip the first (full) frame
             t_render += t1 - t0
             t_diff += t2 - t1
             total_bytes += len(out.encode())
@@ -96,12 +96,12 @@ def print_result(r: dict) -> None:
     print(f"  view+layout+render: {r['render_ms']:6.2f} ms/frame")
     print(f"  diff:               {r['diff_ms']:6.2f} ms/frame")
     print(f"  total:              {r['total_ms']:6.2f} ms/frame  (~{r['fps']:.0f} fps)")
-    print(f"  saída média:        {r['bytes_per_frame']:6.0f} bytes/frame")
+    print(f"  average output:     {r['bytes_per_frame']:6.0f} bytes/frame")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Custo por frame do tela.")
-    parser.add_argument("--json", action="store_true", help="imprime os dois cenários em JSON")
+    parser = argparse.ArgumentParser(description="tela cost per frame.")
+    parser.add_argument("--json", action="store_true", help="print both scenarios as JSON")
     args = parser.parse_args()
     table = measure(view, W, H, FRAMES)
     form = measure(form_view, FORM_W, FORM_H, FRAMES)
@@ -109,9 +109,9 @@ def main() -> None:
         results = {"table": {**table, "rows": len(ROWS)}, "form": {**form, "fields": FORM_FIELDS}}
         print(json.dumps(results, indent=2))
         return
-    print(f"tela {W}x{H}, {len(ROWS)} linhas, {table['frames']} frames")
+    print(f"screen {W}x{H}, {len(ROWS)} rows, {table['frames']} frames")
     print_result(table)
-    print(f"formulário {FORM_W}x{FORM_H}, {FORM_FIELDS} campos, {form['frames']} frames")
+    print(f"form {FORM_W}x{FORM_H}, {FORM_FIELDS} fields, {form['frames']} frames")
     print_result(form)
 
 

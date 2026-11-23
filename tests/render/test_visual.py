@@ -1,4 +1,4 @@
-"""Passada visual: sombras, temas, queda de cores, painel apagado, links e seletor de tema."""
+"""Visual pass: shadows, themes, color fallback, dimmed panel, links and theme picker."""
 
 from datetime import date
 
@@ -51,7 +51,7 @@ def _rgb_of(code: str) -> tuple[int, ...]:
     return tuple(int(v) for v in code.split(";")[2:5])
 
 
-# ---------------------------------------------------------------- sombra
+# ---------------------------------------------------------------- shadow
 
 
 def test_shade_darkens_truecolor_and_dims_the_rest():
@@ -67,32 +67,32 @@ def test_shade_darkens_truecolor_and_dims_the_rest():
 
 def test_modal_has_shadow_and_can_opt_out():
     base = cell_style("$fg", BG, 0)
-    with_shadow = render(layers(Text(""), Modal("oi", width=10)), 20, 9, base=base)
-    without = render(layers(Text(""), Modal("oi", width=10, shadow=False)), 20, 9, base=base)
-    # a janela tem 10x5, centrada em 20x9 com margem 1: ocupa x 5..14, y 2..6
+    with_shadow = render(layers(Text(""), Modal("hi", width=10)), 20, 9, base=base)
+    without = render(layers(Text(""), Modal("hi", width=10, shadow=False)), 20, 9, base=base)
+    # the window is 10x5, centered in 20x9 with margin 1: it covers x 5..14, y 2..6
     right, below = 3 * 20 + 15, 7 * 20 + 7
     assert _rgb_of(with_shadow.styles[right][1]) < _rgb_of(without.styles[right][1])
     assert _rgb_of(with_shadow.styles[below][1]) < _rgb_of(without.styles[below][1])
 
 
 def test_backdrop_darkens_colors_instead_of_only_dimming():
-    buf = render(layers(Text(""), Modal("oi", width=10)), 20, 9, base=cell_style("$fg", BG, 0))
+    buf = render(layers(Text(""), Modal("hi", width=10)), 20, 9, base=cell_style("$fg", BG, 0))
     assert _rgb_of(buf.styles[0][1]) < (100, 100, 100)
-    plain = render(layers(Text("x" * 40), Modal("oi", width=10)), 20, 7)
-    assert plain.styles[0][2] & DIM  # sem cor truecolor: cai para DIM
+    plain = render(layers(Text("x" * 40), Modal("hi", width=10)), 20, 7)
+    assert plain.styles[0][2] & DIM  # no truecolor: falls back to DIM
 
 
 def test_dropdown_has_shadow():
     buf = Buffer(6, 3, cell_style("$fg", BG, 0))
     Dropdown(Text("ab")).render(buf, Rect(0, 0, 3, 1))
-    assert _rgb_of(buf.styles[1 * 6 + 1][1]) < (100, 100, 100)  # linha de baixo
-    assert buf.styles[2 * 6][1] == color_sgr(BG, False)  # fora da sombra
+    assert _rgb_of(buf.styles[1 * 6 + 1][1]) < (100, 100, 100)  # row below
+    assert buf.styles[2 * 6][1] == color_sgr(BG, False)  # outside the shadow
     flat = Buffer(6, 3, cell_style("$fg", BG, 0))
     Dropdown(Text("ab"), shadow=False).render(flat, Rect(0, 0, 3, 1))
     assert flat.styles[1 * 6 + 1][1] == color_sgr(BG, False)
 
 
-# ---------------------------------------------------------------- temas
+# ---------------------------------------------------------------- themes
 
 
 def test_new_themes_exist():
@@ -111,7 +111,7 @@ def test_theme_contrast_is_readable(name):
     assert _contrast(t.primary, t.bg) >= 4.5, f"{name}: primary"
 
 
-# ---------------------------------------------------------------- queda de cores
+# ---------------------------------------------------------------- color fallback
 
 
 @pytest.mark.parametrize(("env", "tty", "mode"), [
@@ -132,7 +132,7 @@ def test_detect_color_mode(env, tty, mode):
 def test_detect_rejects_unknown_override():
     with pytest.raises(ValueError, match="TELA_COLOR"):
         detect_color_mode({"TELA_COLOR": "lots"}, True)
-    with pytest.raises(ValueError, match="modo de cor"):
+    with pytest.raises(ValueError, match="color mode"):
         set_color_mode("lots")
 
 
@@ -160,17 +160,17 @@ def test_svg_reads_16_color_codes():
     assert 'fill="#ff0000"' in svg
 
 
-# ---------------------------------------------------------------- painel apagado
+# ---------------------------------------------------------------- dimmed panel
 
 
 def test_panel_dim_blends_content_toward_bg():
     set_theme("nord")
-    on = render(Panel(Text("oi", style="$fg"), dim=True), 8, 3)
-    off = render(Panel(Text("oi", style="$fg")), 8, 3)
+    on = render(Panel(Text("hi", style="$fg"), dim=True), 8, 3)
+    off = render(Panel(Text("hi", style="$fg")), 8, 3)
     cell = 1 * 8 + 2
     assert off.styles[cell][0] == color_sgr("$fg", True)
     assert on.styles[cell][0] == color_sgr(blend("$fg", "$bg", 0.4), True)
-    assert on.styles[0] == off.styles[0]  # a borda não muda
+    assert on.styles[0] == off.styles[0]  # the border does not change
     set_theme("tokyo-night")
 
 
@@ -198,7 +198,7 @@ def test_diff_wraps_linked_runs_in_osc8():
 
 
 def test_markdown_links_are_real_and_safe():
-    buf = render(Markdown("[site](https://x.dev) e [mau](javascript:x) e [esc](https://a\x1b[2Jb)"), 40, 1)
+    buf = render(Markdown("[site](https://x.dev) and [bad](javascript:x) and [esc](https://a\x1b[2Jb)"), 40, 1)
     links = {cell_link(st) for st in buf.styles}
     assert links == {None, "https://x.dev", "https://a[2Jb"}
     out = diff(None, buf)
@@ -207,7 +207,7 @@ def test_markdown_links_are_real_and_safe():
     assert '<a href="https://x.dev">' in svg and "javascript" not in svg
 
 
-# ---------------------------------------------------------------- seletor de tema
+# ---------------------------------------------------------------- theme picker
 
 
 def test_theme_picker_scrolls_with_selection():
@@ -220,20 +220,20 @@ def test_theme_picker_scrolls_with_selection():
 
 
 def test_markdown_link_url_with_parentheses_leaves_no_stray_text():
-    assert render_to_string(Markdown("[mau](javascript:alert(1)) fim"), 30, 1) == "mau fim"
-    good = render(Markdown("[wiki](https://pt.wikipedia.org/wiki/Tela_(desambiguação))"), 30, 1)
-    assert good.lines() == ["wiki"] and cell_link(good.styles[0]).endswith("(desambiguação)")
+    assert render_to_string(Markdown("[bad](javascript:alert(1)) end"), 30, 1) == "bad end"
+    good = render(Markdown("[wiki](https://en.wikipedia.org/wiki/Tela_(disambiguation))"), 30, 1)
+    assert good.lines() == ["wiki"] and cell_link(good.styles[0]).endswith("(disambiguation)")
 
 
 def test_date_state_navigates_days_months_years_and_clicks():
     start = DateState(date(2024, 1, 31))
     assert start.handle(Key("right")).value == date(2024, 2, 1)
     assert start.handle(Key("up")).value == date(2024, 1, 24)
-    assert start.handle(Key("pgdn")).value == date(2024, 2, 29)  # dia ajustado ao fim do mês
+    assert start.handle(Key("pgdn")).value == date(2024, 2, 29)  # day clamped to the end of the month
     assert start.handle(Key("}")).value == date(2025, 1, 31) and start.handle(Key("{")).value == date(2023, 1, 31)
     assert start.handle(Key("ctrl+pgup")).value == date(2023, 1, 31)
     assert start.click(5).value == date(2024, 1, 5) and start.click("prev-year").value == date(2023, 1, 31)
-    assert start.click("next").value == date(2024, 2, 29) and start.click("nada") == start
+    assert start.click("next").value == date(2024, 2, 29) and start.click("nothing") == start
     assert not start.handles(Key("x")) and start.handles(Key("t")) and DateState().value == date.today()
 
 
@@ -242,16 +242,16 @@ def test_calendar_with_state_has_clickable_arrows():
     assert buf.lines()[0] == "« ‹    november 2026     › »"
     assert buf.target_at(0, 0) == ("cal", "prev-year") and buf.target_at(27, 0) == ("cal", "next-year")
     assert buf.target_at(2, 0) == ("cal", "prev") and ("cal", 23) in [t for t, _ in buf.regions]
-    assert "«" not in render_to_string(Calendar(2026, 11), 28, 8)  # mês fixo: sem setas
+    assert "«" not in render_to_string(Calendar(2026, 11), 28, 8)  # fixed month: no arrows
 
 
 def test_markdown_table_keeps_pipes_inside_code_and_wraps_when_narrow():
-    source = ('| Comando | O que faz |\n|---|---:|\n| `grep -E "erro|falha" log.txt` | Regex **estendido** |\n'
-              "| `grep -v` | sem |\n\nfim")
+    source = ('| Command | What it does |\n|---|---:|\n| `grep -E "error|fail" log.txt` | **Extended** regex |\n'
+              "| `grep -v` | none |\n\nend")
     wide = render_to_string(Markdown(source), 60, 8).split("\n")
-    assert wide[0].split("│")[0].strip() == "Comando" and "┼" in wide[1]
-    assert 'grep -E "erro|falha" log.txt' in wide[2] and wide[2].rstrip().endswith("Regex estendido")
-    assert wide[3].rstrip().endswith("sem") and wide[-1] == "fim"
+    assert wide[0].split("│")[0].strip() == "Command" and "┼" in wide[1]
+    assert 'grep -E "error|fail" log.txt' in wide[2] and wide[2].rstrip().endswith("Extended regex")
+    assert wide[3].rstrip().endswith("none") and wide[-1] == "end"
     narrow = render_to_string(Markdown(source), 26, 12)
     assert "log.txt" in narrow and all(len(line) <= 26 for line in narrow.split("\n"))
     assert "|---|" not in render_to_string(Markdown("a | b\n---|---\n1 | 2"), 20, 4)

@@ -1,4 +1,4 @@
-"""Formulário: Input, TextArea, Switch, Select, Checkbox e Button com foco por tab."""
+"""Form: Input, TextArea, Switch, Select, Checkbox and Button with tab focus."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ from ... import (
 from ...core.focus import Focus
 from ..page import Ctx, Page
 
-FIELDS = ("nome", "notas", "ativo", "modo", "termos", "salvar")
-TEXT_FIELDS = ("nome", "notas")
-MODES = ("automático", "manual", "desligado")
+FIELDS = ("name", "notes", "active", "mode", "terms", "save")
+TEXT_FIELDS = ("name", "notes")
+MODES = ("automatic", "manual", "off")
 
 
 class State(Model):
@@ -52,18 +52,18 @@ def view(s: State, ctx: Ctx):
     surface = "on $surface"
     return Panel(
         col(
-            line("Nome", Box(Input(s.name, placeholder="seu nome", focused=f == "nome"), style=surface,
-                             padding=(0, 1), grow=1, id="nome")),
-            line("Notas", Box(TextArea(s.notes, placeholder="escreva algo…", focused=f == "notas"), style=surface,
-                              padding=(0, 1), grow=1, id="notas"), height=4),
-            line("Ativo", Switch(s.active, "receber avisos", focused=f == "ativo", id="ativo")),
-            line("Modo", Select(MODES, s.mode, open=s.mode_open, focused=f == "modo", highlighted=s.mode_hl,
-                                width=20, id="modo")),
-            line("", Checkbox("aceito os termos", s.agree, focused=f == "termos", id="termos")),
-            line("", Button("Salvar", variant="primary", focused=f == "salvar", width=12, id="salvar")),
+            line("Name", Box(Input(s.name, placeholder="your name", focused=f == "name"), style=surface,
+                             padding=(0, 1), grow=1, id="name")),
+            line("Notes", Box(TextArea(s.notes, placeholder="write something…", focused=f == "notes"), style=surface,
+                              padding=(0, 1), grow=1, id="notes"), height=4),
+            line("Active", Switch(s.active, "get notifications", focused=f == "active", id="active")),
+            line("Mode", Select(MODES, s.mode, open=s.mode_open, focused=f == "mode", highlighted=s.mode_hl,
+                                width=20, id="mode")),
+            line("", Checkbox("I accept the terms", s.agree, focused=f == "terms", id="terms")),
+            line("", Button("Save", variant="primary", focused=f == "save", width=12, id="save")),
             gap=1,
         ),
-        title="Formulário",
+        title="Form",
         focused=ctx.focused,
         padding=(1, 2),
         grow=1,
@@ -83,15 +83,15 @@ def not_typing(s: State) -> bool:
 
 def save(s: State):
     if not s.name.value.strip():
-        return s.set(focus=s.focus.to("nome")), toast("preencha o nome", "error", "Formulário")
+        return s.set(focus=s.focus.to("name")), toast("fill in the name", "error", "Form")
     if not s.agree:
-        return s.set(focus=s.focus.to("termos")), toast("aceite os termos", "warning", "Formulário")
-    return s, toast(f"{s.name.value} salvo ({MODES[s.mode]})", "success", "Formulário")
+        return s.set(focus=s.focus.to("terms")), toast("accept the terms", "warning", "Form")
+    return s, toast(f"{s.name.value} saved ({MODES[s.mode]})", "success", "Form")
 
 
-@update.on(Click, target=("modo", int))
+@update.on(Click, target=("mode", int))
 def click_option(s: State, msg: Click) -> State:
-    return s.set(mode=msg.target[1], mode_open=False, focus=s.focus.to("modo"))
+    return s.set(mode=msg.target[1], mode_open=False, focus=s.focus.to("mode"))
 
 
 @update.on(Click, target=lambda t: t in FIELDS)
@@ -100,7 +100,7 @@ def click_field(s: State, msg: Click):
     return activate(s) if msg.target not in TEXT_FIELDS else s
 
 
-@update.on(Key, when=lambda s: s.focus.is_on("modo") and s.mode_open)
+@update.on(Key, when=lambda s: s.focus.is_on("mode") and s.mode_open)
 def select_keys(s: State, key: Key) -> State:
     match key.name:
         case "up" | "down":
@@ -112,8 +112,8 @@ def select_keys(s: State, key: Key) -> State:
     return s
 
 
-# tab/shift+tab e clique nos ids; os cliques acima vêm antes porque também ativam o campo
-update.focus("focus", help="próximo campo")
+# tab/shift+tab and clicks on the ids; the clicks above come first because they also activate the field
+update.focus("focus", help="next field")
 
 
 def next_field(s: State) -> State:
@@ -124,7 +124,7 @@ def prev_field(s: State) -> State:
     return s.set(focus=s.focus.prev())
 
 
-@update.on(Key, when=on("nome"))
+@update.on(Key, when=on("name"))
 def type_name(s: State, key: Key):
     if key.name in ("down", "enter"):
         return next_field(s)
@@ -133,7 +133,7 @@ def type_name(s: State, key: Key):
     return s.set(name=s.name.handle(key)) if s.name.handles(key) else None
 
 
-@update.on(Key, when=on("notas"))
+@update.on(Key, when=on("notes"))
 def type_notes(s: State, key: Key):
     return s.set(notes=s.notes.handle(key)) if s.notes.handles(key) else None
 
@@ -148,21 +148,21 @@ def up(s: State) -> State:
     return prev_field(s)
 
 
-@update.key("enter", " ", help="ativa", when=not_typing)
+@update.key("enter", " ", help="activate", when=not_typing)
 def activate(s: State):
     match s.focus.current:
-        case "ativo":
+        case "active":
             return s.set(active=not s.active)
-        case "termos":
+        case "terms":
             return s.set(agree=not s.agree)
-        case "modo":
+        case "mode":
             return s.set(mode_open=True, mode_hl=s.mode)
     return save(s)
 
 
-PAGE = Page("Formulário", "Entrada", "Input, TextArea, Switch, Select, Checkbox e Button", view, '''
-nome: Field = Field()                          # no model
-m.set(nome=m.nome.handle(key))                 # no update
-Input(m.nome, placeholder="seu nome")          # na view
-return m, toast("salvo", "success")            # o App mostra e some sozinho
+PAGE = Page("Form", "Input", "Input, TextArea, Switch, Select, Checkbox and Button", view, '''
+name: Field = Field()                          # in the model
+m.set(name=m.name.handle(key))                 # in update
+Input(m.name, placeholder="your name")         # in the view
+return m, toast("saved", "success")            # the App shows it and it fades out
 ''', State(), update, typing=lambda s: s.focus.current in TEXT_FIELDS)

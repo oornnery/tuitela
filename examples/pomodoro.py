@@ -1,9 +1,9 @@
-"""Pomodoro: relógio grande, barra em gradiente e ciclos de foco e pausa.
+"""Pomodoro: big clock, gradient bar and focus and break cycles.
 
     uv run python examples/pomodoro.py
 
-Mostra: assinatura every() que só roda com o relógio ligado, BigText, Progress com gradiente,
-Slider para ajustar a duração e toast no fim de cada ciclo.
+Shows: an every() subscription that only runs while the clock is on, BigText, Progress with a gradient,
+a Slider to set the length and a toast at the end of each cycle.
 """
 
 from __future__ import annotations
@@ -42,10 +42,10 @@ class Second:
 
 class Pomodoro(Model):
     minutes: float = 25
-    left: int = 25 * 60  # segundos que faltam
+    left: int = 25 * 60  # seconds left
     running: bool = False
     resting: bool = False
-    done: int = 0  # ciclos de foco concluídos
+    done: int = 0  # finished focus cycles
 
     @property
     def total(self) -> int:
@@ -64,46 +64,46 @@ def second(m: Pomodoro):
     if m.left > 1:
         return m.set(left=m.left - 1)
     if m.resting:
-        return m.set(resting=False, left=int(m.minutes * 60), running=False), toast("Pausa acabou", "info", "Pomodoro")
+        return m.set(resting=False, left=int(m.minutes * 60), running=False), toast("Break is over", "info", "Pomodoro")
     return (m.set(resting=True, left=PAUSE_MINUTES * 60, done=m.done + 1),
-            toast(f"Ciclo {m.done + 1} concluído: hora da pausa", "success", "Pomodoro"))
+            toast(f"Cycle {m.done + 1} done: time for a break", "success", "Pomodoro"))
 
 
-@update.key(" ", "enter", help="inicia/pausa")
+@update.key(" ", "enter", help="start/pause")
 def toggle(m: Pomodoro) -> Pomodoro:
     return m.set(running=not m.running)
 
 
-@update.key("r", help="reinicia")
+@update.key("r", help="restart")
 def reset(m: Pomodoro) -> Pomodoro:
     return m.set(left=m.total, running=False)
 
 
-@update.key("left", "right", "h", "l", help="duração", when=lambda m: not m.running and not m.resting)
+@update.key("left", "right", "h", "l", help="length", when=lambda m: not m.running and not m.resting)
 def duration(m: Pomodoro, key: Key) -> Pomodoro:
     minutes = slide(m.minutes, key, minimum=MIN_MINUTES, maximum=MAX_MINUTES)
     return m.set(minutes=minutes, left=int(minutes * 60))
 
 
-update.key("q", help="sai")(quit)
+update.key("q", help="quit")(quit)
 
 
 def view(m: Pomodoro):
     colors = ("$success", "$primary") if m.resting else ("$primary", "$secondary")
     clock = f"{m.left // 60:02d}:{m.left % 60:02d}"
-    state = "pausa" if m.resting else "foco"
+    state = "break" if m.resting else "focus"
     body = col(
         center(BigText(clock, colors=colors)),
         Progress(1 - m.left / m.total, gradient=colors, fill="█", empty="░"),
-        row(Text("duração ", style="$muted"),
+        row(Text("length ", style="$muted"),
             Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, focused=not m.running, grow=1),
             Text(" min", style="$muted")),
-        Text(f"{'rodando' if m.running else 'parado'} · {state} · ciclos concluídos: {m.done}", style="$muted",
+        Text(f"{'running' if m.running else 'stopped'} · {state} · cycles done: {m.done}", style="$muted",
              align="center"),
         gap=1,
     )
     return col(
-        Header("pomodoro", state, right=f"{m.done} ciclos"),
+        Header("pomodoro", state, right=f"{m.done} cycles"),
         center(Panel(body, title=state.capitalize(), focused=m.running, padding=(1, 3), width=60), grow=1),
         Footer(update, model=m),
         gap=1,

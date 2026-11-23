@@ -1,11 +1,11 @@
-"""QR Code: codificador completo (modo byte, versões 1 a 10, níveis L/M/Q/H) e o widget.
+"""QR Code: full encoder (byte mode, versions 1 to 10, levels L/M/Q/H) and the widget.
 
-    QRCode("https://exemplo.com")                    # widget, meio-bloco preto no branco
-    qr_matrix("olá", level="Q")                      # tupla de linhas de bool (True = escuro)
+    QRCode("https://example.com")                    # widget, black-on-white half-block
+    qr_matrix("hello", level="Q")                    # tuple of bool rows (True = dark)
 
-Passos: bits de dados (modo byte em UTF-8) -> blocos com Reed-Solomon sobre GF(256) ->
-intercalação -> padrões fixos -> zigue-zague dos dados -> a melhor das 8 máscaras pela
-pontuação de penalidade padrão -> informação de formato (e de versão a partir da 7).
+Steps: data bits (byte mode in UTF-8) -> blocks with Reed-Solomon over GF(256) ->
+interleaving -> function patterns -> data zigzag -> the best of the 8 masks by the
+standard penalty score -> format information (and version information from 7 on).
 """
 
 from __future__ import annotations
@@ -18,14 +18,14 @@ from ..render.geometry import Rect
 from ..render.node import Node
 from ..render.style import Style, StyleLike, as_style
 
-# ---------------------------------------------------------------- tabelas da norma
+# ---------------------------------------------------------------- standard tables
 
 LEVELS = ("L", "M", "Q", "H")
 LEVEL_FORMAT_BITS = {"L": 0b01, "M": 0b00, "Q": 0b11, "H": 0b10}
 MAX_VERSION = 10
 
-# por versão (1..10) e nível (L, M, Q, H):
-# (EC por bloco, blocos do grupo 1, dados por bloco do grupo 1, blocos do grupo 2, dados por bloco do grupo 2)
+# per version (1..10) and level (L, M, Q, H):
+# (EC per block, group 1 blocks, data per group 1 block, group 2 blocks, data per group 2 block)
 EC_BLOCKS = (
     ((7, 1, 19, 0, 0), (10, 1, 16, 0, 0), (13, 1, 13, 0, 0), (17, 1, 9, 0, 0)),
     ((10, 1, 34, 0, 0), (16, 1, 28, 0, 0), (22, 1, 22, 0, 0), (28, 1, 16, 0, 0)),
@@ -39,7 +39,7 @@ EC_BLOCKS = (
     ((18, 2, 68, 2, 69), (26, 4, 43, 1, 44), (24, 6, 19, 2, 20), (28, 6, 15, 2, 16)),
 )
 
-# centros dos padrões de alinhamento por versão (linhas e colunas)
+# alignment pattern centers per version (rows and columns)
 ALIGNMENT_POSITIONS = (
     (), (6, 18), (6, 22), (6, 26), (6, 30), (6, 34), (6, 22, 38), (6, 24, 42), (6, 26, 46), (6, 28, 50),
 )
@@ -58,16 +58,16 @@ BYTE_MODE = 0b0100
 MODE_BITS = 4
 TERMINATOR_BITS = 4
 PAD_BYTES = (0xEC, 0x11)
-SHORT_COUNT_BITS, LONG_COUNT_BITS = 8, 16  # contagem de bytes: versões 1-9 e 10+
+SHORT_COUNT_BITS, LONG_COUNT_BITS = 8, 16  # byte count: versions 1-9 and 10+
 LONG_COUNT_FROM = 10
 
 FINDER = 7
-SEPARATED_FINDER = 8  # localizador + separador
-TIMING = 6  # linha e coluna do padrão de tempo
+SEPARATED_FINDER = 8  # finder + separator
+TIMING = 6  # row and column of the timing pattern
 ALIGN_RADIUS = 2
 MASK_COUNT = 8
 
-# penalidades (regras N1..N4)
+# penalties (rules N1..N4)
 RUN_MIN, RUN_BASE = 5, 3
 BLOCK_PENALTY = 3
 FINDER_PENALTY = 40
@@ -75,7 +75,7 @@ FINDER_LIKE = ((True, False, True, True, True, False, True, False, False, False,
                (False, False, False, False, True, False, True, True, True, False, True))
 BALANCE_STEP, BALANCE_PENALTY = 5, 10
 
-# ---------------------------------------------------------------- GF(256) e Reed-Solomon
+# ---------------------------------------------------------------- GF(256) and Reed-Solomon
 
 
 def _gf_tables() -> tuple[tuple[int, ...], tuple[int, ...]]:
@@ -100,7 +100,7 @@ def gf_mul(a: int, b: int) -> int:
 
 @lru_cache(maxsize=32)
 def rs_generator(degree: int) -> tuple[int, ...]:
-    """Polinômio gerador (x - a^0)(x - a^1)...(x - a^(degree-1)), maior grau primeiro."""
+    """Generator polynomial (x - a^0)(x - a^1)...(x - a^(degree-1)), highest degree first."""
     poly = [1]
     for i in range(degree):
         nxt = [*poly, 0]
@@ -111,7 +111,7 @@ def rs_generator(degree: int) -> tuple[int, ...]:
 
 
 def rs_remainder(data: tuple[int, ...] | list[int], degree: int) -> tuple[int, ...]:
-    """Palavras de correção de erro: resto de data(x) * x^degree pelo gerador."""
+    """Error correction codewords: remainder of data(x) * x^degree by the generator."""
     gen = rs_generator(degree)
     rem = [0] * degree
     for value in data:
@@ -122,11 +122,11 @@ def rs_remainder(data: tuple[int, ...] | list[int], degree: int) -> tuple[int, .
     return tuple(rem)
 
 
-# ---------------------------------------------------------------- formato e versão (BCH)
+# ---------------------------------------------------------------- format and version (BCH)
 
 
 def format_bits(level: str, mask: int) -> int:
-    """15 bits de formato (nível + máscara, BCH e a máscara 0x5412)."""
+    """15 format bits (level + mask, BCH and the 0x5412 mask)."""
     data = LEVEL_FORMAT_BITS[level] << 3 | mask
     rem = data
     for _ in range(FORMAT_EC_BITS):
@@ -135,14 +135,14 @@ def format_bits(level: str, mask: int) -> int:
 
 
 def version_bits(version: int) -> int:
-    """18 bits de versão (versões 7+)."""
+    """18 version bits (versions 7+)."""
     rem = version
     for _ in range(VERSION_EC_BITS):
         rem = (rem << 1) ^ ((rem >> (VERSION_EC_BITS - 1)) * VERSION_GENERATOR)
     return version << VERSION_EC_BITS | rem
 
 
-# ---------------------------------------------------------------- dados
+# ---------------------------------------------------------------- data
 
 
 def _data_capacity(version: int, level: str) -> int:
@@ -158,7 +158,7 @@ def _pick_version(size: int, level: str) -> int:
     for version in range(1, MAX_VERSION + 1):
         if MODE_BITS + _count_bits(version) + size * 8 <= _data_capacity(version, level) * 8:
             return version
-    raise ValueError(f"qr_matrix: texto grande demais ({size} bytes) para a versão 10 no nível {level}")
+    raise ValueError(f"qr_matrix: text too large ({size} bytes) for version 10 at level {level}")
 
 
 def _data_codewords(payload: bytes, version: int, level: str) -> list[int]:
@@ -182,11 +182,11 @@ def _interleave(data: list[int], version: int, level: str) -> list[int]:
     return out + [e[i] for i in range(ec) for e in ecs]
 
 
-# ---------------------------------------------------------------- matriz
+# ---------------------------------------------------------------- matrix
 
 
 class _Grid:
-    """Matriz em construção (local a `_build`): módulos e quais são padrões fixos."""
+    """Matrix under construction (local to `_build`): modules and which ones are function patterns."""
 
     def __init__(self, version: int) -> None:
         self.version = version
@@ -228,7 +228,7 @@ def _draw_timing_and_alignment(g: _Grid) -> None:
 
 
 def _draw_format(g: _Grid, bits: int) -> None:
-    """Duas cópias dos 15 bits (bit 0 = menos significativo) e o módulo sempre escuro."""
+    """Two copies of the 15 bits (bit 0 = least significant) and the always-dark module."""
     n = g.size
     first = [(r, 8) for r in range(6)] + [(7, 8), (8, 8), (8, 7)] + [(8, 14 - i) for i in range(9, 15)]
     second = [(8, n - 1 - i) for i in range(8)] + [(n - 15 + i, 8) for i in range(8, 15)]
@@ -251,7 +251,7 @@ def _draw_version(g: _Grid) -> None:
 
 
 def _place_data(g: _Grid, codewords: list[int]) -> None:
-    """Zigue-zague de baixo para cima em pares de colunas, da direita para a esquerda (pulando a 6)."""
+    """Bottom-up zigzag in column pairs, right to left (skipping column 6)."""
     bits = [w >> (7 - k) & 1 for w in codewords for k in range(8)]
     i, n, right = 0, g.size, g.size - 1
     while right >= 1:
@@ -262,7 +262,7 @@ def _place_data(g: _Grid, codewords: list[int]) -> None:
             row = n - 1 - vert if upward else vert
             for col in (right, right - 1):
                 if not g.fixed[row][col]:
-                    g.dark[row][col] = i < len(bits) and bits[i] == 1  # sobra (remainder) fica clara
+                    g.dark[row][col] = i < len(bits) and bits[i] == 1  # remainder bits stay light
                     i += 1
         right -= 2
 
@@ -288,7 +288,7 @@ def _masked(g: _Grid, level: str, mask: int) -> tuple[tuple[bool, ...], ...]:
     )
 
 
-# ---------------------------------------------------------------- penalidade
+# ---------------------------------------------------------------- penalty
 
 
 def _run_penalty(line: tuple[bool, ...]) -> int:
@@ -309,7 +309,7 @@ def _finder_penalty(line: tuple[bool, ...]) -> int:
 
 
 def penalty(m: tuple[tuple[bool, ...], ...]) -> int:
-    """Pontuação padrão (N1 sequências, N2 blocos 2x2, N3 falsos localizadores, N4 equilíbrio)."""
+    """Standard score (N1 runs, N2 2x2 blocks, N3 finder-like patterns, N4 balance)."""
     lines = (*m, *zip(*m, strict=True))
     score = sum(_run_penalty(line) + _finder_penalty(line) for line in lines)
     for r in range(len(m) - 1):
@@ -326,21 +326,21 @@ def penalty(m: tuple[tuple[bool, ...], ...]) -> int:
 
 @lru_cache(maxsize=64)
 def qr_matrix(text: str, *, level: str = "M", mask: int | None = None) -> tuple[tuple[bool, ...], ...]:
-    """Matriz do QR Code (True = módulo escuro), sem a zona de silêncio.
+    """QR Code matrix (True = dark module), without the quiet zone.
 
-    `mask` força uma das 8 máscaras; sem ela vence a de menor penalidade.
-    Levanta ValueError se o texto não cabe na versão 10.
+    `mask` forces one of the 8 masks; without it the one with the lowest penalty wins.
+    Raises ValueError if the text does not fit in version 10.
     """
     if level not in LEVELS:
-        raise ValueError(f"qr_matrix: nível precisa ser um de {', '.join(LEVELS)} (recebi {level!r})")
+        raise ValueError(f"qr_matrix: level must be one of {', '.join(LEVELS)} (got {level!r})")
     if mask is not None and mask not in range(MASK_COUNT):
-        raise ValueError(f"qr_matrix: máscara precisa estar entre 0 e 7 (recebi {mask!r})")
+        raise ValueError(f"qr_matrix: mask must be between 0 and 7 (got {mask!r})")
     payload = text.encode("utf-8")
     version = _pick_version(len(payload), level)
     g = _Grid(version)
     _draw_finders(g)
     _draw_timing_and_alignment(g)
-    _draw_format(g, 0)  # reserva as áreas de formato antes dos dados
+    _draw_format(g, 0)  # reserves the format areas before the data
     _draw_version(g)
     _place_data(g, _interleave(_data_codewords(payload, version, level), version, level))
     if mask is not None:
@@ -349,13 +349,13 @@ def qr_matrix(text: str, *, level: str = "M", mask: int | None = None) -> tuple[
 
 
 DARK, LIGHT = "#000000", "#ffffff"
-QR_CHARS = (" ", "▄", "▀", "█")  # índice: escuro em cima * 2 + escuro embaixo
+QR_CHARS = (" ", "▄", "▀", "█")  # index: dark on top * 2 + dark below
 
 
 class QRCode(Node):
-    """QR Code em meio-bloco (dois módulos por linha de célula), escuro sobre claro em qualquer tema.
+    """Half-block QR Code (two modules per cell row), dark on light in any theme.
 
-        QRCode("https://exemplo.com", level="Q")
+        QRCode("https://example.com", level="Q")
     """
 
     __slots__ = ("level", "quiet_zone", "text")
@@ -364,8 +364,8 @@ class QRCode(Node):
                  **layout) -> None:
         super().__init__(Style(fg=DARK, bg=LIGHT) | as_style(style), **layout)
         if not isinstance(quiet_zone, int) or quiet_zone < 0:
-            raise ValueError(f"QRCode: quiet_zone precisa ser um inteiro >= 0 (recebi {quiet_zone!r})")
-        qr_matrix(text, level=level)  # valida já na criação
+            raise ValueError(f"QRCode: quiet_zone must be an integer >= 0 (got {quiet_zone!r})")
+        qr_matrix(text, level=level)  # validates right away on creation
         self.text, self.level, self.quiet_zone = text, level, quiet_zone
 
     def _modules(self) -> int:

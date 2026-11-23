@@ -1,4 +1,4 @@
-"""Os exemplos sobem, respondem às teclas e desenham (sem terminal)."""
+"""The examples start, respond to keys and draw (without a terminal)."""
 
 import importlib.util
 import sys
@@ -21,31 +21,31 @@ def load(name: str):
 def test_pomodoro_counts_down_and_switches_to_break():
     p = load("pomodoro")
     t = Tester(App(p.Pomodoro(), p.update, p.view, subscriptions=p.subscriptions), (80, 24))
-    assert "█" in t.screen() and p.subscriptions(t.model) == []  # relógio grande na tela, parado
+    assert "█" in t.screen() and p.subscriptions(t.model) == []  # big clock on screen, stopped
     t.press("left", " ")
     assert t.model.minutes == 24 and t.model.running and len(p.subscriptions(t.model)) == 1
     t.send(p.Second())
     assert t.model.left == 24 * 60 - 1
     t.app.model = t.model.set(left=1)
     t.send(p.Second())
-    assert t.model.resting and t.model.done == 1 and "hora da pausa" in t.toasts[-1]
-    assert "pausa" in t.screen()
+    assert t.model.resting and t.model.done == 1 and "time for a break" in t.toasts[-1]
+    assert "break" in t.screen()
 
 
 def test_explorer_browses_filters_and_copies(tmp_path, monkeypatch):
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "main.py").write_text("print('oi')\n")
-    (tmp_path / "LEIAME.md").write_text("# Título\n")
+    (tmp_path / "src" / "main.py").write_text("print('hi')\n")
+    (tmp_path / "README.md").write_text("# Title\n")
     e = load("explorer")
     monkeypatch.setattr(e, "ROOT", tmp_path)
     t = Tester(App(e.Explorer(), e.update, e.view), (100, 24))
-    assert "src/" in t.screen() and "LEIAME.md" in t.screen()
+    assert "src/" in t.screen() and "README.md" in t.screen()
     t.press("enter", "down")
-    assert "main.py" in t.screen() and "print" in t.screen()  # abriu a pasta e mostra a prévia
+    assert "main.py" in t.screen() and "print" in t.screen()  # opened the folder and shows the preview
     t.press("c")
     assert t.app.copied == str(tmp_path / "src" / "main.py")
-    t.press("/").type("leia").press("enter")
-    assert "main.py" not in t.screen().split("arquivos")[1].split("LEIAME")[0]
+    t.press("/").type("read").press("enter")
+    assert "main.py" not in t.screen().split("files")[1].split("README")[0]
 
 
 def test_monitor_renders_and_sorts():
@@ -54,7 +54,7 @@ def test_monitor_renders_and_sorts():
     for used in ((10, 100), (60, 200)):
         t.send(m.Sample(used, 0.5, 16.0, 1.2, (("1", "init", "12", "1"), ("7", "python", "300", "4"))))
     assert t.model.cpu[-1] == 0.5 and "python" in t.screen() and "50%" in t.screen()
-    assert m.sorted_processes(t.model)[0][1] == "python"  # mais memória primeiro
+    assert m.sorted_processes(t.model)[0][1] == "python"  # most memory first
     t.press("s")
     assert t.model.sort[0] == 3
     assert isinstance(m.sample(), m.Sample)

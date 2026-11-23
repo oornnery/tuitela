@@ -1,4 +1,4 @@
-"""Núcleo da API: protocolo de estado (`bind`), sub-modelos (`mount`), foco automático e dados assíncronos."""
+"""API core: the state protocol (`bind`), sub-models (`mount`), automatic focus and async data."""
 
 import pytest
 
@@ -14,7 +14,7 @@ from tela.testing import Tester, press
 from tela.widgets.controls import TagsState
 from tela.widgets.suggest import Suggest
 
-# ---------------------------------------------------------------- protocolo de estado
+# ---------------------------------------------------------------- state protocol
 
 
 def test_state_widgets_satisfy_handles_protocol():
@@ -33,8 +33,8 @@ class Form(Model):
 def test_bind_routes_keys_and_paste_to_state_field():
     update = Update()
     update.bind("name")
-    m = press(update, Form(), "o", "i", Paste(" tela"))
-    assert m.name.value == "oi tela"
+    m = press(update, Form(), "h", "i", Paste(" tela"))
+    assert m.name.value == "hi tela"
 
 
 def test_bind_passes_on_keys_the_state_does_not_handle():
@@ -60,11 +60,11 @@ def test_bind_respects_when_and_extra_args():
 
 
 def test_bind_validates_name():
-    with pytest.raises(ValueError, match="nome"):
+    with pytest.raises(ValueError, match="name"):
         Update().bind("")
 
 
-# ---------------------------------------------------------------- sub-modelos
+# ---------------------------------------------------------------- sub-models
 
 
 class Inner(Model):
@@ -97,14 +97,14 @@ def test_mount_delegates_and_keeps_cmd():
 
 def test_mount_when_and_help_from_sub_update():
     sub = Update()
-    sub.key("+", help="soma")(lambda s: s.set(n=s.n + 1))
+    sub.key("+", help="add")(lambda s: s.set(n=s.n + 1))
     update = Update()
     update.mount(lambda m: m.inner, lambda m, s: m.set(inner=s), sub, when=lambda m: m.other == 0)
     assert press(update, Outer(other=1), "+").inner.n == 0
     assert press(update, Outer(), "+").inner.n == 1
 
 
-# ---------------------------------------------------------------- foco
+# ---------------------------------------------------------------- focus
 
 
 def test_focus_model_moves_and_validates():
@@ -113,63 +113,63 @@ def test_focus_model_moves_and_validates():
     assert f.next().current == "b" and f.prev().current == "c"
     assert f.to("c").next().current == "a"
     assert f.next() is not f and f.current == "a"
-    with pytest.raises(ValueError, match="desconhecido"):
+    with pytest.raises(ValueError, match="unknown"):
         f.to("z")
-    with pytest.raises(ValueError, match="pelo menos um"):
+    with pytest.raises(ValueError, match="at least one"):
         Focus(())
-    with pytest.raises(ValueError, match="repetido"):
+    with pytest.raises(ValueError, match="repeated"):
         Focus(("a", "a"))
     assert Focus(("a", "b"), "b").current == "b"
 
 
 class Screen(Model):
-    focus: Focus = Focus(("lista", "busca", "salvar"))
+    focus: Focus = Focus(("list", "search", "save"))
     saved: bool = False
 
 
 def screen_update() -> Update:
     update = Update()
-    update.focus("focus", help="próximo")
+    update.focus("focus", help="next")
     return update
 
 
 def test_update_focus_handles_tab_and_shift_tab():
     update = screen_update()
-    assert press(update, Screen(), "tab").focus.current == "busca"
-    assert press(update, Screen(), "shift+tab").focus.current == "salvar"
-    assert ("tab", "próximo") in update.bindings()
+    assert press(update, Screen(), "tab").focus.current == "search"
+    assert press(update, Screen(), "shift+tab").focus.current == "save"
+    assert ("tab", "next") in update.bindings()
 
 
 def test_update_focus_custom_keys_and_click_on_name():
     update = Update()
     update.focus("focus", next=("down",), prev=("up",))
-    assert press(update, Screen(), "down", "down", "up").focus.current == "busca"
-    assert press(update, Screen(), Click(0, 0, target="salvar")).focus.current == "salvar"
-    assert update.dispatch(Screen(), Click(0, 0, target="outro")) is UNHANDLED
+    assert press(update, Screen(), "down", "down", "up").focus.current == "search"
+    assert press(update, Screen(), Click(0, 0, target="save")).focus.current == "save"
+    assert update.dispatch(Screen(), Click(0, 0, target="other")) is UNHANDLED
 
 
 def test_update_focus_click_only_when_no_earlier_handler_matched():
     update = Update()
 
-    @update.on(Click, target="salvar")
+    @update.on(Click, target="save")
     def save(m: Screen) -> Screen:
         return m.set(saved=True)
 
     update.focus("focus")
-    m = press(update, Screen(), Click(0, 0, target="salvar"))
-    assert m.saved and m.focus.current == "lista"
+    m = press(update, Screen(), Click(0, 0, target="save"))
+    assert m.saved and m.focus.current == "list"
 
 
 def test_focus_in_a_running_app():
     def view(m: Screen):
-        return Text(f"foco: {m.focus.current}")
+        return Text(f"focus: {m.focus.current}")
 
     t = Tester(App(Screen(), screen_update(), view))
     t.press("tab", "tab")
-    assert "foco: salvar" in t.screen()
+    assert "focus: save" in t.screen()
 
 
-# ---------------------------------------------------------------- dados assíncronos
+# ---------------------------------------------------------------- async data
 
 
 def test_resource_states():
@@ -177,20 +177,20 @@ def test_resource_states():
     assert loading.is_loading and loading.value is None and loading.error is None
     ready = Resource.ready([1, 2])
     assert not ready.is_loading and ready.value == [1, 2] and ready.error is None
-    failed = Resource.failed("caiu")
-    assert not failed.is_loading and failed.value is None and failed.error == "caiu"
-    with pytest.raises(ValueError, match="estado"):
-        Resource(status="talvez")
+    failed = Resource.failed("down")
+    assert not failed.is_loading and failed.value is None and failed.error == "down"
+    with pytest.raises(ValueError, match="status"):
+        Resource(status="maybe")
 
 
 def test_load_delivers_ready_or_failed():
     assert load(lambda: 42, "n")() == Loaded("n", Resource.ready(42))
 
     def boom():
-        raise OSError("sem rede")
+        raise OSError("no network")
 
-    assert load(boom, "n")() == Loaded("n", Resource.failed("sem rede"))
-    with pytest.raises(ValueError, match="função"):
+    assert load(boom, "n")() == Loaded("n", Resource.failed("no network"))
+    with pytest.raises(ValueError, match="function"):
         load(42, "n")  # type: ignore[arg-type]
 
 
@@ -210,7 +210,7 @@ def test_load_flows_through_update():
 
 
 def test_paste_reaches_bound_states_without_crashing():
-    """Colar num campo ligado por bind: Field/Tags/Suggest recebem o texto; Selection ignora."""
+    """Pasting into a field bound with bind: Field/Tags/Suggest get the text; Selection ignores it."""
     from tela import Paste, Selection, Suggest, TagsState
 
     paste = Paste("abc")
@@ -222,11 +222,11 @@ def test_paste_reaches_bound_states_without_crashing():
 
 
 def test_focus_when_lets_another_widget_use_tab():
-    class Tela(Model):
+    class Editor(Model):
         focus: Focus = Focus(("a", "b"))
         editing: bool = False
 
     update = Update()
     update.focus("focus", when=lambda m: not m.editing)
-    assert update(Tela(), Key("tab")).focus.current == "b"
-    assert update(Tela(editing=True), Key("tab")) == Tela(editing=True)
+    assert update(Editor(), Key("tab")).focus.current == "b"
+    assert update(Editor(editing=True), Key("tab")) == Editor(editing=True)

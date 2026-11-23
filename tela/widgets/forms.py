@@ -1,6 +1,6 @@
-"""Campos de formulário: Input, TextArea, Checkbox, Switch e Button.
+"""Form fields: Input, TextArea, Checkbox, Switch and Button.
 
-Texto, cursor e seleção ficam num `Field` no seu model; `Field.handle(key)` aplica as teclas.
+Text, cursor and selection live in a `Field` in your model; `Field.handle(key)` applies the keys.
 """
 
 from __future__ import annotations
@@ -17,16 +17,16 @@ from ..render.syntax import highlight_line
 from ..render.text import char_width, str_width
 
 PLACEHOLDER = Style(fg="$muted")
-SELECTED = Style(fg="$bg", bg="$primary")  # trecho selecionado
-CURSOR_WIDTH = 1  # colunas do cursor no fim do texto
+SELECTED = Style(fg="$bg", bg="$primary")  # selected span
+CURSOR_WIDTH = 1  # cursor columns at the end of the text
 
 
 def _cursor_cell(cell):
-    return cell[:2] + (cell[2] | REVERSE,) + cell[3:]  # só troca os flags: aceita estilos com mais campos
+    return cell[:2] + (cell[2] | REVERSE,) + cell[3:]  # only swaps the flags: accepts styles with more fields
 
 
 def _unpack(value: str | Field, cursor: int | None, selection: tuple[int, int] | None):
-    """Aceita um Field (texto, cursor e seleção dele) ou o texto solto."""
+    """Accepts a Field (its text, cursor and selection) or plain text."""
     if isinstance(value, Field):
         cursor = value.cursor if cursor is None else cursor
         selection = value.selection if selection is None else selection
@@ -35,7 +35,7 @@ def _unpack(value: str | Field, cursor: int | None, selection: tuple[int, int] |
 
 
 def _scroll(text: str, cursor: int, width: int) -> int:
-    """Primeiro caractere visível para o cursor caber em `width` colunas (sem partir caractere largo)."""
+    """First visible character so the cursor fits in `width` columns (without splitting a wide character)."""
     used = max(CURSOR_WIDTH, char_width(text[cursor])) if cursor < len(text) else CURSOR_WIDTH
     i = cursor
     while i > 0 and used + char_width(text[i - 1]) <= width:
@@ -45,7 +45,7 @@ def _scroll(text: str, cursor: int, width: int) -> int:
 
 
 def _mark(cells: list, selection: tuple[int, int] | None, start: int, chosen) -> list:
-    """Troca o estilo dos caracteres selecionados; `start` é onde `cells` começa no texto todo."""
+    """Swaps the style of the selected characters; `start` is where `cells` begins in the whole text."""
     if selection is None:
         return cells
     a, b = max(0, selection[0] - start), max(0, selection[1] - start)
@@ -53,12 +53,12 @@ def _mark(cells: list, selection: tuple[int, int] | None, start: int, chosen) ->
 
 
 def _put_cells(buf: Buffer, x: int, y: int, text: str, cells: list, skip: int, clip: Rect) -> None:
-    """Desenha `text` com um estilo por caractere, pulando `skip` colunas sem partir caractere largo."""
+    """Draws `text` with one style per character, skipping `skip` columns without splitting a wide character."""
     i = used = 0
     while i < len(text) and used < skip:
         used += char_width(text[i])
         i += 1
-    if used > skip:  # metade de um caractere largo na borda esquerda: vira espaço
+    if used > skip:  # half a wide character on the left edge: becomes a space
         buf.put(x, y, " ", cells[i - 1], clip)
     x += used - skip
     for cell, group in groupby(zip(text[i:], cells[i:], strict=True), key=lambda pair: pair[1]):
@@ -66,14 +66,14 @@ def _put_cells(buf: Buffer, x: int, y: int, text: str, cells: list, skip: int, c
 
 
 def _put_cursor(buf: Buffer, x: int, y: int, ch: str, clip: Rect) -> None:
-    """Inverte a célula do cursor mantendo as cores que já estão nela (seleção, sintaxe)."""
+    """Inverts the cursor cell keeping the colors already in it (selection, syntax)."""
     if 0 <= x < buf.w and 0 <= y < buf.h:
         buf.put(x, y, ch, _cursor_cell(buf.styles[y * buf.w + x]), clip)
 
 
 class Input(Node):
-    """Campo de uma linha. `password=True` mostra • no lugar do texto; `prefix`/`suffix` ficam
-    fixos dos lados (ex.: "R$ " e " ,00", ou um ícone). Rola na horizontal para o cursor aparecer."""
+    """Single-line field. `password=True` shows • instead of the text; `prefix`/`suffix` stay
+    fixed on the sides (e.g. "$ " and " .00", or an icon). Scrolls horizontally to keep the cursor visible."""
 
     __slots__ = ("cursor", "focused", "password", "placeholder", "prefix", "selection", "suffix", "value")
 
@@ -92,7 +92,7 @@ class Input(Node):
         return max_w, 1
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        if self.style.bg is not None:  # fundo do campo vale para a linha inteira, não só atrás das letras
+        if self.style.bg is not None:  # the field background covers the whole line, not just behind the letters
             buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         muted = (self.style | Style(fg="$muted")).cell
         pre, suf = str_width(self.prefix), str_width(self.suffix)
@@ -122,10 +122,10 @@ class Input(Node):
 
 
 class TextArea(Node):
-    """Texto com várias linhas e cursor. Rola para manter o cursor visível.
+    """Multi-line text with a cursor. Scrolls to keep the cursor visible.
 
-    `line_numbers=True` mostra o número das linhas; `language="python"` colore a sintaxe
-    (veja `tela.syntax`). Juntos viram um editor de código simples.
+    `line_numbers=True` shows line numbers; `language="python"` highlights the syntax
+    (see `tela.syntax`). Together they make a simple code editor.
     """
 
     __slots__ = ("cursor", "focused", "language", "line_numbers", "placeholder", "selection", "value")
@@ -144,14 +144,14 @@ class TextArea(Node):
         return max_w, max(1, self.value.count("\n") + 1)
 
     def _line(self, line: str, start: int, last: bool) -> tuple[str, list]:
-        """Texto e estilo por caractere de uma linha que começa em `start` no texto todo."""
+        """Text and per-character style of a line that starts at `start` in the whole text."""
         if self.language:
             cells = [(self.style | st).cell for text, st in highlight_line(line, self.language) for _ in text]
         else:
             cells = [self.style.cell] * len(line)
         sel = self.selection
         if sel and not last and sel[0] <= start + len(line) < sel[1]:
-            line, cells = line + " ", cells + [self.style.cell]  # a quebra de linha selecionada vira um espaço
+            line, cells = line + " ", cells + [self.style.cell]  # a selected line break becomes a space
         return line, _mark(cells, sel, start, (self.style | SELECTED).cell)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
@@ -176,7 +176,7 @@ class TextArea(Node):
             _put_cells(buf, rect.x + gutter, y, text, cells, skip, Rect(rect.x + gutter, y, rect.w - gutter, 1))
         if self.focused:
             ch = cur_text[cur_col] if cur_col < len(cur_text) else " "
-            if not self.value and self.placeholder:  # como no Input: 1ª letra do placeholder, invertida
+            if not self.value and self.placeholder:  # as in Input: first letter of the placeholder, inverted
                 ch = self.placeholder[0]
             x = rect.x + gutter + str_width(cur_text[:cur_col]) - skip
             _put_cursor(buf, x, rect.y + cur_line - top, ch, rect)
@@ -207,7 +207,7 @@ class _Toggle(Node):
 
 
 class Checkbox(_Toggle):
-    """[✓] rótulo"""
+    """[✓] label"""
 
     __slots__ = ()
 
@@ -220,7 +220,7 @@ class Checkbox(_Toggle):
 
 
 class Switch(_Toggle):
-    """━━● rótulo"""
+    """━━● label"""
 
     __slots__ = ()
 
@@ -233,10 +233,10 @@ class Switch(_Toggle):
 
 
 class Button(Node):
-    """Botão. variant: "primary", "default", "success", "warning" ou "error".
+    """Button. variant: "primary", "default", "success", "warning" or "error".
 
-    Só o botão com foco é pintado cheio; sem foco fica como texto na cor da variante entre
-    colchetes, para nunca parecer que dois botões estão selecionados.
+    Only the focused button is filled; without focus it is text in the variant color between
+    brackets, so two buttons never look selected at once.
     """
 
     __slots__ = ("focused", "label", "variant")
@@ -270,9 +270,9 @@ class Button(Node):
 
 
 class FormField(Component):
-    """Campo de formulário completo: rótulo, caixa (borda muda com foco ou erro), dica/erro e contador.
+    """Full form field: label, box (border changes with focus or error), hint/error and counter.
 
-        FormField("E-mail", Input(m.email), hint="nunca compartilhamos", error=m.erro, focused=True,
+        FormField("E-mail", Input(m.email), hint="we never share it", error=m.error, focused=True,
                   required=True, counter=(len(m.email.value), 60))
     """
 

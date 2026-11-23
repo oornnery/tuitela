@@ -1,10 +1,10 @@
-"""Painéis: SplitPane com divisor arrastável e Tooltip (o menu de contexto está em `menu`).
+"""Panes: SplitPane with a draggable divider and Tooltip (the context menu lives in `menu`).
 
-    split: SplitState = SplitState(id="split")                     # no model
-    m.set(split=m.split.handle(msg))                                # no update (teclas, clique, arrasto, soltar)
-    SplitPane(lista, detalhe, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
+    split: SplitState = SplitState(id="split")                     # in the model
+    m.set(split=m.split.handle(msg))                                # in update (keys, click, drag, release)
+    SplitPane(items, detail, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
 
-    return m, menu(["Copiar", ("Colar", "ctrl+v"), None, "Sair"], tag="ctx", at=(x, y))
+    return m, menu(["Copy", ("Paste", "ctrl+v"), None, "Quit"], tag="ctx", at=(x, y))
 """
 
 from __future__ import annotations
@@ -26,13 +26,13 @@ from ..widgets.lists import Dropdown
 MIN_RATIO = 0.1
 MAX_RATIO = 0.9
 RATIO_STEP = 0.05
-DIVIDER = 1  # largura (ou altura) do divisor, em células
+DIVIDER = 1  # width (or height) of the divider, in cells
 
 
 class SplitState(Model):
-    """Proporção do primeiro painel e se o divisor está sendo arrastado. O arrasto começa no clique
-    sobre o divisor e termina quando o botão é solto (`Release`); terminais que perdem o `Release`
-    ainda encerram no próximo movimento sem botão ou clique.
+    """Ratio of the first pane and whether the divider is being dragged. The drag starts on a click
+    on the divider and ends when the button is released (`Release`); terminals that lose the `Release`
+    still end it on the next movement without a button or on a click.
 
         split = SplitState(id="split"); m.set(split=m.split.handle(msg))
         SplitPane(a, b, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
@@ -66,7 +66,7 @@ class SplitState(Model):
                 return self.resize(self._keys()[name])
             case Click(target=target):
                 return self.set(dragging=target == (self.id, "divider"))
-            case Release(x=x, y=y, target=target):  # soltou: vale a posição onde soltou e encerra
+            case Release(x=x, y=y, target=target):  # released: the release position counts and the drag ends
                 return self.handle(MouseMove(x, y, "left", target)).set(dragging=False)
             case MouseMove(button=None):
                 return self.set(dragging=False)
@@ -76,10 +76,10 @@ class SplitState(Model):
 
 
 class SplitPane(Node):
-    """Dois painéis com um divisor. Com `id`, o divisor é alvo `(id, "divider")`; durante o arrasto
-    (`dragging=True`) a área toda vira alvos `(id, "drag", proporção)` para o `SplitState`.
+    """Two panes with a divider. With `id`, the divider is the target `(id, "divider")`; while dragging
+    (`dragging=True`) the whole area becomes `(id, "drag", ratio)` targets for the `SplitState`.
 
-        SplitPane(arquivos, editor, ratio=0.3, id="split")
+        SplitPane(files, editor, ratio=0.3, id="split")
     """
 
     __slots__ = ("dragging", "first", "ratio", "second", "vertical")
@@ -89,7 +89,7 @@ class SplitPane(Node):
                  dragging: bool = False, style: StyleLike = "$border", **layout) -> None:
         super().__init__(style, **layout)
         if not 0 <= ratio <= 1:
-            raise ValueError(f"SplitPane: ratio precisa estar entre 0 e 1 (recebi {ratio})")
+            raise ValueError(f"SplitPane: ratio must be between 0 and 1 (got {ratio})")
         self.first, self.second = as_node(first), as_node(second)
         self.ratio, self.vertical, self.dragging = ratio, vertical, dragging
 
@@ -126,7 +126,7 @@ class SplitPane(Node):
         return self.style | Style(fg="$primary", bold=True) if self.dragging else self.style
 
     def _drag_targets(self, buf: Buffer, rect: Rect, size: int) -> None:
-        """Cada coluna (ou linha) vira um alvo com a proporção que ela representa."""
+        """Each column (or row) becomes a target with the ratio it stands for."""
         for i in range(size):
             ratio = round(i / max(1, size - 1), 6)
             cell = Rect(rect.x, rect.y + i, rect.w, 1) if self.vertical else Rect(rect.x + i, rect.y, 1, rect.h)
@@ -137,9 +137,9 @@ class SplitPane(Node):
 
 
 class Tooltip(Node):
-    """Envolve um filho e, com `show=True`, mostra uma caixinha com `text` logo abaixo dele (ou acima).
+    """Wrap a child and, with `show=True`, show a small box with `text` right below it (or above).
 
-        Tooltip(Button("Salvar"), "grava o arquivo (ctrl+s)", show=m.hover == "salvar")
+        Tooltip(Button("Save"), "writes the file (ctrl+s)", show=m.hover == "save")
     """
 
     __slots__ = ("child", "show", "text")

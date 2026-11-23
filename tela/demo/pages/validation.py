@@ -1,4 +1,4 @@
-"""Validação: FormField com erro, dica e contador; Input com prefixo; Field com filtros."""
+"""Validation: FormField with error, hint and counter; Input with prefix; Field with filters."""
 
 from __future__ import annotations
 
@@ -8,24 +8,24 @@ from ... import Click, Field, FormField, Input, Key, Model, Text, Update, col, r
 from ..page import Ctx, Page
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-COUNT = 4  # e-mail, CEP, valor, senha
-CEP_DIGITS = 8
+COUNT = 4  # e-mail, postal code, amount, password
+POSTAL_DIGITS = 8
 MIN_PASSWORD = 8
 
 
 class State(Model):
-    fields: tuple[Field, ...] = (Field("ana@"), Field("", allowed=r"[0-9]", max_length=CEP_DIGITS),
-                                 Field("", allowed=r"[0-9,]", max_length=10), Field())
+    fields: tuple[Field, ...] = (Field("ana@"), Field("", allowed=r"[0-9]", max_length=POSTAL_DIGITS),
+                                 Field("", allowed=r"[0-9.]", max_length=10), Field())
     sel: int = 0
 
 
 def errors(s: State) -> tuple[str | None, ...]:
-    email, cep, _valor, senha = (f.value for f in s.fields)
+    email, postal, _amount, password = (f.value for f in s.fields)
     return (
-        None if not email or EMAIL.fullmatch(email) else "e-mail inválido",
-        None if not cep or len(cep) == CEP_DIGITS else f"o CEP tem {CEP_DIGITS} números",
+        None if not email or EMAIL.fullmatch(email) else "invalid e-mail",
+        None if not postal or len(postal) == POSTAL_DIGITS else f"the postal code has {POSTAL_DIGITS} digits",
         None,
-        None if not senha or len(senha) >= MIN_PASSWORD else f"use pelo menos {MIN_PASSWORD} caracteres",
+        None if not password or len(password) >= MIN_PASSWORD else f"use at least {MIN_PASSWORD} characters",
     )
 
 
@@ -37,25 +37,25 @@ def view(s: State, ctx: Ctx):
         return ctx.focused and s.sel == i
 
     fields = (
-        FormField("E-mail", Input(f[0], placeholder="voce@exemplo.com", focused=on(0)), error=errs[0],
-                  hint="usamos só para avisos", focused=on(0), required=True, id=("vfield", 0), grow=1),
-        FormField("CEP", Input(f[1], placeholder="só números", focused=on(1)), error=errs[1],
-                  counter=(len(f[1].value), CEP_DIGITS), focused=on(1), id=("vfield", 1), grow=1),
-        FormField("Valor", Input(f[2], prefix="R$ ", placeholder="0,00", focused=on(2)),
-                  hint="aceita números e vírgula", focused=on(2), id=("vfield", 2), grow=1),
-        FormField("Senha", Input(f[3], password=True, focused=on(3)), error=errs[3],
-                  hint=f"mínimo de {MIN_PASSWORD} caracteres", focused=on(3), required=True, id=("vfield", 3), grow=1),
+        FormField("E-mail", Input(f[0], placeholder="you@example.com", focused=on(0)), error=errs[0],
+                  hint="used only for notifications", focused=on(0), required=True, id=("vfield", 0), grow=1),
+        FormField("Postal code", Input(f[1], placeholder="digits only", focused=on(1)), error=errs[1],
+                  counter=(len(f[1].value), POSTAL_DIGITS), focused=on(1), id=("vfield", 1), grow=1),
+        FormField("Amount", Input(f[2], prefix="$ ", placeholder="0.00", focused=on(2)),
+                  hint="accepts digits and a dot", focused=on(2), id=("vfield", 2), grow=1),
+        FormField("Password", Input(f[3], password=True, focused=on(3)), error=errs[3],
+                  hint=f"at least {MIN_PASSWORD} characters", focused=on(3), required=True, id=("vfield", 3), grow=1),
     )
     ok = all(e is None for e in errs) and f[0].value and f[3].value
-    status = (Text("✓ tudo certo", style="$success") if ok
-              else Text("preencha os campos obrigatórios (*)", style="$muted"))
+    status = (Text("✓ all good", style="$success") if ok
+              else Text("fill in the required fields (*)", style="$muted"))
     return col(row(fields[0], fields[1], gap=2), row(fields[2], fields[3], gap=2), status, gap=1)
 
 
 update = Update()
 
 
-@update.key("tab", "down", help="próximo campo")
+@update.key("tab", "down", help="next field")
 def next_field(s: State) -> State:
     return s.set(sel=(s.sel + 1) % COUNT)
 
@@ -76,8 +76,8 @@ def click(s: State, msg: Click) -> State:
     return s.set(sel=msg.target[1])
 
 
-PAGE = Page("Validação", "Entrada", "FormField com erro, dica e contador; Input com prefixo e filtros", view, '''
-cep = Field(allowed=r"[0-9]", max_length=8)          # só números, até 8
-FormField("CEP", Input(m.cep), error=erro, counter=(len(m.cep.value), 8))
-Input(m.valor, prefix="R$ ")       Input(m.senha, password=True)
+PAGE = Page("Validation", "Input", "FormField with error, hint and counter; Input with prefix and filters", view, '''
+postal = Field(allowed=r"[0-9]", max_length=8)       # digits only, up to 8
+FormField("Postal code", Input(m.postal), error=err, counter=(len(m.postal.value), 8))
+Input(m.amount, prefix="$ ")       Input(m.password, password=True)
 ''', State(), update, typing=lambda s: True)

@@ -1,7 +1,7 @@
-"""O shell do demo: menu lateral, busca, paleta de comandos e o repasse de mensagens para a página aberta.
+"""The demo shell: sidebar, search, command palette and message routing to the open page.
 
-Cada página tem estado e Update próprios (ver `page.py`); o shell guarda os estados numa tupla e
-entrega as mensagens para a página visível. É o mesmo desenho que serve para um app com várias telas.
+Each page has its own state and Update (see `page.py`); the shell keeps the states in a tuple and
+hands messages to the visible page. It is the same design that works for an app with several screens.
 """
 
 from __future__ import annotations
@@ -24,6 +24,10 @@ from .. import (
     Text,
     Update,
     Viewport,
+    WorkCancelled,
+    WorkDone,
+    WorkFailed,
+    WorkProgress,
     alert,
     col,
     confirm,
@@ -43,17 +47,17 @@ from .pages import PAGES
 TICK = 0.08
 MAX_EVENTS = 14
 SIDEBAR_WIDTH = 22
-SIDEBAR_CONTEXT = 10  # linhas mantidas acima do item marcado (o maior grupo tem 8 páginas)
-NAV_KEYS = (("↑/↓", "seção"), ("enter", "abre"), ("ctrl+p", "comandos"), ("ctrl+t", "tema"), ("?", "ajuda"),
-            ("q", "sai"))
-ACTIONS = {"trocar tema": "t", "ajuda": "?", "sair": "q"}
+SIDEBAR_CONTEXT = 10  # lines kept above the marked item (the largest group has 8 pages)
+NAV_KEYS = (("↑/↓", "section"), ("enter", "open"), ("ctrl+p", "commands"), ("ctrl+t", "theme"), ("?", "help"),
+            ("q", "quit"))
+ACTIONS = {"change theme": "t", "help": "?", "quit": "q"}
 
 
 class Demo(Model):
     section: int = 0
-    focus: str = "nav"  # "nav" (menu lateral) ou "page" (página aberta)
+    focus: str = "nav"  # "nav" (sidebar) or "page" (open page)
     frame: int = 0
-    states: tuple = tuple(p.state for p in PAGES)  # o estado de cada página, na ordem de PAGES
+    states: tuple = tuple(p.state for p in PAGES)  # each page's state, in PAGES order
     searching: bool = False
     query: Field = Field()
     events: tuple[str, ...] = ()
@@ -68,7 +72,7 @@ class Demo(Model):
 
     @property
     def typing(self) -> bool:
-        """Num campo de texto: teclas como q e t viram texto."""
+        """In a text field: keys like q and t become text."""
         return self.focus == "page" and (self.searching or self.page.typing(self.state))
 
     def ctx(self) -> Ctx:
@@ -79,11 +83,26 @@ class Demo(Model):
 
 
 shell = Update()
-pages = Update()  # repassa a mensagem para o Update da página aberta (um `mount` por página)
+pages = Update()  # forwards the message to the open page's Update (one `mount` per page)
 
 
 def subscriptions(m: Demo):
     return [every(TICK, Tick()), *m.page.subscriptions(m.state)]
+
+
+WORK_MESSAGES = (WorkProgress, WorkDone, WorkFailed, WorkCancelled)
+
+
+@pages.on(WORK_MESSAGES)
+def background_work(m: Demo, msg):
+    """Workers belong to the app: their messages reach the page that started them even when it is not open."""
+    for section, page in enumerate(PAGES):
+        if not page.background or section == m.section:
+            continue
+        state = page.update.dispatch(m.states[section], msg)
+        if state is not UNHANDLED:
+            return m.set(states=set_at(m.states, section, state))
+    return None
 
 
 def mount_page(section: int, page: Page) -> None:
@@ -97,7 +116,7 @@ for _section, _page in enumerate(PAGES):
     mount_page(_section, _page)
 
 
-# ---------------------------------------------------------------- relógio, paleta e saída
+# ---------------------------------------------------------------- clock, palette and quit
 
 
 @shell.on(Tick)
@@ -108,29 +127,29 @@ def tick(m: Demo):
 
 def help_dialog():
     return alert(
-        markup("[bold]Navegação[/]"),
-        Text("  ↑/↓ escolhe a seção, enter abre, esc volta para o menu", style="$muted"),
-        Text("  clique no menu ou nos componentes também funciona", style="$muted"),
+        markup("[bold]Navigation[/]"),
+        Text("  ↑/↓ picks the section, enter opens, esc goes back to the menu", style="$muted"),
+        Text("  clicking the menu or the components works too", style="$muted"),
         Text(""),
-        markup("[bold]Em qualquer lugar[/]"),
-        Text("  ctrl+p paleta de comandos · ctrl+t tema (com prévia)", style="$muted"),
-        Text("  / busca nas páginas Listas e Tabela · f12 salva um SVG da tela", style="$muted"),
-        Text("  ? esta ajuda · q sai (pede confirmação) · ctrl+c sai na hora", style="$muted"),
-        title="Ajuda",
+        markup("[bold]Anywhere[/]"),
+        Text("  ctrl+p command palette · ctrl+t theme (with preview)", style="$muted"),
+        Text("  / searches on the Lists and Table pages · f12 saves an SVG of the screen", style="$muted"),
+        Text("  ? this help · q quits (asks first) · ctrl+c quits right away", style="$muted"),
+        title="Help",
         width=64,
     )
 
 
 @shell.key("ctrl+p")
 def open_palette(m: Demo):
-    items = [(f"ir para {p.name}", f"{p.group} · {p.about}") for p in PAGES]
-    return m, palette(items + [(a, f"atalho {k}") for a, k in ACTIONS.items()], title="Comandos", tag="palette")
+    items = [(f"go to {p.name}", f"{p.group} · {p.about}") for p in PAGES]
+    return m, palette(items + [(a, f"shortcut {k}") for a, k in ACTIONS.items()], title="Commands", tag="palette")
 
 
 @shell.on(Picked, tag="palette")
 def palette_picked(m: Demo, msg: Picked):
     for i, p in enumerate(PAGES):
-        if msg.value == f"ir para {p.name}":
+        if msg.value == f"go to {p.name}":
             return m.go(i, "page")
     return global_key(m, Key(ACTIONS[msg.value]))
 
@@ -147,13 +166,13 @@ def global_key(m: Demo, key: Key):
         case "?":
             return m, help_dialog()
         case "q":
-            return m, confirm("Sair da galeria?", title="Sair", yes="Sair", danger=True, tag="quit")
+            return m, confirm("Quit the gallery?", title="Quit", yes="Quit", danger=True, tag="quit")
         case "/" if m.page.searchable:
             return m.set(focus="page", searching=True)
     return None
 
 
-# ---------------------------------------------------------------- busca e menu lateral
+# ---------------------------------------------------------------- search and sidebar
 
 
 @shell.on(Key, when=lambda m: m.searching)
@@ -183,7 +202,7 @@ def nav_key(m: Demo, key: Key):
     return global_key(m, key)
 
 
-# ---------------------------------------------------------------- página aberta
+# ---------------------------------------------------------------- open page
 
 
 @shell.fallback
@@ -192,7 +211,7 @@ def page_message(m: Demo, msg):
         return None
     result = pages.dispatch(m, msg)
     if result is not UNHANDLED:
-        if isinstance(msg, Click):  # clicar num componente da página dá o foco a ela
+        if isinstance(msg, Click):  # clicking a component on the page gives it the focus
             model, *cmd = result if isinstance(result, tuple) else (result,)
             return (model.set(focus="page"), *cmd) if cmd else model.set(focus="page")
         return result
@@ -223,7 +242,7 @@ def record(m: Demo, event: str) -> Demo:
 
 
 class Sidebar(Component):
-    """Menu lateral com as páginas agrupadas por categoria. Cada item é alvo de clique: ("nav", índice)."""
+    """Sidebar with the pages grouped by category. Each item is a click target: ("nav", index)."""
 
     def __init__(self, section: int, focused: bool, **layout) -> None:
         super().__init__(**layout)
@@ -246,7 +265,7 @@ class Sidebar(Component):
                 label = f" {'›' if on else ' '} {p.name}".ljust(SIDEBAR_WIDTH - 4)
                 rows.append(Text(label, style=selected if on else None,
                                  wrap=False, id=("nav", i)))
-        # o menu rola junto com a seleção, deixando acima dela linhas suficientes para o título do grupo
+        # the menu scrolls with the selection, keeping enough lines above it for the group title
         menu = Viewport(col(*rows), max(0, marked - SIDEBAR_CONTEXT), scrollbar=False)
         return Panel(menu, title="tela", focused=self.focused, width=SIDEBAR_WIDTH)
 
@@ -255,7 +274,7 @@ def page_view(m: Demo):
     p = m.page
     head = [markup(f"[bold $primary]{p.name}[/] [$muted]· {p.about}")]
     if p.searchable and (m.searching or m.query.value):
-        head.append(row(Text("/ ", style="$primary"), Input(m.query, placeholder="buscar…", focused=m.searching,
+        head.append(row(Text("/ ", style="$primary"), Input(m.query, placeholder="search…", focused=m.searching,
                                                              grow=1)))
     return col(*head, p.view(m.state, m.ctx()), code_box(p.code), gap=1, grow=1)
 
@@ -265,16 +284,16 @@ def footer(m: Demo):
     if m.focus == "nav":
         return Footer(NAV_KEYS, position)
     if m.searching:
-        return Footer((("enter", "fecha a busca"), ("esc", "limpa")), position)
+        return Footer((("enter", "close search"), ("esc", "clear")), position)
     pairs = m.page.update.bindings(m.state)
     if m.page.searchable:
-        pairs.append(("/", "busca"))
-    tail = (("esc", "menu"),) if m.typing else (("esc", "menu"), ("ctrl+p", "comandos"), ("q", "sai"))
+        pairs.append(("/", "search"))
+    tail = (("esc", "menu"),) if m.typing else (("esc", "menu"), ("ctrl+p", "commands"), ("q", "quit"))
     return Footer(pairs + list(tail), position)
 
 
 def view(m: Demo):
-    header = Header("tela", "galeria de componentes", right=current_theme().name, spinner_frame=m.frame)
+    header = Header("tela", "component gallery", right=current_theme().name, spinner_frame=m.frame)
     body = row(Sidebar(m.section, m.focus == "nav"), page_view(m), gap=2, grow=1)
     return Box(col(header, body, footer(m), gap=1), padding=(1, 2))
 

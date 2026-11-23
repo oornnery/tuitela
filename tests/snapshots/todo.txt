@@ -1,13 +1,13 @@
 
-  ✓ tela · tarefas                              1/2 feitas
+  ✓ tela · tasks                                  1/2 done
 
   ━━━━━━━━━━━━━━━━━━━━━━━━━━─────────────────────────  50%
 
-  ╭─ Tarefas ────────────────────────────────────────────╮
-  │ › ○ aprender o tela                                  │
-  │   ✓ fazer um TODO app                                │
+  ╭─ Tasks ──────────────────────────────────────────────╮
+  │ › ○ learn tela                                       │
+  │   ✓ build a TODO app                                 │
   │                                                      │
   │                                                      │
   ╰──────────────────────────────────────────────────────╯
 
-  ↑/k/↓/j move · space/x/enter marca · a nova · e edita
+  ↑/k/↓/j move · space/x/enter check · a new · e edit

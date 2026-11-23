@@ -1,9 +1,9 @@
-"""Diálogos de seleção: arquivo (árvore de pastas), data (calendário) e cor (grade de amostras).
+"""Picker dialogs: file (folder tree), date (calendar) and color (swatch grid).
 
-    return m, pick_file(".", tag="abrir")            # depois chega Picked("abrir", Path) ou Cancelled("abrir")
-                                                     # (arquivo arrastado para o terminal é escolhido na hora)
-    return m, pick_date(tag="vencimento")            # Picked("vencimento", date)
-    return m, pick_color("#7aa2f7", tag="cor")       # Picked("cor", "#rrggbb")
+    return m, pick_file(".", tag="open")             # later Picked("open", Path) or Cancelled("open") arrives
+                                                     # (a file dragged onto the terminal is picked right away)
+    return m, pick_date(tag="due")                   # Picked("due", date)
+    return m, pick_color("#7aa2f7", tag="color")     # Picked("color", "#rrggbb")
 """
 
 from __future__ import annotations
@@ -33,21 +33,21 @@ from .forms import Input
 from .lists import Help, ListView
 from .visual import Calendar, DateState
 
-# ---------------------------------------------------------------- arquivo
+# ---------------------------------------------------------------- file
 
-MAX_ENTRIES = 500  # entradas listadas por pasta (pastas enormes ficam cortadas)
+MAX_ENTRIES = 500  # entries listed per folder (huge folders get cut off)
 FILE_ROWS = 12
 PAGE = 10
 INDENT = 2
 FILE_DIALOG_WIDTH = 72
-MAX_CRUMBS = 4  # partes do caminho mostradas (as últimas)
+MAX_CRUMBS = 4  # path parts shown (the last ones)
 
-Entry = tuple[Path, bool]  # (caminho, é pasta)
+Entry = tuple[Path, bool]  # (path, is folder)
 
 
 def list_entries(path: Path, *, show_hidden: bool = False, only_dirs: bool = False) -> tuple[Entry, ...]:
-    """Conteúdo de uma pasta: pastas primeiro, depois arquivos, em ordem alfabética.
-    Pasta ilegível devolve (); links simbólicos não são seguidos (não viram pasta)."""
+    """Contents of a folder: folders first, then files, in alphabetical order.
+    An unreadable folder returns (); symbolic links are not followed (they do not count as folders)."""
     found: list[Entry] = []
     try:
         with os.scandir(path) as it:
@@ -79,12 +79,12 @@ class FileDialog:
     tag: Hashable
     show_hidden: bool
     only_dirs: bool
-    listings: tuple[tuple[Path, tuple[Entry, ...]], ...] = ()  # só das pastas já abertas
+    listings: tuple[tuple[Path, tuple[Entry, ...]], ...] = ()  # only for folders already opened
     expanded: frozenset = frozenset()
-    field: Field = Field()  # filtro; salvando, é o nome do arquivo
+    field: Field = Field()  # filter; when saving, it is the file name
     sel: int = 0
     save: bool = False
-    confirm: Path | None = None  # arquivo que já existe, esperando o "sobrescrever?"
+    confirm: Path | None = None  # file that already exists, waiting for "overwrite?"
 
     def _list(self, path: Path) -> tuple[Entry, ...]:
         return dict(self.listings).get(path) or ()
@@ -96,7 +96,7 @@ class FileDialog:
         return replace(self, listings=self.listings + ((path, entries),))
 
     def at(self, root: Path) -> FileDialog:
-        """Recomeça a árvore em outra pasta."""
+        """Restarts the tree at another folder."""
         field = self.field if self.save else Field()
         fresh = replace(self, root=root, listings=(), expanded=frozenset(), field=field, sel=0)
         return fresh._with_listing(root)
@@ -131,7 +131,7 @@ class FileDialog:
         return replace(self, sel=clamp(self.sel + delta, 0, max(0, len(found) - 1))), []
 
     def _side(self, found: list[FileRow], name: str):
-        """→ abre a pasta marcada; ← fecha."""
+        """→ opens the highlighted folder; ← closes it."""
         if not found:
             return self, []
         chosen = found[min(self.sel, len(found) - 1)]
@@ -141,8 +141,8 @@ class FileDialog:
         return self, []
 
     def _dropped(self, paste: Paste):
-        """Arquivo solto no terminal (chega colado): arquivo é escolhido, pasta vira a raiz.
-        Escolhendo pasta (`only_dirs`), a pasta solta já é a resposta. Texto comum filtra."""
+        """File dropped on the terminal (arrives as a paste): a file is picked, a folder becomes the root.
+        When choosing a folder (`only_dirs`), the dropped folder is the answer. Plain text filters."""
         for path in dropped_paths(paste.text):
             if path.is_dir() and not self.only_dirs:
                 return self.at(path.resolve()), []
@@ -153,7 +153,7 @@ class FileDialog:
         return self, []
 
     def folder(self, found: list[FileRow]) -> Path:
-        """Pasta de destino ao salvar: a pasta marcada, se estiver aberta; senão a pasta onde o item marcado está."""
+        """Target folder when saving: the highlighted folder, if open; otherwise the folder holding the item."""
         if not found:
             return self.root
         chosen = found[min(self.sel, len(found) - 1)]
@@ -162,7 +162,7 @@ class FileDialog:
     def _save(self, found: list[FileRow]):
         name = self.field.value.strip()
         if not name or Path(name).name != name or name in (".", ".."):
-            return self, []  # vazio ou com separador de pasta: não é um nome de arquivo
+            return self, []  # empty or with a path separator: not a file name
         path = self.folder(found) / name
         if path.is_dir():
             return self, []
@@ -171,7 +171,7 @@ class FileDialog:
         return None, [Picked(self.tag, path)]
 
     def _handle_save(self, ev: Any, found: list[FileRow]):
-        """O que muda ao salvar; None deixa o evento com o tratamento comum (setas, pastas, rolagem)."""
+        """What changes when saving; None leaves the event to the common handling (arrows, folders, scrolling)."""
         if self.confirm is not None:
             if isinstance(ev, Key) and ev.name == "enter":
                 return None, [Picked(self.tag, self.confirm)]
@@ -255,20 +255,21 @@ class FileDialog:
 
 def pick_file(start: str | Path = ".", *, tag: Hashable = "file", show_hidden: bool = False,
               only_dirs: bool = False, save: bool = False, name: str = "") -> OpenDialog:
-    """Árvore de pastas a partir de `start`; digite para filtrar. Responde Picked(tag, Path) ou Cancelled(tag).
+    """Folder tree starting at `start`; type to filter. Replies Picked(tag, Path) or Cancelled(tag).
 
-    Com `save=True` o campo é o nome do arquivo (começa em `name`) e o destino é a pasta aberta com → (ou a raiz); se o
-    arquivo já existe, pede confirmação antes de responder. O diálogo não grava nada: quem salva é o app.
+    With `save=True` the field is the file name (starts as `name`) and the target is the folder opened with → (or the
+    root); if the file already exists, it asks for confirmation before replying. The dialog writes nothing: the app
+    does the saving.
     """
     root = Path(start).expanduser().resolve()
     if not root.is_dir():
-        raise ValueError(f"pick_file: {str(root)!r} não é uma pasta")
+        raise ValueError(f"pick_file: {str(root)!r} is not a folder")
     if save and only_dirs:
-        raise ValueError("pick_file: save=True e only_dirs=True não combinam")
+        raise ValueError("pick_file: save=True and only_dirs=True do not go together")
     return OpenDialog(FileDialog(root, tag, show_hidden, only_dirs, field=Field(name), save=save).at(root))
 
 
-# ---------------------------------------------------------------- data
+# ---------------------------------------------------------------- date
 
 DATE_DIALOG_WIDTH = 46
 
@@ -309,20 +310,20 @@ class DateDialog:
 
 
 def pick_date(initial: date | None = None, *, tag: Hashable = "date") -> OpenDialog:
-    """Calendário do mês; setas andam por dia/semana, pgup/pgdn por mês. Responde Picked(tag, date)."""
+    """Month calendar; arrows move by day/week, pgup/pgdn by month. Replies Picked(tag, date)."""
     if initial is not None and not isinstance(initial, date):
-        raise ValueError(f"pick_date: initial precisa ser uma data (recebi {initial!r})")
+        raise ValueError(f"pick_date: initial must be a date (got {initial!r})")
     return OpenDialog(DateDialog(DateState(initial or date.today()), tag))
 
 
-# ---------------------------------------------------------------- cor
+# ---------------------------------------------------------------- color
 
 HUES = 12
 LIGHTNESS = (0.2, 0.35, 0.5, 0.65, 0.8)
 SATURATION = 0.75
 THEME_TOKENS = ("$primary", "$secondary", "$success", "$warning", "$error", "$fg", "$muted", "$border",
                 "$surface", "$bg")
-SWATCH = 3  # colunas por amostra: 2 de cor + 1 de espaço
+SWATCH = 3  # columns per swatch: 2 of color + 1 of space
 COLOR_DIALOG_WIDTH = HUES * SWATCH + 16
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 PREVIEW = " " * 4
@@ -333,7 +334,7 @@ def _hex(r: float, g: float, b: float) -> str:
 
 
 def color_grid() -> tuple[tuple[str, ...], ...]:
-    """Linhas de cores: matiz x luminosidade, uma linha de cinzas e os tokens do tema."""
+    """Color rows: hue x lightness, a row of grays and the theme tokens."""
     hues = tuple(tuple(_hex(*colorsys.hls_to_rgb(h / HUES, light, SATURATION)) for h in range(HUES))
                  for light in LIGHTNESS)
     grays = tuple(_hex(v, v, v) for v in (i / (HUES - 1) for i in range(HUES)))
@@ -341,12 +342,12 @@ def color_grid() -> tuple[tuple[str, ...], ...]:
 
 
 def resolve_color(color: str) -> str:
-    """Token do tema ("$primary") vira o #rrggbb do tema atual; #rrggbb fica igual."""
+    """A theme token ("$primary") becomes the current theme's #rrggbb; #rrggbb stays the same."""
     return current_theme().palette()[color[1:]] if color.startswith("$") else color
 
 
 class _Swatches(Node):
-    """Grade de amostras; a marcada fica entre [ ]. Cada amostra é alvo `(id, linha, coluna)`."""
+    """Swatch grid; the highlighted one sits between [ ]. Each swatch is a target `(id, row, column)`."""
 
     __slots__ = ("col", "grid", "row")
     own_targets = True
@@ -427,9 +428,9 @@ def _find(grid: tuple[tuple[str, ...], ...], color: str) -> tuple[int, int]:
 
 
 def pick_color(initial: str = "#7aa2f7", *, tag: Hashable = "color") -> OpenDialog:
-    """Grade de cores (matiz x luminosidade, cinzas e tokens do tema). Responde Picked(tag, "#rrggbb")."""
+    """Color grid (hue x lightness, grays and theme tokens). Replies Picked(tag, "#rrggbb")."""
     if not isinstance(initial, str) or not HEX_COLOR.fullmatch(initial):
-        raise ValueError(f"pick_color: initial precisa ser uma cor #rrggbb (recebi {initial!r})")
+        raise ValueError(f"pick_color: initial must be a #rrggbb color (got {initial!r})")
     grid = color_grid()
     row_, col_ = _find(grid, initial)
     return OpenDialog(ColorDialog(initial.lower(), tag, grid, row_, col_))

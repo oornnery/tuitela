@@ -1,12 +1,12 @@
-"""Diálogo de ajustes: uma lista de chaves liga/desliga e de escolhas, aplicadas na hora.
+"""Settings dialog: a list of on/off switches and choices, applied right away.
 
     return m, settings([
-        Setting("markdown", "Markdown", m.markdown, help="formata as respostas"),
-        Setting("modo", "Modo", m.modo, options=("leitura", "auto", "total")),
-    ], tag="ajustes")
+        Setting("markdown", "Markdown", m.markdown, help="formats the replies"),
+        Setting("mode", "Mode", m.mode, options=("read", "auto", "full")),
+    ], tag="settings")
 
-    @update.on(Changed, tag="ajustes")          # chega a cada mudança, com o diálogo ainda aberto
-    def mudou(m, msg):
+    @update.on(Changed, tag="settings")         # arrives on every change, with the dialog still open
+    def changed(m, msg):
         return m.set(**{msg.key: msg.value})
 """
 
@@ -32,7 +32,7 @@ NEXT_KEYS = ("down", "j", "tab")
 
 @dataclass(frozen=True)
 class Setting:
-    """Um ajuste: liga/desliga (`value` é bool) ou uma escolha entre `options` (`value` é uma delas)."""
+    """A setting: on/off (`value` is a bool) or a choice among `options` (`value` is one of them)."""
 
     key: str
     label: str
@@ -43,12 +43,12 @@ class Setting:
     def __post_init__(self) -> None:
         object.__setattr__(self, "options", tuple(self.options))
         if self.options and self.value not in self.options:
-            raise ValueError(f"Setting {self.key!r}: {self.value!r} não está em {self.options}")
+            raise ValueError(f"Setting {self.key!r}: {self.value!r} is not in {self.options}")
         if not self.options and not isinstance(self.value, bool):
-            raise ValueError(f"Setting {self.key!r}: sem options, value precisa ser True ou False")
+            raise ValueError(f"Setting {self.key!r}: without options, value must be True or False")
 
     def step(self, delta: int) -> Setting:
-        """O próximo valor: escolhas giram; liga/desliga vai para ligado (+1) ou desligado (-1)."""
+        """The next value: choices cycle; on/off goes to on (+1) or off (-1)."""
         if self.options:
             return replace(self, value=self.options[(self.options.index(self.value) + delta) % len(self.options)])
         return replace(self, value=delta > 0)
@@ -114,7 +114,7 @@ class SettingsDialog:
 
 
 def settings(items: Sequence[Setting], *, title: str = "Settings", tag: Hashable = "settings") -> OpenDialog:
-    """Diálogo com os ajustes. Cada mudança manda Changed(tag, key, value) na hora; fechar manda Closed(tag)."""
+    """Dialog with the settings. Each change sends Changed(tag, key, value) right away; closing sends Closed(tag)."""
     if not items:
-        raise ValueError("settings: passe pelo menos um Setting")
+        raise ValueError("settings: pass at least one Setting")
     return OpenDialog(SettingsDialog(tuple(items), title, tag))

@@ -1,10 +1,10 @@
-"""Base da árvore de layout e o nó de texto.
+"""Base of the layout tree and the text node.
 
-Cada nó sabe duas coisas:
-  measure(max_w) -> (w, h)   tamanho natural cabendo em max_w colunas
-  render(buf, rect)          desenha dentro de rect
+Each node knows two things:
+  measure(max_w) -> (w, h)   natural size fitting in max_w columns
+  render(buf, rect)          draws inside rect
 
-Layout (grow, width, height, id) é argumento do nó; aparência fica no `style`.
+Layout (grow, width, height, id) is a node argument; appearance lives in `style`.
 """
 
 from __future__ import annotations
@@ -17,18 +17,18 @@ from .geometry import Rect
 from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
-Width = Union[int, str, None]  # colunas ou porcentagem da largura disponível ("50%")
+Width = Union[int, str, None]  # columns or a percentage of the available width ("50%")
 
 
 def _percent(value: str) -> float:
     if not value.endswith("%"):
-        raise ValueError(f"largura inválida: {value!r} (use um inteiro ou algo como '50%')")
+        raise ValueError(f"invalid width: {value!r} (use an integer or something like '50%')")
     return float(value[:-1]) / 100
 
 
 class Node:
     __slots__ = ("grow", "height", "id", "max_width", "min_width", "style", "width")
-    own_targets = False  # True: o widget registra os alvos de clique por item, não a área inteira
+    own_targets = False  # True: the widget registers click targets per item, not the whole area
 
     def __init__(
         self,
@@ -52,7 +52,7 @@ class Node:
         self.id = id
 
     def clamp_width(self, w: int, max_w: int) -> int:
-        """Aplica min_width/max_width (sem passar de max_w)."""
+        """Apply min_width/max_width (without going past max_w)."""
         if self.max_width is not None:
             w = min(w, self.max_width)
         if self.min_width is not None:
@@ -86,7 +86,7 @@ class Node:
 
 
 class Component(Node):
-    """Widget feito de outros nós. Implemente `build()` e devolva a árvore.
+    """Widget made of other nodes. Implement `build()` and return the tree.
 
         class Card(Component):
             def __init__(self, title, value, **layout):
@@ -104,7 +104,7 @@ class Component(Node):
         self._built: Node | None = None
 
     def build(self) -> Node:
-        raise NotImplementedError(f"{type(self).__name__} precisa implementar build()")
+        raise NotImplementedError(f"{type(self).__name__} must implement build()")
 
     def tree(self) -> Node:
         if self._built is None:
@@ -124,11 +124,11 @@ ALIGNS = ("left", "center", "right")
 
 
 class Text(Node):
-    """Texto com trechos de estilos diferentes.
+    """Text with spans of different styles.
 
-        Text("olá")
-        Text(("tela", "bold $primary"), " · tarefas", style="$muted")
-        Text("x", Text("y", style="italic"))     # Text dentro de Text vira trecho
+        Text("hello")
+        Text(("tela", "bold $primary"), " · tasks", style="$muted")
+        Text("x", Text("y", style="italic"))     # Text inside Text becomes a span
     """
 
     __slots__ = ("_ends", "_force", "align", "plain", "spans", "wrap")
@@ -156,7 +156,7 @@ class Text(Node):
         self._force: Style | None = None
 
     def _lines(self, w: int) -> list[tuple[int, int, bool]]:
-        """(início, fim, reticências) de cada linha visível."""
+        """(start, end, ellipsis) of each visible line."""
         s = self.plain
         if self.wrap:
             return [(a, b, False) for a, b in wrap_ranges(s, w)]
@@ -223,7 +223,7 @@ def _spans(parts: Sequence[Part]):
             if p[0]:
                 yield p[0].expandtabs(4), as_style(p[1])
         else:
-            raise TypeError(f"trecho de texto inválido: {p!r} (use str, (str, estilo) ou Text)")
+            raise TypeError(f"invalid text span: {p!r} (use str, (str, style) or Text)")
 
 
 Child = Union[Node, str]
@@ -234,29 +234,29 @@ def as_node(x: Child) -> Node:
         return x
     if isinstance(x, str):
         return Text(x)
-    raise TypeError(f"esperava um nó ou str, recebi {type(x).__name__}")
+    raise TypeError(f"expected a node or str, got {type(x).__name__}")
 
 
 def render(node: Node, w: int, h: int, base: CellStyle | None = None) -> Buffer:
     buf = Buffer(w, h) if base is None else Buffer(w, h, base)
     node.render(buf, Rect(0, 0, w, h))
-    while buf.floats:  # um flutuante pode registrar outro; desenha até esvaziar
+    while buf.floats:  # a float may register another; draw until empty
         floating, rect = buf.floats.pop(0)
         floating.render(buf, place_float(rect, w, h))
     return buf
 
 
 def place_float(rect: Rect, w: int, h: int) -> Rect:
-    """Mantém o flutuante dentro da tela: se não cabe embaixo, sobe para cima da linha de origem."""
+    """Keep the float on screen: if it does not fit below, move it above the origin line."""
     height = min(rect.h, h)
     y = rect.y
     if y + height > h:
-        above = rect.y - 1 - height  # rect.y é a linha logo abaixo do campo que abriu o flutuante
+        above = rect.y - 1 - height  # rect.y is the line right below the field that opened the float
         y = above if above >= 0 else max(0, h - height)
     x = max(0, min(rect.x, w - rect.w))
     return Rect(x, y, min(rect.w, w), height)
 
 
 def render_to_string(node: Node, w: int, h: int) -> str:
-    """Renderiza sem terminal e devolve o texto puro. Bom para testes."""
+    """Render without a terminal and return the plain text. Good for tests."""
     return "\n".join(render(node, w, h).lines()).rstrip("\n")

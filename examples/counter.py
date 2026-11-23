@@ -8,17 +8,17 @@ class Counter(Model):
 update = Update()
 
 
-@update.key("+", "up", help="soma")
+@update.key("+", "up", help="add")
 def inc(m: Counter) -> Counter:
     return m.set(count=m.count + 1)
 
 
-@update.key("-", "down", help="subtrai")
+@update.key("-", "down", help="subtract")
 def dec(m: Counter) -> Counter:
     return m.set(count=m.count - 1)
 
 
-update.key("q", "esc", help="sai")(quit)
+update.key("q", "esc", help="quit")(quit)
 
 
 def view(m: Counter):
@@ -26,11 +26,11 @@ def view(m: Counter):
     return center(
         Panel(
             col(
-                markup(f"valor: [bold {color}]{m.count}[/]"),
+                markup(f"value: [bold {color}]{m.count}[/]"),
                 update.help(),
                 gap=1,
             ),
-            title="Contador",
+            title="Counter",
             focused=True,
             padding=(1, 3),
         )
@@ -39,4 +39,4 @@ def view(m: Counter):
 
 if __name__ == "__main__":
     final = App(Counter(), update, view).run()
-    print(f"terminou em {final.count}")
+    print(f"ended at {final.count}")

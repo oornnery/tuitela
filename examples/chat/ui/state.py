@@ -1,4 +1,4 @@
-"""Estado do chat."""
+"""Chat state."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 from tela import Field, Model
 
 from ..agent.config import MODEL, MODELS
+from .config import INTRO_FRAMES
 
 
 @dataclass(frozen=True)
@@ -15,57 +16,66 @@ class Tick:
     pass
 
 
+@dataclass(frozen=True)
+class IntroTick:
+    pass
+
+
 class Entry(Model):
     role: str  # user, assistant, thinking, tool, read, info, error
     text: str
     detail: str = ""
-    open: bool = False  # pensamento aberto (clique no cabeçalho ou ctrl+o)
+    open: bool = False  # thinking open (click the header or ctrl+o)
+    raw: bool = False  # show the content exactly as received (click the bullet or ctrl+r)
+    received: str = ""  # full content received, when the screen shows only a summary (tool results)
 
 
 class Prefs(Model):
-    """O que a tela mostra; muda em /settings (f2) e fica salvo entre uma conversa e outra."""
+    """What the screen shows; changed in /settings (f2) and saved between conversations."""
 
-    markdown: bool = True  # formata as respostas (desligado: texto puro)
-    thinking: bool = True  # mostra o pensamento do modelo
-    tools: bool = True  # mostra as chamadas de ferramenta e os arquivos lidos
-    header: bool = True  # cabeçalho no topo: pasta, modo, pensamento, modelo e tokens
-    sidebar: bool = True  # painel lateral: sessão, arquivos e ferramentas
-    compact: bool = False  # passos do agente sem linha em branco entre si
+    markdown: bool = True  # format the answers (off: plain text)
+    thinking: bool = True  # show the model's thinking
+    tools: bool = True  # show tool calls and files read
+    header: bool = True  # header at the top: folder, mode, thinking, model and tokens
+    sidebar: bool = True  # side panel: session, files and tools
+    intro: bool = True  # pixel animation when the chat opens
+    compact: bool = False  # agent steps without a blank line between them
 
 
 class Chat(Model):
-    model: Any = MODEL  # nome no OpenRouter, ou um Model pronto (ex.: TestModel nos testes)
+    model: Any = MODEL  # OpenRouter name, or a ready Model (e.g. TestModel in tests)
     api_key: str | None = field(default=None, repr=False)
-    models: tuple[tuple[str, str], ...] = MODELS  # trocada pela lista da API quando ela chega
-    effort: str = "low"  # pensamento: off, low, medium, high
-    mode: str = "read-only"  # Permissions do harness: read-only, auto ou full
+    models: tuple[tuple[str, str], ...] = MODELS  # replaced by the list from the API when it arrives
+    effort: str = "low"  # thinking: off, low, medium, high
+    mode: str = "read-only"  # harness Permissions: read-only, auto or full
     prefs: Prefs = Prefs()
-    # o que foi liberado com "não perguntar de novo"; o harness guarda e consulta este conjunto
+    # what was allowed with "don't ask again"; the harness stores and checks this set
     remembered: Any = field(default_factory=set, compare=False, repr=False)
-    asks: tuple = ()  # pedidos abertos do agente: ((id, Ask), ...)
+    asks: tuple = ()  # open requests from the agent: ((id, Ask), ...)
     ask_seq: int = 0
-    # conversa
+    # conversation
     entries: tuple[Entry, ...] = ()
     history: tuple = ()
     session: str = ""
-    title: str = ""  # nome dado à conversa (/rename); vazio mostra a primeira pergunta
+    title: str = ""  # name given to the conversation (/rename); empty shows the first prompt
     tokens: tuple[int, int] = (0, 0)
-    context: int = 0  # tokens que a conversa ocupa na janela do modelo
-    cost: float = 0.0  # dólares gastos nesta conversa
-    limits: Any = field(default_factory=dict)  # modelo -> (janela, preço de entrada, preço de saída), da API
-    closed: frozenset = frozenset()  # seções do painel lateral recolhidas
-    # campo de texto, menu e histórico de prompts
+    context: int = 0  # tokens the conversation takes in the model's window
+    cost: float = 0.0  # dollars spent in this conversation
+    limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
+    closed: frozenset = frozenset()  # collapsed side panel sections
+    # text field, menu and prompt history
     draft: Field = Field()
-    menu: int = 0  # item marcado no popup; -1 fecha o popup de arquivos
+    menu: int = 0  # item marked in the popup; -1 closes the file popup
     prompts: tuple[str, ...] = ()
     hist_pos: int = -1
-    # execução
+    # run
     busy: bool = False
     run: int = 0
     token: Any = None
     frame: int = 0
     started: int = 0
     scroll: int = 0
+    intro: int = INTRO_FRAMES  # frames of the opening animation already shown (0 at startup: play it)
 
     @property
     def model_name(self) -> str:
@@ -73,12 +83,16 @@ class Chat(Model):
 
     @property
     def ready(self) -> bool:
-        """Dá para conversar? Um nome do OpenRouter precisa de chave; um Model pronto, não."""
+        """Can we chat? An OpenRouter name needs a key; a ready Model does not."""
         return bool(self.api_key) or not isinstance(self.model, str)
 
     @property
+    def playing_intro(self) -> bool:
+        return self.prefs.intro and self.intro < INTRO_FRAMES
+
+    @property
     def name(self) -> str:
-        """Nome da conversa: o que foi dado em /rename, senão a primeira pergunta."""
+        """Conversation name: the one given in /rename, otherwise the first prompt."""
         first = next((e.text for e in self.entries if e.role == "user"), "")
         return self.title or first.split("\n")[0] or "New conversation"
 

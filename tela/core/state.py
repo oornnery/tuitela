@@ -1,4 +1,4 @@
-"""Ajudas para model imutável: classe base com `.set()` e operações em tuplas (o foco fica em `focus.py`)."""
+"""Helpers for an immutable model: base class with `.set()` and tuple operations (focus lives in `focus.py`)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from .keys import Paste
 
-if TYPE_CHECKING:  # o verificador de tipos conhece typing_extensions; em tempo de execução não é dependência
+if TYPE_CHECKING:  # the type checker knows typing_extensions; at runtime it is not a dependency
     from typing_extensions import dataclass_transform
 else:
     try:
@@ -23,13 +23,13 @@ M = TypeVar("M", bound="Model")
 
 @dataclass_transform(frozen_default=True)
 class Model:
-    """Base para o estado do app: subclasses viram dataclasses congeladas.
+    """Base for the app state: subclasses become frozen dataclasses.
 
         class Todos(Model):
             items: tuple[str, ...] = ()
             selected: int = 0
 
-        m.set(selected=2)     # cópia com o campo trocado
+        m.set(selected=2)     # copy with the field changed
     """
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -41,7 +41,7 @@ class Model:
 
 
 def clamp(value: int, low: int, high: int) -> int:
-    """Limita a [low, high]; com high < low devolve low (lista vazia)."""
+    """Clamp to [low, high]; with high < low returns low (empty list)."""
     return max(low, min(value, high))
 
 
@@ -58,7 +58,7 @@ def insert_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
 
 
 def move(items: tuple[T, ...], i: int, delta: int) -> tuple[tuple[T, ...], int]:
-    """Move o item i por `delta` posições. Devolve (itens, novo índice)."""
+    """Move item i by `delta` positions. Return (items, new index)."""
     j = clamp(i + delta, 0, len(items) - 1)
     if i == j:
         return items, i
@@ -66,13 +66,13 @@ def move(items: tuple[T, ...], i: int, delta: int) -> tuple[tuple[T, ...], int]:
     return insert_at(remove_at(items, i), j, item), j
 
 
-# ---------------------------------------------------------------- estado de widgets
+# ---------------------------------------------------------------- widget state
 
 _PAGE = 10
 
 
-HISTORY_LIMIT = 200  # passos de desfazer guardados por campo
-TAB = "    "  # tab num campo de várias linhas
+HISTORY_LIMIT = 200  # undo steps kept per field
+TAB = "    "  # tab in a multiline field
 _MOVES = frozenset({"left", "right", "home", "end", "ctrl+e", "ctrl+left", "ctrl+right"})
 _VERTICAL = frozenset({"up", "down"})
 _EDITS = frozenset({"backspace", "delete", "ctrl+u", "ctrl+w", "ctrl+backspace", "alt+backspace", "ctrl+delete",
@@ -107,30 +107,30 @@ def _line_bounds(text: str, i: int) -> tuple[int, int]:
 
 
 class Field(Model):
-    """Texto editável com cursor, seleção e desfazer. `multiline=True` para TextArea.
+    """Editable text with cursor, selection and undo. `multiline=True` for TextArea.
 
-        nome = Field()                 # no model
-        m.set(nome=m.nome.handle(key)) # no update
-        Input(m.nome)                  # na view (Input e TextArea aceitam Field)
+        name = Field()                 # in the model
+        m.set(name=m.name.handle(key)) # in update
+        Input(m.name)                  # in the view (Input and TextArea accept Field)
 
-    Teclas: setas, home/end (ctrl+e = end), ctrl+←/→ por palavra, shift+(setas/home/end) seleciona,
-    ctrl+a seleciona tudo, backspace/delete, ctrl+w, ctrl+backspace e alt+backspace apagam a palavra
-    anterior, ctrl+delete a próxima, ctrl+u até o começo da linha, ctrl+z desfaz e ctrl+y refaz.
-    ctrl+c fica para o app: `return m, copy(m.campo.copy())`.
+    Keys: arrows, home/end (ctrl+e = end), ctrl+←/→ by word, shift+(arrows/home/end) selects,
+    ctrl+a selects all, backspace/delete, ctrl+w, ctrl+backspace and alt+backspace delete the previous
+    word, ctrl+delete the next one, ctrl+u up to the start of the line, ctrl+z undoes and ctrl+y redoes.
+    ctrl+c is left to the app: `return m, copy(m.field.copy())`.
 
-    O histórico (`undo_stack`, `redo_stack`, `typing`) não entra na comparação: dois campos com o
-    mesmo texto, cursor e seleção são iguais, tenham sido digitados ou criados prontos.
+    The history (`undo_stack`, `redo_stack`, `typing`) is not compared: two fields with the
+    same text, cursor and selection are equal, whether typed or created ready.
     """
 
     value: str = ""
-    cursor: int = -1  # -1: fim do texto
+    cursor: int = -1  # -1: end of the text
     multiline: bool = False
     max_length: int | None = None
-    allowed: str | None = None  # regex de UM caractere aceito, ex.: r"[0-9]" (só números)
-    anchor: int | None = None  # a outra ponta da seleção (None: nada selecionado)
+    allowed: str | None = None  # regex of ONE accepted character, e.g. r"[0-9]" (digits only)
+    anchor: int | None = None  # the other end of the selection (None: nothing selected)
     undo_stack: tuple[tuple[str, int], ...] = field(default=(), compare=False, repr=False)
     redo_stack: tuple[tuple[str, int], ...] = field(default=(), compare=False, repr=False)
-    typing: bool = field(default=False, compare=False, repr=False)  # letras seguidas viram um passo só
+    typing: bool = field(default=False, compare=False, repr=False)  # consecutive letters become a single step
 
     def __post_init__(self) -> None:
         if self.cursor < 0 or self.cursor > len(self.value):
@@ -144,7 +144,7 @@ class Field(Model):
 
     @property
     def selection(self) -> tuple[int, int] | None:
-        """(início, fim) do trecho selecionado, ou None."""
+        """(start, end) of the selected span, or None."""
         if self.anchor is None or self.anchor == self.cursor:
             return None
         return min(self.anchor, self.cursor), max(self.anchor, self.cursor)
@@ -155,11 +155,11 @@ class Field(Model):
         return self.value[sel[0] : sel[1]] if sel else ""
 
     def copy(self) -> str:
-        """O texto selecionado ("" sem seleção), para `tela.effects.copy`."""
+        """The selected text ("" with no selection), for `tela.effects.copy`."""
         return self.selected_text
 
     def cut(self) -> tuple[Field, str]:
-        """Tira a seleção do texto: devolve (campo novo, texto cortado)."""
+        """Remove the selection from the text: return (new field, cut text)."""
         sel = self.selection
         return (self._splice(*sel, ""), self.selected_text) if sel else (self, "")
 
@@ -170,12 +170,12 @@ class Field(Model):
         return self._splice(0, len(self.value), "")
 
     def set_text(self, text: str, cursor: int = -1) -> Field:
-        """Troca o texto todo (dá para desfazer); cursor -1 vai para o fim."""
+        """Replace the whole text (undoable); cursor -1 goes to the end."""
         changed = self._splice(0, len(self.value), text)
         return changed.set(cursor=len(text) if cursor < 0 else clamp(cursor, 0, len(text)))
 
     def paste(self, text: str) -> Field:
-        """Insere texto colado no cursor, no lugar da seleção (uma linha: quebras viram espaço)."""
+        """Insert pasted text at the cursor, replacing the selection (single line: line breaks become spaces)."""
         if not self.multiline:
             text = " ".join(text.splitlines())
         if self.allowed is not None:
@@ -200,8 +200,8 @@ class Field(Model):
                         undo_stack=self.undo_stack + ((self.value, self.cursor),), typing=False)
 
     def find(self, text: str, *, backwards: bool = False) -> Field:
-        """Seleciona a próxima ocorrência de `text` depois do cursor (ou antes, com `backwards`),
-        dando a volta no texto se precisar. Sem ocorrência (ou `text` vazio), devolve o próprio campo."""
+        """Select the next occurrence of `text` after the cursor (or before, with `backwards`),
+        wrapping around the text if needed. With no occurrence (or empty `text`), return the field itself."""
         if not text:
             return self
         if backwards:
@@ -226,7 +226,7 @@ class Field(Model):
         return self._command(k)
 
     def handles(self, key) -> bool:
-        """True se a tecla edita o texto (para decidir se ela é do campo ou de um atalho)."""
+        """True if the key edits the text (to decide whether it belongs to the field or to a shortcut)."""
         name = getattr(key, "name", None)
         if name is None:
             return isinstance(key, Paste)
@@ -234,17 +234,17 @@ class Field(Model):
             return True
         return self._moves(name.replace("shift+", "")) or (self.multiline and name in ("enter", "tab"))
 
-    # ------------------------------------------------------------ por dentro
+    # ------------------------------------------------------------ internals
 
     def _moves(self, base: str) -> bool:
         return base in _MOVES or (self.multiline and base in _VERTICAL)
 
     def _span(self) -> tuple[int, int]:
-        """A seleção, ou o cursor como um trecho vazio."""
+        """The selection, or the cursor as an empty span."""
         return self.selection or (self.cursor, self.cursor)
 
     def _splice(self, start: int, end: int, text: str, *, merge: bool = False) -> Field:
-        """Troca value[start:end] por `text`, guardando o estado anterior para desfazer."""
+        """Replace value[start:end] with `text`, keeping the previous state for undo."""
         value = self.value[:start] + text + self.value[end:]
         cursor = start + len(text)
         if value == self.value:
@@ -258,11 +258,11 @@ class Field(Model):
         start, end = self._span()
         if self.max_length is not None and len(self.value) - (end - start) >= self.max_length:
             return self
-        merge = self.typing and start == end  # continua o passo de desfazer da palavra em curso
+        merge = self.typing and start == end  # continues the undo step of the word being typed
         return self._splice(start, end, ch, merge=merge).set(typing=not ch.isspace())
 
     def _target(self, base: str) -> int:
-        """Para onde o cursor vai com a tecla de movimento `base` (sem o shift)."""
+        """Where the cursor goes with the movement key `base` (without shift)."""
         c, text = self.cursor, self.value
         start, end = _line_bounds(text, c) if self.multiline else (0, len(text))
         match base:
@@ -293,7 +293,7 @@ class Field(Model):
             anchor = self.cursor if self.anchor is None else self.anchor
             return self.set(cursor=target, anchor=anchor, typing=False)
         sel = self.selection
-        if sel and abs(target - self.cursor) == 1:  # ←/→ com seleção: vai para a ponta dela
+        if sel and abs(target - self.cursor) == 1:  # ←/→ with a selection: go to its end
             target = sel[0] if target < self.cursor else sel[1]
         return self.set(cursor=target, anchor=None, typing=False)
 
@@ -326,11 +326,11 @@ class Field(Model):
 
 
 class Selection(Model):
-    """Índice selecionado numa lista de `count` itens. Trata ↑/↓, j/k, home/end e pgup/pgdn.
+    """Selected index in a list of `count` items. Handles ↑/↓, j/k, home/end and pgup/pgdn.
 
-        sel = Selection(count=len(itens))
+        sel = Selection(count=len(items))
         m.set(sel=m.sel.handle(key))
-        ListView(itens, m.sel.index)
+        ListView(items, m.sel.index)
     """
 
     index: int = 0
@@ -351,7 +351,7 @@ class Selection(Model):
         return self.set(count=count, index=clamp(self.index, 0, max(0, count - 1)))
 
     def handle(self, key) -> Selection:
-        name = getattr(key, "name", None)  # um Paste não tem nome: a seleção ignora
+        name = getattr(key, "name", None)  # a Paste has no name: the selection ignores it
         step = {"up": -1, "k": -1, "down": 1, "j": 1, "pgup": -_PAGE, "pgdn": _PAGE}.get(name)
         if step is not None:
             return self.move(step)
@@ -366,7 +366,7 @@ class Selection(Model):
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:
-    """Anda uma fração do caminho até `target` (animação suave a cada tick)."""
+    """Move a fraction of the way to `target` (smooth animation on each tick)."""
     if abs(target - value) < epsilon:
         return target
     return value + (target - value) * rate

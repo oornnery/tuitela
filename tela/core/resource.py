@@ -1,14 +1,14 @@
-"""`Resource`: um dado que chega depois (carregando, pronto ou falhou) e `load`, o cmd que o busca.
+"""`Resource`: data that arrives later (loading, ready or failed) and `load`, the cmd that fetches it.
 
-    class Tela(Model):
+    class Screen(Model):
         users: Resource = Resource.loading()
 
-    return m, load(buscar_usuarios, "users")       # roda numa thread; chega Loaded("users", resource)
+    return m, load(fetch_users, "users")           # runs in a thread; Loaded("users", resource) arrives
 
     @update.on(Loaded, tag="users")
-    def chegou(m, msg): return m.set(users=msg.resource)
+    def arrived(m, msg): return m.set(users=msg.resource)
 
-    m.users.is_loading / m.users.value / m.users.error   # na view
+    m.users.is_loading / m.users.value / m.users.error   # in the view
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ class Resource(Model):
 
     def __post_init__(self) -> None:
         if self.status not in _STATUSES:
-            raise ValueError(f"Resource: estado inválido {self.status!r} (opções: {', '.join(_STATUSES)})")
+            raise ValueError(f"Resource: invalid status {self.status!r} (options: {', '.join(_STATUSES)})")
 
     @classmethod
     def loading(cls) -> Resource:
@@ -52,30 +52,30 @@ class Resource(Model):
 
     @property
     def value(self) -> Any:
-        """O dado, quando pronto; None enquanto carrega ou se falhou."""
+        """The data, when ready; None while loading or if it failed."""
         return self.data if self.status == READY else None
 
     @property
     def error(self) -> str | None:
-        """A mensagem de erro, quando falhou; None nos outros estados."""
+        """The error message, when it failed; None in the other states."""
         return self.reason if self.status == FAILED else None
 
 
 @dataclass(frozen=True)
 class Loaded:
-    """Mensagem entregue quando o `load` termina, com sucesso ou não."""
+    """Message delivered when `load` finishes, successfully or not."""
 
     tag: Hashable
     resource: Resource
 
 
 def load(fn: Callable[[], Any], tag: Hashable) -> Callable[[], Loaded]:
-    """Cmd que roda `fn` (função comum: o App a roda numa thread) e entrega `Loaded(tag, resource)`.
+    """Cmd that runs `fn` (a plain function: the App runs it in a thread) and delivers `Loaded(tag, resource)`.
 
-    Uma exceção em `fn` não derruba o app: vira `Resource.failed(mensagem)`.
+    An exception in `fn` does not bring the app down: it becomes `Resource.failed(message)`.
     """
     if not callable(fn):
-        raise ValueError(f"load: passe uma função sem argumentos, não {type(fn).__name__}")
+        raise ValueError(f"load: pass a function with no arguments, not {type(fn).__name__}")
 
     def run() -> Loaded:
         try:

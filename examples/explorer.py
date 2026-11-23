@@ -1,9 +1,9 @@
-"""Explorador de arquivos: árvore, breadcrumbs e prévia com destaque de sintaxe.
+"""File explorer: tree, breadcrumbs and a preview with syntax highlighting.
 
-    uv run python examples/explorer.py [pasta]
+    uv run python examples/explorer.py [folder]
 
-Mostra: Tree montada sob demanda, Breadcrumbs clicáveis, Code/Markdown na prévia, Viewport com
-rolagem, busca por nome com `/` e cópia do caminho para a área de transferência.
+Shows: a Tree built on demand, clickable Breadcrumbs, Code/Markdown in the preview, a scrolling
+Viewport, search by name with `/` and copying the path to the clipboard.
 """
 
 from __future__ import annotations
@@ -86,12 +86,12 @@ def current(m: Explorer) -> Path:
 def preview(path: Path):
     try:
         if path.is_dir():
-            return Text(f"pasta com {sum(1 for _ in path.iterdir())} itens", style="$muted")
+            return Text(f"folder with {sum(1 for _ in path.iterdir())} items", style="$muted")
         data = path.read_bytes()[:MAX_PREVIEW]
     except OSError as e:
-        return Text(f"não deu para ler: {e}", style="$error")
+        return Text(f"could not read it: {e}", style="$error")
     if b"\0" in data:
-        return Text(f"arquivo binário ({path.stat().st_size} bytes)", style="$muted")
+        return Text(f"binary file ({path.stat().st_size} bytes)", style="$muted")
     text = data.decode("utf-8", errors="replace")
     return Markdown(text) if path.suffix == ".md" else Code(text, LANGUAGES.get(path.suffix))
 
@@ -112,7 +112,7 @@ def move(m: Explorer, key: Key) -> Explorer:
     return m.set(sel=clamp(m.sel + step, 0, len(rows_of(m)) - 1), scroll=0)
 
 
-@update.key("enter", "right", "left", " ", help="abre/fecha")
+@update.key("enter", "right", "left", " ", help="open/close")
 def toggle(m: Explorer) -> Explorer:
     rows = rows_of(m)
     if not rows:
@@ -121,23 +121,23 @@ def toggle(m: Explorer) -> Explorer:
     return m.set(open_dirs=m.open_dirs ^ {node.key}) if node.children else m
 
 
-@update.key("pgdn", "pgup", help="rola a prévia")
+@update.key("pgdn", "pgup", help="scroll preview")
 def page(m: Explorer, key: Key) -> Explorer:
     return m.set(scroll=max(0, m.scroll + (PAGE if key.name == "pgdn" else -PAGE)))
 
 
-@update.key("/", help="busca")
+@update.key("/", help="search")
 def start_search(m: Explorer) -> Explorer:
     return m.set(searching=True)
 
 
-@update.key("c", help="copia o caminho")
+@update.key("c", help="copy path")
 def copy_path(m: Explorer):
     path = str(current(m))
-    return m, [copy(path), toast(path, "success", "Caminho copiado")]
+    return m, [copy(path), toast(path, "success", "Path copied")]
 
 
-update.key("q", help="sai")(quit)
+update.key("q", help="quit")(quit)
 
 
 @update.on(Click, target=("files", int))
@@ -148,7 +148,7 @@ def click(m: Explorer, msg: Click) -> Explorer:
 
 @update.on(Click, target=("crumbs", int))
 def crumb(m: Explorer, msg: Click) -> Explorer:
-    """Clicar numa parte do caminho seleciona aquela pasta."""
+    """Clicking a part of the path selects that folder."""
     parts = current(m).relative_to(ROOT).parts[: msg.target[1]]
     wanted = str(Path(*parts)) if parts else None
     for i, r in enumerate(rows_of(m)):
@@ -168,14 +168,14 @@ def view(m: Explorer):
     sel = min(m.sel, len(rows) - 1)
     path = rows[sel].node.data if rows else ROOT
     crumbs = Breadcrumbs((ROOT.name, *path.relative_to(ROOT).parts), id="crumbs")
-    tree = Tree(roots, sel, m.open_dirs, id="files") if rows else Text("nada encontrado", style="$muted")
-    search_bar = (row(Text("/ ", style="$primary"), Input(m.query, placeholder="filtrar por nome…",
+    tree = Tree(roots, sel, m.open_dirs, id="files") if rows else Text("nothing found", style="$muted")
+    search_bar = (row(Text("/ ", style="$primary"), Input(m.query, placeholder="filter by name…",
                                                          focused=m.searching, grow=1))
                   if m.searching or m.query.value else None)
     left = col(*(n for n in (search_bar, tree) if n is not None))
     return col(
         crumbs,
-        row(Panel(left, title="arquivos", focused=True, width=36),
+        row(Panel(left, title="files", focused=True, width=36),
             Panel(Viewport(preview(path), m.scroll), title=path.name, grow=1), gap=1, grow=1),
         Footer(update, model=m),
         gap=1,

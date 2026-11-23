@@ -1,8 +1,8 @@
-"""Ponte entre o agente e a tela.
+"""Bridge between the agent and the screen.
 
-O agente roda numa task; quando o harness precisa de uma pessoa (permissão do `Permissions`,
-pergunta do `AskUser`, aprovação de outra ferramenta), a ponte põe um `Ask` numa fila e espera
-um future. O stream entrega o `Ask` ao update, que abre um diálogo; a resposta resolve o future.
+The agent runs in a task; when the harness needs a person (a `Permissions` request, an `AskUser`
+question, approval of another tool), the bridge puts an `Ask` in a queue and waits for a future.
+The stream hands the `Ask` to the update, which opens a dialog; the answer resolves the future.
 """
 
 from __future__ import annotations
@@ -20,15 +20,15 @@ TITLES = {"command": "Run command?", "write": "Change file?"}
 
 @dataclass(frozen=True)
 class Ask:
-    """Pedido do agente para a pessoa. `future` recebe a opção escolhida (ou None se cancelar)."""
+    """A request from the agent to the person. `future` receives the chosen option (or None if cancelled)."""
 
     run: int
-    kind: str  # "permission" ou "question"
+    kind: str  # "permission" or "question"
     title: str
     subject: str
     reason: str
     options: tuple[str, ...]
-    language: str | None = None  # para mostrar o assunto como código ("bash" num comando)
+    language: str | None = None  # to show the subject as code ("bash" for a command)
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
@@ -43,7 +43,7 @@ class Bridge:
         return await future
 
     async def approve(self, request: PermissionRequest) -> PermissionDecision:
-        """Approver do `ask_permissions` do harness (escritas e comandos)."""
+        """Approver for the harness `ask_permissions` (writes and commands)."""
         command = request.action == "command"
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",
@@ -51,7 +51,7 @@ class Bridge:
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
 
     async def approve_other(self, ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:
-        """Aprovações que o `ask_permissions` deixa passar (ex.: a regra 'ask' da busca na web)."""
+        """Approvals that `ask_permissions` lets through (e.g. the 'ask' rule of web search)."""
         approvals: dict[str, bool] = {}
         for call in requests.approvals:
             args = ", ".join(f"{k}={v!r}" for k, v in call.args_as_dict().items())
@@ -61,9 +61,9 @@ class Bridge:
         return DeferredToolResults(approvals=approvals)
 
     async def answer(self, request: AskUserRequest) -> AskUserResponse:
-        """Answerer do `AskUser`: cada pergunta vira um diálogo de escolha.
+        """Answerer for `AskUser`: each question becomes a choice dialog.
 
-        shortcut: perguntas `multi_select` aceitam uma opção só; trocar por uma lista com marcação se precisar.
+        shortcut: `multi_select` questions accept a single option; switch to a checklist if needed.
         """
         answers = []
         for q in request.questions:

@@ -1,4 +1,4 @@
-"""Autocomplete: campo com sugestões num dropdown flutuante (por prefixo ou busca aproximada)."""
+"""Autocomplete: a field with suggestions in a floating dropdown (by prefix or fuzzy search)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ from ... import Autocomplete, Click, FormField, Key, Model, Suggest, Text, Updat
 from ..page import Ctx, Page
 
 HEADERS = (
-    ("Accept", "tipos de mídia que o cliente aceita"), ("Accept-Charset", "conjuntos de caracteres aceitos"),
-    ("Accept-Encoding", "compressões aceitas"), ("Accept-Language", "idiomas preferidos"),
-    ("Authorization", "credenciais do pedido"), ("Cache-Control", "regras de cache"),
-    ("Content-Type", "tipo do corpo enviado"), ("Cookie", "cookies guardados"), ("Origin", "origem do pedido"),
-    ("User-Agent", "quem está fazendo o pedido"), ("X-Request-ID", "identificador do pedido"),
+    ("Accept", "media types the client accepts"), ("Accept-Charset", "accepted character sets"),
+    ("Accept-Encoding", "accepted compressions"), ("Accept-Language", "preferred languages"),
+    ("Authorization", "request credentials"), ("Cache-Control", "cache rules"),
+    ("Content-Type", "type of the sent body"), ("Cookie", "stored cookies"), ("Origin", "request origin"),
+    ("User-Agent", "who is making the request"), ("X-Request-ID", "request identifier"),
 )
 LANGS = ("Python", "Rust", "Go", "Haskell", "Elixir", "TypeScript", "JavaScript", "Lua", "Zig", "OCaml", "Ruby",
          "Kotlin", "Swift", "Clojure", "Erlang")
@@ -27,14 +27,14 @@ def view(s: State, ctx: Ctx):
         return ctx.focused and s.sel == i
 
     return col(
-        FormField("Cabeçalho HTTP (prefixo)", Autocomplete(s.fields[0], HEADERS, placeholder="digite Acc…",
-                                                         focused=on(0), id="ac0"),
-                  hint="↑/↓ escolhe · tab ou enter aceita · esc fecha", focused=on(0), id=("ac", 0)),
-        FormField("Linguagem (busca aproximada)", Autocomplete(s.fields[1], LANGS, placeholder="digite pyt, tsc, hkl…",
-                                                             focused=on(1), id="ac1"),
-                  hint="fuzzy=True: as letras só precisam aparecer em ordem", focused=on(1), id=("ac", 1)),
-        Text("O dropdown flutua por cima do que vem abaixo e sobe quando não cabe.", style="$muted"),
-        Text(f"valores: {s.fields[0].value or '—'} · {s.fields[1].value or '—'}", style="$muted"),
+        FormField("HTTP header (prefix)", Autocomplete(s.fields[0], HEADERS, placeholder="type Acc…",
+                                                     focused=on(0), id="ac0"),
+                  hint="↑/↓ choose · tab or enter accept · esc close", focused=on(0), id=("ac", 0)),
+        FormField("Language (fuzzy search)", Autocomplete(s.fields[1], LANGS, placeholder="type pyt, tsc, hkl…",
+                                                          focused=on(1), id="ac1"),
+                  hint="fuzzy=True: the letters only need to appear in order", focused=on(1), id=("ac", 1)),
+        Text("The dropdown floats over what comes below and opens upward when it does not fit.", style="$muted"),
+        Text(f"values: {s.fields[0].value or '—'} · {s.fields[1].value or '—'}", style="$muted"),
         gap=1,
     )
 
@@ -51,7 +51,7 @@ def keys(s: State, key: Key):
         fields = list(s.fields)
         fields[s.sel] = field.handle(key, items)
         return s.set(fields=tuple(fields))
-    return s.set(sel=(s.sel + 1) % len(ITEMS))  # sem dropdown aberto: tab/↑/↓ trocam de campo
+    return s.set(sel=(s.sel + 1) % len(ITEMS))  # no open dropdown: tab/↑/↓ switch fields
 
 
 @update.on(Click, target=("ac", int))
@@ -67,8 +67,8 @@ def pick(s: State, msg: Click) -> State:
     return s.set(fields=tuple(fields), sel=i)
 
 
-PAGE = Page("Autocomplete", "Entrada", "sugestões num dropdown flutuante, por prefixo ou busca aproximada", view, '''
-campo: Suggest = Suggest()                        # no model (fuzzy=True para busca aproximada)
-m.set(campo=m.campo.handle(key, ITENS))           # no update
-Autocomplete(m.campo, ITENS, placeholder="…")     # ITENS: textos ou pares (texto, descrição)
+PAGE = Page("Autocomplete", "Input", "suggestions in a floating dropdown, by prefix or fuzzy search", view, '''
+field: Suggest = Suggest()                        # in the model (fuzzy=True for fuzzy search)
+m.set(field=m.field.handle(key, ITEMS))           # in update
+Autocomplete(m.field, ITEMS, placeholder="…")     # ITEMS: strings or (text, description) pairs
 ''', State(), update, typing=lambda s: True)

@@ -1,4 +1,4 @@
-"""Controles de entrada extras: Slider, Tags e Breadcrumbs."""
+"""Extra input controls: Slider, Tags and Breadcrumbs."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from ..render.text import str_width
 
 
 def slide(value: float, key, *, minimum: float = 0, maximum: float = 100, step: float = 1) -> float:
-    """Aplica uma tecla a um valor de Slider: ←/→ (ou h/l) um passo, pgup/pgdn dez, home/end os extremos."""
+    """Applies a key to a Slider value: ←/→ (or h/l) one step, pgup/pgdn ten, home/end the extremes."""
     name = getattr(key, "name", None)
     delta = {"left": -step, "h": -step, "right": step, "l": step, "pgdn": -step * 10, "pgup": step * 10}.get(name)
     if delta is not None:
@@ -28,7 +28,7 @@ def slide(value: float, key, *, minimum: float = 0, maximum: float = 100, step: 
 
 
 class Slider(Node):
-    """Barra com um ponto arrastável: ━━━━●──── 42. Com `id`, cada posição é alvo: (id, valor)."""
+    """Bar with a draggable knob: ━━━━●──── 42. With `id`, each position is a target: (id, value)."""
 
     __slots__ = ("focused", "label", "maximum", "minimum", "value")
 
@@ -36,7 +36,7 @@ class Slider(Node):
                  label: bool = True, style: StyleLike = "$primary", **layout) -> None:
         super().__init__(style, **layout)
         if maximum <= minimum:
-            raise ValueError("Slider: maximum precisa ser maior que minimum")
+            raise ValueError("Slider: maximum must be greater than minimum")
         self.value = min(maximum, max(minimum, value))
         self.minimum, self.maximum = minimum, maximum
         self.focused = focused
@@ -69,7 +69,7 @@ class Slider(Node):
 
 
 class TagsState(Model):
-    """Lista de etiquetas e o texto sendo digitado. enter ou vírgula cria; ⌫ no campo vazio apaga a última."""
+    """List of tags and the text being typed. enter or comma adds; ⌫ on the empty field deletes the last one."""
 
     tags: tuple[str, ...] = ()
     field: Field = Field()
@@ -78,7 +78,7 @@ class TagsState(Model):
         return getattr(key, "name", None) in ("enter", ",") or self.field.handles(key)
 
     def handle(self, key) -> TagsState:
-        name = getattr(key, "name", None)  # um Paste não tem nome: vai direto para o campo
+        name = getattr(key, "name", None)  # a Paste has no name: it goes straight to the field
         if name in ("enter", ","):
             text = self.field.value.strip()
             if not text or text in self.tags:
@@ -96,7 +96,7 @@ TAG_COLORS = ("$primary", "$secondary", "$success", "$warning")
 
 
 class Tags(Node):
-    """Etiquetas em fichas coloridas, seguidas do campo para digitar a próxima. Clique no × remove: (id, índice)."""
+    """Tags as colored chips, followed by the field to type the next one. Clicking the × removes: (id, index)."""
 
     __slots__ = ("focused", "placeholder", "state")
 
@@ -133,7 +133,7 @@ class Tags(Node):
 
 
 class Breadcrumbs(Node):
-    """Caminho navegável: início › docs › guia. Cada parte é alvo de clique: (id, índice)."""
+    """Navigable path: home › docs › guide. Each part is a click target: (id, index)."""
 
     __slots__ = ("parts", "separator")
 

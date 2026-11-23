@@ -1,12 +1,12 @@
-"""Controles: Slider, Tags e Breadcrumbs."""
+"""Controls: Slider, Tags and Breadcrumbs."""
 
 from __future__ import annotations
 
 from ... import Breadcrumbs, Click, Key, Model, Panel, Slider, Tags, TagsState, Text, Update, col, row, slide
 from ..page import Ctx, Page
 
-PATH = ("início", "projetos", "tela", "demo")
-FOCUS = ("volume", "brilho", "tags")
+PATH = ("home", "projects", "tela", "demo")
+FOCUS = ("volume", "brightness", "tags")
 
 
 class State(Model):
@@ -23,13 +23,14 @@ def view(s: State, ctx: Ctx):
 
     return col(
         Panel(row(Text("volume", style="$muted", width=9), Slider(s.volume, focused=on(0), id="volume", grow=1)),
-              row(Text("brilho", style="$muted", width=9),
-                  Slider(s.brightness, minimum=0, maximum=1, focused=on(1), style="$warning", id="brilho", grow=1)),
-              title="Slider (←/→ ou clique)", focused=on(0) or on(1)),
-        Panel(Tags(s.tags, focused=on(2), id="tags"), title="Tags (enter cria · ⌫ apaga · clique no × remove)",
+              row(Text("bright", style="$muted", width=9),
+                  Slider(s.brightness, minimum=0, maximum=1, focused=on(1), style="$warning", id="brightness",
+                         grow=1)),
+              title="Slider (←/→ or click)", focused=on(0) or on(1)),
+        Panel(Tags(s.tags, focused=on(2), id="tags"), title="Tags (enter adds · ⌫ deletes · click × removes)",
               focused=on(2)),
         Panel(Breadcrumbs(PATH[: s.crumb + 1], id="crumbs"), Text(""),
-              Text(f"clique numa parte para voltar até ela (agora: {PATH[s.crumb]})", style="$muted"),
+              Text(f"click a part to go back to it (now: {PATH[s.crumb]})", style="$muted"),
               title="Breadcrumbs"),
         gap=1,
     )
@@ -38,7 +39,7 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("tab", help="próximo controle")
+@update.key("tab", help="next control")
 def next_control(s: State) -> State:
     return s.set(sel=(s.sel + 1) % len(FOCUS))
 
@@ -65,7 +66,7 @@ def click_volume(s: State, msg: Click) -> State:
     return s.set(volume=round(msg.target[1]), sel=0)
 
 
-@update.on(Click, target=("brilho", float))
+@update.on(Click, target=("brightness", float))
 def click_brightness(s: State, msg: Click) -> State:
     return s.set(brightness=round(msg.target[1], 2), sel=1)
 
@@ -80,13 +81,13 @@ def go_to(s: State, msg: Click) -> State:
     return s.set(crumb=msg.target[1])
 
 
-@update.key("r", help="restaura o caminho", when=lambda s: s.sel != 2)
+@update.key("r", help="reset path", when=lambda s: s.sel != 2)
 def reset_path(s: State) -> State:
     return s.set(crumb=len(PATH) - 1)
 
 
-PAGE = Page("Controles", "Entrada", "Slider, Tags e Breadcrumbs", view, '''
+PAGE = Page("Controls", "Input", "Slider, Tags and Breadcrumbs", view, '''
 Slider(m.volume, id="volume")                 m.set(volume=slide(m.volume, key, step=5))
 Tags(m.tags)                                  m.set(tags=m.tags.handle(key))     # TagsState
-Breadcrumbs(("início", "docs", "guia"), id="caminho")     # Click(target=("caminho", i))
+Breadcrumbs(("home", "docs", "guide"), id="path")         # Click(target=("path", i))
 ''', State(), update, typing=lambda s: s.sel == 2)

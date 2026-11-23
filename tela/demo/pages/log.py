@@ -1,4 +1,4 @@
-"""Log ao vivo: uma assinatura every() que só roda com a página aberta, e um Viewport grudado no fim."""
+"""Live log: an every() subscription that only runs while the page is open, and a Viewport stuck to the end."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ EVERY = 0.4
 MAX_LINES = 500
 LEVELS = (("INFO", "$primary"), ("INFO", "$primary"), ("DEBUG", "$muted"), ("WARN", "$warning"), ("ERROR", "$error"))
 COLORS = dict(LEVELS)
-EVENTS = ("pedido recebido", "cache atualizado", "usuário entrou", "tarefa concluída", "conexão lenta",
-          "nova versão disponível", "arquivo salvo", "tentativa de login falhou")
+EVENTS = ("request received", "cache updated", "user signed in", "task finished", "slow connection",
+          "new version available", "file saved", "login attempt failed")
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class NewLine:
 
 
 class State(Model):
-    lines: tuple[tuple[str, str, str], ...] = ()  # (hora, nível, texto)
+    lines: tuple[tuple[str, str, str], ...] = ()  # (time, level, text)
     count: int = 0
     paused: bool = False
     scroll: int = 0
@@ -35,9 +35,9 @@ def make_line(n: int) -> tuple[str, str, str]:
 def view(s: State, ctx: Ctx):
     lines = [Text((f"{t} ", "$muted"), (f"{lvl:<6}", f"bold {COLORS[lvl]}"), msg, wrap=False)
              for t, lvl, msg in s.lines]
-    body = col(*lines) if lines else Text("esperando linhas…", style="$muted")
+    body = col(*lines) if lines else Text("waiting for lines…", style="$muted")
     return Panel(Viewport(body, s.scroll, anchor="bottom"),
-                 title=f"{len(s.lines)} linhas · {'pausado' if s.paused else 'ao vivo'}", focused=ctx.focused, grow=1)
+                 title=f"{len(s.lines)} lines · {'paused' if s.paused else 'live'}", focused=ctx.focused, grow=1)
 
 
 update = Update()
@@ -48,17 +48,17 @@ def new_line(s: State) -> State:
     return s.set(lines=(s.lines + (make_line(s.count),))[-MAX_LINES:], count=s.count + 1)
 
 
-@update.key(" ", help="pausa/continua")
+@update.key(" ", help="pause/resume")
 def pause(s: State) -> State:
     return s.set(paused=not s.paused)
 
 
-@update.key("c", help="limpa")
+@update.key("c", help="clear")
 def clear(s: State) -> State:
     return s.set(lines=(), scroll=0)
 
 
-@update.key("up", "k", help="rola")
+@update.key("up", "k", help="scroll")
 def up(s: State) -> State:
     return s.set(scroll=s.scroll + 1)
 
@@ -68,7 +68,7 @@ def down(s: State) -> State:
     return s.set(scroll=max(0, s.scroll - 1))
 
 
-PAGE = Page("Log ao vivo", "App", "assinatura every() + Viewport grudado no fim", view, '''
-App(..., subscriptions=lambda m: [every(0.4, NovaLinha())] if m.ao_vivo else [])
-Viewport(col(*linhas), m.rolagem, anchor="bottom")    # 0 = mostra o fim
+PAGE = Page("Live log", "App", "every() subscription + Viewport stuck to the end", view, '''
+App(..., subscriptions=lambda m: [every(0.4, NewLine())] if m.live else [])
+Viewport(col(*lines), m.scroll, anchor="bottom")      # 0 = shows the end
 ''', State(), update, subscriptions=lambda s: [] if s.paused else [every(EVERY, NewLine())])

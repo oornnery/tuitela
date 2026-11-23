@@ -1,31 +1,31 @@
-"""Arrastar e soltar com o mouse, e arquivos soltos no terminal.
+"""Mouse drag and drop, and files dropped onto the terminal.
 
-O estado do arrasto mora no seu model (`Drag`); as listas e abas só desenham o que ele diz.
-Os itens arrastáveis são os alvos `(id, índice)` dos widgets cujo `id` está em `accepts`, e são
-também onde dá para soltar (um alvo que é só o `id`, como a caixa em volta de uma lista vazia,
-solta no fim). Exemplo de kanban, movendo cartões entre duas listas:
+The drag state lives in your model (`Drag`); lists and tabs only draw what it says.
+Draggable items are the `(id, index)` targets of widgets whose `id` is in `accepts`, and they are
+also where you can drop (a target that is only the `id`, like the box around an empty list,
+drops at the end). Kanban example, moving cards between two lists:
 
-    class Quadro(Model):
-        afazer: tuple = ("lavar", "passar")
-        feito: tuple = ()
-        drag: Drag = Drag(accepts=("afazer", "feito"))
+    class Board(Model):
+        todo: tuple = ("wash", "iron")
+        done: tuple = ()
+        drag: Drag = Drag(accepts=("todo", "done"))
 
     @update.on((Click, MouseMove, Release))
-    def arrasta(m, msg):
+    def dragging(m, msg):
         if not m.drag.handles(msg):
-            return None                                      # clique fora: segue para outros handlers
+            return None                                      # click elsewhere: falls through to other handlers
         drag = m.drag.handle(msg)
-        listas = move_between({"afazer": m.afazer, "feito": m.feito}, *drag.dropped) if drag.dropped else {}
-        return m.set(drag=drag, **listas)
+        lists = move_between({"todo": m.todo, "done": m.done}, *drag.dropped) if drag.dropped else {}
+        return m.set(drag=drag, **lists)
 
-    layers(row(ListView(m.afazer, drag=m.drag, id="afazer"), Box(ListView(m.feito, drag=m.drag, id="feito"),
-               id="feito")), drag_ghost(m.drag, "movendo"))   # na view
+    layers(row(ListView(m.todo, drag=m.drag, id="todo"), Box(ListView(m.done, drag=m.drag, id="done"),
+               id="done")), drag_ghost(m.drag, "moving"))     # in the view
 
-Arquivo arrastado do gerenciador de arquivos para o terminal chega como texto colado (`Paste`):
+A file dragged from the file manager onto the terminal arrives as pasted text (`Paste`):
 
     @update.on(Paste)
-    def colou(m, msg):
-        return m.set(anexos=m.anexos + dropped_paths(msg.text)) if dropped_paths(msg.text) else None
+    def pasted(m, msg):
+        return m.set(attachments=m.attachments + dropped_paths(msg.text)) if dropped_paths(msg.text) else None
 """
 
 from __future__ import annotations
@@ -46,22 +46,22 @@ from ..render.text import str_width
 from .keys import Click, MouseMove, Release
 from .state import Model, insert_at, move, remove_at
 
-DRAGGED = Style(fg="$muted", dim=True)  # o item que está sendo arrastado
-DROP = Style(fg="$primary", bold=True)  # onde ele vai cair
-DROP_MARKER = "▶"  # na linha de uma lista sob o ponteiro
-DROP_BAR = "┃"  # entre duas abas
+DRAGGED = Style(fg="$muted", dim=True)  # the item being dragged
+DROP = Style(fg="$primary", bold=True)  # where it will land
+DROP_MARKER = "▶"  # on the list row under the pointer
+DROP_BAR = "┃"  # between two tabs
 GHOST = Style(fg="$bg", bg="$primary", bold=True)
-GHOST_OFFSET = 2  # colunas entre o ponteiro e o rótulo que o segue
+GHOST_OFFSET = 2  # columns between the pointer and the label that follows it
 FILE_URL = "file://"
 
 
 class Drag(Model):
-    """Estado de um arrasto. `source` é o alvo apertado (None parado), `over` o alvo sob o ponteiro,
-    (`x`, `y`) a posição. No estado devolvido para o `Release`, `dropped` é `(origem, destino)`;
-    só vale nessa mensagem (o próximo `handle` limpa).
+    """State of a drag. `source` is the pressed target (None when idle), `over` the target under the pointer,
+    (`x`, `y`) the position. In the state returned for the `Release`, `dropped` is `(source, target)`;
+    it only holds for that message (the next `handle` clears it).
 
-        drag: Drag = Drag(accepts=("afazer", "feito"))     # ids de listas/abas arrastáveis
-        m.set(drag=m.drag.handle(msg))                     # Click, MouseMove e Release
+        drag: Drag = Drag(accepts=("todo", "done"))        # ids of draggable lists/tabs
+        m.set(drag=m.drag.handle(msg))                     # Click, MouseMove and Release
     """
 
     accepts: tuple = ()
@@ -74,16 +74,16 @@ class Drag(Model):
 
     @property
     def active(self) -> bool:
-        """Apertou num item e já mexeu o ponteiro (um clique parado não é arrasto)."""
+        """Pressed on an item and already moved the pointer (a still click is not a drag)."""
         return self.source is not None and self.moved
 
     def draggable(self, target: Any) -> bool:
-        """Item `(id, índice)` de um widget com `id` em `accepts`."""
+        """Item `(id, index)` of a widget whose `id` is in `accepts`."""
         return isinstance(target, tuple) and len(target) == 2 and target[0] in self.accepts \
             and isinstance(target[1], int)
 
     def droppable(self, target: Any) -> bool:
-        """Um item aceito ou o próprio `id` (a área da lista: solta no fim)."""
+        """An accepted item or the `id` itself (the list area: drops at the end)."""
         return self.draggable(target) or target in self.accepts
 
     def handles(self, msg: Any) -> bool:
@@ -111,39 +111,39 @@ class Drag(Model):
 def _check_index(items: tuple, i: int, what: str, *, end: bool = False) -> None:
     top = len(items) if end else len(items) - 1
     if not isinstance(i, int) or not 0 <= i <= top:
-        raise ValueError(f"{what}: índice {i!r} fora da lista de {len(items)} itens")
+        raise ValueError(f"{what}: index {i!r} out of a list of {len(items)} items")
 
 
 def reorder(items: tuple, source_index: int, target_index: int) -> tuple:
-    """Tira o item de `source_index` e o põe em `target_index` (onde foi solto)."""
-    _check_index(items, source_index, "reorder: origem")
-    _check_index(items, target_index, "reorder: destino")
+    """Take the item at `source_index` and put it at `target_index` (where it was dropped)."""
+    _check_index(items, source_index, "reorder: source")
+    _check_index(items, target_index, "reorder: target")
     return move(tuple(items), source_index, target_index - source_index)[0]
 
 
 def move_between(lists: Mapping[Hashable, tuple], source: tuple, target: Any) -> dict:
-    """Move o item `source = (lista, índice)` para `target = (lista, índice)` ou para o fim de `target = lista`.
-    Devolve um dict novo com as listas mudadas (o original não muda).
+    """Move the item `source = (list, index)` to `target = (list, index)` or to the end of `target = list`.
+    Return a new dict with the changed lists (the original does not change).
 
-        m.set(**move_between({"afazer": m.afazer, "feito": m.feito}, *drag.dropped))
+        m.set(**move_between({"todo": m.todo, "done": m.done}, *drag.dropped))
     """
     src, i = source
     dst, j = target if isinstance(target, tuple) else (target, None)
     for name in (src, dst):
         if name not in lists:
-            raise ValueError(f"move_between: lista {name!r} não existe (tenho {list(lists)})")
-    _check_index(lists[src], i, "move_between: origem")
+            raise ValueError(f"move_between: list {name!r} does not exist (have {list(lists)})")
+    _check_index(lists[src], i, "move_between: source")
     if src == dst:
         last = len(lists[src]) - 1
         return {**lists, src: reorder(lists[src], i, last if j is None else j)}
     dest = tuple(lists[dst])
     j = len(dest) if j is None else j
-    _check_index(dest, j, "move_between: destino", end=True)
+    _check_index(dest, j, "move_between: target", end=True)
     return {**lists, src: remove_at(tuple(lists[src]), i), dst: insert_at(dest, j, lists[src][i])}
 
 
 def drop_index(drag: Drag | None, widget_id: Hashable) -> tuple[int | None, int | None]:
-    """(índice arrastado, índice sob o ponteiro) de um widget, ou None em cada um quando não é dele."""
+    """(dragged index, index under the pointer) of a widget, or None in each when it is not its own."""
     if drag is None or not drag.active or widget_id is None:
         return None, None
     source = drag.source[1] if drag.source[0] == widget_id else None
@@ -153,15 +153,15 @@ def drop_index(drag: Drag | None, widget_id: Hashable) -> tuple[int | None, int 
 
 
 def drop_bar_x(start: int, end: int, source: int | None, target: int) -> int:
-    """Coluna da barra de inserção entre abas: antes da aba alvo, ou depois quando a origem vem antes.
-    Antes da primeira aba não há vão: a barra fica na própria margem dela."""
+    """Column of the insertion bar between tabs: before the target tab, or after it when the source comes first.
+    There is no gap before the first tab: the bar sits on its own edge."""
     if source is not None and source < target:
         return end
     return start - 1 if target > 0 else start
 
 
 class _Ghost(Node):
-    """Rótulo que segue o ponteiro, por cima de tudo."""
+    """Label that follows the pointer, above everything."""
 
     __slots__ = ("at", "label")
 
@@ -175,16 +175,16 @@ class _Ghost(Node):
 
 
 def drag_ghost(drag: Drag, label: str) -> Node | None:
-    """Rótulo flutuante junto ao ponteiro durante o arrasto; None parado. Use em `layers(view, ...)`."""
+    """Floating label next to the pointer during a drag; None when idle. Use in `layers(view, ...)`."""
     return _Ghost(label, (drag.x, drag.y)) if drag.active else None
 
 
-# ---------------------------------------------------------------- arquivos soltos
+# ---------------------------------------------------------------- dropped files
 
 
 def _words(text: str) -> list[str]:
-    """Separa como um shell; aspas sem par caem para separar por espaços."""
-    posix = os.name != "nt"  # no Windows a barra invertida é separador de pasta, não escape
+    """Split like a shell; unpaired quotes fall back to splitting on spaces."""
+    posix = os.name != "nt"  # on Windows the backslash is a folder separator, not an escape
     try:
         words = shlex.split(text, posix=posix)
     except ValueError:
@@ -198,13 +198,13 @@ def _as_path(word: str) -> Path | None:
     try:
         path = Path(word)
         return path if word and path.exists() else None
-    except (OSError, ValueError):  # nome longo demais, byte nulo...
+    except (OSError, ValueError):  # name too long, null byte...
         return None
 
 
 def dropped_paths(text: str) -> tuple[Path, ...]:
-    """Caminhos que existem num texto colado: arquivos arrastados para o terminal chegam assim,
-    entre aspas, com espaços escapados (`\\ `), vários de uma vez ou como `file://` com %20.
-    Texto comum devolve (); nunca levanta erro."""
+    """Existing paths in a pasted text: files dragged onto the terminal arrive like this,
+    quoted, with escaped spaces (`\\ `), several at once or as `file://` with %20.
+    Plain text returns (); never raises."""
     found = (_as_path(w) for w in _words(text))
     return tuple(p for p in found if p is not None)

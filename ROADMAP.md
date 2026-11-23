@@ -1,75 +1,81 @@
-# Roteiro do tela
+# tela roadmap
 
-Objetivo da lib: bonita, simples de usar e rápida. A API se inspira no Textual, o desempenho no Ratatui, o
-visual no Bubble Tea e no Lip Gloss; `terma`, OpenTUI e os widgets da lista awesome-textualize servem de
-referência do que trazer.
+The library's goal: good-looking, simple to use and fast. The API draws on Textual, the performance on Ratatui, the
+look on Bubble Tea and Lip Gloss; `terma`, OpenTUI and the widgets on the awesome-textualize list serve as a
+reference for what to bring in.
 
-Regras ao trazer algo de fora: usar o vocabulário da própria lib (não copiar nomes) e, quando já existe um
-widget parecido, estender com uma opção em vez de criar outro.
+Rules when bringing something in from elsewhere: use the library's own vocabulary (do not copy names) and, when a
+similar widget already exists, extend it with an option instead of creating another one.
 
-## Feito
+## Done
 
-- **Núcleo:** `Model`, `Update` com decoradores (`on`, `key`, `bind`, `mount`, `focus`), efeitos e diálogos
+- **Core:** `Model`, `Update` with decorators (`on`, `key`, `bind`, `mount`, `focus`), effects and dialogs
   (`toast`, `confirm`, `choose`, `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`,
-  `pick_date`, `pick_color`), assinaturas (`every`), `Resource` para dados assíncronos.
-- **Estado pronto:** `Field` (desfazer, seleção, palavra, busca), `Selection`, `Suggest`, `TagsState`,
+  `pick_date`, `pick_color`), subscriptions (`every`), `Resource` for async data.
+- **Ready-made state:** `Field` (undo, selection, word moves, search), `Selection`, `Suggest`, `TagsState`,
   `DateState`, `Focus`, `Drag`.
-- **Widgets:** todos são classes; `Component` para criar os próprios. Layout, formulário, navegação,
-  indicadores, painéis (`SplitPane`, `Tooltip`, `Menu` com submenus e barra de menus), escolhas, tempo, gráficos (`Canvas`, `Image`,
-  `QRCode`, `Plot`), diagramas em texto (`Diagram`: fluxograma e sequência) e grafos (`Graph`, `GraphView`).
-- **Visual:** 13 temas com contraste testado, sombras, queda para 256/16 cores e `NO_COLOR`, links (OSC 8),
-  borda padrão configurável.
-- **Entrada:** mouse com soltar e arrastar, colagem em bloco, arquivo solto no terminal, área de transferência.
-- **Organização:** `tela/core` (app, update, efeitos, estado, terminal), `tela/render` (buffer, nós, estilo, tema),
-  `tela/layout` (`box`, `stack`, `overlay`, `viewport`, `panes`), `tela/widgets`, `tela/graphics`, `tela/demo` (uma
-  página por arquivo). Tudo que é público se importa de `tela`. Testes agrupados pelas mesmas pastas.
-- **Ferramentas:** lint e tipos (`ty`) limpos, CI (Linux, macOS, Windows), cobertura em 86%, pacote com o demo,
-  `Tester` e snapshots, exportação SVG, recarga a quente, bench com dois cenários.
+- **Widgets:** all of them are classes; `Component` to build your own. Layout, form, navigation,
+  indicators, panes (`SplitPane`, `Tooltip`, `Menu` with submenus and a menu bar), choices, time, graphics (`Canvas`, `Image`,
+  `QRCode`, `Plot`), text diagrams (`Diagram`: flowchart and sequence) and graphs (`Graph`, `GraphView`).
+- **Look:** 13 themes with tested contrast, shadows, fallback to 256/16 colors and `NO_COLOR`, links (OSC 8),
+  configurable default border.
+- **Input:** mouse with release and drag, bracketed paste, file dropped on the terminal, clipboard.
+- **Layout of the code:** `tela/core` (app, update, effects, state, terminal), `tela/render` (buffer, nodes, style, theme),
+  `tela/layout` (`box`, `stack`, `overlay`, `viewport`, `panes`), `tela/widgets`, `tela/graphics`, `tela/demo` (one
+  page per file). Everything public is imported from `tela`. Tests grouped by the same folders.
+- **Automation and background:** workers (`work`, `cancel`) with progress and cancellation; pilot (`App.run(autopilot=...,
+  headless=True)`) for automated flows and pytest; asciicast recording (`record=`, `record_key=`); frame
+  capture as SVG, ANSI or text (`save_frame`).
+- **Tooling:** clean lint and types (`ty`), CI (Linux, macOS, Windows), 86% coverage, package with the demo,
+  `Tester` and snapshots, SVG export, hot reload, bench with two scenarios.
 
-## Próximos passos, do mais simples e útil ao mais complexo
+## Next steps, from the simplest and most useful to the most complex
 
-### 1. Pendências pequenas
+### 1. Small loose ends
 
-- `Diagram`: blocos `loop`/`alt` na sequência, rolagem horizontal para grafos largos.
+- `Diagram`: `loop`/`alt` blocks in sequences, horizontal scrolling for wide graphs.
 
-### 2. Opções em widgets que já existem
+### 2. Options on widgets that already exist
 
-- `Table`: arrastar para reordenar linhas.
-- `Menu`: submenu abrir para a esquerda quando não cabe à direita.
-- `pick_file(save=True)`: ←/→ abrem pastas, então o cursor do nome só anda com home/end; rever.
-- `Tree`: provedor de filhos plugável (pastas remotas, dados sob demanda).
-- `Overlay`: entrada com animação (barra lateral que desliza).
-- `Wrap`: filhos que quebram em linhas; `Padding` e `Align` como atalhos do `Box`.
-- `Form` declarativo: campos, validação e envio em cima de `Focus` e `Field`.
-- `pick_color`: editar e gerar paleta.
-- `AstView`: árvore de sintaxe de um código Python, em cima do `Tree`.
+- `Table`: drag to reorder rows.
+- `Menu`: open the submenu to the left when it does not fit on the right.
+- `pick_file(save=True)`: ←/→ open folders, so the name cursor only moves with home/end; revisit.
+- `Tree`: pluggable children provider (remote folders, data on demand).
+- `Overlay`: animated entry (a sidebar that slides in).
+- `Wrap`: children that wrap into lines; `Padding` and `Align` as `Box` shortcuts.
+- Declarative `Form`: fields, validation and submit on top of `Focus` and `Field`.
+- `pick_color`: edit and generate a palette.
+- `AstView`: syntax tree of Python code, on top of `Tree`.
 
-### 3. Desempenho
+### 3. Performance
 
-- Não redesenhar quando o model não mudou.
-- Cache de quebra de linha do `Text` por (texto, largura).
-- `Viewport` desenhar só a janela visível.
-- Guardar a árvore entre frames e medir só o que mudou.
+- Do not redraw when the model did not change.
+- Cache `Text` line wrapping by (text, width).
+- `Viewport` draws only the visible window.
+- Keep the tree between frames and measure only what changed.
 
 ### 4. Terminal
 
-- Cursor real do terminal nos campos de texto.
-- Imagem pelo protocolo do kitty (a sequência já é gerada; falta o gancho no núcleo).
-- Modo inline (sem tela alternativa), suspender com `ctrl+z`, eventos de foco da janela.
-- Protocolo de teclado do kitty, para `ctrl+shift+letra`, `ctrl+enter` e `ctrl+backspace` de verdade.
-- Rodar o driver do Windows num Windows real.
+- Real terminal cursor in text fields.
+- Images through the kitty protocol (the sequence is already generated; the hook in the core is missing).
+- Inline mode: `App(inline=True)` draws right below the prompt, in the normal terminal, without the alternate
+  screen and outside the full-screen loop (a form, a progress bar or a picker in the middle of a script); when it
+  ends, what was drawn stays in the terminal history.
+- Suspend with `ctrl+z`, window focus events.
+- kitty keyboard protocol, for real `ctrl+shift+letter`, `ctrl+enter` and `ctrl+backspace`.
+- Run the Windows driver on a real Windows machine.
 
-### 5. Itens complexos (por último)
+### 5. Complex items (last)
 
-- Buscador no estilo fzf, com prévia, integrado ao exemplo do explorador.
-- Efeitos visuais: neve, chuva de caracteres, fogos, texto que se revela.
-- Editor de nós: caixas arrastáveis e ligações criadas arrastando de uma porta a outra.
-- Editor modal de exemplo (modos normal, inserção e visual, movimentos e operadores) com módulo de apoio.
-- Terminal embutido básico (só Linux e macOS) como exemplo, com módulo de integração.
-- Multiplexador de exemplo, em cima do terminal embutido e do `SplitPane`.
-- Núcleo em Rust (buffer, diff, layout) sem mudar a API.
+- fzf-style finder, with preview, built into the explorer example.
+- Visual effects: snow, character rain, fireworks, text that reveals itself.
+- Node editor: draggable boxes and links created by dragging from one port to another.
+- Sample modal editor (normal, insert and visual modes, motions and operators) with a support module.
+- Basic embedded terminal (Linux and macOS only) as an example, with an integration module.
+- Sample multiplexer, on top of the embedded terminal and `SplitPane`.
+- Rust core (buffer, diff, layout) without changing the API.
 
-## Fora do escopo
+## Out of scope
 
-PDF e vídeo (precisam de decodificadores grandes), widgets que dependem de serviços externos, e classes
-utilitárias no estilo Tailwind (o estilo em texto já cobre).
+PDF and video (they need large decoders), widgets that depend on external services, and Tailwind-style utility
+classes (style strings already cover that).

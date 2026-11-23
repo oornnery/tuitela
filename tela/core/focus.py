@@ -1,10 +1,10 @@
-"""`Focus`: qual parte da tela recebe as teclas. Modelo imutável, como o resto do estado.
+"""`Focus`: which part of the screen receives the keys. Immutable model, like the rest of the state.
 
-    class Tela(Model):
-        focus: Focus = Focus(("lista", "busca"))
+    class Screen(Model):
+        focus: Focus = Focus(("list", "search"))
 
-    update.focus("focus")          # tab/shift+tab e clique no id trocam o foco
-    m.focus.is_on("busca")         # na view
+    update.focus("focus")          # tab/shift+tab and a click on the id change the focus
+    m.focus.is_on("search")        # in the view
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from .state import Model
 
 
 class Focus(Model):
-    """Nomes focáveis, em ordem, e o que tem o foco agora (o primeiro, se `current` ficar vazio)."""
+    """Focusable names, in order, and the one focused now (the first, if `current` is left empty)."""
 
     names: tuple[str, ...]
     current: str = ""
@@ -21,13 +21,13 @@ class Focus(Model):
     def __post_init__(self) -> None:
         names = tuple(self.names)
         if not names:
-            raise ValueError("Focus precisa de pelo menos um nome")
+            raise ValueError("Focus needs at least one name")
         if len(set(names)) != len(names):
-            raise ValueError(f"Focus com nome repetido: {', '.join(names)}")
+            raise ValueError(f"Focus with a repeated name: {', '.join(names)}")
         current = self.current or names[0]
         if current not in names:
-            raise ValueError(f"foco desconhecido: {current!r} (opções: {', '.join(names)})")
-        object.__setattr__(self, "names", names)  # normaliza na construção, antes de alguém ver o objeto
+            raise ValueError(f"unknown focus: {current!r} (options: {', '.join(names)})")
+        object.__setattr__(self, "names", names)  # normalize on construction, before anyone sees the object
         object.__setattr__(self, "current", current)
 
     @property
@@ -39,7 +39,7 @@ class Focus(Model):
 
     def to(self, name: str) -> Focus:
         if name not in self.names:
-            raise ValueError(f"foco desconhecido: {name!r} (opções: {', '.join(self.names)})")
+            raise ValueError(f"unknown focus: {name!r} (options: {', '.join(self.names)})")
         return self.set(current=name)
 
     def next(self) -> Focus:

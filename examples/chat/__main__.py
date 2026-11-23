@@ -1,8 +1,8 @@
-"""Chat no estilo Claude Code: tela + Pydantic AI + Pydantic AI Harness + OpenRouter.
+"""Chat in the style of Claude Code: tela + Pydantic AI + Pydantic AI Harness + OpenRouter.
 
     uv run --group chat examples/chat
 
-Precisa de OPENROUTER_API_KEY no ambiente. Modelo: TELA_CHAT_MODEL (padrão em agent/config.py).
+Needs OPENROUTER_API_KEY in the environment. Model: TELA_CHAT_MODEL (default in agent/config.py).
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # torna `chat` importável de qualquer pasta
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `chat` importable from any folder
 
 from chat.agent.models import fetch_models
 from chat.agent.store import load_prefs, load_prompts, new_session_id
@@ -25,7 +25,7 @@ def main() -> None:
     known = Prefs.__dataclass_fields__
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
-                 prefs=prefs)
+                 prefs=prefs, intro=0)
     App(model, update, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
         theme_key="ctrl+t", border="square").run()
 

@@ -1,4 +1,4 @@
-"""As páginas novas do demo: uma interação de verdade (teclado ou mouse) em cada uma."""
+"""The newer demo pages: one real interaction (keyboard or mouse) on each."""
 
 from __future__ import annotations
 
@@ -23,85 +23,85 @@ def region(t: Tester, target) -> Rect:
 
 
 def drag(t: Tester, source, target) -> Tester:
-    """Aperta em `source`, arrasta até `target` e solta lá."""
+    """Presses on `source`, drags to `target` and releases there."""
     t.click(source)
     end = region(t, target)
     return t.send(MouseMove(end.x, end.y, "left")).send(Release(end.x, end.y))
 
 
 def test_panes_divider_drags_tooltip_shows_and_menu_picks():
-    t = open_page("Painéis")
+    t = open_page("Panes")
     before = t.model.state.split.ratio
     divider = region(t, ("split", "divider"))
     t.click(("split", "divider")).send(MouseMove(divider.x + 20, divider.y, "left"))
     t.send(Release(divider.x + 20, divider.y))
     assert t.model.state.split.ratio > before and not t.model.state.split.dragging
-    button = region(t, "contexto")
+    button = region(t, "context")
     t.send(MouseMove(button.x, button.y))
-    assert "abre o menu de contexto" in t.screen()
+    assert "opens the context menu" in t.screen()
     t.press("m", "enter")
-    assert t.model.state.picked == "Abrir"
+    assert t.model.state.picked == "Open"
 
 
 def test_choices_stepper_advances_and_multiselect_toggles():
-    t = open_page("Escolhas")
-    t.click("avancar")
+    t = open_page("Choices")
+    t.click("next")
     assert t.model.state.step == 1
     t.press("right", "left", "left")
     assert t.model.state.step == 0
-    t.click(("lingua", 2))
+    t.click(("lang", 2))
     assert t.model.state.langs.chosen == {0, 2}
 
 
 def test_choices_tab_walks_key_value_cells_then_leaves():
-    t = open_page("Escolhas")
+    t = open_page("Choices")
     t.press("tab", "tab", "tab").type("Accept")
     assert t.model.state.focus.current == "kv" and t.model.state.kv.pairs() == (("Accept", ""),)
     t.press("tab", "tab")
-    assert t.model.state.focus.current == "abas"
+    assert t.model.state.focus.current == "tabs"
 
 
 def test_pickers_date_answer_shows_up():
-    t = open_page("Seletores")
+    t = open_page("Pickers")
     t.press("d")
     assert t.dialog is not None
     t.press("enter")
-    assert t.model.state.day == f"{date.today():%d/%m/%Y}" and t.model.state.day in t.screen()
+    assert t.model.state.day == f"{date.today():%Y-%m-%d}" and t.model.state.day in t.screen()
 
 
 def test_editing_find_selects_and_copy_sends_to_clipboard():
-    t = open_page("Edição")
+    t = open_page("Editing")
     t.press("tab", "enter")
-    assert t.model.state.text.selected_text == "estudar"
+    assert t.model.state.text.selected_text == "study"
     t.press("alt+c")
-    assert t.app.copied == "estudar" and "copiados" in t.toasts[-1]
+    assert t.app.copied == "study" and "copied" in t.toasts[-1]
     t.press("tab", "ctrl+a", "backspace", "ctrl+z")
-    assert t.model.state.text.value.startswith("Segunda")
+    assert t.model.state.text.value.startswith("Monday")
 
 
 def test_dragdrop_moves_card_between_lists_and_lists_dropped_files():
-    t = open_page("Arrastar")
-    drag(t, ("afazer", 0), ("feito", 0))
-    assert t.model.state.feito[0] == "lavar a louça" and "lavar a louça" not in t.model.state.afazer
-    drag(t, ("dias", 0), ("dias", 2))
-    assert t.model.state.tabs[2] == "segunda"
+    t = open_page("Drag and drop")
+    drag(t, ("todo", 0), ("done", 0))
+    assert t.model.state.done[0] == "wash the dishes" and "wash the dishes" not in t.model.state.todo
+    drag(t, ("days", 0), ("days", 2))
+    assert t.model.state.tabs[2] == "monday"
     t.send(Paste(str(Path(__file__))))
     assert Path(__file__).name in t.screen()
 
 
 def test_timers_pulse_moves_the_clocks_only_while_running():
-    t = open_page("Tempo")
+    t = open_page("Timers")
     assert timers.subscriptions(t.model.state) == []
     t.press(" ", "c")
     for _ in range(10):
         t.send(timers.Pulse())
     assert round(t.model.state.watch.elapsed, 6) == 1.0 and t.model.state.timer.remaining < timers.COUNTDOWN
-    assert "rodando" in t.screen() and timers.subscriptions(t.model.state)
+    assert "running" in t.screen() and timers.subscriptions(t.model.state)
 
 
 def test_graphics_qr_follows_the_typed_text():
-    t = open_page("Gráficos")
-    t.click(("secao", 2))
+    t = open_page("Graphics")
+    t.click(("section", 2))
     before = t.screen()
     t.type("x")
     assert t.model.state.text.value == "https://example.comx" and t.screen() != before
@@ -109,44 +109,62 @@ def test_graphics_qr_follows_the_typed_text():
 
 def test_async_data_failure_shows_error_and_retry_recovers(monkeypatch):
     monkeypatch.setattr(async_data, "DELAY", 0)
-    t = open_page("Dados assíncronos")
+    t = open_page("Async data")
     assert t.model.state.data.is_loading
-    t.send(Loaded("linguas", Resource.ready(async_data.LANGS)))
+    t.send(Loaded("langs", Resource.ready(async_data.LANGS)))
     t.press("f")
     _, cmd = async_data.update(t.model.state, Key("r"))
     t.press("r").send(cmd())
-    assert "falhou" in t.screen() and t.model.state.data.error
+    assert "failed" in t.screen() and t.model.state.data.error
     _, cmd = async_data.update(t.model.state, Key("r"))
     t.press("r").send(cmd())
     assert t.model.state.data.value == async_data.LANGS and "Haskell" in t.screen()
 
 
 def test_diagrams_redraw_while_typing_and_click_marks_a_node():
-    t = open_page("Diagramas")
-    assert "Decisão" in t.screen()
-    t.click(("desenho", "B"))
+    t = open_page("Diagrams")
+    assert "Decision" in t.screen()
+    t.click(("drawing", "B"))
     assert t.model.state.selected == "B"
     t.press("f2")
-    assert "Banco" in t.screen() and t.model.state.selected is None
+    assert "Database" in t.screen() and t.model.state.selected is None
     t.press("enter").type("x y")
-    assert "linha 7" in t.screen()  # texto inválido vira mensagem de erro, sem exceção
+    assert "line 7" in t.screen()  # invalid text becomes an error message, not an exception
 
 
 def test_menu_bar_opens_submenu_and_picks_by_key_and_click():
-    t = open_page("Painéis")
+    t = open_page("Panes")
     t.press("b", "down", "down", "right")
-    assert "PNG" in t.screen() and "Salvar" in t.screen()
+    assert "PNG" in t.screen() and "Save" in t.screen()
     t.press("down", "enter")
     assert t.model.state.picked == "SVG" and t.model.state.bar.sub is None
-    t.click(("barra", 2)).click(("barra", 2, 1))
-    assert t.model.state.picked == "Sobre"
-    t.click(("barra", 0)).press("esc")
+    t.click(("bar", 2)).click(("bar", 2, 1))
+    assert t.model.state.picked == "About"
+    t.click(("bar", 0)).press("esc")
     assert t.model.state.bar.sub is None and t.model.focus == "page"
 
 
 def test_pickers_save_dialog_answers_with_the_new_path():
-    t = open_page("Seletores")
+    t = open_page("Pickers")
     t.press("s")
-    assert "Save file" in t.screen() and "notas.txt" in t.screen()
+    assert "Save file" in t.screen() and "notes.txt" in t.screen()
     t.press("enter")
-    assert "notas.txt" in t.model.state.saved
+    assert "notes.txt" in t.model.state.saved
+
+
+def test_workers_keep_running_while_another_page_is_open():
+    async def script(pilot):
+        workers = next(i for i, p in enumerate(demo.PAGES) if p.name == "Workers")
+        pilot.app.model = pilot.model.go(workers, "page")
+        await pilot.press("p")
+        pilot.app.model = pilot.model.go(0, "page")  # leave the page while the job runs
+        for _ in range(200):
+            await pilot.pause(0.02)
+            if "done" in dict(pilot.model.states[workers].status)["primes"]:
+                return
+        raise AssertionError("the job never reported back")
+
+    final = App(demo.Demo(), demo.update, demo.view, subscriptions=demo.subscriptions).run(
+        autopilot=script, headless=True, size=SIZE)
+    workers = next(i for i, p in enumerate(demo.PAGES) if p.name == "Workers")
+    assert final.section == 0 and "primes below" in dict(final.states[workers].status)["primes"]

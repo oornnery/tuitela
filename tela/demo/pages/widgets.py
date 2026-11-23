@@ -1,4 +1,4 @@
-"""Widgets+: LineChart em braille, Calendar clicável e Diff."""
+"""Widgets+: braille LineChart, clickable Calendar and Diff."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import math
 from ... import Calendar, Click, DateState, Diff, LineChart, Model, Panel, Text, Update, col, row
 from ..page import Ctx, Page
 
-OLD = "def soma(a, b):\n    return a + b\n\nprint(soma(1, 2))"
-NEW = "def soma(a: int, b: int) -> int:\n    return a + b\n\nprint(soma(1, 2))\nprint(soma(3, 4))"
+OLD = "def add(a, b):\n    return a + b\n\nprint(add(1, 2))"
+NEW = "def add(a: int, b: int) -> int:\n    return a + b\n\nprint(add(1, 2))\nprint(add(3, 4))"
 POINTS = 60
 
 
@@ -23,8 +23,8 @@ def view(s: State, ctx: Ctx):
         Panel(LineChart(series, colors=("$primary", "$secondary"), minimum=-1, maximum=1, height=6),
               title="LineChart (braille)"),
         row(
-            Panel(Calendar(s.day, id="cal"), title="Calendar (clique num dia ou nas setas)", width=40),
-            Panel(Diff(OLD, NEW), Text(""), Text(f"data escolhida: {s.day.value:%d/%m/%Y}", style="$muted"),
+            Panel(Calendar(s.day, id="cal"), title="Calendar (click a day or the arrows)", width=40),
+            Panel(Diff(OLD, NEW), Text(""), Text(f"picked date: {s.day.value:%Y-%m-%d}", style="$muted"),
                   title="Diff", grow=1),
             gap=1,
         ),
@@ -34,7 +34,7 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-update.bind("day")  # setas: dia e semana · pgup/pgdn ou [ ]: mês · { }: ano · t: hoje
+update.bind("day")  # arrows: day and week · pgup/pgdn or [ ]: month · { }: year · t: today
 
 
 @update.on(Click, target=("cal", lambda t: isinstance(t, (int, str))))
@@ -42,8 +42,8 @@ def pick(s: State, msg: Click) -> State:
     return s.set(day=s.day.click(msg.target[1]))
 
 
-PAGE = Page("Widgets+", "Visual", "LineChart, Calendar e Diff (de Ratatui, Bubble Tea e OpenTUI)", view, '''
+PAGE = Page("Widgets+", "Visual", "LineChart, Calendar and Diff (from Ratatui, Bubble Tea and OpenTUI)", view, '''
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
-Calendar(m.dia, id="cal")     m.set(dia=m.dia.handle(key))     # DateState: dia, mês, ano
-Diff(antes, depois)
+Calendar(m.day, id="cal")     m.set(day=m.day.handle(key))     # DateState: day, month, year
+Diff(before, after)
 ''', State(), update)

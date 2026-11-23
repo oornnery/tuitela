@@ -1,4 +1,4 @@
-"""Grafos e diagramas: layout em camadas, desenho, sequência e a linguagem de texto."""
+"""Graphs and diagrams: layered layout, drawing, sequences and the text language."""
 
 from itertools import pairwise
 
@@ -33,7 +33,7 @@ ARROW_HEADS = "▲▶▼◀"
 
 FLOW_DOWN = "\n".join((
     ' ┌────────┐',
-    ' │ Início │',
+    ' │ Source │',
     ' └──┬───┬─┘',
     '    │   ┆',
     '    │   └┄┐',
@@ -41,7 +41,7 @@ FLOW_DOWN = "\n".join((
     '    │     ┆',
     '    ▼     ┆',
     '╭──────╮  ┆',
-    '│ Meio │  ┆',
+    '│ Step │  ┆',
     '╰───┬──╯  ┆',
     '    │     ┆',
     '    └┐   ┌┘',
@@ -51,23 +51,23 @@ FLOW_DOWN = "\n".join((
     '     └┐ ┌┘',
     '      ▼ ▼',
     '    ╔═════╗',
-    '    ║ Fim ║',
+    '    ║ End ║',
     '    ╚═════╝',
 ))
 
 FLOW_RIGHT = "\n".join((
     '┌────────┐     ╭──────╮',
-    '│        ├────▶│ Meio ├─┐',
-    '│ Início │     ╰──────╯ └─ ok ─┐ ╔═════╗',
+    '│        ├────▶│ Step ├─┐',
+    '│ Source │     ╰──────╯ └─ ok ─┐ ╔═════╗',
     '│        ├┄┐                   └▶║     ║',
-    '└────────┘ ┆                     ║ Fim ║',
+    '└────────┘ ┆                     ║ End ║',
     '           └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄▶║     ║',
     '                                 ╚═════╝',
 ))
 
 FLOW_UP = "\n".join((
     '    ╔═════╗',
-    '    ║ Fim ║',
+    '    ║ End ║',
     '    ╚═════╝',
     '      ▲ ▲',
     '     ┌┘ └┐',
@@ -77,7 +77,7 @@ FLOW_UP = "\n".join((
     '    ┌┘   └┐',
     '    │     ┆',
     '╭───┴──╮  ┆',
-    '│ Meio │  ┆',
+    '│ Step │  ┆',
     '╰──────╯  ┆',
     '    ▲     ┆',
     '    │     ┆',
@@ -85,39 +85,39 @@ FLOW_UP = "\n".join((
     '    │   ┌┄┘',
     '    │   ┆',
     ' ┌──┴───┴─┐',
-    ' │ Início │',
+    ' │ Source │',
     ' └────────┘',
 ))
 
 FLOW_LEFT = "\n".join((
     '                 ╭──────╮     ┌────────┐',
-    '               ┌─┤ Meio │◀────┤        │',
-    '╔═════╗ ┌─ ok ─┘ ╰──────╯     │ Início │',
+    '               ┌─┤ Step │◀────┤        │',
+    '╔═════╗ ┌─ ok ─┘ ╰──────╯     │ Source │',
     '║     ║◀┘                   ┌┄┤        │',
-    '║ Fim ║                     ┆ └────────┘',
+    '║ End ║                     ┆ └────────┘',
     '║     ║◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘',
     '╚═════╝',
 ))
 
 SEQUENCE = "\n".join((
     '╭─────────╮  ╭─────╮         ╭───────╮',
-    '│ Cliente │  │ API │         │ Banco │',
+    '│ Browser │  │ API │         │ Store │',
     '╰────┬────╯  ╰──┬──╯         ╰───┬───╯',
     '     │   GET    │                │',
     '     ├─────────▶┃                │',
     '     │          ┃     SELECT     │',
     '     │          ┠───────────────▶┃',
-    '     │          ┃     linhas     ┃',
+    '     │          ┃     result     ┃',
     '     │          ┃◀┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┨',
     '     │          ┃                │',
-    '     │          ┠─┐ valida       │',
+    '     │          ┠─┐ checks       │',
     '     │          ┃ │              │',
     '     │          ┃◀┘              │',
     '     │   200    ┃                │',
     '     │◀┄┄┄┄┄┄┄┄┄┨                │',
     '     │          │                │',
     '     │          │            ┌───────┐',
-    '     │          │            │ lento │',
+    '     │          │            │ laggy │',
     '     │          │            └───────┘',
     '     │          │                │',
 ))
@@ -126,24 +126,24 @@ SEQUENCE = "\n".join((
 
 def three(direction="down"):
     return Graph(direction=direction).add(
-        GraphNode("a", "Início"), GraphNode("b", "Meio", shape="round"), GraphNode("c", "Fim", shape="circle"),
+        GraphNode("a", "Source"), GraphNode("b", "Step", shape="round"), GraphNode("c", "End", shape="circle"),
         GraphEdge("a", "b"), GraphEdge("b", "c", "ok"), GraphEdge("a", "c", kind="dotted"))
 
 
 def five(direction="down"):
     return Graph(direction=direction).add(
-        GraphNode("a", "Início", shape="round"), GraphNode("b", "Decisão", shape="diamond"),
-        GraphNode("c", "Processa\nem lote"), GraphNode("d", "Fim", shape="circle"), GraphNode("e", "Erro"),
-        GraphEdge("a", "b"), GraphEdge("b", "c", "sim"), GraphEdge("b", "d", "não", kind="dotted"),
-        GraphEdge("c", "d", kind="thick"), GraphEdge("c", "e"), GraphEdge("e", "a", "de novo"))
+        GraphNode("a", "Start", shape="round"), GraphNode("b", "Decision", shape="diamond"),
+        GraphNode("c", "Process\nin batch"), GraphNode("d", "End", shape="circle"), GraphNode("e", "Error"),
+        GraphEdge("a", "b"), GraphEdge("b", "c", "yes"), GraphEdge("b", "d", "no", kind="dotted"),
+        GraphEdge("c", "d", kind="thick"), GraphEdge("c", "e"), GraphEdge("e", "a", "again"))
 
 
 def messy():
-    """Ciclos, laço, aresta repetida, componentes soltos e aresta que pula camadas."""
+    """Cycles, a self-loop, a repeated edge, disconnected components and an edge that skips layers."""
     return Graph().add(
         *(GraphNode(i) for i in "abcdefgh"),
         GraphEdge("a", "b"), GraphEdge("b", "c"), GraphEdge("c", "a"), GraphEdge("a", "d"), GraphEdge("a", "d"),
-        GraphEdge("d", "d", "laço"), GraphEdge("a", "c", "longa"), GraphEdge("e", "f"), GraphEdge("f", "e"),
+        GraphEdge("d", "d", "loop"), GraphEdge("a", "c", "long"), GraphEdge("e", "f"), GraphEdge("f", "e"),
         GraphEdge("b", "b"))
 
 
@@ -160,7 +160,7 @@ def overlap(a, b):
     return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 
 
-# ---------------------------------------------------------------- modelo
+# ---------------------------------------------------------------- model
 
 
 def test_graph_add_returns_new_graph_and_keeps_original():
@@ -172,19 +172,19 @@ def test_graph_add_returns_new_graph_and_keeps_original():
 
 
 def test_graph_rejects_unknown_node_in_edge():
-    with pytest.raises(ValueError, match="o nó 'x' não existe"):
+    with pytest.raises(ValueError, match="node 'x' does not exist"):
         Graph().add(GraphNode("a"), GraphEdge("a", "x"))
 
 
 @pytest.mark.parametrize(("make", "message"), [
-    (lambda: GraphNode("a", shape="hexagon"), "forma desconhecida"),
-    (lambda: GraphNode(""), "texto não vazio"),
-    (lambda: GraphEdge("a", "b", kind="wavy"), "tipo de aresta desconhecido"),
-    (lambda: Graph(direction="diagonal"), "direção desconhecida"),
-    (lambda: Graph((GraphNode("a"), GraphNode("a"))), "nó repetido"),
+    (lambda: GraphNode("a", shape="hexagon"), "unknown shape"),
+    (lambda: GraphNode(""), "non-empty text"),
+    (lambda: GraphEdge("a", "b", kind="wavy"), "unknown edge kind"),
+    (lambda: Graph(direction="diagonal"), "unknown direction"),
+    (lambda: Graph((GraphNode("a"), GraphNode("a"))), "repeated node"),
     (lambda: layout_graph(Graph(), rank_gap=0), "rank_gap"),
 ])
-def test_invalid_inputs_raise_portuguese_errors(make, message):
+def test_invalid_inputs_raise_clear_errors(make, message):
     with pytest.raises(ValueError, match=message):
         make()
 
@@ -251,9 +251,9 @@ def test_layout_is_deterministic():
 
 def test_empty_and_single_node():
     assert layout_graph(Graph()) == Layout(0, 0, (), ())
-    lay = layout_graph(Graph().add(GraphNode("só")))
-    assert lay.box("só").x == 0 and lay.box("só").y == 0 and (lay.width, lay.height) == (6, 3)
-    assert render_to_string(GraphView(Graph().add(GraphNode("só"))), 10, 3) == "┌────┐\n│ só │\n└────┘"
+    lay = layout_graph(Graph().add(GraphNode("ok")))
+    assert lay.box("ok").x == 0 and lay.box("ok").y == 0 and (lay.width, lay.height) == (6, 3)
+    assert render_to_string(GraphView(Graph().add(GraphNode("ok"))), 10, 3) == "┌────┐\n│ ok │\n└────┘"
 
 
 def test_disconnected_components_sit_side_by_side():
@@ -278,18 +278,18 @@ def test_cycles_and_self_loops_lay_out():
 
 
 def test_tracks_keep_vertical_lines_apart():
-    # o desvio 1 sai pela coluna onde o desvio 0 chega: precisa ficar numa faixa acima
+    # jog 1 leaves through the column where jog 0 arrives: it must sit on a track above
     tracks = assign_tracks((((0, 0), 2, 5), ((1, 0), 5, 9)))
     assert tracks[(1, 0)] < tracks[(0, 0)]
     assert assign_tracks((((0, 0), 1, 3), ((1, 0), 5, 8))) == {(0, 0): 0, (1, 0): 0}
 
 
 def test_multiline_labels_grow_the_box():
-    lay = layout_graph(Graph().add(GraphNode("a", "um\ndois\ntrês")))
+    lay = layout_graph(Graph().add(GraphNode("a", "one\ntwo\nthree")))
     assert lay.box("a").h == 5
 
 
-# ---------------------------------------------------------------- desenho
+# ---------------------------------------------------------------- drawing
 
 
 @pytest.mark.parametrize(("direction", "expected"), [
@@ -343,13 +343,13 @@ def test_graph_view_measures_its_layout():
     assert GraphView(five()).measure(5)[0] == 5
 
 
-# ---------------------------------------------------------------- sequência
+# ---------------------------------------------------------------- sequence
 
 
 def sequence():
-    return (Sequence(("Cliente", "API", "Banco")).message("Cliente", "API", "GET").message("API", "Banco", "SELECT")
-            .reply("Banco", "API", "linhas").message("API", "API", "valida").reply("API", "Cliente", "200")
-            .note("Banco", "lento"))
+    return (Sequence(("Browser", "API", "Store")).message("Browser", "API", "GET").message("API", "Store", "SELECT")
+            .reply("Store", "API", "result").message("API", "API", "checks").reply("API", "Browser", "200")
+            .note("Store", "laggy"))
 
 
 def test_sequence_snapshot():
@@ -358,24 +358,24 @@ def test_sequence_snapshot():
 
 def test_sequence_builder_is_immutable_and_adds_participants():
     s = Sequence()
-    s2 = s.message("A", "B", "oi")
+    s2 = s.message("A", "B", "hi")
     assert s.steps == () and s2.participants == ("A", "B")
     assert s2.reply("B", "A", "ok").steps[-1] == SequenceStep("reply", "B", "A", "ok")
-    assert s2.note("C", "nova").participants == ("A", "B", "C")
+    assert s2.note("C", "new").participants == ("A", "B", "C")
 
 
 def test_activation_bars_pair_calls_with_replies():
-    assert activations(sequence()) == (("Banco", 1, 2), ("API", 0, 4))
+    assert activations(sequence()) == (("Store", 1, 2), ("API", 0, 4))
     assert activations(Sequence().message("A", "B")) == ()
 
 
 def test_sequence_validation():
-    with pytest.raises(ValueError, match="não existe"):
+    with pytest.raises(ValueError, match="does not exist"):
         Sequence(("A",), (SequenceStep("message", "A", "B"),))
-    with pytest.raises(ValueError, match="repetido"):
+    with pytest.raises(ValueError, match="repeated"):
         Sequence(("A", "A"))
-    with pytest.raises(ValueError, match="passo desconhecido"):
-        SequenceStep("grito", "A")
+    with pytest.raises(ValueError, match="unknown step"):
+        SequenceStep("shout", "A")
 
 
 def test_sequence_click_targets_and_size():
@@ -388,27 +388,27 @@ def test_sequence_click_targets_and_size():
 
 def test_long_message_spreads_participants():
     short = sequence_layout(Sequence().message("A", "B", "x"))
-    long = sequence_layout(Sequence().message("A", "B", "uma mensagem bem comprida"))
+    long = sequence_layout(Sequence().message("A", "B", "a rather long message"))
     assert long.centers[1] - long.centers[0] > short.centers[1] - short.centers[0]
 
 
-# ---------------------------------------------------------------- linguagem
+# ---------------------------------------------------------------- language
 
 NATIVE_FLOW = """
-fluxo direita            # ou: fluxo baixo
-  A[Início] --> B{Decisão}
-  B -->|sim| C(Processa)
-  B -.->|não| D((Fim))
+flow right  # or: flow down
+  A[Start] --> B{Decision}
+  B -->|yes| C(Process)
+  B -.->|no| D((End))
   C ==> D
 """
 
 NATIVE_SEQUENCE = """
-sequencia
-  Cliente -> API: GET /users
-  API -> Banco: SELECT
-  Banco --> API: linhas
-  API --> Cliente: 200 OK
-  nota API: cache por 60 s
+sequence
+  Browser -> API: GET /users
+  API -> Store: SELECT
+  Store --> API: result
+  API --> Browser: 200 OK
+  note API: cached for 60 s
 """
 
 
@@ -416,9 +416,9 @@ def test_parse_native_flow():
     g = parse_diagram(NATIVE_FLOW)
     assert isinstance(g, Graph) and g.direction == "right"
     assert [(n.id, n.label, n.shape) for n in g.nodes] == [
-        ("A", "Início", "box"), ("B", "Decisão", "diamond"), ("C", "Processa", "round"), ("D", "Fim", "circle")]
+        ("A", "Start", "box"), ("B", "Decision", "diamond"), ("C", "Process", "round"), ("D", "End", "circle")]
     assert [(e.source, e.target, e.label, e.kind) for e in g.edges] == [
-        ("A", "B", "", "arrow"), ("B", "C", "sim", "arrow"), ("B", "D", "não", "dotted"), ("C", "D", "", "thick")]
+        ("A", "B", "", "arrow"), ("B", "C", "yes", "arrow"), ("B", "D", "no", "dotted"), ("C", "D", "", "thick")]
 
 
 @pytest.mark.parametrize(("header", "direction"), [
@@ -440,52 +440,68 @@ def test_each_edge_kind(arrow, kind):
 
 
 def test_mermaid_flow_chains_quotes_and_line_breaks():
-    g = parse_diagram('%% comentário\nflowchart LR\n  A["Olá<br>mundo"]-->B-->|x|C;\n  B --- A\n')
-    assert g.node("A").label == "Olá\nmundo"
+    g = parse_diagram('%% comment\nflowchart LR\n  A["Hello<br>world"]-->B-->|x|C;\n  B --- A\n')
+    assert g.node("A").label == "Hello\nworld"
     assert [(e.source, e.target, e.label) for e in g.edges] == [("A", "B", ""), ("B", "C", "x"), ("B", "A", "")]
 
 
 def test_bare_reference_keeps_earlier_shape_and_later_shape_wins():
-    g = parse_diagram("fluxo\n  A(Um) --> B\n  B --> A\n  B{Dois}")
-    assert g.node("A").shape == "round" and g.node("B").shape == "diamond" and g.node("B").label == "Dois"
+    g = parse_diagram("flow\n  A(One) --> B\n  B --> A\n  B{Two}")
+    assert g.node("A").shape == "round" and g.node("B").shape == "diamond" and g.node("B").label == "Two"
+
+
+@pytest.mark.parametrize(("english", "portuguese"), [
+    ("flow", "fluxo"), ("flow down", "fluxo baixo"), ("flow right", "fluxo direita"), ("flow up", "fluxo cima"),
+    ("flow left", "fluxo esquerda"),
+])
+def test_english_flow_keywords_match_portuguese_aliases(english, portuguese):
+    body = "\n  A[Start] --> B{Decision}\n  B -->|yes| C"
+    assert parse_diagram(english + body) == parse_diagram(portuguese + body)
+
+
+def test_english_sequence_keywords_match_portuguese_aliases():
+    english = "sequence\n  participant C as Client\n  C -> API: GET\n  note over API: cached"
+    portuguese = "sequencia\n  participante C as Client\n  C -> API: GET\n  nota sobre API: cached"
+    accented = portuguese.replace("sequencia", "sequência")
+    assert parse_diagram(english) == parse_diagram(portuguese) == parse_diagram(accented)
 
 
 def test_parse_native_sequence():
     s = parse_diagram(NATIVE_SEQUENCE)
-    assert isinstance(s, Sequence) and s.participants == ("Cliente", "API", "Banco")
+    assert isinstance(s, Sequence) and s.participants == ("Browser", "API", "Store")
     assert [(st.kind, st.source, st.target, st.text) for st in s.steps] == [
-        ("message", "Cliente", "API", "GET /users"), ("message", "API", "Banco", "SELECT"),
-        ("reply", "Banco", "API", "linhas"), ("reply", "API", "Cliente", "200 OK"),
-        ("note", "API", "", "cache por 60 s")]
+        ("message", "Browser", "API", "GET /users"), ("message", "API", "Store", "SELECT"),
+        ("reply", "Store", "API", "result"), ("reply", "API", "Browser", "200 OK"),
+        ("note", "API", "", "cached for 60 s")]
 
 
 def test_parse_mermaid_sequence():
     s = parse_diagram("""sequenceDiagram
     autonumber
-    participant C as Cliente
+    participant C as Client
     participant S
-    C->>+S: pedido # não é comentário
-    S-->>-C: resposta
-    C-)S: aviso
-    Note over C: pensa
-    Note right of S,C: fim
+    C->>+S: request # not a comment
+    S-->>-C: response
+    C-)S: notice
+    Note over C: thinks
+    Note right of S,C: end
     """)
-    assert s.participants == ("Cliente", "S")
+    assert s.participants == ("Client", "S")
     assert [(st.kind, st.source, st.target, st.text) for st in s.steps] == [
-        ("message", "Cliente", "S", "pedido # não é comentário"), ("reply", "S", "Cliente", "resposta"),
-        ("message", "Cliente", "S", "aviso"), ("note", "Cliente", "", "pensa"), ("note", "S", "", "fim")]
+        ("message", "Client", "S", "request # not a comment"), ("reply", "S", "Client", "response"),
+        ("message", "Client", "S", "notice"), ("note", "Client", "", "thinks"), ("note", "S", "", "end")]
 
 
 @pytest.mark.parametrize(("source", "message"), [
-    ("", "linha 1: diagrama vazio"),
-    ("\n\n  pizza", "linha 3: cabeçalho desconhecido"),
-    ("fluxo diagonal", "linha 1: direção desconhecida"),
-    ("fluxo\n  A --> B\n  A ~~> B", "linha 3: esperava uma seta"),
-    ("fluxo\n  A[Início --> B", "linha 2: forma sem fechamento"),
-    ("fluxo\n\n  --> B", "linha 3: esperava um nó"),
-    ("graph TD\n  subgraph x", "linha 2: 'subgraph' ainda não é suportado"),
-    ("sequencia\n  A -> B: oi\n  isso não é nada", "linha 3: não entendi"),
-    ("sequenceDiagram\n  loop sempre", "linha 2: 'loop' ainda não é suportado"),
+    ("", "line 1: empty diagram"),
+    ("\n\n  pizza", "line 3: unknown header"),
+    ("flow diagonal", "line 1: unknown direction"),
+    ("flow\n  A --> B\n  A ~~> B", "line 3: expected an arrow"),
+    ("flow\n  A[Start --> B", "line 2: unclosed shape"),
+    ("flow\n\n  --> B", "line 3: expected a node"),
+    ("graph TD\n  subgraph x", "line 2: 'subgraph' is not supported yet"),
+    ("sequence\n  A -> B: hi\n  this is nothing", "line 3: could not understand"),
+    ("sequenceDiagram\n  loop forever", "line 2: 'loop' is not supported yet"),
 ])
 def test_syntax_errors_name_the_line(source, message):
     with pytest.raises(ValueError, match=message):
@@ -498,14 +514,14 @@ def test_parse_result_is_cached():
 
 def test_diagram_widget_renders_flow_and_sequence():
     flow = render_to_string(Diagram(NATIVE_FLOW), 80, 20)
-    assert "Início" in flow and "╔" in flow and "sim" in flow
+    assert "Start" in flow and "╔" in flow and "yes" in flow
     seq = render_to_string(Diagram(NATIVE_SEQUENCE), 80, 20)
-    assert "GET /users" in seq and "cache por 60 s" in seq
+    assert "GET /users" in seq and "cached for 60 s" in seq
 
 
 def test_diagram_widget_shows_errors_instead_of_raising():
-    buf = render(Diagram("fluxo\n  A --> (", id="d"), 60, 3)
-    assert buf.lines()[0].startswith("linha 2:")
+    buf = render(Diagram("flow\n  A --> (", id="d"), 60, 3)
+    assert buf.lines()[0].startswith("line 2:")
     assert buf.styles[0][0] == Style(fg="$error").cell[0]
 
 
@@ -518,8 +534,8 @@ def test_diagram_widget_click_targets():
 
 
 def test_flow_accepts_label_in_the_middle_of_the_arrow():
-    source = "fluxo\n A -- sim --> B\n B -. talvez .-> C\n C == já ==> D\n D --- E --> F\n A -- pré-pago --- F"
+    source = "flow\n A -- yes --> B\n B -. maybe .-> C\n C == now ==> D\n D --- E --> F\n A -- prepaid --- F"
     graph = parse_diagram(source)
     assert [(e.source, e.target, e.label, e.kind) for e in graph.edges] == [
-        ("A", "B", "sim", "arrow"), ("B", "C", "talvez", "dotted"), ("C", "D", "já", "thick"),
-        ("D", "E", "", "line"), ("E", "F", "", "arrow"), ("A", "F", "pré-pago", "line")]
+        ("A", "B", "yes", "arrow"), ("B", "C", "maybe", "dotted"), ("C", "D", "now", "thick"),
+        ("D", "E", "", "line"), ("E", "F", "", "arrow"), ("A", "F", "prepaid", "line")]

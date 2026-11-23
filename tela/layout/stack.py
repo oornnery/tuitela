@@ -1,4 +1,4 @@
-"""Linhas, colunas, grid e espaçadores."""
+"""Rows, columns, grid and spacers."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ CROSS = ("stretch", "start", "center", "end")
 
 
 class Stack(Node):
-    """Linha ou coluna. Filhos com grow dividem o espaço que sobra.
+    """Row or column. Children with grow share the remaining space.
 
-    `align` posiciona os filhos no outro eixo: "stretch" (ocupam tudo, padrão), "start", "center" ou "end".
+    `align` positions the children on the cross axis: "stretch" (fill it all, default), "start", "center" or "end".
     """
 
     __slots__ = ("align", "children", "gap", "horizontal")
@@ -32,7 +32,7 @@ class Stack(Node):
         gaps = self.gap * max(0, len(kids) - 1)
         w = h = 0
         if self.horizontal:
-            # como no _sizes: filhos fixos primeiro; os com grow dividem o que sobra
+            # as in _sizes: fixed children first; the ones with grow share what is left
             remaining = max_w - gaps
             for c in kids:
                 if not c.grow:
@@ -97,7 +97,7 @@ class Stack(Node):
             pos += size + self.gap
 
     def _cross(self, c: Node, rect: Rect, pos: int, n: int) -> Rect:
-        """Área do filho: o eixo principal já foi decidido; aqui entra o `align` no outro eixo."""
+        """Child area: the main axis is already decided; here `align` applies on the cross axis."""
         if self.horizontal:
             if self.align == "stretch":
                 return Rect(pos, rect.y, n, rect.h)
@@ -112,7 +112,7 @@ class Stack(Node):
 
 
 class Row(Stack):
-    """Filhos lado a lado. `row(...)` é o atalho."""
+    """Children side by side. `row(...)` is the shorthand."""
 
     __slots__ = ()
 
@@ -122,7 +122,7 @@ class Row(Stack):
 
 
 class Col(Stack):
-    """Filhos um embaixo do outro. `col(...)` é o atalho."""
+    """Children stacked vertically. `col(...)` is the shorthand."""
 
     __slots__ = ()
 
@@ -139,7 +139,7 @@ class Spacer(Node):
 
 
 class Center(Node):
-    """Centraliza o filho na horizontal e na vertical."""
+    """Center the child horizontally and vertically."""
 
     __slots__ = ("child",)
 
@@ -157,7 +157,7 @@ class Center(Node):
 
 
 class Grid(Node):
-    """Grade de colunas iguais. Com altura sobrando (grow/height), as linhas esticam por igual.
+    """Grid of equal columns. With height to spare (grow/height), the rows stretch evenly.
 
         Grid(a, b, c, d, columns=2, gap=1)
     """
@@ -168,7 +168,7 @@ class Grid(Node):
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
         if columns < 1:
-            raise ValueError("columns precisa ser >= 1")
+            raise ValueError("columns must be >= 1")
         self.children = [as_node(c) for c in children]
         self.columns = columns
         self.row_gap, self.col_gap = (gap, gap) if isinstance(gap, int) else gap
@@ -207,5 +207,5 @@ class Grid(Node):
             y += h + self.row_gap
 
 
-# atalho em minúsculas para montar a view com menos ruído
+# lowercase aliases to build the view with less noise
 row, col, center, spacer = Row, Col, Center, Spacer

@@ -1,4 +1,4 @@
-"""Dashboard: Grid de cartões com dados animados e seções que abrem e fecham."""
+"""Dashboard: a Grid of cards with animated data and sections that open and close."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from ... import BarChart, Click, Collapsible, Grid, Model, Panel, Sparkline, Tab
 from ..page import Ctx, Page
 from .charts import WEEK, wave
 
-SERVICES = (("api", "ok"), ("fila", "ok"), ("busca", "lento"), ("e-mail", "ok"))
-SECTIONS = ("Resumo", "Serviços", "Carga por dia")
+SERVICES = (("api", "ok"), ("queue", "ok"), ("search", "slow"), ("e-mail", "ok"))
+SECTIONS = ("Summary", "Services", "Load per day")
 
 
 class State(Model):
-    open: frozenset = frozenset({"Resumo"})
+    open: frozenset = frozenset({"Summary"})
 
 
 def stat(title: str, value: str, values: list[float], color: str) -> Panel:
@@ -29,15 +29,15 @@ def view(s: State, ctx: Ctx):
 
     return col(
         Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
-             stat("Memória", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
-             stat("Requisições/s", f"{int(300 + req[-1] * 900)}", req, "$success"),
-             stat("Erros", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error"), columns=4, gap=1),
-        section("Resumo", "4 serviços, 1 lento",
-                Text("A busca está mais lenta que o normal; os outros serviços respondem bem.", style="$muted")),
-        section("Serviços", f"{len(SERVICES)} itens", Table(["serviço", "estado"], services, zebra=True)),
-        section("Carga por dia", "7 dias",
+             stat("Memory", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
+             stat("Requests/s", f"{int(300 + req[-1] * 900)}", req, "$success"),
+             stat("Errors", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error"), columns=4, gap=1),
+        section("Summary", "4 services, 1 slow",
+                Text("Search is slower than usual; the other services respond well.", style="$muted")),
+        section("Services", f"{len(SERVICES)} items", Table(["service", "status"], services, zebra=True)),
+        section("Load per day", "7 days",
                 BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)], maximum=100)),
-        Text("enter abre/fecha todas; clique abre uma (Collapsible)", style="$muted"),
+        Text("enter opens/closes all; a click opens one (Collapsible)", style="$muted"),
         gap=1,
     )
 
@@ -45,7 +45,7 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("enter", " ", help="abre/fecha todas")
+@update.key("enter", " ", help="open/close all")
 def toggle_all(s: State) -> State:
     return s.set(open=frozenset() if s.open else frozenset(SECTIONS))
 
@@ -55,7 +55,7 @@ def toggle(s: State, msg: Click) -> State:
     return s.set(open=s.open ^ {msg.target[1]})
 
 
-PAGE = Page("Dashboard", "Visual", "Grid de cartões, dados animados e seções que abrem e fecham", view, '''
-Grid(*cartoes, columns=4, gap=1)
-Collapsible("Serviços", tabela, open=aberto, summary="4 itens", id="servicos")
+PAGE = Page("Dashboard", "Visual", "Grid of cards, animated data and sections that open and close", view, '''
+Grid(*cards, columns=4, gap=1)
+Collapsible("Services", table, open=is_open, summary="4 items", id="services")
 ''', State(), update)

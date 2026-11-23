@@ -1,10 +1,10 @@
-"""Seletor de tema em modal, com prévia ao passar pelos itens.
+"""Theme picker in a modal, with a preview while moving through the items.
 
-    ThemePicker(m.theme_sel)                       # dentro de layers(...)
-    # no update: ↑/↓ ou MouseMove(target=("themes", i)) -> send(SetTheme(nome)) como prévia;
-    # enter confirma; esc volta para o tema que estava antes.
+    ThemePicker(m.theme_sel)                       # inside layers(...)
+    # in update: ↑/↓ or MouseMove(target=("themes", i)) -> send(SetTheme(name)) as a preview;
+    # enter confirms; esc goes back to the previous theme.
 
-Com mais de `VISIBLE` temas, a lista rola em páginas: a do item selecionado aparece.
+With more than `VISIBLE` themes, the list scrolls by pages: the selected item's page is shown.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from ..render.style import TOKENS
 from ..render.theme import THEMES
 from .lists import Help
 
-VISIBLE = 10  # linhas de tema mostradas de uma vez
+VISIBLE = 10  # theme rows shown at once
 
 
 def theme_names() -> list[str]:
@@ -24,19 +24,19 @@ def theme_names() -> list[str]:
 
 
 class ThemePicker(Modal):
-    """Modal com os temas e a paleta de cada um. Cada linha é alvo de clique/hover: (id, índice)."""
+    """Modal with the themes and each one's palette. Each row is a click/hover target: (id, index)."""
 
     __slots__ = ()
 
     def __init__(self, selected: int, *, active: str | None = None, title: str = "Theme",
                  id: str = "themes") -> None:
         themes = list(THEMES.items())
-        # página inteira (não uma janela que segue o item): passar o mouse não faz a lista andar
+        # whole page (not a window following the item): hovering does not make the list move
         start = selected // VISIBLE * VISIBLE
         rows = []
         for i in range(start, start + min(VISIBLE, len(themes))):
             if i >= len(themes):
-                rows.append(Text(""))  # completa a última página: a janela não muda de altura
+                rows.append(Text(""))  # pads the last page: the window keeps its height
                 continue
             name, theme = themes[i]
             on = i == selected

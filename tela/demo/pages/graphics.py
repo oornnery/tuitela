@@ -1,4 +1,4 @@
-"""Gráficos: Canvas animado, Plot (linha, pontos e barras), QRCode, Pixels e Image."""
+"""Graphics: animated Canvas, Plot (line, points and bars), QRCode, Pixels and Image."""
 
 from __future__ import annotations
 
@@ -25,10 +25,10 @@ from ..page import Ctx, Page
 
 SECTIONS = ("Canvas", "Plot", "QR Code", "Pixels")
 CANVAS_COLS, CANVAS_ROWS = 40, 10
-ORBIT = 12  # raio da órbita, em pontos braille
-SPEED = 0.15  # radianos por frame
-QR_MAX = 40  # caracteres: o código continua cabendo na página
-WEEK = ("seg", "ter", "qua", "qui", "sex")
+ORBIT = 12  # orbit radius, in braille dots
+SPEED = 0.15  # radians per frame
+QR_MAX = 40  # characters: the code still fits on the page
+WEEK = ("mon", "tue", "wed", "thu", "fri")
 SALES = (3, 7, 5, 9, 4)
 CURVE = 30
 HEART = """\
@@ -43,7 +43,7 @@ CHANNEL = 255
 
 
 def tiny_bitmap() -> Bitmap:
-    """Degradê 8x8 feito em código: nenhum arquivo de imagem é preciso."""
+    """An 8x8 gradient made in code: no image file needed."""
     step = CHANNEL // (GRADIENT_SIZE - 1)
     return Bitmap.from_rows([[(x * step, y * step, CHANNEL - x * step) for x in range(GRADIENT_SIZE)]
                              for y in range(GRADIENT_SIZE)])
@@ -68,38 +68,38 @@ def canvas(frame: int) -> Canvas:
 
 def plots() -> list:
     xs = [i / 3 for i in range(CURVE)]
-    curve = Plot("seno e pontos", grow=2).line(xs, [math.sin(x) for x in xs], label="sen").scatter(
+    curve = Plot("sine and points", grow=2).line(xs, [math.sin(x) for x in xs], label="sin").scatter(
         xs[::3], [math.cos(x) for x in xs[::3]], color="$warning", label="cos")
-    return [row(curve, Plot("vendas", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
+    return [row(curve, Plot("sales", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
 
 
 def section(s: State, ctx: Ctx) -> list:
     match SECTIONS[s.section]:
         case "Canvas":
-            return [canvas(ctx.frame), Text("cada método devolve um Canvas novo; o frame move a bolinha",
+            return [canvas(ctx.frame), Text("each method returns a new Canvas; the frame moves the ball",
                                             style="$muted")]
         case "Plot":
             return plots()
         case "QR Code":
-            return [row(Text("texto ", style="$muted"), Input(s.text, focused=ctx.focused, id="qr", grow=1)),
+            return [row(Text("text ", style="$muted"), Input(s.text, focused=ctx.focused, id="qr", grow=1)),
                     QRCode(s.text.value, level="L", quiet_zone=1)]
     return [row(Pixels(HEART, {"r": "$error"}), Text("   "), Image(BITMAP, width=GRADIENT_SIZE),
-                Text("  Pixels (texto + cores) e Image de um Bitmap.from_rows", style="$muted"))]
+                Text("  Pixels (text + colors) and Image from a Bitmap.from_rows", style="$muted"))]
 
 
 def view(s: State, ctx: Ctx):
-    return col(Tabs(SECTIONS, s.section, id="secao"), *section(s, ctx), gap=1)
+    return col(Tabs(SECTIONS, s.section, id="section"), *section(s, ctx), gap=1)
 
 
 update = Update()
 
 
-@update.key("tab", "shift+tab", help="próxima seção")
+@update.key("tab", "shift+tab", help="next section")
 def next_section(s: State, key) -> State:
     return s.set(section=(s.section + (-1 if key.name == "shift+tab" else 1)) % len(SECTIONS))
 
 
-@update.on(Click, target=("secao", int))
+@update.on(Click, target=("section", int))
 def click_section(s: State, msg: Click) -> State:
     return s.set(section=msg.target[1])
 
@@ -107,8 +107,8 @@ def click_section(s: State, msg: Click) -> State:
 update.bind("text", when=lambda s: s.section == SECTIONS.index("QR Code"))
 
 
-PAGE = Page("Gráficos", "Visual", "Canvas, Plot, QRCode, Pixels e Image", view, '''
+PAGE = Page("Graphics", "Visual", "Canvas, Plot, QRCode, Pixels and Image", view, '''
 Canvas(40, 10).circle(40, 20, 12, "$muted").line(0, 0, 79, 39, "$primary")
-Plot().line(xs, ys, label="sen").scatter(xs, zs)   Plot().bars(valores, nomes)
-QRCode(m.texto.value)   Pixels("#.#", {"#": "$error", ".": None})   Image(bmp)
+Plot().line(xs, ys, label="sin").scatter(xs, zs)   Plot().bars(values, names)
+QRCode(m.text.value)    Pixels("#.#", {"#": "$error", ".": None})   Image(bmp)
 ''', State(), update, typing=lambda s: s.section == SECTIONS.index("QR Code"))

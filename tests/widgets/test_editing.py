@@ -1,4 +1,4 @@
-"""Edição de texto no Field: desfazer, seleção, palavras, busca e desenho do Input/TextArea."""
+"""Text editing in Field: undo, selection, words, search and Input/TextArea drawing."""
 
 import pytest
 
@@ -20,7 +20,7 @@ def typed(text: str, field: Field | None = None) -> Field:
     return keys(field or Field(), *text)
 
 
-# ---------------------------------------------------------------- desfazer / refazer
+# ---------------------------------------------------------------- undo / redo
 
 
 def test_undo_groups_a_word_and_breaks_on_whitespace():
@@ -46,7 +46,7 @@ def test_redo_and_new_edit_clears_redo():
 def test_history_is_bounded_and_ignored_by_equality():
     f = Field()
     for _ in range(HISTORY_LIMIT + 50):
-        f = keys(f, " ")  # cada espaço é um passo
+        f = keys(f, " ")  # each space is one step
     assert len(f.undo_stack) == HISTORY_LIMIT
     assert f == Field(" " * (HISTORY_LIMIT + 50))
 
@@ -57,7 +57,7 @@ def test_undo_backspace_and_paste():
     assert keys(f, "ctrl+z").value == "ab" and keys(f, "ctrl+z", "ctrl+z").value == "abc"
 
 
-# ---------------------------------------------------------------- seleção
+# ---------------------------------------------------------------- selection
 
 
 def test_shift_arrows_select_and_typing_replaces():
@@ -82,10 +82,10 @@ def test_backspace_and_delete_remove_selection():
 
 
 def test_select_all_copy_and_cut():
-    f = keys(Field("tudo"), "ctrl+a")
-    assert f.selection == (0, 4) and f.copy() == "tudo"
+    f = keys(Field("word"), "ctrl+a")
+    assert f.selection == (0, 4) and f.copy() == "word"
     rest, text = f.cut()
-    assert text == "tudo" and rest.value == "" and keys(rest, "ctrl+z").value == "tudo"
+    assert text == "word" and rest.value == "" and keys(rest, "ctrl+z").value == "word"
     assert Field("x").cut() == (Field("x"), "")
 
 
@@ -96,8 +96,8 @@ def test_ctrl_a_is_no_longer_home_and_home_still_is():
 
 
 def test_paste_replaces_selection():
-    f = keys(Field("um dois"), "ctrl+a").handle(Paste("três"))
-    assert f.value == "três" and f.selection is None
+    f = keys(Field("one two"), "ctrl+a").handle(Paste("three"))
+    assert f.value == "three" and f.selection is None
 
 
 def test_paste_respects_max_length_over_selection():
@@ -110,7 +110,7 @@ def test_multiline_shift_up_down():
     assert f.selected_text == "\ncd" and keys(f, "shift+down").selection is None
 
 
-# ---------------------------------------------------------------- palavras
+# ---------------------------------------------------------------- words
 
 
 def test_ctrl_left_right_jump_by_word():
@@ -128,7 +128,7 @@ def test_delete_words():
     assert keys(Field("foo bar", 0), "ctrl+delete").value == " bar"
 
 
-# ---------------------------------------------------------------- busca
+# ---------------------------------------------------------------- search
 
 
 def test_find_selects_next_match_and_wraps():
@@ -183,7 +183,7 @@ def test_parser_keeps_paste_and_escape_behavior():
     assert [e.name for e in p.feed(b"\x1bx\r\t\x00")] == ["alt+x", "enter", "tab", "ctrl+space"]
 
 
-# ---------------------------------------------------------------- desenho
+# ---------------------------------------------------------------- drawing
 
 
 def selected(buf, y: int = 0) -> str:
@@ -194,7 +194,7 @@ def selected(buf, y: int = 0) -> str:
 def test_input_draws_selection():
     f = keys(Field("hello", 3), "shift+end")
     buf = render(Input(f), 10, 1)
-    assert selected(buf) == "lo"  # o cursor (fim) não faz parte da seleção
+    assert selected(buf) == "lo"  # the cursor (end) is not part of the selection
     assert Style(fg="$bg", bg="$primary") == SELECTED
 
 
@@ -208,7 +208,7 @@ def test_input_keeps_cursor_visible_with_wide_chars():
     buf = render(Input(Field("日本語テキスト")), 6, 1)
     assert buf.lines()[0] == "スト"
     assert buf.styles[4][2] & REVERSE
-    buf = render(Input(Field("日本語", 1)), 3, 1)  # cursor num caractere largo
+    buf = render(Input(Field("日本語", 1)), 3, 1)  # cursor on a wide character
     assert buf.lines()[0] == "本" and buf.styles[0][2] & REVERSE
 
 

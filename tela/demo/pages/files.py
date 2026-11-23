@@ -1,4 +1,4 @@
-"""Arquivos: Tree com a pasta de verdade (montada sob demanda) e prévia com Code/Markdown."""
+"""Files: a Tree of the real folder (built on demand) and a preview with Code/Markdown."""
 
 from __future__ import annotations
 
@@ -62,12 +62,12 @@ def preview(path: Path | None):
         return Text("")
     try:
         if path.is_dir():
-            return Text(f"pasta com {sum(1 for _ in path.iterdir())} itens", style="$muted")
+            return Text(f"folder with {sum(1 for _ in path.iterdir())} items", style="$muted")
         data = path.read_bytes()[:MAX_PREVIEW]
     except OSError as e:
-        return Text(f"não deu para ler: {e}", style="$error")
+        return Text(f"could not read it: {e}", style="$error")
     if b"\0" in data:
-        return Text(f"arquivo binário ({path.stat().st_size} bytes)", style="$muted")
+        return Text(f"binary file ({path.stat().st_size} bytes)", style="$muted")
     text = data.decode("utf-8", errors="replace")
     return Markdown(text) if path.suffix == ".md" else Code(text, LANGUAGES.get(path.suffix), line_numbers=True)
 
@@ -80,7 +80,7 @@ def view(s: State, ctx: Ctx):
     return row(
         Panel(Tree(roots, sel, s.open_dirs, focused=ctx.focused, id="files"), title=ROOT.name, focused=ctx.focused,
               width=34),
-        Panel(Viewport(preview(node.data if node else None)), title=node.label if node else "prévia", grow=1),
+        Panel(Viewport(preview(node.data if node else None)), title=node.label if node else "preview", grow=1),
         gap=1,
         grow=1,
     )
@@ -95,7 +95,7 @@ def move(s: State, key: Key) -> State:
     return s.set(sel=clamp(s.sel + step, 0, len(rows_of(s)) - 1))
 
 
-@update.key("enter", "right", "left", " ", help="abre/fecha pasta")
+@update.key("enter", "right", "left", " ", help="open/close folder")
 def toggle(s: State) -> State:
     rows = rows_of(s)
     node = rows[min(s.sel, len(rows) - 1)].node
@@ -108,7 +108,7 @@ def click(s: State, msg: Click) -> State:
     return toggle(clicked) if msg.target[1] == s.sel else clicked
 
 
-PAGE = Page("Arquivos", "Dados", "Tree com a pasta de verdade e prévia com Code/Markdown", view, '''
-Tree(raizes, sel, expanded=pastas_abertas)     # filhos montados só quando a pasta abre
-Code(texto, language="python", line_numbers=True)
+PAGE = Page("Files", "Data", "Tree of the real folder and a preview with Code/Markdown", view, '''
+Tree(roots, sel, expanded=open_dirs)           # children built only when the folder opens
+Code(text, language="python", line_numbers=True)
 ''', State(), update)

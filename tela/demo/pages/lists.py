@@ -1,4 +1,4 @@
-"""Listas: ListView com render próprio e busca; Tree que abre e fecha."""
+"""Lists: ListView with a custom render and search; a Tree that opens and closes."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ from ... import (
 )
 from ..page import Ctx, Page
 
-FRUITS = (("Maçã", "vermelha", "$error"), ("Banana", "amarela", "$warning"), ("Uva", "roxa", "$secondary"),
-          ("Limão", "verde", "$success"), ("Mirtilo", "azul", "$primary"), ("Pera", "verde", "$success"),
-          ("Laranja", "laranja", "$warning"), ("Amora", "roxa", "$secondary"), ("Kiwi", "verde", "$success"))
+FRUITS = (("Apple", "red", "$error"), ("Banana", "yellow", "$warning"), ("Grape", "purple", "$secondary"),
+          ("Lime", "green", "$success"), ("Blueberry", "blue", "$primary"), ("Pear", "green", "$success"),
+          ("Orange", "orange", "$warning"), ("Blackberry", "purple", "$secondary"), ("Kiwi", "green", "$success"))
 FILES = (
     TreeNode("tela", (TreeNode("app.py"), TreeNode("style.py"), TreeNode("layout.py"),
                       TreeNode("demo", (TreeNode("app.py"), TreeNode("pages")))),),
@@ -49,7 +49,7 @@ def view(s: State, ctx: Ctx):
     fruits = found(ctx)
     body = (ListView(fruits, min(s.fruit.index, len(fruits) - 1), render=fruit_text,
                      focused=ctx.focused and s.on_list, id="fruits")
-            if fruits else Text("nada encontrado", style="$muted"))
+            if fruits else Text("nothing found", style="$muted"))
     return row(
         Panel(body, title=f"ListView ({len(fruits)})", focused=ctx.focused and s.on_list, grow=1),
         Panel(Tree(FILES, s.tree, s.expanded, focused=ctx.focused and not s.on_list, id="tree"), title="Tree",
@@ -62,7 +62,7 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("tab", help="lista/árvore")
+@update.key("tab", help="list/tree")
 def switch(s: State) -> State:
     return s.set(on_list=not s.on_list)
 
@@ -97,8 +97,8 @@ def click_tree(s: State, msg: Click) -> State:
     return s.set(expanded=s.expanded ^ {node.id}) if node.children else s
 
 
-PAGE = Page("Listas", "Dados", "ListView com render próprio, busca e Tree", view, '''
-ListView(frutas, m.sel.index, render=lambda f: Text(("● ", f.cor), f.nome), id="frutas")
+PAGE = Page("Lists", "Data", "ListView with a custom render, search and Tree", view, '''
+ListView(fruits, m.sel.index, render=lambda f: Text(("● ", f.color), f.name), id="fruits")
 m.set(sel=m.sel.handle(key))              # Selection: ↑/↓ j/k home/end pgup/pgdn
-Tree(raizes, selected, expanded={"tela"})
+Tree(roots, selected, expanded={"tela"})
 ''', State(), update, searchable=True)

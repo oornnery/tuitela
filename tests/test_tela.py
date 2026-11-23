@@ -22,8 +22,8 @@ text = Text
 
 
 def test_box_with_border_and_padding():
-    node = Box("oi", border="rounded", padding=(0, 1))
-    assert render_to_string(node, 6, 3) == "╭────╮\n│ oi │\n╰────╯"
+    node = Box("hi", border="rounded", padding=(0, 1))
+    assert render_to_string(node, 6, 3) == "╭────╮\n│ hi │\n╰────╯"
 
 
 def test_row_grow_splits_free_space():
@@ -32,12 +32,12 @@ def test_row_grow_splits_free_space():
 
 
 def test_col_gap_and_grow():
-    node = col(text("topo"), col(grow=1), text("base"))
-    assert render_to_string(node, 4, 4).split("\n") == ["topo", "", "", "base"]
+    node = col(text("head"), col(grow=1), text("foot"))
+    assert render_to_string(node, 4, 4).split("\n") == ["head", "", "", "foot"]
 
 
 def test_wrap_and_truncate():
-    assert wrap("um dois tres", 7) == ["um dois", "tres"]
+    assert wrap("an item here", 7) == ["an item", "here"]
     assert wrap("abcdefghij", 4) == ["abcd", "efgh", "ij"]
     assert truncate("abcdef", 4) == "abc…"
 
@@ -47,7 +47,7 @@ def test_wide_chars():
     assert str_width("🚀x") == 3
     buf = render(text("日本x"), 5, 1)
     assert buf.lines() == ["日本x"]
-    # sobrescrever metade de um caractere largo não deixa lixo
+    # overwriting half of a wide character leaves no garbage
     buf.put(1, 0, "Z", (None, None, 0, None))
     assert buf.lines() == [" Z本x"]
 
@@ -100,7 +100,7 @@ def test_key_parser():
     p = KeyParser()
     keys = p.feed(b"a\x1b[A\x1b[1;5C\r\x7f\x03\x1b\x1b[Z")
     assert [k.name for k in keys] == ["a", "up", "ctrl+right", "enter", "backspace", "ctrl+c", "esc", "shift+tab"]
-    # utf-8 dividido entre leituras
+    # utf-8 split across reads
     data = "ç".encode()
     assert p.feed(data[:1]) == []
     assert p.feed(data[1:]) == [Key("ç")]
@@ -134,27 +134,27 @@ def test_nested_layout_snapshot():
     ui = col(
         row(text("tela"), spacer(), text("v0")),
         row(
-            Box("esq", border="square", grow=1),
-            Box("dir", border="square", grow=1),
+            Box("one", border="square", grow=1),
+            Box("two", border="square", grow=1),
             grow=1,
         ),
     )
     assert render_to_string(ui, 12, 4) == (
         "tela      v0\n"
         "┌────┐┌────┐\n"
-        "│esq ││dir │\n"
+        "│one ││two │\n"
         "└────┘└────┘"
     )
 
 
 def _apply(ansi: str, lines: list[str], w: int) -> list[str]:
-    """Mini terminal: aplica 'mover cursor' e texto sobre as linhas (ignora cores)."""
+    """Mini terminal: applies 'move cursor' and text over the lines (ignores colors)."""
     import re
 
     from tela.render.text import char_width
 
     grid = [list(line.ljust(w)) for line in lines]
-    for cells in grid:  # cada caractere largo ocupa duas células
+    for cells in grid:  # each wide character takes two cells
         i = 0
         while i < len(cells):
             if char_width(cells[i]) == 2:
@@ -180,7 +180,7 @@ def test_diff_applied_to_previous_frame_gives_the_new_frame():
     import random
 
     rng = random.Random(7)
-    words = ["tela", "日本", "x", "🚀ok", "", "linha longa aqui", "ç"]
+    words = ["tela", "日本", "x", "🚀ok", "", "a longer line here", "ç"]
     w, h = 24, 6
     prev = render(col(*[text(rng.choice(words)) for _ in range(h)]), w, h)
     for _ in range(40):

@@ -1,9 +1,9 @@
-"""Monitor do sistema: CPU, memória e processos, com gráficos ao vivo.
+"""System monitor: CPU, memory and processes, with live charts.
 
     uv run python examples/monitor.py
 
-Mostra: um cmd numa thread lendo /proc a cada segundo, LineChart, Sparkline, Progress, Table
-ordenável e Grid. Fora do Linux (sem /proc) os números são simulados.
+Shows: a cmd in a thread reading /proc every second, LineChart, Sparkline, Progress, a sortable
+Table and Grid. Outside Linux (no /proc) the numbers are simulated.
 """
 
 from __future__ import annotations
@@ -38,16 +38,16 @@ from tela import (
 
 HISTORY = 120
 TOP = 40
-COLUMNS = ("pid", "nome", "mem MB", "threads")
+COLUMNS = ("pid", "name", "mem MB", "threads")
 PROC = Path("/proc")
 KB = 1024
 
 
 @dataclass(frozen=True)
 class Sample:
-    """Uma leitura do sistema (chega como mensagem)."""
+    """One reading of the system (arrives as a message)."""
 
-    cpu_times: tuple[int, int]  # (ocupado, total) acumulados
+    cpu_times: tuple[int, int]  # accumulated (busy, total)
     mem_used: float  # 0..1
     mem_total_gb: float
     load: float
@@ -70,7 +70,7 @@ def read_proc() -> Sample:
         try:
             status = dict(line.split(":", 1) for line in (entry / "status").read_text().splitlines() if ":" in line)
         except OSError:
-            continue  # o processo terminou no meio da leitura
+            continue  # the process ended in the middle of the read
         rss = int(status.get("VmRSS", "0 kB").split()[0]) // KB
         processes.append((entry.name, status.get("Name", "?").strip(), f"{rss}", status.get("Threads", "?").strip()))
     return Sample((sum(cpu) - cpu[3] - cpu[4], sum(cpu)), 1 - free / total, total / KB / KB, os.getloadavg()[0],
@@ -78,16 +78,16 @@ def read_proc() -> Sample:
 
 
 def fake_sample() -> Sample:
-    """Sem /proc (macOS, Windows): números de mentira, só para o exemplo rodar."""
+    """No /proc (macOS, Windows): fake numbers, just so the example runs."""
     t = time.monotonic()
     busy = int(t * 40 + math.sin(t / 3) * 30)
-    names = ("python", "shell", "editor", "navegador", "banco")
+    names = ("python", "shell", "editor", "browser", "database")
     return Sample((busy, int(t * 100)), 0.5 + math.sin(t / 7) * 0.2, 16.0, 1 + math.sin(t / 5),
                   tuple((str(100 + i), n, str(80 + i * 37), str(1 + i)) for i, n in enumerate(names)))
 
 
 def sample() -> Sample:
-    """Cmd: roda numa thread, então ler arquivos não trava a tela."""
+    """Cmd: runs in a thread, so reading files does not block the screen."""
     try:
         return read_proc()
     except (OSError, KeyError, ValueError, IndexError):
@@ -102,7 +102,7 @@ class Monitor(Model):
     load: float = 0.0
     processes: tuple[tuple[str, str, str, str], ...] = ()
     row: Selection = Selection()
-    sort: tuple[int, bool] = (2, True)  # memória, decrescente
+    sort: tuple[int, bool] = (2, True)  # memory, descending
 
 
 update = Update()
@@ -128,7 +128,7 @@ def sorted_processes(m: Monitor) -> list[tuple[str, str, str, str]]:
 
     def key(process: tuple[str, str, str, str]):
         value = process[column]
-        return (0, int(value), "") if value.isdigit() else (1, 0, value.lower())  # números antes de texto
+        return (0, int(value), "") if value.isdigit() else (1, 0, value.lower())  # numbers before text
 
     return sorted(m.processes, key=key, reverse=desc)[:TOP]
 
@@ -138,7 +138,7 @@ def move(m: Monitor, key: Key) -> Monitor:
     return m.set(row=m.row.handle(key))
 
 
-@update.key("s", help="ordena por outra coluna")
+@update.key("s", help="sort by next column")
 def sort_next(m: Monitor) -> Monitor:
     return m.set(sort=((m.sort[0] + 1) % len(COLUMNS), m.sort[0] + 1 != 1))
 
@@ -154,7 +154,7 @@ def click_row(m: Monitor, msg: Click) -> Monitor:
     return m.set(row=m.row.to(msg.target[1]))
 
 
-update.key("q", help="sai")(quit)
+update.key("q", help="quit")(quit)
 
 
 def gauge(title: str, value: float, history: tuple[float, ...], color: str, detail: str) -> Panel:
@@ -165,15 +165,15 @@ def gauge(title: str, value: float, history: tuple[float, ...], color: str, deta
 def view(m: Monitor):
     cpu, mem = (m.cpu[-1] if m.cpu else 0.0), (m.mem[-1] if m.mem else 0.0)
     chart = (LineChart([m.cpu, m.mem], colors=("$primary", "$secondary"), minimum=0, maximum=1, height=7)
-             if len(m.cpu) > 1 else Text("coletando…", style="$muted"))
+             if len(m.cpu) > 1 else Text("collecting…", style="$muted"))
     return col(
-        Header("monitor", "sistema ao vivo", right=f"carga {m.load:.2f} · {len(m.processes)} processos"),
-        Grid(gauge("CPU", cpu, m.cpu, "$primary", f"{os.cpu_count()} núcleos"),
-             gauge("Memória", mem, m.mem, "$secondary", f"{mem * m.mem_total_gb:.1f} de {m.mem_total_gb:.1f} GB"),
+        Header("monitor", "live system", right=f"load {m.load:.2f} · {len(m.processes)} processes"),
+        Grid(gauge("CPU", cpu, m.cpu, "$primary", f"{os.cpu_count()} cores"),
+             gauge("Memory", mem, m.mem, "$secondary", f"{mem * m.mem_total_gb:.1f} of {m.mem_total_gb:.1f} GB"),
              columns=2, gap=1),
-        Panel(chart, title="CPU (azul) e memória (roxo), últimos 2 minutos"),
+        Panel(chart, title="CPU (blue) and memory (purple), last 2 minutes"),
         Panel(Table(COLUMNS, sorted_processes(m), m.row.index, zebra=True, sorted_by=m.sort, id="procs"),
-              title=f"processos (os {TOP} maiores)", focused=True, grow=1),
+              title=f"processes (top {TOP})", focused=True, grow=1),
         Footer(update, model=m),
         gap=1,
     )

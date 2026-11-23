@@ -1,7 +1,7 @@
-"""Markup no estilo do Rich: "[bold $primary]tela[/] · tarefas".
+"""Rich-style markup: "[bold $primary]tela[/] · tasks".
 
-`[estilo]` abre, `[/]` fecha o último aberto, `\\[` escreve um colchete.
-Use só com texto seu: texto vindo do usuário deve ir em `Text(...)`, que não interpreta tags.
+`[style]` opens, `[/]` closes the last one opened, `\\[` writes a bracket.
+Use it only with your own text: text coming from the user should go in `Text(...)`, which does not parse tags.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def parse_markup(source: str) -> tuple[tuple[str, Style], ...]:
         flush()
         if closing:
             if len(stack) == 1:
-                raise ValueError(f"markup: [/{spec}] sem tag aberta em {source!r}")
+                raise ValueError(f"markup: [/{spec}] with no open tag in {source!r}")
             stack.pop()
         else:
             stack.append(stack[-1] | as_style(spec))
@@ -47,5 +47,5 @@ def parse_markup(source: str) -> tuple[tuple[str, Style], ...]:
 
 
 def markup(source: str, **kwargs) -> Text:
-    """Text a partir de markup. Aceita os mesmos argumentos de Text (style, align, wrap, grow...)."""
+    """Text from markup. Accepts the same arguments as Text (style, align, wrap, grow...)."""
     return Text(*parse_markup(source), **kwargs)

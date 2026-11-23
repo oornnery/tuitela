@@ -1,8 +1,8 @@
-"""Tempo e medidores: Stopwatch, Countdown, format_duration, Gauge (arco braille) e Heatmap.
+"""Time and gauges: Stopwatch, Countdown, format_duration, Gauge (braille arc) and Heatmap.
 
-    relogio: Stopwatch = Stopwatch()                          # no model
-    m.set(relogio=m.relogio.tick(1 / 10))                     # a cada Tick de every(1/10, Tick())
-    Text(format_duration(m.relogio.elapsed))                  # na view
+    clock: Stopwatch = Stopwatch()                            # in the model
+    m.set(clock=m.clock.tick(1 / 10))                         # on each Tick from every(1/10, Tick())
+    Text(format_duration(m.clock.elapsed))                    # in the view
     Gauge(m.cpu / 100, label="cpu")
 """
 
@@ -22,16 +22,16 @@ from ..render.style import Style, StyleLike
 from ..render.text import str_width
 from .visual import BrailleCanvas
 
-# ---------------------------------------------------------------- duração
+# ---------------------------------------------------------------- duration
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 3600
 
 
 def format_duration(seconds: float) -> str:
-    """Segundos como "mm:ss" (ou "h:mm:ss" a partir de uma hora). Frações são descartadas."""
+    """Seconds as "mm:ss" (or "h:mm:ss" from one hour on). Fractions are dropped."""
     if seconds < 0:
-        raise ValueError(f"format_duration: segundos não podem ser negativos (recebi {seconds})")
+        raise ValueError(f"format_duration: seconds cannot be negative (got {seconds})")
     total = int(seconds)
     hours, rest = divmod(total, SECONDS_PER_HOUR)
     minutes, secs = divmod(rest, SECONDS_PER_MINUTE)
@@ -40,11 +40,11 @@ def format_duration(seconds: float) -> str:
 
 def _check_delta(seconds: float) -> None:
     if seconds < 0:
-        raise ValueError(f"tick: seconds não pode ser negativo (recebi {seconds})")
+        raise ValueError(f"tick: seconds cannot be negative (got {seconds})")
 
 
 class Stopwatch(Model):
-    """Cronômetro. `tick(seconds)` soma o tempo só quando está rodando (determinístico em testes).
+    """Stopwatch. `tick(seconds)` adds time only while running (deterministic in tests).
 
         s = Stopwatch().start().tick(1.5)     # s.elapsed == 1.5
     """
@@ -70,18 +70,18 @@ class Stopwatch(Model):
 
 
 class Countdown(Model):
-    """Contagem regressiva de `total` segundos; para sozinha no zero.
+    """Countdown of `total` seconds; stops on its own at zero.
 
-        c = Countdown(60).start().tick(1)     # c.remaining == 59; c.ratio é a fração já passada
+        c = Countdown(60).start().tick(1)     # c.remaining == 59; c.ratio is the elapsed fraction
     """
 
     total: float = 60.0
-    remaining: float = math.inf  # o padrão começa cheio (limitado a `total`)
+    remaining: float = math.inf  # the default starts full (capped at `total`)
     running: bool = False
 
     def __post_init__(self) -> None:
         if self.total <= 0:
-            raise ValueError(f"Countdown: total precisa ser > 0 (recebi {self.total})")
+            raise ValueError(f"Countdown: total must be > 0 (got {self.total})")
         remaining = min(self.total, max(0.0, self.remaining))
         object.__setattr__(self, "remaining", remaining)
 
@@ -91,7 +91,7 @@ class Countdown(Model):
 
     @property
     def ratio(self) -> float:
-        """Fração do tempo que já passou (0 no começo, 1 no fim): pronta para Gauge ou Progress."""
+        """Fraction of time already elapsed (0 at the start, 1 at the end): ready for Gauge or Progress."""
         return (self.total - self.remaining) / self.total
 
     def start(self) -> Countdown:
@@ -116,13 +116,13 @@ class Countdown(Model):
 
 # ---------------------------------------------------------------- gauge
 
-GAUGE_WIDTH = 20  # colunas quando há espaço
+GAUGE_WIDTH = 20  # columns when there is room
 DOTS_PER_ROW = 4
-ARC_THICKNESS = 2  # em pontos braille
+ARC_THICKNESS = 2  # in braille dots
 
 
 class Gauge(Node):
-    """Medidor em meio arco desenhado com braille; a parte cheia usa `style`, o resto `$border`.
+    """Half-arc gauge drawn with braille; the filled part uses `style`, the rest `$border`.
 
         Gauge(0.72, label="cpu", style="$warning")
     """
@@ -132,12 +132,12 @@ class Gauge(Node):
     def __init__(self, ratio: float, *, label: str = "", style: StyleLike = "$primary", **layout) -> None:
         super().__init__(style, **layout)
         if not 0 <= ratio <= 1:
-            raise ValueError(f"Gauge: ratio precisa estar entre 0 e 1 (recebi {ratio})")
+            raise ValueError(f"Gauge: ratio must be between 0 and 1 (got {ratio})")
         self.ratio, self.label = ratio, label
 
     @staticmethod
     def _rows(cols: int) -> int:
-        return math.ceil(cols / DOTS_PER_ROW)  # raio (cols - 1) pontos + a linha da base
+        return math.ceil(cols / DOTS_PER_ROW)  # radius (cols - 1) dots + the base row
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         w = min(max_w, GAUGE_WIDTH)
@@ -172,15 +172,15 @@ class Gauge(Node):
 
 # ---------------------------------------------------------------- heatmap
 
-LEVELS = 5  # tons do mapa (o primeiro é "zero")
+LEVELS = 5  # map shades (the first one is "zero")
 CELL = "■"
-CELL_WIDTH = 2  # quadradinho + espaço
+CELL_WIDTH = 2  # small square + space
 DAYS_IN_WEEK = 7
 HeatValues = Union[Mapping[date, float], Sequence[Sequence[float]]]
 
 
 def _grid_from_days(values: Mapping[date, float]) -> list[list[float | None]]:
-    """Uma coluna por semana (segunda a domingo), como no GitHub. Dias fora do intervalo ficam None."""
+    """One column per week (Monday to Sunday), as on GitHub. Days outside the range are None."""
     first, last = min(values), max(values)
     start = first - timedelta(days=first.weekday())
     weeks = (last - start).days // DAYS_IN_WEEK + 1
@@ -194,7 +194,7 @@ def _grid_from_days(values: Mapping[date, float]) -> list[list[float | None]]:
 
 
 class Heatmap(Node):
-    """Mapa de calor estilo contribuições do GitHub. Aceita {date: valor} ou uma grade (linhas de valores).
+    """Heatmap in the style of GitHub contributions. Accepts {date: value} or a grid (rows of values).
 
         Heatmap({date(2024, 1, 1): 3, date(2024, 1, 2): 7}, colors=("$surface", "$success"))
     """
@@ -204,11 +204,11 @@ class Heatmap(Node):
     def __init__(self, values: HeatValues, *, colors: Sequence[str] = ("$surface", "$success"), **layout) -> None:
         super().__init__(**layout)
         if not colors:
-            raise ValueError("Heatmap: passe pelo menos uma cor")
+            raise ValueError("Heatmap: pass at least one color")
         rows = (_grid_from_days(values) if values else ()) if isinstance(values, Mapping) else values
         grid: list[list[float | None]] = [list(r) for r in rows]
         if any(v is not None and v < 0 for r in grid for v in r):
-            raise ValueError("Heatmap: valores não podem ser negativos")
+            raise ValueError("Heatmap: values cannot be negative")
         self.grid, self.colors = grid, gradient(colors, LEVELS)
 
     def _level(self, value: float, top: float) -> int:

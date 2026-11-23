@@ -1,10 +1,10 @@
-"""Demo do tela: uma galeria com cada recurso da lib, um exemplo vivo e o código.
+"""The tela demo: a gallery with every library feature, a live example and its code.
 
     uv run tela
 
-  app.py     o shell: menu lateral, busca, paleta e repasse de mensagens
-  page.py    o contrato de uma página (estado, Update, view, código)
-  pages/     uma página por arquivo, agrupadas no menu
+  app.py     the shell: sidebar, search, palette and message routing
+  page.py    the page contract (state, Update, view, code)
+  pages/     one page per file, grouped in the menu
 """
 
 from .app import Demo, main, subscriptions, update, view

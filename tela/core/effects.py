@@ -1,14 +1,14 @@
-"""Efeitos que o App executa por você: devolva-os como cmd no `update`.
+"""Effects the App runs for you: return them as a cmd from `update`.
 
-    return m, toast("salvo", "success")
-    return m, confirm("Sair?", tag="sair")         # depois chega Confirmed("sair") ou Cancelled("sair")
-    return m, prompt("Nome:", tag="nome")          # depois chega Prompted("nome", valor)
-    return m, palette(["abrir", "salvar"], tag="cmd")   # depois chega Picked("cmd", valor)
-    return m, pick_theme()                          # prévia ao navegar; Picked("theme", nome)
-    return m, send(Msg())                           # entrega uma mensagem no próximo ciclo
+    return m, toast("saved", "success")
+    return m, confirm("Quit?", tag="quit")         # then Confirmed("quit") or Cancelled("quit") arrives
+    return m, prompt("Name:", tag="name")          # then Prompted("name", value) arrives
+    return m, palette(["open", "save"], tag="cmd")      # then Picked("cmd", value) arrives
+    return m, pick_theme()                          # preview while browsing; Picked("theme", name)
+    return m, send(Msg())                           # delivers a message on the next cycle
 
-Diálogos ficam por cima da tela e recebem as teclas e cliques enquanto estão abertos.
-Assinaturas (`every`) vêm do `subscriptions(model)` do App: ligam e desligam sozinhas.
+Dialogs sit above the screen and receive keys and clicks while they are open.
+Subscriptions (`every`) come from the App's `subscriptions(model)`: they start and stop on their own.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from .state import Field, Selection
 
 
 class Effect:
-    """Base dos efeitos tratados pelo App (não chegam ao update)."""
+    """Base of the effects handled by the App (they do not reach update)."""
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ class ShowToast(Effect):
 
 @dataclass(frozen=True)
 class Copy(Effect):
-    """Copia texto para a área de transferência do terminal (OSC 52)."""
+    """Copy text to the terminal clipboard (OSC 52)."""
 
     text: str
 
@@ -59,7 +59,7 @@ class OpenDialog(Effect):
 
 @dataclass(frozen=True)
 class Every:
-    """Assinatura: entrega `msg` a cada `seconds` enquanto estiver na lista de `subscriptions`."""
+    """Subscription: delivers `msg` every `seconds` while it is in the `subscriptions` list."""
 
     seconds: float
     msg: Hashable
@@ -70,7 +70,7 @@ def send(msg: Any) -> Send:
 
 
 def copy(text: str) -> Copy:
-    """Copia `text` para a área de transferência (funciona também por SSH, se o terminal aceitar OSC 52)."""
+    """Copy `text` to the clipboard (also works over SSH, if the terminal supports OSC 52)."""
     return Copy(text)
 
 
@@ -80,11 +80,11 @@ def toast(message: str, kind: str = "info", title: str | None = None, seconds: f
 
 def every(seconds: float, msg: Hashable) -> Every:
     if seconds <= 0:
-        raise ValueError("every: seconds precisa ser > 0")
+        raise ValueError("every: seconds must be > 0")
     return Every(seconds, msg)
 
 
-# ---------------------------------------------------------------- mensagens de resposta
+# ---------------------------------------------------------------- reply messages
 
 
 @dataclass(frozen=True)
@@ -116,15 +116,15 @@ class Picked:
 
 @dataclass(frozen=True)
 class Changed:
-    """Um ajuste do diálogo `settings` mudou: `key` é o nome do ajuste, `value` o valor novo."""
+    """A setting of the `settings` dialog changed: `key` is the setting name, `value` the new value."""
 
     tag: Hashable
     key: str
     value: Any
 
 
-# ---------------------------------------------------------------- diálogos
-# handle(evento) -> (diálogo ou None para fechar, [mensagens ou efeitos])
+# ---------------------------------------------------------------- dialogs
+# handle(event) -> (dialog or None to close, [messages or effects])
 
 _CLOSE_ON = ("esc",)
 
@@ -137,8 +137,8 @@ class ConfirmDialog:
     no: str
     tag: Hashable
     danger: bool
-    also: tuple[str, ...] = ()  # teclas extras que confirmam (ex.: ctrl+c de novo para sair)
-    choice: int = 1  # 0 = sim, 1 = não (padrão seguro)
+    also: tuple[str, ...] = ()  # extra keys that confirm (e.g. ctrl+c again to quit)
+    choice: int = 1  # 0 = yes, 1 = no (safe default)
 
     def handle(self, ev: Any):
         match ev:
@@ -267,7 +267,7 @@ class AlertDialog:
 
 
 def fuzzy(query: str, text: str) -> int | None:
-    """Pontua `text` se contém as letras de `query` em ordem (menor = melhor); None se não contém."""
+    """Score `text` if it contains the letters of `query` in order (lower = better); None if it does not."""
     if not query:
         return 0
     q, t = query.lower(), text.lower()
@@ -285,7 +285,7 @@ def fuzzy(query: str, text: str) -> int | None:
 
 @dataclass(frozen=True)
 class PaletteDialog:
-    items: tuple[tuple[str, str], ...]  # (rótulo, descrição)
+    items: tuple[tuple[str, str], ...]  # (label, description)
     title: str
     tag: Hashable
     field: Field = Field()
@@ -373,21 +373,21 @@ class ThemeDialog:
 
 
 def alert(*body: Any, title: str = "", width: int = 60, tag: Hashable = "alert") -> OpenDialog:
-    """Modal informativo; fecha com qualquer tecla e manda Closed(tag)."""
+    """Informational modal; closes on any key and sends Closed(tag)."""
     return OpenDialog(AlertDialog(tuple(Text(b) if isinstance(b, str) else b for b in body), title, width, tag))
 
 
 def confirm(question: str, *, title: str = "Confirm", yes: str = "Yes", no: str = "Cancel",
             tag: Hashable = "confirm", danger: bool = False, also: tuple[str, ...] = ()) -> OpenDialog:
-    """Pergunta sim/não. Responde com Confirmed(tag) ou Cancelled(tag). `also`: teclas extras que confirmam."""
+    """Yes/no question. Replies with Confirmed(tag) or Cancelled(tag). `also`: extra keys that confirm."""
     return OpenDialog(ConfirmDialog(question, title, yes, no, tag, danger, also))
 
 
 def choose(question: str, options: Sequence[str], *, title: str = "Choose", tag: Hashable = "choose",
            body: Sequence[Any] = (), default: int = 0) -> OpenDialog:
-    """Várias opções em botões. Responde Picked(tag, opção) ou Cancelled(tag)."""
+    """Several options as buttons. Replies Picked(tag, option) or Cancelled(tag)."""
     if not options:
-        raise ValueError("choose: passe pelo menos uma opção")
+        raise ValueError("choose: pass at least one option")
     nodes = tuple(Text(b) if isinstance(b, str) else b for b in body)
     return OpenDialog(ChoiceDialog(question, tuple(options), title, tag, nodes, default))
 

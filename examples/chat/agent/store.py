@@ -1,7 +1,7 @@
-"""Histórico do chat em disco: prompts (para ↑/↓) e conversas salvas (para /resume).
+"""Chat history on disk: prompts (for ↑/↓) and saved conversations (for /resume).
 
-Fica em $XDG_STATE_HOME/tela-chat (padrão ~/.local/state/tela-chat). Tudo roda como cmd
-(numa thread), então o update continua sem fazer IO.
+Lives in $XDG_STATE_HOME/tela-chat (default ~/.local/state/tela-chat). Everything runs as a cmd
+(in a thread), so the update never does IO.
 """
 
 from __future__ import annotations
@@ -43,14 +43,14 @@ def load_prompts() -> tuple[str, ...]:
         try:
             value = json.loads(line)
         except json.JSONDecodeError:
-            continue  # linha corrompida: ignora em vez de perder o resto
+            continue  # corrupted line: skip it instead of losing the rest
         if isinstance(value, str):
             out.append(value)
     return tuple(out)
 
 
 def load_prefs() -> dict:
-    """Preferências da tela salvas (só as chaves com valor True/False); vazio se não houver arquivo."""
+    """Saved screen preferences (only keys with True/False values); empty when there is no file."""
     try:
         data = json.loads((state_dir() / "prefs.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -59,7 +59,7 @@ def load_prefs() -> dict:
 
 
 def save_prefs(prefs: dict):
-    """Cmd: grava as preferências. Erro de disco não derruba o chat."""
+    """Cmd: write the preferences. A disk error does not bring the chat down."""
 
     def run() -> None:
         path = state_dir() / "prefs.json"
@@ -74,7 +74,7 @@ def save_prefs(prefs: dict):
 
 
 def save_prompt(prompt: str):
-    """Cmd: acrescenta o prompt ao arquivo. Erro de disco não derruba o chat."""
+    """Cmd: append the prompt to the file. A disk error does not bring the chat down."""
 
     def run() -> None:
         path = state_dir() / "prompts.jsonl"
@@ -89,7 +89,7 @@ def save_prompt(prompt: str):
     return run
 
 
-# ---------------------------------------------------------------- conversas
+# ---------------------------------------------------------------- conversations
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ class SessionLoaded:
     model: str
     entries: tuple[dict, ...]
     history: tuple
-    title: str = ""  # nome dado com /rename (vazio: a tela mostra a primeira pergunta)
+    title: str = ""  # name given with /rename (empty: the screen shows the first prompt)
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,7 @@ class SessionFailed:
 
 
 def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = ""):
-    """Cmd: grava a conversa (entradas da tela + mensagens para o modelo)."""
+    """Cmd: write the conversation (screen entries + messages for the model)."""
 
     def run() -> None:
         path = state_dir() / "sessions" / f"{session_id}.json"
@@ -122,7 +122,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(path)  # troca atômica: nunca fica um arquivo pela metade
+            tmp.replace(path)  # atomic swap: never leaves a half-written file
         except OSError:
             return None
         return None
@@ -131,7 +131,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
 
 
 def list_sessions() -> list[tuple[str, str]]:
-    """[(id, título)] das conversas salvas, da mais nova para a mais velha."""
+    """[(id, title)] of the saved conversations, newest first."""
     folder = state_dir() / "sessions"
     out = []
     for path in sorted(folder.glob("*.json"), reverse=True)[:MAX_SESSIONS_LISTED]:
@@ -146,10 +146,10 @@ def list_sessions() -> list[tuple[str, str]]:
 
 
 def load_session(session_id: str):
-    """Cmd: lê uma conversa salva e devolve SessionLoaded (ou SessionFailed)."""
+    """Cmd: read a saved conversation and return SessionLoaded (or SessionFailed)."""
 
     def run() -> Any:
-        path = state_dir() / "sessions" / f"{Path(session_id).name}.json"  # .name: sem ../
+        path = state_dir() / "sessions" / f"{Path(session_id).name}.json"  # .name: no ../
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))

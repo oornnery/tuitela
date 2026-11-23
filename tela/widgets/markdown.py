@@ -1,7 +1,7 @@
-"""Markdown básico: títulos, parágrafos, listas, citações, código, tabelas, régua e estilos inline.
+"""Basic Markdown: headings, paragraphs, lists, quotes, code, tables, rule and inline styles.
 
-Inline: **negrito**, *itálico* ou _itálico_, `código`, ~~riscado~~ e [texto](url).
-Links http, https e mailto viram links clicáveis (OSC 8); outros esquemas ficam só como texto.
+Inline: **bold**, *italic* or _italic_, `code`, ~~strikethrough~~ and [text](url).
+http, https and mailto links become clickable links (OSC 8); other schemes stay as plain text.
 """
 
 from __future__ import annotations
@@ -26,20 +26,20 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _BULLET = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING_STYLES = {1: "bold $primary", 2: "bold $secondary", 3: "bold $fg"}
 _TABLE_RULE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
-_TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` dentro de código ou escapado não separa
-TABLE_GAP = 3  # colunas entre as células (onde fica o separador │)
-MIN_COLUMN = 6  # largura mínima de uma coluna quando a tabela não cabe
-WIDE = 10_000  # largura "sem limite" para medir o texto sem quebra
+_TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` inside code or escaped does not split
+TABLE_GAP = 3  # columns between cells (where the │ separator goes)
+MIN_COLUMN = 6  # minimum column width when the table does not fit
+WIDE = 10_000  # "unlimited" width to measure text without wrapping
 
 
 def inline(source: str, style: StyleLike = None) -> Text:
-    """Text com os estilos inline do markdown aplicados."""
+    """Text with the markdown inline styles applied."""
     parts: list = []
     pos = 0
     for m in _INLINE.finditer(source):
         if m.start() > pos:
             parts.append(source[pos : m.start()])
-        kind = "lt" if m.lastgroup == "lu" else m.lastgroup or ""  # toda alternativa do padrão tem nome
+        kind = "lt" if m.lastgroup == "lu" else m.lastgroup or ""  # every alternative in the pattern is named
         body = m.group("lt") if kind == "lt" else m.group(kind)
         if kind == "c":
             body = f" {body} "
@@ -59,7 +59,7 @@ def _cells(line: str) -> list[str]:
 
 
 def _is_table(lines: list[str], i: int) -> bool:
-    """Linha com `|` seguida da linha de traços (`|---|:--:|`)."""
+    """Line with `|` followed by the dash line (`|---|:--:|`)."""
     if "|" not in lines[i] or i + 1 >= len(lines):
         return False
     rule = lines[i + 1].strip()
@@ -74,7 +74,7 @@ def _align(mark: str) -> str:
 
 
 class _Table(Node):
-    """Tabela do markdown: células com estilos inline, que quebram linha quando a tabela não cabe."""
+    """Markdown table: cells with inline styles, wrapping when the table does not fit."""
 
     __slots__ = ("columns", "rows")
 
@@ -92,7 +92,7 @@ class _Table(Node):
     def _widths(self, max_w: int) -> list[int]:
         widths = [max(r[c].measure(WIDE)[0] for r in self.rows) for c in range(self.columns)]
         room = max_w - TABLE_GAP * (self.columns - 1)
-        while sum(widths) > room and max(widths) > MIN_COLUMN:  # tira da coluna mais larga até caber
+        while sum(widths) > room and max(widths) > MIN_COLUMN:  # shrinks the widest column until it fits
             widths[widths.index(max(widths))] -= 1
         return widths
 
@@ -124,7 +124,7 @@ class _Table(Node):
 
 def _blocks(source: str) -> list[Node]:
     out: list[Node] = []
-    items: set[int] = set()  # posições de itens de lista (ficam sem linha em branco entre si)
+    items: set[int] = set()  # list item positions (no blank line between them)
     para: list[str] = []
     lines = source.expandtabs(4).split("\n")
 
@@ -191,7 +191,7 @@ def _blocks(source: str) -> list[Node]:
 
 
 def _space(nodes: list[Node], items: set[int]) -> list[Node]:
-    """Uma linha em branco entre blocos, exceto entre itens de lista seguidos e antes de régua de título."""
+    """A blank line between blocks, except between consecutive list items and before a heading rule."""
     out: list[Node] = []
     for i, n in enumerate(nodes):
         if i and not (i in items and i - 1 in items) and not isinstance(n, Rule):
@@ -206,7 +206,7 @@ def _build(source: str) -> Node:
 
 
 class Markdown(Node):
-    """Renderiza markdown. Para textos longos, coloque dentro de um Viewport."""
+    """Renders markdown. For long texts, put it inside a Viewport."""
 
     __slots__ = ("source",)
 

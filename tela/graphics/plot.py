@@ -1,11 +1,11 @@
-"""Plot: gráfico com eixos, marcas "redondas" (1/2/5 x 10^n), título e legenda.
+"""Plot: chart with axes, "round" ticks (1/2/5 x 10^n), title and legend.
 
     Plot(title="cpu").line(xs, ys, color="$primary", label="cpu").scatter(xs2, ys2, color="$warning")
-    Plot().bars([3, 5, 2], ["seg", "ter", "qua"])
-    Plot().histogram(latencias, bins=12)
+    Plot().bars([3, 5, 2], ["mon", "tue", "wed"])
+    Plot().histogram(latencies, bins=12)
 
-Linhas, pontos e degraus usam o Canvas braille; barras usam blocos de oitavos (▁▂▃▄▅▆▇█).
-Cada método devolve um Plot novo. Séries vazias, um ponto só e séries constantes funcionam.
+Lines, points and steps use the braille Canvas; bars use eighth blocks (▁▂▃▄▅▆▇█).
+Each method returns a new Plot. Empty series, a single point and constant series all work.
 """
 
 from __future__ import annotations
@@ -25,23 +25,23 @@ from ..widgets.charts import BLOCKS
 from .canvas import Canvas, line_points
 
 PLOT_HEIGHT = 12
-AXIS_ROWS = 2  # linha do eixo x + rótulos
+AXIS_ROWS = 2  # x axis row + labels
 ROWS_PER_TICK = 3
 COLS_PER_TICK = 10
 NICE_MULTIPLES = (1, 2, 5, 10)
 EPS = 1e-9
-CONSTANT_PAD = 0.1  # margem de uma série constante, como fração do valor
-BAR_FILL = 0.8  # fração da faixa de cada categoria ocupada pela barra
-SLOT = 0.5  # meia faixa de uma categoria
+CONSTANT_PAD = 0.1  # margin of a constant series, as a fraction of the value
+BAR_FILL = 0.8  # fraction of each category's slot taken by the bar
+SLOT = 0.5  # half a category slot
 EIGHTHS = 8
 FULL_BLOCK = "█"
 LEGEND_MARK = "━"
-OVERSHOOT = 4  # retas que saem do gráfico são presas a 4 larguras da borda
+OVERSHOOT = 4  # lines leaving the chart are clamped to 4 widths from the border
 DEFAULT_RANGE = (0.0, 1.0)
 
 
 class Series(NamedTuple):
-    """Uma série do Plot. Barras: (x inicial, x final, altura); `ticks` são rótulos categóricos do eixo x."""
+    """A Plot series. Bars: (start x, end x, height); `ticks` are categorical x axis labels."""
 
     kind: str
     points: tuple[tuple[float, float], ...] = ()
@@ -52,7 +52,7 @@ class Series(NamedTuple):
 
 
 def nice_step(span: float, count: int) -> float:
-    """Passo 1, 2 ou 5 x 10^n que divide `span` em no máximo ~`count` partes."""
+    """Step 1, 2 or 5 x 10^n that splits `span` into at most ~`count` parts."""
     raw = span / max(1, count)
     if raw <= 0:
         return 1.0
@@ -61,7 +61,7 @@ def nice_step(span: float, count: int) -> float:
 
 
 def nice_ticks(lo: float, hi: float, step: float) -> tuple[float, ...]:
-    """Múltiplos de `step` dentro de [lo, hi]."""
+    """Multiples of `step` within [lo, hi]."""
     first, last = math.ceil(lo / step - EPS), math.floor(hi / step + EPS)
     return tuple(round(k * step, 12) for k in range(first, last + 1))
 
@@ -84,7 +84,7 @@ def _fmt(value: float, step: float) -> str:
 def _numbers(values: Sequence[float], who: str) -> tuple[float, ...]:
     out = tuple(float(v) for v in values)
     if not all(math.isfinite(v) for v in out):
-        raise ValueError(f"Plot.{who}: os valores precisam ser finitos (sem nan/inf)")
+        raise ValueError(f"Plot.{who}: values must be finite (no nan/inf)")
     return out
 
 
@@ -92,20 +92,20 @@ def _check_lim(lim: tuple[float, float] | None, name: str) -> tuple[float, float
     if lim is None:
         return None
     if len(lim) != 2 or not lim[0] < lim[1]:
-        raise ValueError(f"Plot: {name} precisa ser (mínimo, máximo) com mínimo < máximo (recebi {lim!r})")
+        raise ValueError(f"Plot: {name} must be (min, max) with min < max (got {lim!r})")
     return float(lim[0]), float(lim[1])
 
 
 def _position(v: float, lo: float, hi: float, size: int) -> int:
-    """Índice (0..size-1) de `v` numa escala de lo a hi, preso perto da área."""
+    """Index (0..size-1) of `v` on a scale from lo to hi, clamped near the area."""
     raw = round((v - lo) / (hi - lo) * (size - 1))
-    return max(-OVERSHOOT * size, min((OVERSHOOT + 1) * size, raw))  # shortcut: prende em vez de recortar a reta
+    return max(-OVERSHOOT * size, min((OVERSHOOT + 1) * size, raw))  # shortcut: clamps instead of clipping the line
 
 
 class Plot(Node):
-    """Gráfico com eixos e marcas redondas; linhas/pontos/degraus em braille e barras em oitavos.
+    """Chart with axes and round ticks; lines/points/steps in braille and bars in eighths.
 
-        Plot(title="cpu").line(xs, ys, label="cpu").scatter(xs, picos, color="$warning")
+        Plot(title="cpu").line(xs, ys, label="cpu").scatter(xs, peaks, color="$warning")
     """
 
     __slots__ = ("legend", "series", "title", "xlim", "ylim")
@@ -128,12 +128,12 @@ class Plot(Node):
             xs, ys = range(len(xs)), xs
         xs, ys = _numbers(xs, kind), _numbers(ys, kind)
         if len(xs) != len(ys):
-            raise ValueError(f"Plot.{kind}: xs e ys precisam ter o mesmo tamanho ({len(xs)} e {len(ys)})")
+            raise ValueError(f"Plot.{kind}: xs and ys must have the same length ({len(xs)} and {len(ys)})")
         return self._add(Series(kind, tuple(zip(xs, ys, strict=True)), color=color, label=label))
 
     def line(self, xs: Sequence[float], ys: Sequence[float] | None = None, *, color: Color = "$primary",
              label: str = "") -> Plot:
-        """Linha ligando os pontos; sem `ys`, `xs` são os valores e o x é o índice."""
+        """Line joining the points; without `ys`, `xs` are the values and x is the index."""
         return self._xy("line", xs, ys, color, label)
 
     def scatter(self, xs: Sequence[float], ys: Sequence[float] | None = None, *, color: Color = "$primary",
@@ -142,27 +142,27 @@ class Plot(Node):
 
     def step(self, xs: Sequence[float], ys: Sequence[float] | None = None, *, color: Color = "$primary",
              label: str = "") -> Plot:
-        """Degraus: cada valor vale até o próximo x."""
+        """Steps: each value holds until the next x."""
         return self._xy("step", xs, ys, color, label)
 
     def bars(self, values: Sequence[float], labels: Sequence[str] | None = None, *, color: Color = "$primary",
              label: str = "") -> Plot:
-        """Barras verticais, uma por categoria (x = 0, 1, 2...)."""
+        """Vertical bars, one per category (x = 0, 1, 2...)."""
         heights = _numbers(values, "bars")
         names = tuple(labels) if labels is not None else tuple(str(i) for i in range(len(heights)))
         if len(names) != len(heights):
-            raise ValueError(f"Plot.bars: {len(heights)} valores e {len(names)} rótulos")
+            raise ValueError(f"Plot.bars: {len(heights)} values and {len(names)} labels")
         if any(h < 0 for h in heights):
-            raise ValueError("Plot.bars: os valores precisam ser >= 0")
+            raise ValueError("Plot.bars: values must be >= 0")
         half = BAR_FILL / 2
         bars = tuple((i - half, i + half, h) for i, h in enumerate(heights))
         return self._add(Series("bars", bars=bars, color=color, label=label, ticks=tuple(enumerate(names))))
 
     def histogram(self, values: Sequence[float], bins: int = 10, *, color: Color = "$primary",
                   label: str = "") -> Plot:
-        """Histograma com `bins` faixas iguais entre o menor e o maior valor."""
+        """Histogram with `bins` equal ranges between the smallest and largest value."""
         if not isinstance(bins, int) or bins < 1:
-            raise ValueError(f"Plot.histogram: bins precisa ser um inteiro >= 1 (recebi {bins!r})")
+            raise ValueError(f"Plot.histogram: bins must be an integer >= 1 (got {bins!r})")
         data = _numbers(values, "histogram")
         if not data:
             return self._add(Series("bars", color=color, label=label))
@@ -174,7 +174,7 @@ class Plot(Node):
         bars = tuple((lo + i * width, lo + (i + 1) * width, c) for i, c in enumerate(counts))
         return self._add(Series("bars", bars=bars, color=color, label=label))
 
-    # ------------------------------------------------------------ escalas
+    # ------------------------------------------------------------ scales
 
     def _x_range(self) -> tuple[float, float]:
         if self.xlim:
@@ -185,7 +185,7 @@ class Plot(Node):
         return _span(xs)
 
     def _y_axis(self, rows: int) -> tuple[float, float, float]:
-        """(mínimo, máximo, passo) do eixo y; sem ylim, os limites são arredondados ao passo."""
+        """(min, max, step) of the y axis; without ylim, the limits are rounded to the step."""
         count = max(1, rows // ROWS_PER_TICK)
         if self.ylim:
             lo, hi = self.ylim
@@ -204,7 +204,7 @@ class Plot(Node):
         step = nice_step(hi - lo, max(1, cols // COLS_PER_TICK))
         return {_position(t, lo, hi, cols): _fmt(t, step) for t in nice_ticks(lo, hi, step)}
 
-    # ------------------------------------------------------------ desenho
+    # ------------------------------------------------------------ drawing
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, PLOT_HEIGHT

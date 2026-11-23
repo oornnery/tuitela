@@ -1,9 +1,10 @@
-"""A interface do chat, feita com o tela. Conversa com o agente só pelas mensagens de `agent`.
+"""The chat interface, built with tela. Talks to the agent only through the messages of `agent`.
 
-  config    tempos, tamanhos e símbolos
-  state     Chat e Entry (o model)
-  mentions  @arquivo: índice, busca e anexos
-  commands  /comandos, popup e diálogos de ajuda/limpar/sair
-  update    Update com decoradores
-  view      a tela
+  config    timings, sizes and symbols
+  state     Chat and Entry (the model)
+  mentions  @file: index, search and attachments
+  commands  /commands, popup and the help/clear/quit dialogs
+  intro     the opening pixel animation
+  update    Update with decorators
+  view      the screen
 """

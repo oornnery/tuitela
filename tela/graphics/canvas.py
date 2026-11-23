@@ -1,14 +1,14 @@
-"""Canvas: superfície de desenho imutável, com três resoluções.
+"""Canvas: immutable drawing surface, with three resolutions.
 
     c = Canvas(20, 5).line(0, 0, 39, 19, "$primary").circle(20, 10, 8, "$warning")
-    c = c.text(1, 0, "pico", "$muted")            # cada método devolve um Canvas novo
+    c = c.text(1, 0, "peak", "$muted")            # each method returns a new Canvas
 
-Modos (coordenadas em "pixels" do modo; `resolution` diz o tamanho):
-  braille  2x4 pontos por célula; dois desenhos de cores diferentes na mesma célula: vence o último
-  block    meio-bloco (▀▄█), 1x2 por célula; frente e fundo levam duas cores na mesma célula
-  char     um caractere por célula, o `char` de cada desenho
+Modes (coordinates in the mode's "pixels"; `resolution` gives the size):
+  braille  2x4 dots per cell; two drawings of different colors in the same cell: the last one wins
+  block    half-block (▀▄█), 1x2 per cell; foreground and background carry two colors in one cell
+  char     one character per cell, the `char` of each drawing
 
-As formas viram tuplas de pontos na hora em que são criadas; `_render` só pinta as células.
+Shapes become tuples of points when they are created; `_render` only paints the cells.
 """
 
 from __future__ import annotations
@@ -27,14 +27,14 @@ MODES = ("braille", "block", "char")
 DEFAULT_CHAR = "•"
 UPPER, LOWER, FULL = "▀", "▄", "█"
 BRAILLE_BASE = 0x2800
-DOTS_X, DOTS_Y = 2, 4  # pontos braille por célula
-HALVES = 2  # pixels por célula no modo block (em cima e embaixo)
+DOTS_X, DOTS_Y = 2, 4  # braille dots per cell
+HALVES = 2  # pixels per cell in block mode (top and bottom)
 
 Point = tuple[int, int]
 
 
 class Shape(NamedTuple):
-    """Pixels já calculados de uma forma, com a cor e o caractere (modo char)."""
+    """Precomputed pixels of a shape, with the color and the character (char mode)."""
 
     points: tuple[Point, ...]
     color: Color
@@ -42,7 +42,7 @@ class Shape(NamedTuple):
 
 
 class Label(NamedTuple):
-    """Texto em coordenadas de célula; fica por cima das formas."""
+    """Text in cell coordinates; drawn on top of the shapes."""
 
     x: int
     y: int
@@ -51,7 +51,7 @@ class Label(NamedTuple):
 
 
 def half_block(top: Color, bottom: Color) -> tuple[str, Color, Color] | None:
-    """(caractere, frente, fundo) para duas metades de uma célula; None se as duas são vazias."""
+    """(character, foreground, background) for the two halves of a cell; None if both are empty."""
     if top is None and bottom is None:
         return None
     if top == bottom:
@@ -64,7 +64,7 @@ def half_block(top: Color, bottom: Color) -> tuple[str, Color, Color] | None:
 
 
 def line_points(x0: float, y0: float, x1: float, y1: float) -> tuple[Point, ...]:
-    """Pontos de uma reta (Bresenham), das duas pontas inclusive."""
+    """Points of a straight line (Bresenham), both ends included."""
     x0, y0, x1, y1 = round(x0), round(y0), round(x1), round(y1)
     dx, dy = abs(x1 - x0), -abs(y1 - y0)
     sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
@@ -84,7 +84,7 @@ def line_points(x0: float, y0: float, x1: float, y1: float) -> tuple[Point, ...]
 
 
 def circle_points(cx: float, cy: float, r: float) -> tuple[Point, ...]:
-    """Contorno de um círculo (algoritmo do ponto médio), sem pontos repetidos."""
+    """Outline of a circle (midpoint algorithm), without repeated points."""
     cx, cy, r = round(cx), round(cy), round(r)
     pts: set[Point] = set()
     x, y, err = r, 0, 1 - r
@@ -101,18 +101,18 @@ def circle_points(cx: float, cy: float, r: float) -> tuple[Point, ...]:
 
 
 def polygon_points(points: Sequence[Point]) -> tuple[Point, ...]:
-    """Contorno fechado ligando os vértices em ordem."""
+    """Closed outline joining the vertices in order."""
     closed = zip(points, (*points[1:], points[0]), strict=True)
     return tuple(p for (x0, y0), (x1, y1) in closed for p in line_points(x0, y0, x1, y1))
 
 
 def _check_size(w: int, h: int, who: str) -> None:
     if not (isinstance(w, int) and isinstance(h, int)) or w <= 0 or h <= 0:
-        raise ValueError(f"{who}: largura e altura precisam ser inteiros > 0 (recebi {w!r}, {h!r})")
+        raise ValueError(f"{who}: width and height must be integers > 0 (got {w!r}, {h!r})")
 
 
 class Canvas(Node):
-    """Desenho livre em braille, meio-bloco ou caracteres. Cada método devolve um Canvas novo.
+    """Free drawing in braille, half-block or characters. Each method returns a new Canvas.
 
         Canvas(20, 5).line(0, 0, 39, 19, "$primary").circle(20, 10, 8, "#ff8800")
         Canvas(10, 4, mode="block").fill_rect(0, 0, 10, 4, "$success")
@@ -124,13 +124,13 @@ class Canvas(Node):
         super().__init__(**layout)
         _check_size(width, height, "Canvas")
         if mode not in MODES:
-            raise ValueError(f"Canvas: mode precisa ser um de {', '.join(MODES)} (recebi {mode!r})")
+            raise ValueError(f"Canvas: mode must be one of {', '.join(MODES)} (got {mode!r})")
         self.cols, self.rows, self.mode = width, height, mode
         self.shapes: tuple[Shape | Label, ...] = ()
 
     @property
     def resolution(self) -> tuple[int, int]:
-        """(largura, altura) em pixels do modo: braille 2x4, block 1x2 e char 1x1 por célula."""
+        """(width, height) in the mode's pixels: braille 2x4, block 1x2 and char 1x1 per cell."""
         if self.mode == "braille":
             return self.cols * DOTS_X, self.rows * DOTS_Y
         if self.mode == "block":
@@ -145,21 +145,21 @@ class Canvas(Node):
     def _shape(self, points: tuple[Point, ...], color: Color, char: str) -> Canvas:
         check_color(color)
         if not isinstance(char, str) or len(char) != 1:
-            raise ValueError(f"Canvas: char precisa ser um único caractere (recebi {char!r})")
+            raise ValueError(f"Canvas: char must be a single character (got {char!r})")
         return self._with(Shape(points, color, char))
 
     def point(self, x: float, y: float, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         return self._shape(((round(x), round(y)),), color, char)
 
     def points(self, points: Sequence[Point], color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
-        """Vários pontos numa forma só (bom para séries longas: um Canvas novo em vez de um por ponto)."""
+        """Many points in a single shape (good for long series: one new Canvas instead of one per point)."""
         return self._shape(tuple((round(x), round(y)) for x, y in points), color, char)
 
     def line(self, x0: float, y0: float, x1: float, y1: float, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         return self._shape(line_points(x0, y0, x1, y1), color, char)
 
     def rect(self, x: int, y: int, w: int, h: int, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
-        """Contorno de um retângulo de w x h pixels a partir de (x, y)."""
+        """Outline of a w x h pixel rectangle starting at (x, y)."""
         _check_size(w, h, "Canvas.rect")
         corners = ((x, y), (x + w - 1, y), (x + w - 1, y + h - 1), (x, y + h - 1))
         return self._shape(polygon_points(corners), color, char)
@@ -170,16 +170,16 @@ class Canvas(Node):
 
     def circle(self, cx: float, cy: float, r: float, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         if r < 0:
-            raise ValueError(f"Canvas.circle: raio não pode ser negativo (recebi {r})")
+            raise ValueError(f"Canvas.circle: radius cannot be negative (got {r})")
         return self._shape(circle_points(cx, cy, r), color, char)
 
     def polygon(self, points: Sequence[Point], color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         if len(points) < 2:
-            raise ValueError("Canvas.polygon: passe pelo menos 2 vértices")
+            raise ValueError("Canvas.polygon: pass at least 2 vertices")
         return self._shape(polygon_points(tuple(points)), color, char)
 
     def text(self, x: int, y: int, s: str, style: StyleLike = None) -> Canvas:
-        """Texto na coluna x, linha y (em células, não em pixels); fica por cima das formas."""
+        """Text at column x, row y (in cells, not pixels); drawn on top of the shapes."""
         return self._with(Label(x, y, s, as_style(style)))
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -209,7 +209,7 @@ class Canvas(Node):
         colors: dict[Point, Color] = {}
         for x, y, shape in self._inside(shapes):
             dots.set(x, y)
-            colors[(x // DOTS_X, y // DOTS_Y)] = shape.color  # a última forma pinta a célula
+            colors[(x // DOTS_X, y // DOTS_Y)] = shape.color  # the last shape paints the cell
         for (c, r), color in colors.items():
             ch = chr(BRAILLE_BASE + dots.cells[r][c])
             buf.put(rect.x + c, rect.y + r, ch, cell_style(color, None, 0), rect)

@@ -1,4 +1,4 @@
-"""Indicadores: Progress, Sparkline, BarChart e spinner."""
+"""Indicators: Progress, Sparkline, BarChart and spinner."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
 class Progress(Node):
-    """Barra de progresso (0.0 a 1.0). `label=True` mostra a porcentagem ao lado.
-    `gradient=("$primary", "$success")` pinta a parte cheia em degradê."""
+    """Progress bar (0.0 to 1.0). `label=True` shows the percentage next to it.
+    `gradient=("$primary", "$success")` paints the filled part as a gradient."""
 
     __slots__ = ("empty", "fill", "gradient", "label", "ratio")
 
@@ -46,7 +46,7 @@ class Progress(Node):
 
 
 class Sparkline(Node):
-    """Minigráfico ▁▂▅▇ dos valores mais recentes que cabem na largura."""
+    """Mini chart ▁▂▅▇ of the most recent values that fit the width."""
 
     __slots__ = ("maximum", "values")
 
@@ -70,7 +70,7 @@ class Sparkline(Node):
 
 
 class BarChart(Node):
-    """Barras horizontais: [("cpu", 0.7), ("mem", 0.4)]."""
+    """Horizontal bars: [("cpu", 0.7), ("mem", 0.4)]."""
 
     __slots__ = ("items", "maximum")
 
@@ -98,7 +98,7 @@ class BarChart(Node):
 
 
 class Spinner(Text):
-    """Um quadro da animação de espera: passe um contador que cresce (ex.: `m.frame`)."""
+    """One frame of the waiting animation: pass a growing counter (e.g. `m.frame`)."""
 
     __slots__ = ()
 
@@ -106,4 +106,4 @@ class Spinner(Text):
         super().__init__(frames[frame % len(frames)], style=style, wrap=False, **layout)
 
 
-spinner = Spinner  # atalho em minúsculas
+spinner = Spinner  # lowercase shortcut

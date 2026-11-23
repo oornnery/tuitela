@@ -1,4 +1,4 @@
-"""Gráficos: Canvas, decodificador PNG/PPM, Image, Pixels, QR Code (com decodificador independente) e Plot."""
+"""Graphics: Canvas, PNG/PPM decoder, Image, Pixels, QR Code (with an independent decoder) and Plot."""
 
 import base64
 import struct
@@ -77,8 +77,8 @@ def test_canvas_circle_and_polygon_are_symmetric():
 
 
 def test_canvas_text_goes_on_top_in_cells():
-    canvas = Canvas(6, 1, mode="char").line(0, 0, 5, 0, "$primary", char="-").text(1, 0, "oi", "$warning")
-    assert render_to_string(canvas, 6, 1) == "-oi---"
+    canvas = Canvas(6, 1, mode="char").line(0, 0, 5, 0, "$primary", char="-").text(1, 0, "hi", "$warning")
+    assert render_to_string(canvas, 6, 1) == "-hi---"
 
 
 def test_canvas_clips_outside_points():
@@ -88,13 +88,13 @@ def test_canvas_clips_outside_points():
 def test_canvas_validates_inputs():
     with pytest.raises(ValueError, match="mode"):
         Canvas(2, 2, mode="pixel")
-    with pytest.raises(ValueError, match="largura"):
+    with pytest.raises(ValueError, match="width"):
         Canvas(0, 2)
-    with pytest.raises(ValueError, match="cor"):
+    with pytest.raises(ValueError, match="color"):
         Canvas(2, 2).point(0, 0, "#zz0000")
     with pytest.raises(ValueError, match="char"):
         Canvas(2, 2, mode="char").point(0, 0, "$primary", char="ab")
-    with pytest.raises(ValueError, match="raio"):
+    with pytest.raises(ValueError, match="radius"):
         Canvas(2, 2).circle(0, 0, -1, "$primary")
 
 
@@ -113,7 +113,7 @@ def test_half_block_rules():
     assert half_block("#ff0000", "#0000ff") == ("▀", "#ff0000", "#0000ff")
 
 
-# ---------------------------------------------------------------- PNG: codificador mínimo para os testes
+# ---------------------------------------------------------------- PNG: minimal encoder for the tests
 
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
@@ -155,7 +155,7 @@ def encode_png(width, height, color_type, lines, *, filters=(0, 1, 2, 3, 4), ext
     return PNG_SIG + body
 
 
-SIZE = 5  # 5 linhas: uma de cada filtro
+SIZE = 5  # 5 rows: one per filter
 
 
 def sample(channels: int) -> list[bytes]:
@@ -192,7 +192,7 @@ def test_png_decodes_color_types_with_all_filters(color_type):
 
 def test_png_decodes_palette_with_transparency():
     palette = [(i * 10, 255 - i * 10, i * 3) for i in range(SIZE * SIZE)]
-    alpha = bytes(range(0, 200, 20))  # só as primeiras entradas têm alfa
+    alpha = bytes(range(0, 200, 20))  # only the first entries have alpha
     lines = [bytes(y * SIZE + x for x in range(SIZE)) for y in range(SIZE)]
     extra = (chunk(b"PLTE", b"".join(bytes(p) for p in palette)), chunk(b"tRNS", alpha))
     bmp = decode_png(encode_png(SIZE, SIZE, 3, lines, extra=extra))
@@ -226,14 +226,14 @@ def ihdr_only(width, height, depth=8, color_type=2, interlace=0) -> bytes:
 
 
 @pytest.mark.parametrize(("data", "message"), [
-    (b"GIF89a", "assinatura"),
+    (b"GIF89a", "signature"),
     (corrupt_crc(encode_png(SIZE, SIZE, 2, sample(3))), "CRC"),
     (ihdr_only(2, 2, depth=16), "16"),
-    (ihdr_only(2, 2, interlace=1), "entrelaçad"),
-    (ihdr_only(2, 2, color_type=5), "tipo de cor"),
-    (ihdr_only(MAX_PIXELS, 2), "grande"),
+    (ihdr_only(2, 2, interlace=1), "interlaced"),
+    (ihdr_only(2, 2, color_type=5), "color type"),
+    (ihdr_only(MAX_PIXELS, 2), "too large"),
     (ihdr_only(0, 2), "dimens"),
-    (PNG_SIG + struct.pack(">I", 1000) + b"IHDR" + b"\x00" * 13, "além do fim"),
+    (PNG_SIG + struct.pack(">I", 1000) + b"IHDR" + b"\x00" * 13, "past the end"),
     (encode_png(SIZE, SIZE, 2, sample(3))[:-12], "IEND"),
     (PNG_SIG + chunk(b"IEND", b""), "IHDR"),
     (ihdr_only(2, 2) + chunk(b"IEND", b""), "IDAT"),
@@ -244,13 +244,13 @@ def test_png_rejects_bad_input(data, message):
 
 
 def test_png_rejects_wrong_data_size_and_bad_filter():
-    short = encode_png(SIZE, SIZE, 2, sample(3)[:-1])  # IHDR diz 5 linhas, IDAT tem 4
-    with pytest.raises(ValueError, match="tamanho"):
+    short = encode_png(SIZE, SIZE, 2, sample(3)[:-1])  # IHDR says 5 rows, IDAT has 4
+    with pytest.raises(ValueError, match="data size"):
         decode_png(short)
     bad = bytearray(b"".join(bytes((7,)) + line for line in sample(3)))
     ihdr = struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0)
     png = PNG_SIG + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(bad))) + chunk(b"IEND", b"")
-    with pytest.raises(ValueError, match="filtro"):
+    with pytest.raises(ValueError, match="filter"):
         decode_png(png)
 
 
@@ -258,15 +258,15 @@ def test_png_rejects_palette_problems():
     lines = [bytes((9,) * SIZE)] * SIZE
     with pytest.raises(ValueError, match="PLTE"):
         decode_png(encode_png(SIZE, SIZE, 3, lines))
-    with pytest.raises(ValueError, match="paleta"):
+    with pytest.raises(ValueError, match="palette"):
         decode_png(encode_png(SIZE, SIZE, 3, lines, extra=(chunk(b"PLTE", b"\x00" * 6),)))
 
 
-# ---------------------------------------------------------------- PPM e Bitmap
+# ---------------------------------------------------------------- PPM and Bitmap
 
 
 def test_ppm_binary_and_ascii():
-    p6 = b"P6\n# comentario\n2 1\n255\n" + bytes((255, 0, 0, 0, 0, 255))
+    p6 = b"P6\n# comment\n2 1\n255\n" + bytes((255, 0, 0, 0, 0, 255))
     p3 = b"P3 2 1 15\n15 0 0  0 0 15\n"
     expected = bytes((255, 0, 0, 255, 0, 0, 255, 255))
     assert decode_ppm(p6).data == expected
@@ -276,8 +276,8 @@ def test_ppm_binary_and_ascii():
 @pytest.mark.parametrize(("data", "message"), [
     (b"P5 1 1 255\n\x00", "P6"),
     (b"P6 1 1 65535\n\x00\x00", "8 bits"),
-    (b"P6 2 2 255\n\x00", "tamanho"),
-    (b"P6 2", "cabeçalho"),
+    (b"P6 2 2 255\n\x00", "data size"),
+    (b"P6 2", "header"),
 ])
 def test_ppm_rejects_bad_input(data, message):
     with pytest.raises(ValueError, match=message):
@@ -288,7 +288,7 @@ def test_bitmap_from_rows_and_validation():
     bmp = Bitmap.from_rows([[(1, 2, 3), (4, 5, 6, 7)]])
     assert bmp.data == bytes((1, 2, 3, 255, 4, 5, 6, 7))
     assert bmp.pixel(1, 0) == (4, 5, 6, 7)
-    with pytest.raises(ValueError, match="mesmo tamanho"):
+    with pytest.raises(ValueError, match="same length"):
         Bitmap.from_rows([[(0, 0, 0)], [(0, 0, 0), (0, 0, 0)]])
     with pytest.raises(ValueError, match="bytes"):
         Bitmap(2, 2, b"\x00")
@@ -299,7 +299,7 @@ def test_bitmap_resize_nearest_and_box():
     assert bmp.resize(4, 4).pixel(3, 0) == (100, 100, 100, 255)
     assert bmp.resize(1, 1, method="box").pixel(0, 0) == (85, 85, 85, 255)
     assert bmp.resize(2, 2) is bmp
-    with pytest.raises(ValueError, match="método"):
+    with pytest.raises(ValueError, match="method"):
         bmp.resize(1, 1, method="cubic")
 
 
@@ -332,10 +332,10 @@ def test_image_reads_path_and_reports_errors(tmp_path):
     path = tmp_path / "a.png"
     path.write_bytes(red_over_blue())
     assert render(Image(str(path)), 1, 1).chars[0] == "▀"
-    missing = render_to_string(Image(tmp_path / "nada.png"), 400, 2)
-    assert "imagem" in missing and "nada.png" in missing
-    (tmp_path / "ruim.png").write_bytes(b"lixo")
-    assert "formato" in render_to_string(Image(tmp_path / "ruim.png"), 400, 2)
+    missing = render_to_string(Image(tmp_path / "missing.png"), 400, 2)
+    assert "image" in missing and "missing.png" in missing
+    (tmp_path / "bad.png").write_bytes(b"junk")
+    assert "format" in render_to_string(Image(tmp_path / "bad.png"), 400, 2)
 
 
 def test_image_validates_protocol():
@@ -352,7 +352,7 @@ def test_kitty_escape_chunks_base64_payload():
     assert parts[-1].startswith("\x1b_Gm=0;")
     payload = "".join(p.split(";", 1)[1] for p in parts)
     assert base64.b64decode(payload) == data
-    with pytest.raises(ValueError, match="colunas"):
+    with pytest.raises(ValueError, match="cols"):
         kitty_escape(data, 0, 5)
 
 
@@ -367,7 +367,7 @@ def test_pixels_from_string_and_grid():
         Pixels("x", {"#": "#ff0000"})
 
 
-# ---------------------------------------------------------------- QR: GF(256) independente para os testes
+# ---------------------------------------------------------------- QR: independent GF(256) for the tests
 
 
 def gf_tables() -> tuple[list[int], list[int]]:
@@ -390,7 +390,7 @@ def gf_mul(a: int, b: int) -> int:
     return 0 if a == 0 or b == 0 else EXP[LOG[a] + LOG[b]]
 
 
-# coeficientes publicados (expoentes de alfa) dos polinômios geradores
+# published coefficients (exponents of alpha) of the generator polynomials
 PUBLISHED_GENERATORS = {
     7: (0, 87, 229, 146, 149, 238, 102, 21),
     10: (0, 251, 67, 46, 61, 118, 70, 64, 94, 32, 45),
@@ -435,7 +435,7 @@ def test_version_bits_match_published_table():
         assert format(version_bits(version), "018b") == bits
 
 
-# capacidade em bytes publicada (modo byte), versões 1 a 10
+# published byte capacity (byte mode), versions 1 to 10
 PUBLISHED_BYTE_CAPACITY = {
     "L": (17, 32, 53, 78, 106, 134, 154, 192, 230, 271),
     "M": (14, 26, 42, 62, 84, 106, 122, 152, 180, 213),
@@ -463,15 +463,15 @@ def test_byte_capacity_per_version(level):
         assert len(qr_matrix("a" * capacity, level=level)) == 17 + 4 * version
         if version < 10:
             assert len(qr_matrix("a" * (capacity + 1), level=level)) > 17 + 4 * version
-    with pytest.raises(ValueError, match="versão 10"):
+    with pytest.raises(ValueError, match="version 10"):
         qr_matrix("a" * (PUBLISHED_BYTE_CAPACITY[level][-1] + 1), level=level)
 
 
 def test_qr_validates_level_and_mask():
-    with pytest.raises(ValueError, match="nível"):
-        qr_matrix("oi", level="X")
-    with pytest.raises(ValueError, match="máscara"):
-        qr_matrix("oi", mask=8)
+    with pytest.raises(ValueError, match="level"):
+        qr_matrix("hi", level="X")
+    with pytest.raises(ValueError, match="mask"):
+        qr_matrix("hi", mask=8)
 
 
 def assert_finder(m, top, left):
@@ -489,11 +489,11 @@ def test_function_patterns_at_standard_coordinates(version):
     assert n == 17 + 4 * version
     for top, left in ((0, 0), (0, n - 7), (n - 7, 0)):
         assert_finder(m, top, left)
-    for i in range(8):  # separadores claros
+    for i in range(8):  # light separators
         assert not m[7][i] and not m[i][7] and not m[7][n - 1 - i] and not m[n - 8][i]
-    for i in range(8, n - 8):  # padrões de tempo
+    for i in range(8, n - 8):  # timing patterns
         assert m[6][i] == (i % 2 == 0) and m[i][6] == (i % 2 == 0)
-    assert m[4 * version + 9][8]  # módulo escuro
+    assert m[4 * version + 9][8]  # dark module
     centers = ALIGN[version]
     for r in centers:
         for c in centers:
@@ -506,7 +506,7 @@ def test_function_patterns_at_standard_coordinates(version):
 
 def test_penalty_of_all_dark_matrix():
     dark = tuple(tuple([True] * 21) for _ in range(21))
-    # N1: 42 linhas/colunas * (3 + 16); N2: 400 blocos * 3; N3: 0; N4: 100% escuro -> 10 * 10
+    # N1: 42 rows/columns * (3 + 16); N2: 400 blocks * 3; N3: 0; N4: 100% dark -> 10 * 10
     assert penalty(dark) == 42 * 19 + 400 * 3 + 100
 
 
@@ -516,7 +516,7 @@ def test_penalty_finds_finder_like_pattern():
     assert penalty(base) >= 40
 
 
-# ---------------------------------------------------------------- QR: decodificador independente
+# ---------------------------------------------------------------- QR: independent decoder
 
 
 def reserved_map(version: int) -> list[list[bool]]:
@@ -637,7 +637,7 @@ ROUND_TRIP = ["a", "HELLO WORLD", "https://example.com/tela", "ção ✓ olá mu
 @pytest.mark.parametrize("level", LEVELS)
 def test_qr_round_trip_independent_decoder(text, level):
     if len(text.encode()) > PUBLISHED_BYTE_CAPACITY[level][-1]:
-        pytest.skip("não cabe neste nível")
+        pytest.skip("does not fit at this level")
     decoded, got_level, _ = decode_qr(qr_matrix(text, level=level))
     assert (decoded, got_level) == (text, level)
 
@@ -665,7 +665,7 @@ def test_qrcode_widget_half_blocks_black_on_white():
     buf = render(widget, size, (size + 1) // 2)
     assert buf.chars[0] == " "
     assert buf.styles[0][:2] == cell_style("#000000", "#ffffff", 0)[:2]
-    # o canto do padrão localizador fica na linha 1 (módulos 2 e 3), coluna 2
+    # the corner of the finder pattern sits on row 1 (modules 2 and 3), column 2
     assert buf.chars[size + 2] == "█"
     styled = render(QRCode("tela", style=Style(fg="#112233")), size, (size + 1) // 2)
     assert styled.styles[0][0] == cell_style("#112233", None, 0)[0]
@@ -710,9 +710,9 @@ def test_plot_series_kinds_and_limits():
     assert "100" in text
     with pytest.raises(ValueError, match="xlim"):
         Plot(xlim=(5, 5))
-    with pytest.raises(ValueError, match="mesmo tamanho"):
+    with pytest.raises(ValueError, match="same length"):
         Plot().line([1, 2], [1])
-    with pytest.raises(ValueError, match="finitos"):
+    with pytest.raises(ValueError, match="finite"):
         Plot().line([1, 2], [1, float("nan")])
 
 
@@ -720,7 +720,7 @@ def test_plot_bars_with_labels_use_eighth_blocks():
     text = render_to_string(Plot().bars([1, 2, 4], ["a", "b", "c"]), 30, 10)
     assert "█" in text
     assert set(text.split("\n")[-1].split()) >= {"a", "b", "c"}
-    with pytest.raises(ValueError, match="rótulos"):
+    with pytest.raises(ValueError, match="labels"):
         Plot().bars([1, 2], ["a"])
     with pytest.raises(ValueError, match=">= 0"):
         Plot().bars([-1])

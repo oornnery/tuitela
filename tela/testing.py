@@ -1,12 +1,12 @@
-"""Ajudas para testar apps sem terminal: apertar teclas e comparar snapshots.
+"""Helpers to test apps without a terminal: press keys and compare snapshots.
 
-    m = press(update, Model(), "a", "l", "e", "i", "t", "e", "enter")
+    m = press(update, Model(), "a", "m", "i", "l", "k", "enter")
     assert_snapshot(view(m), 60, 12, Path(__file__).parent / "snapshots" / "todo.txt")
 
-    t = Tester(App(Model(), update, view))     # o App inteiro: diálogos, toasts, send()
-    t.press("ctrl+c", "enter"); t.click("salvar"); assert "salvo" in t.screen()
+    t = Tester(App(Model(), update, view))     # the whole App: dialogs, toasts, send()
+    t.press("ctrl+c", "enter"); t.click("save"); assert "saved" in t.screen()
 
-Para regravar os snapshots: TELA_UPDATE_SNAPSHOTS=1 pytest
+To rewrite the snapshots: TELA_UPDATE_SNAPSHOTS=1 pytest
 """
 
 from __future__ import annotations
@@ -17,13 +17,15 @@ from pathlib import Path
 from typing import Any
 
 from .core.app import Quit, _is_cmd
-from .core.keys import Click, Key
+from .core.keys import Click, Key, MouseMove, Paste, Release, Scroll
+from .core.pilot import find_target
 from .render.buffer import diff
+from .render.export import save_frame
 from .render.node import Node, render, render_to_string
 
 
 def press(update: Callable[[Any, Any], Any], model: Any, *keys: str | Any) -> Any:
-    """Aplica teclas (str) ou mensagens em sequência. Cmds são ignorados; Quit para."""
+    """Apply keys (str) or messages in sequence. Cmds are ignored; Quit stops."""
     for k in keys:
         msg = Key(k) if isinstance(k, str) else k
         try:
@@ -37,9 +39,9 @@ def press(update: Callable[[Any, Any], Any], model: Any, *keys: str | Any) -> An
 
 
 def assert_snapshot(node: Node, width: int, height: int, path: str | Path, *, colors: bool = False) -> None:
-    """Compara o texto renderizado com o arquivo. Cria o arquivo se não existir.
+    """Compare the rendered text with the file. Create the file if it does not exist.
 
-    `colors=True` grava o frame com as sequências ANSI (pega mudança de cor e estilo também).
+    `colors=True` writes the frame with the ANSI sequences (also catches color and style changes).
     """
     path = Path(path)
     got = (diff(None, render(node, width, height)) if colors else render_to_string(node, width, height)) + "\n"
@@ -49,20 +51,21 @@ def assert_snapshot(node: Node, width: int, height: int, path: str | Path, *, co
         return
     expected = path.read_text(encoding="utf-8")
     if got != expected:
-        raise AssertionError(f"snapshot diferente: {path}\n--- esperado\n{expected}--- obtido\n{got}")
+        raise AssertionError(f"snapshot differs: {path}\n--- expected\n{expected}--- got\n{got}")
 
 
 class Tester:
-    """Dirige um App sem terminal. Processa efeitos (diálogos, toasts, send) na hora;
-    cmds assíncronos (tick, funções) não rodam."""
+    """Drive an App without a terminal. Processes effects (dialogs, toasts, send) right away;
+    async cmds (tick, functions) do not run."""
 
-    __test__ = False  # o pytest não deve tratar esta classe como teste
+    __test__ = False  # pytest must not treat this class as a test
 
-    def __init__(self, app, size: tuple[int, int] = (100, 30)) -> None:
+    def __init__(self, app, size: tuple[int, int] = (100, 30), *, cmds: bool = False) -> None:
         self.app = app
         self.size = size
         self.running = True
         app._sync = True
+        app._run_cmds = cmds  # True: function cmds and workers run inline, to the end, and their messages are applied
         self._redraw()
 
     @property
@@ -98,11 +101,35 @@ class Tester:
         return self.press(*text)
 
     def click(self, target: Any) -> Tester:
-        """Clica no primeiro ponto do nó com esse `id` (precisa estar na tela)."""
-        for t, r in self.app._last.regions:
-            if t == target:
-                return self.send(Click(r.x, r.y))
-        raise AssertionError(f"alvo não está na tela: {target!r}")
+        """Click the first point of the node with this `id` (it must be on screen)."""
+        rect = find_target(self.app._last, target)
+        return self.send(Click(rect.x, rect.y))
+
+    def hover(self, target: Any) -> Tester:
+        rect = find_target(self.app._last, target)
+        return self.send(MouseMove(rect.x, rect.y))
+
+    def drag(self, source: Any, target: Any) -> Tester:
+        """Press on `source`, move to `target` and release there."""
+        self.click(source)
+        end = find_target(self.app._last, target)
+        return self.send(MouseMove(end.x, end.y, "left")).send(Release(end.x, end.y))
+
+    def scroll(self, delta: int, target: Any = None) -> Tester:
+        rect = find_target(self.app._last, target) if target is not None else None
+        return self.send(Scroll(rect.x if rect else 0, rect.y if rect else 0, delta))
+
+    def paste(self, text: str) -> Tester:
+        return self.send(Paste(text))
+
+    def resize(self, width: int, height: int) -> Tester:
+        self.size = (width, height)
+        self._redraw()
+        return self
+
+    def screenshot(self, path: str | Path) -> Path:
+        """Save the current frame: .svg, .ans (ANSI colors) or plain text."""
+        return save_frame(self.app._last, path)
 
     def screen(self) -> str:
         return "\n".join(self.app._last.lines())

@@ -1,11 +1,11 @@
-"""Configuração do agente: modelo, pasta de trabalho, instruções e opções do harness."""
+"""Agent configuration: model, working folder, instructions and harness options."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # o banner iria para o stdout e sujaria a tela
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # the banner would go to stdout and garble the screen
 
 MODEL = os.environ.get("TELA_CHAT_MODEL", "anthropic/claude-haiku-5.5")
 MODELS = (
@@ -18,7 +18,7 @@ ROOT = Path.cwd().resolve()
 
 
 def git_branch(root: Path) -> str:
-    """Branch atual lendo .git/HEAD (sem rodar o git); vazio fora de um repositório."""
+    """Current branch, read from .git/HEAD (without running git); empty outside a repository."""
     try:
         head = (root / ".git" / "HEAD").read_text(encoding="utf-8").strip()
     except OSError:
@@ -35,9 +35,9 @@ INSTRUCTIONS = (
     "commands may ask for permission; if the user says no, do not insist."
 )
 
-# pensamento do modelo (OpenRouter `reasoning.effort`)
+# model thinking (OpenRouter `reasoning.effort`)
 EFFORTS = (("off", "no thinking"), ("low", "thinks a little"), ("medium", "thinks more"), ("high", "thinks a lot"))
-# modos do Permissions do harness
+# modes of the harness Permissions
 MODES = (("read-only", "asks before writing files and running commands"),
          ("auto", "writes and runs; asks only for risky commands (rm -rf, git push, sudo…)"),
          ("full", "never asks"))

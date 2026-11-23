@@ -1,11 +1,11 @@
-"""Animação: easing, tweens por frame e mistura de cores.
+"""Animation: easing, per-frame tweens and color blending.
 
-    t = Tween(0, 100, start=m.frame, frames=30, ease=ease_out)   # no model
-    t.value(m.frame)                                              # na view: 0 -> 100 em 30 frames
-    blend("$primary", "$secondary", 0.5)                          # cor no meio do caminho
-    gradient(("$primary", "$success"), 10)                        # 10 cores
+    t = Tween(0, 100, start=m.frame, frames=30, ease=ease_out)   # in the model
+    t.value(m.frame)                                              # in the view: 0 -> 100 in 30 frames
+    blend("$primary", "$secondary", 0.5)                          # color halfway between
+    gradient(("$primary", "$success"), 10)                        # 10 colors
 
-Use junto com uma assinatura `every(1/30, Tick())` que avança `m.frame`.
+Use together with an `every(1/30, Tick())` subscription that advances `m.frame`.
 """
 
 from __future__ import annotations
@@ -51,12 +51,12 @@ def bounce(t: float) -> float:
 
 
 def pulse(frame: int, period: int = 30) -> float:
-    """0 -> 1 -> 0 suave, repetindo a cada `period` frames (bom para piscar/respirar)."""
+    """Smooth 0 -> 1 -> 0, repeating every `period` frames (good for blinking/breathing)."""
     return (1 - math.cos(2 * math.pi * (frame % period) / period)) / 2
 
 
 class Tween(Model):
-    """Valor que vai de `begin` a `end` em `frames` frames a partir de `start`."""
+    """Value that goes from `begin` to `end` over `frames` frames starting at `start`."""
 
     begin: float = 0.0
     end: float = 1.0
@@ -76,7 +76,7 @@ class Tween(Model):
         return frame - self.start >= self.frames
 
     def retarget(self, end: float, frame: int, frames: int | None = None) -> Tween:
-        """Novo destino partindo do valor atual (animação interrompida continua suave)."""
+        """New target starting from the current value (an interrupted animation stays smooth)."""
         return self.set(begin=self.value(frame), end=end, start=frame, frames=frames or self.frames)
 
 
@@ -89,7 +89,7 @@ def _hex(c: Color) -> str | None:
 
 
 def blend(a: Color, b: Color, t: float) -> Color:
-    """Cor entre `a` e `b` (t=0 é a, t=1 é b). Aceita #hex e tokens do tema."""
+    """Color between `a` and `b` (t=0 is a, t=1 is b). Accepts #hex and theme tokens."""
     ha, hb = _hex(a), _hex(b)
     if ha is None or hb is None:
         return a if t < 0.5 else b
@@ -100,7 +100,7 @@ def blend(a: Color, b: Color, t: float) -> Color:
 
 
 def gradient(colors: Sequence[Color], n: int) -> list[Color]:
-    """`n` cores passando por `colors` em sequência."""
+    """`n` colors going through `colors` in sequence."""
     if n <= 0:
         return []
     if len(colors) == 1 or n == 1:

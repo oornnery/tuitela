@@ -1,6 +1,6 @@
-"""Widgets visuais inspirados no Ratatui, Bubble Tea e OpenTUI.
+"""Visual widgets inspired by Ratatui, Bubble Tea and OpenTUI.
 
-LineChart (braille), BigText (fonte em blocos), Paginator, Calendar e Diff.
+LineChart (braille), BigText (block font), Paginator, Calendar and Diff.
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ from .lists import Tree, TreeNode
 
 # ---------------------------------------------------------------- braille
 
-# bit de cada ponto num caractere braille (coluna, linha) -> deslocamento a partir de U+2800
+# bit of each dot in a braille character (column, row) -> offset from U+2800
 _DOTS = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))
 
 
 class BrailleCanvas:
-    """Grade de pontos com resolução 2x4 por célula."""
+    """Dot grid with a 2x4 resolution per cell."""
 
     def __init__(self, cols: int, rows: int) -> None:
         self.cols, self.rows = cols, rows
@@ -61,9 +61,9 @@ class BrailleCanvas:
 
 
 class LineChart(Node):
-    """Gráfico de linhas com pontos braille. Várias séries, cada uma com sua cor.
+    """Line chart with braille dots. Several series, each with its own color.
 
-        LineChart([cpu, memoria], colors=("$primary", "$secondary"), labels=True)
+        LineChart([cpu, memory], colors=("$primary", "$secondary"), labels=True)
     """
 
     __slots__ = ("colors", "labels", "maximum", "minimum", "series")
@@ -110,11 +110,11 @@ class LineChart(Node):
             cell = as_style(self.colors[i % len(self.colors)]).cell
             for r, line in enumerate(canvas.rows_text()):
                 for c, ch in enumerate(line):
-                    if ch != "⠀":  # célula vazia não apaga a série anterior
+                    if ch != "⠀":  # an empty cell does not erase the previous series
                         buf.put(rect.x + lw + c, rect.y + r, ch, cell, rect)
 
 
-# ---------------------------------------------------------------- texto grande
+# ---------------------------------------------------------------- big text
 
 _FONT = {
     "0": ("███", "█ █", "█ █", "█ █", "███"), "1": (" █ ", "██ ", " █ ", " █ ", "███"),
@@ -138,11 +138,11 @@ _FONT = {
     "Y": ("█ █", "█ █", " █ ", " █ ", " █ "), "Z": ("███", "  █", " █ ", "█  ", "███"),
 }
 BIG_HEIGHT = 5
-SHIMMER_WIDTH = 4  # meia largura do brilho, em caracteres
+SHIMMER_WIDTH = 4  # half width of the glow, in characters
 
 
 class BigText(Node):
-    """Texto grande em blocos (números, letras sem acento, : . - %). Com `colors`, gradiente por coluna."""
+    """Big block text (digits, unaccented letters, : . - %). With `colors`, a gradient per column."""
 
     __slots__ = ("colors", "text")
 
@@ -172,11 +172,11 @@ class BigText(Node):
                     buf.put(rect.x + c, rect.y + r, ch, Style(fg=colors[c]).cell, rect)
 
 
-# ---------------------------------------------------------------- paginador, calendário, diff
+# ---------------------------------------------------------------- paginator, calendar, diff
 
 
 class Paginator(Node):
-    """Indicador de página: "● ○ ○" (kind="dots") ou "2/5" (kind="numbers")."""
+    """Page indicator: "● ○ ○" (kind="dots") or "2/5" (kind="numbers")."""
 
     __slots__ = ("kind", "page", "total")
 
@@ -201,23 +201,23 @@ MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augus
           "november", "december")
 DAYS_IN_WEEK = 7
 MONTHS_IN_YEAR = 12
-WEEKEND_COLUMN = 5  # sábado e domingo ficam apagados
+WEEKEND_COLUMN = 5  # saturday and sunday are dimmed
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def add_months(d: date, delta: int) -> date:
-    """Mesma data `delta` meses depois (o dia é ajustado ao fim do mês: 31/jan + 1 = 29/fev)."""
+    """Same date `delta` months later (the day is clamped to the month end: jan 31 + 1 = feb 29)."""
     year, month = divmod(d.month - 1 + delta, MONTHS_IN_YEAR)
     year, month = d.year + year, month + 1
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
 
 
 class DateState(Model):
-    """Data escolhida num calendário, com navegação por dia, semana, mês e ano.
+    """Date chosen in a calendar, with navigation by day, week, month and year.
 
-        dia: DateState = DateState()                 # no model (hoje)
-        m.set(dia=m.dia.handle(key))                 # setas, pgup/pgdn, [ ], { }, t
-        m.set(dia=m.dia.click(msg.target[1]))        # com Calendar(m.dia, id="cal")
+        day: DateState = DateState()                 # in the model (today)
+        m.set(day=m.day.handle(key))                 # arrows, pgup/pgdn, [ ], { }, t
+        m.set(day=m.day.click(msg.target[1]))        # with Calendar(m.day, id="cal")
     """
 
     value: date = field(default_factory=date.today)
@@ -236,7 +236,7 @@ class DateState(Model):
         return self.move(**_DATE_KEYS[name]) if name in _DATE_KEYS else self
 
     def click(self, target) -> DateState:
-        """Aplica o alvo clicado no Calendar: um dia (int) ou uma das setas do título."""
+        """Applies the target clicked in the Calendar: a day (int) or one of the title arrows."""
         if isinstance(target, int):
             return self.set(value=self.value.replace(day=target))
         return self.move(**_DATE_CLICKS[target]) if target in _DATE_CLICKS else self
@@ -252,12 +252,12 @@ CALENDAR_WIDTH = 4 * DAYS_IN_WEEK
 
 
 class Calendar(Node):
-    """Mês em grade. O dia escolhido é marcado e hoje fica sublinhado.
+    """Month as a grid. The chosen day is highlighted and today is underlined.
 
-        Calendar(m.dia, id="cal")                   # DateState: título com setas « ‹ › » clicáveis
-        Calendar(2026, 11, selected=23, id="cal")   # mês fixo
+        Calendar(m.day, id="cal")                   # DateState: title with clickable « ‹ › » arrows
+        Calendar(2026, 11, selected=23, id="cal")   # fixed month
 
-    Alvos de clique: (id, dia) e, com as setas, (id, "prev"), (id, "next"), (id, "prev-year"), (id, "next-year").
+    Click targets: (id, day) and, with the arrows, (id, "prev"), (id, "next"), (id, "prev-year"), (id, "next-year").
     """
 
     __slots__ = ("month", "nav", "selected", "today", "year")
@@ -270,7 +270,7 @@ class Calendar(Node):
             year, month, selected = value.year, value.month, value.day
             nav = True if nav is None else nav
         if month is None:
-            raise ValueError("Calendar: passe um DateState ou (ano, mês)")
+            raise ValueError("Calendar: pass a DateState or (year, month)")
         self.year, self.month, self.selected = year, month, selected
         self.today = today or date.today()
         self.nav = bool(nav)
@@ -313,14 +313,14 @@ class Calendar(Node):
 
 
 class Diff(Node):
-    """Diferença entre dois textos, linha a linha (+ verde, - vermelho)."""
+    """Difference between two texts, line by line (+ green, - red)."""
 
     __slots__ = ("lines",)
 
     def __init__(self, old: str, new: str, *, context: int = 3, **layout) -> None:
         super().__init__(**layout)
-        diff = difflib.unified_diff(old.splitlines(), new.splitlines(), "antes", "depois", n=context, lineterm="")
-        self.lines = list(diff)[2:]  # sem o cabeçalho ---/+++
+        diff = difflib.unified_diff(old.splitlines(), new.splitlines(), "before", "after", n=context, lineterm="")
+        self.lines = list(diff)[2:]  # without the ---/+++ header
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max((str_width(line) for line in self.lines), default=0), len(self.lines)
@@ -338,11 +338,11 @@ class Diff(Node):
             buf.put(rect.x, rect.y + i, line, st.cell, rect)
 
 
-# ---------------------------------------------------------------- JSON e brilho
+# ---------------------------------------------------------------- JSON and shimmer
 
 
 def json_tree(data: Any, path: str = "$") -> tuple[TreeNode, ...]:
-    """Nós de árvore para um valor JSON. A chave de cada nó é o caminho ("$.users[0].name")."""
+    """Tree nodes for a JSON value. Each node's key is its path ("$.users[0].name")."""
 
     def scalar(value: Any) -> tuple[str, str]:
         if isinstance(value, str):
@@ -367,9 +367,9 @@ def json_tree(data: Any, path: str = "$") -> tuple[TreeNode, ...]:
 
 
 class JsonView(Component):
-    """Árvore de um valor JSON, com chaves e valores coloridos.
+    """Tree of a JSON value, with colored keys and values.
 
-    Navegue com `flatten_tree(json_tree(dados), abertos)`.
+    Navigate with `flatten_tree(json_tree(data), expanded)`.
     """
 
     __slots__ = ("data", "expanded", "focused", "selected", "tree_id")
@@ -386,7 +386,7 @@ class JsonView(Component):
 
 
 class Shimmer(Node):
-    """Texto com um brilho que passa por ele (bom para "carregando…"). Passe um contador que cresce."""
+    """Text with a glow passing through it (good for "loading…"). Pass a growing counter."""
 
     __slots__ = ("base", "frame", "glow", "text")
 

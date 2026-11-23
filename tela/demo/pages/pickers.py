@@ -1,4 +1,4 @@
-"""Seletores: diálogos prontos para abrir e salvar arquivo, escolher pasta, data e cor."""
+"""Pickers: ready-made dialogs to open and save a file and to pick a folder, a date and a color."""
 
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ from ..page import Ctx, Page
 START_COLOR = "#7aa2f7"
 SWATCH = " " * 12
 LABEL_WIDTH = 9
-DIALOGS = {  # tag: (rótulo do botão, tecla)
-    "arquivo": ("Arquivo", "f"),
-    "salvar": ("Salvar", "s"),
-    "pasta": ("Pasta", "p"),
-    "data": ("Data", "d"),
-    "cor": ("Cor", "c"),
+DIALOGS = {  # tag: (button label, key)
+    "file": ("File", "f"),
+    "save": ("Save", "s"),
+    "folder": ("Folder", "p"),
+    "date": ("Date", "d"),
+    "color": ("Color", "c"),
 }
 
 
@@ -38,7 +38,7 @@ class State(Model):
     folder: str = "—"
     day: str = "—"
     color: str = START_COLOR
-    last: str = "nenhum diálogo aberto ainda"
+    last: str = "no dialog opened yet"
 
 
 def answer(label: str, value: str) -> Text:
@@ -50,31 +50,31 @@ def view(s: State, ctx: Ctx):
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
     return col(
         row(*buttons, gap=2),
-        Panel(answer("arquivo", s.file), answer("salvar", s.saved), answer("pasta", s.folder), answer("data", s.day),
-              answer("cor", s.color), swatch, swatch, title="Últimas respostas"),
+        Panel(answer("file", s.file), answer("save", s.saved), answer("folder", s.folder), answer("date", s.day),
+              answer("color", s.color), swatch, swatch, title="Latest answers"),
         Text(s.last, style="$muted"),
-        Text("um arquivo arrastado para o terminal com o diálogo aberto é escolhido na hora", style="$muted"),
+        Text("a file dropped onto the terminal while the dialog is open is picked right away", style="$muted"),
         gap=1,
     )
 
 
 def open_dialog(s: State, tag: str):
     match tag:
-        case "arquivo":
-            return s, pick_file(".", tag="arquivo")
-        case "salvar":
-            return s, pick_file(".", tag="salvar", save=True, name="notas.txt")
-        case "pasta":
-            return s, pick_file(".", tag="pasta", only_dirs=True)
-        case "data":
-            return s, pick_date(tag="data")
-    return s, pick_color(s.color, tag="cor")
+        case "file":
+            return s, pick_file(".", tag="file")
+        case "save":
+            return s, pick_file(".", tag="save", save=True, name="notes.txt")
+        case "folder":
+            return s, pick_file(".", tag="folder", only_dirs=True)
+        case "date":
+            return s, pick_date(tag="date")
+    return s, pick_color(s.color, tag="color")
 
 
 update = Update()
 
 
-@update.key("f", "s", "p", "d", "c", help="abre um diálogo")
+@update.key("f", "s", "p", "d", "c", help="open a dialog")
 def by_key(s: State, key):
     return open_dialog(s, next(tag for tag, (_, k) in DIALOGS.items() if k == key.name))
 
@@ -87,27 +87,27 @@ def by_click(s: State, msg: Click):
 @update.on(Picked, tag=lambda t: t in DIALOGS)
 def picked(s: State, msg: Picked) -> State:
     match msg.tag:
-        case "arquivo":
+        case "file":
             s = s.set(file=msg.value.name)
-        case "salvar":
-            s = s.set(saved=f"{msg.value.parent.name}/{msg.value.name} (o demo não grava nada)")
-        case "pasta":
+        case "save":
+            s = s.set(saved=f"{msg.value.parent.name}/{msg.value.name} (the demo writes nothing)")
+        case "folder":
             s = s.set(folder=str(msg.value))
-        case "data":
-            s = s.set(day=f"{msg.value:%d/%m/%Y}")
-        case "cor":
+        case "date":
+            s = s.set(day=f"{msg.value:%Y-%m-%d}")
+        case "color":
             s = s.set(color=msg.value)
     return s.set(last=f"Picked({msg.tag!r}, …)")
 
 
 @update.on(Cancelled, tag=lambda t: t in DIALOGS)
 def cancelled(s: State, msg: Cancelled) -> State:
-    return s.set(last=f"Cancelled({msg.tag!r}): nada mudou")
+    return s.set(last=f"Cancelled({msg.tag!r}): nothing changed")
 
 
-PAGE = Page("Seletores", "Entrada", "diálogos para escolher arquivo, pasta, data e cor", view, '''
-return m, pick_file(".", tag="arq")           # Picked("arq", Path); only_dirs=True
-return m, pick_file(".", save=True, name="notas.txt")   # nome do arquivo; confirma antes de sobrescrever
-return m, pick_date(tag="data")               # Picked("data", date)
-return m, pick_color("#7aa2f7", tag="cor")    # Picked("cor", "#rrggbb")
+PAGE = Page("Pickers", "Input", "dialogs to pick a file, folder, date and color", view, '''
+return m, pick_file(".", tag="file")          # Picked("file", Path); only_dirs=True
+return m, pick_file(".", save=True, name="notes.txt")   # file name; asks before overwriting
+return m, pick_date(tag="date")               # Picked("date", date)
+return m, pick_color("#7aa2f7", tag="color")  # Picked("color", "#rrggbb")
 ''', State(), update)

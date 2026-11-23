@@ -1,9 +1,9 @@
-"""Temas: paletas com nomes semânticos usadas pelos tokens de cor ("$primary", ...).
+"""Themes: palettes with semantic names used by the color tokens ("$primary", ...).
 
-Cores das paletas oficiais. Onde a oficial não passa no contraste (fg/bg >= 7, muted/bg >= 3,
-primary/bg >= 4.5), o token usa outra cor da mesma paleta ou a original um pouco mais escura:
+Colors from the official palettes. Where the official one fails contrast (fg/bg >= 7, muted/bg >= 3,
+primary/bg >= 4.5), the token uses another color from the same palette or the original slightly darker:
 tokyo-night muted (#737aa2), light primary, solarized fg/muted/primary, latte primary (mauve)
-e one-dark fg (#dcdfe4, o branco do terminal one-dark).
+and one-dark fg (#dcdfe4, the one-dark terminal white).
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Theme:
 
 @dataclass(frozen=True, slots=True)
 class SetTheme:
-    """Mensagem que troca o tema. O App aplica e também repassa para o `update`."""
+    """Message that changes the theme. The App applies it and also passes it on to `update`."""
 
     theme: str | Theme
 
@@ -77,11 +77,11 @@ _current: Theme = THEMES["tokyo-night"]
 
 
 def set_theme(theme: str | Theme) -> Theme:
-    """Ativa um tema pelo nome ou objeto. Vale para o próximo frame."""
+    """Activate a theme by name or object. Applies from the next frame."""
     global _current
     if isinstance(theme, str):
         if theme not in THEMES:
-            raise ValueError(f"tema desconhecido: {theme!r} (opções: {', '.join(THEMES)})")
+            raise ValueError(f"unknown theme: {theme!r} (options: {', '.join(THEMES)})")
         theme = THEMES[theme]
     _current = theme
     use_palette(theme.palette())

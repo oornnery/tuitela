@@ -1,4 +1,4 @@
-"""Update do chat: um handler por mensagem, com os decoradores do tela."""
+"""Chat update: one handler per message, with the tela decorators."""
 
 from __future__ import annotations
 
@@ -31,12 +31,13 @@ from ..agent.bridge import Ask
 from ..agent.build import resolve_model
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, load_session, save_prefs, save_prompt, save_session
-from ..agent.stream import Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
+from ..agent.stream import Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
 from .commands import (
     ask_exit,
     cmd_clear,
     cmd_rename,
     cmd_settings,
+    complete,
     do_clear,
     help_dialog,
     menu_items,
@@ -44,9 +45,9 @@ from .commands import (
     on_menu_key,
     run_command,
 )
-from .config import TICK
+from .config import INTRO_FRAMES, INTRO_TICK, MENU_ROWS, TICK
 from .mentions import attach_files
-from .state import Chat, Entry, Tick
+from .state import Chat, Entry, IntroTick, Tick
 
 MAX_PROMPTS = 500
 
@@ -54,11 +55,24 @@ update = Update()
 
 
 def subscriptions(m: Chat):
-    """O spinner só anda enquanto o modelo responde."""
+    """The spinner only runs while the model answers; the opening animation has its own, faster tick."""
+    if m.playing_intro:
+        return [every(INTRO_TICK, IntroTick())]
     return [every(TICK, Tick())] if m.busy else []
 
 
-# ---------------------------------------------------------------- envio
+@update.on(IntroTick)
+def on_intro_tick(m: Chat) -> Chat:
+    return m.set(intro=m.intro + 1)
+
+
+@update.on((Key, Click), when=lambda m: m.playing_intro)
+def skip_intro(m: Chat, msg):
+    """Any key or click ends the animation; ctrl+c still reaches its own handler."""
+    return None if isinstance(msg, Key) and msg.name == "ctrl+c" else m.set(intro=INTRO_FRAMES)
+
+
+# ---------------------------------------------------------------- sending
 
 
 def send_prompt(m: Chat):
@@ -90,12 +104,12 @@ def autosave(m: Chat):
 # ---------------------------------------------------------------- stream
 
 
-@update.on((Delta, Thought, ToolCall, ToolResult, Ask, Done, Failed))
+@update.on((Delta, Thought, ToolCall, ToolResult, Ask, Done, Failed, Compacted))
 def ignore_stale(m: Chat, msg):
     if msg.run == m.run:
-        return None  # None: segue para o handler certo
+        return None  # None: goes on to the right handler
     if isinstance(msg, Ask) and not msg.future.done():
-        msg.future.set_result(None)  # pedido de uma resposta antiga: nega para o agente terminar
+        msg.future.set_result(None)  # request from an old answer: deny it so the agent can finish
     return m
 
 
@@ -131,7 +145,8 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
     if i is None:
         return m
     e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{summary(msg.content)}")))
+    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{summary(msg.content)}",
+                                                    received=msg.content)))
 
 
 def summary(content: str) -> str:
@@ -149,12 +164,25 @@ def on_done(m: Chat, msg: Done):
     return m, autosave(m)
 
 
+@update.on(Compacted)
+def on_compacted(m: Chat, msg: Compacted):
+    """The summary replaces the history sent to the model; the messages on screen stay."""
+    i, o = msg.tokens
+    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    before = m.context
+    m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
+              cost=m.cost + i * price_in + o * price_out)
+    note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
+    m = m.add(Entry("info", note))
+    return m, autosave(m)
+
+
 @update.on(Failed)
 def on_failed(m: Chat, msg: Failed) -> Chat:
     return m.add(Entry("error", msg.error)).set(busy=False, token=None)
 
 
-# ---------------------------------------------------------------- pedidos do agente (permissão, pergunta)
+# ---------------------------------------------------------------- agent requests (permission, question)
 
 
 @update.on(Ask)
@@ -172,7 +200,7 @@ def on_ask(m: Chat, msg: Ask):
 def answer(m: Chat, aid: int, value: str | None) -> Chat:
     req = dict(m.asks).get(aid)
     if req is not None and not req.future.done():
-        req.future.set_result(value)  # efeito colateral de propósito: destrava o agente que está esperando
+        req.future.set_result(value)  # side effect on purpose: unblocks the waiting agent
     return m.set(asks=tuple(a for a in m.asks if a[0] != aid))
 
 
@@ -186,7 +214,7 @@ def ask_cancelled(m: Chat, msg: Cancelled) -> Chat:
     return answer(m, msg.tag[1], None)
 
 
-# ---------------------------------------------------------------- respostas de diálogos e cmds
+# ---------------------------------------------------------------- dialog and cmd replies
 
 
 @update.on(ModelsLoaded)
@@ -228,7 +256,7 @@ def session_failed(m: Chat, msg: SessionFailed) -> Chat:
 
 @update.on(Changed, tag="settings")
 def setting_changed(m: Chat, msg: Changed):
-    """Cada mudança do diálogo de ajustes vale na hora; as preferências da tela ficam salvas."""
+    """Each change in the settings dialog applies at once; the screen preferences are saved."""
     if msg.key in ("mode", "effort"):
         return m.set(**{msg.key: msg.value})
     prefs = m.prefs.set(**{msg.key: msg.value})
@@ -255,14 +283,44 @@ def click_title(m: Chat):
 
 @update.on(Prompted, tag="rename")
 def renamed(m: Chat, msg: Prompted):
-    m = cmd_rename(m, msg.value) if msg.value.strip() else m.set(title="")  # vazio volta à primeira pergunta
+    m = cmd_rename(m, msg.value) if msg.value.strip() else m.set(title="")  # empty goes back to the first prompt
     return m, autosave(m)
 
 
 @update.on(Click, target=("side", str))
 def click_section(m: Chat, msg: Click) -> Chat:
-    """Abre ou recolhe uma seção do painel lateral."""
+    """Open or collapse a side panel section."""
     return m.set(closed=m.closed ^ {msg.target[1]})
+
+
+@update.on(Click, target=("menu", int), when=lambda m: not m.busy)
+def click_menu(m: Chat, msg: Click):
+    """Click a row of the / or @ dropdown: mark it and accept it, like enter."""
+    items = menu_items(m)
+    if not items:
+        return m
+    first = max(0, min(m.menu, len(items) - 1) - MENU_ROWS + 1)  # the dropdown shows a window of the list
+    m = m.set(menu=min(first + msg.target[1], len(items) - 1))
+    return complete(m) if items[0].file is not None else run_command(m)
+
+
+def toggle_raw(m: Chat, i: int) -> Chat:
+    e = m.entries[i]
+    return m.set(entries=set_at(m.entries, i, e.set(raw=not e.raw)))
+
+
+@update.on(Click, target=("raw", int))
+def click_raw(m: Chat, msg: Click) -> Chat:
+    return toggle_raw(m, msg.target[1])
+
+
+@update.key("ctrl+r")
+def toggle_latest_raw(m: Chat) -> Chat:
+    """Show or hide the latest answer exactly as it was received (other messages: click the bullet)."""
+    for i in range(len(m.entries) - 1, -1, -1):
+        if m.entries[i].role == "assistant":
+            return toggle_raw(m, i)
+    return m
 
 
 @update.on(Click, target=("entry", int))
@@ -275,11 +333,13 @@ def on_scroll(m: Chat, msg: Scroll) -> Chat:
     return m.set(scroll=max(0, m.scroll - msg.delta * 3))
 
 
-# ---------------------------------------------------------------- teclado
+# ---------------------------------------------------------------- keyboard
 
 
 def cancel_run(m: Chat) -> Chat:
-    m.token.cancel()  # efeito colateral de propósito: interrompe o stream em andamento
+    if m.token is None:  # compacting: there is no stream to stop, so just drop the answer when it comes
+        return m.set(busy=False, run=m.run + 1).add(Entry("info", "stopped"))
+    m.token.cancel()  # side effect on purpose: stops the stream in progress
     return m
 
 
@@ -290,7 +350,7 @@ def ctrl_c(m: Chat):
 
 @update.key("ctrl+o")
 def toggle_latest_thinking(m: Chat) -> Chat:
-    """Abre/fecha só o pensamento mais recente (os outros: clique no cabeçalho)."""
+    """Open/close only the latest thinking (the others: click the header)."""
     for i in range(len(m.entries) - 1, -1, -1):
         if m.entries[i].role == "thinking":
             return toggle_entry(m, i)
@@ -322,7 +382,7 @@ def esc(m: Chat) -> Chat:
 
 
 def browse(m: Chat, step: int) -> Chat:
-    """↑/↓ no campo vazio (ou já navegando) passa pelos prompts anteriores."""
+    """↑/↓ on an empty field (or already browsing) walks through the previous prompts."""
     if not m.prompts:
         return m
     pos = (len(m.prompts) if m.hist_pos < 0 else m.hist_pos) + step
@@ -333,7 +393,7 @@ def browse(m: Chat, step: int) -> Chat:
 
 @update.on(Paste, when=lambda m: not m.busy)
 def on_paste(m: Chat, msg: Paste) -> Chat:
-    """Texto colado entra inteiro no campo (quebras de linha viram espaço), sem enviar no meio."""
+    """Pasted text goes whole into the field (line breaks become spaces), without sending midway."""
     return m.set(draft=m.draft.paste(msg.text), hist_pos=-1)
 
 

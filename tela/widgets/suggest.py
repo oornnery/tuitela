@@ -1,10 +1,10 @@
-"""Autocomplete: um campo de texto com sugestões num dropdown flutuante.
+"""Autocomplete: a text field with suggestions in a floating dropdown.
 
-    campo: Suggest = Suggest()                                   # no model
-    m.set(campo=m.campo.handle(key, ITENS))                      # no update
-    Autocomplete(m.campo, ITENS, placeholder="cabeçalho…")       # na view
+    field: Suggest = Suggest()                                   # in the model
+    m.set(field=m.field.handle(key, ITEMS))                      # in update
+    Autocomplete(m.field, ITEMS, placeholder="header…")          # in the view
 
-`ITENS` são strings ou pares (texto, descrição). ↑/↓ escolhe, tab/enter aceita, esc fecha.
+`ITEMS` are strings or (text, description) pairs. ↑/↓ chooses, tab/enter accepts, esc closes.
 """
 
 from __future__ import annotations
@@ -29,19 +29,19 @@ def _pair(item) -> tuple[str, str]:
 
 
 class Suggest(Model):
-    """Estado do autocomplete: o texto, o item marcado e se o dropdown está aberto."""
+    """Autocomplete state: the text, the highlighted item and whether the dropdown is open."""
 
     field: Field = Field()
     index: int = 0
     open: bool = True
-    fuzzy: bool = False  # False: só o que começa com o texto; True: letras em ordem, em qualquer posição
+    fuzzy: bool = False  # False: only what starts with the text; True: letters in order, at any position
 
     @property
     def value(self) -> str:
         return self.field.value
 
     def matches(self, items: Sequence) -> list[tuple[str, str]]:
-        """Itens que casam com o texto digitado (nenhum se o campo está vazio ou já é um item exato)."""
+        """Items matching the typed text (none if the field is empty or already an exact item)."""
         q = self.field.value.lower()
         if not q:
             return []
@@ -77,7 +77,7 @@ class Suggest(Model):
         return self.set(field=field, index=0 if changed else self.index, open=True if changed else self.open)
 
     def pick(self, items: Sequence, index: int) -> Suggest:
-        """Aceita o item `index` do dropdown (para clique)."""
+        """Accepts dropdown item `index` (for clicks)."""
         found = self.matches(items)
         return self.set(field=Field(found[index][0]), index=0, open=False) if index < len(found) else self
 
@@ -92,7 +92,7 @@ def _subsequence(q: str, text: str) -> bool:
 
 
 class _Suggestions(Node):
-    """As linhas do dropdown: trecho casado em destaque, descrição à direita."""
+    """The dropdown rows: matched part highlighted, description on the right."""
 
     __slots__ = ("found", "index", "query", "target")
 
@@ -123,30 +123,61 @@ class _Suggestions(Node):
 
 
 class Autocomplete(Node):
-    """Campo de texto com sugestões. O dropdown flutua por cima do que está abaixo (ou acima, se não couber)."""
+    """Text field with suggestions. The dropdown floats over what is below (or above, if it does not fit).
 
-    __slots__ = ("focused", "items", "max_rows", "placeholder", "state")
+        Autocomplete(m.city, CITIES)                       # a Suggest: matching and keys are handled for you
 
-    def __init__(self, state: Suggest, items: Sequence, *, placeholder: str = "", focused: bool = True,
-                 max_rows: int = MAX_ROWS, style: StyleLike = None, **layout) -> None:
+    To decide the suggestions yourself (commands, mentions, anything computed from the text), pass a
+    `Field` and the rows to show: `suggestions` are strings or (text, description) pairs, `index` is the
+    marked row and `query` the part of each row to highlight as typed.
+
+        Autocomplete(m.draft, suggestions=[("/help", "show help")], index=m.menu, query="/he", id="menu")
+
+    With `id`, each row is a click target `(id, row)`.
+    """
+
+    __slots__ = ("dropdown_width", "focused", "index", "items", "max_rows", "placeholder", "query", "state",
+                 "suggestions")
+
+    def __init__(self, state: Suggest | Field, items: Sequence = (), *, suggestions: Sequence | None = None,
+                 index: int = 0, query: str | None = None, placeholder: str = "", focused: bool = True,
+                 max_rows: int = MAX_ROWS, dropdown_width: int | None = None, style: StyleLike = None,
+                 **layout) -> None:
         super().__init__(style, **layout)
+        if isinstance(state, Field) and suggestions is None:
+            raise ValueError("Autocomplete: with a Field, pass the rows in suggestions=")
         self.state = state
         self.items = items
+        self.suggestions = suggestions
+        self.index = index
+        self.query = query
         self.placeholder = placeholder
         self.focused = focused
         self.max_rows = max_rows
+        self.dropdown_width = dropdown_width
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, 1
 
+    def _found(self) -> tuple[list[tuple[str, str]], int, str]:
+        """(rows, marked row, typed text to highlight)."""
+        field = self.state if isinstance(self.state, Field) else self.state.field
+        query = field.value if self.query is None else self.query
+        if self.suggestions is not None:
+            return [_pair(i) for i in self.suggestions], self.index, query
+        state = self.state
+        return (state.showing(self.items), state.index, query) if isinstance(state, Suggest) else ([], 0, query)
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        Input(self.state.field, placeholder=self.placeholder, focused=self.focused, style=self.style).render(buf, rect)
-        found = self.state.showing(self.items) if self.focused else []
+        field = self.state if isinstance(self.state, Field) else self.state.field
+        Input(field, placeholder=self.placeholder, focused=self.focused, style=self.style).render(buf, rect)
+        found, index, query = self._found() if self.focused else ([], 0, "")
         if not found:
             return
-        index = min(self.state.index, len(found) - 1)
+        index = min(index, len(found) - 1)
         start = max(0, index - self.max_rows + 1)
         visible = found[start : start + self.max_rows]
-        width = min(buf.w, max(rect.w, max(str_width(a) + str_width(b) for a, b in visible) + 6))
-        menu = Dropdown(_Suggestions(visible, index - start, self.state.value, self.id), style=Text("").style)
+        fit = max(str_width(a) + str_width(b) for a, b in visible) + 6
+        width = min(buf.w, self.dropdown_width or max(rect.w, fit))
+        menu = Dropdown(_Suggestions(visible, index - start, query, self.id), style=Text("").style)
         buf.float(menu, Rect(rect.x, rect.y + 1, width, len(visible)))

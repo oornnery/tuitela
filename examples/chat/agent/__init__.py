@@ -1,9 +1,9 @@
-"""O agente do chat: Pydantic AI + Pydantic AI Harness + OpenRouter. Nada aqui importa o tela.
+"""The chat agent: Pydantic AI + Pydantic AI Harness + OpenRouter. Nothing here imports tela.
 
-  config   modelo, pasta, instruções, modos de permissão
-  build    monta o Agent com as capacidades do harness
-  bridge   pedidos do agente para uma pessoa (permissão, pergunta), por fila e futures
-  stream   roda uma pergunta e entrega eventos e pedidos como mensagens
-  models   lista de modelos do OpenRouter
-  store    histórico de prompts e conversas em disco
+  config   model, folder, instructions, permission modes
+  build    builds the Agent with the harness capabilities
+  bridge   requests from the agent to a person (permission, question), through a queue and futures
+  stream   runs one question and delivers events and requests as messages
+  models   list of OpenRouter models
+  store    prompt history and conversations on disk
 """

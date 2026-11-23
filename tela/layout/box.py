@@ -1,4 +1,4 @@
-"""Caixas: Box, Panel, Collapsible e Rule."""
+"""Boxes: Box, Panel, Collapsible and Rule."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from ..render.text import str_width, truncate
 from ..render.theme import current_theme
 from .stack import Col
 
-FADE = 0.4  # quanto o conteúdo de um Panel(dim=True) se aproxima do fundo
+FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
 
 def _box_values(v) -> tuple[int, int, int, int]:
@@ -21,7 +21,7 @@ def _box_values(v) -> tuple[int, int, int, int]:
         return (v[0], v[1], v[0], v[1])
     if len(v) == 4:
         return tuple(v)  # type: ignore[return-value]
-    raise ValueError("padding: use 1, 2 ou 4 valores (como no CSS)")
+    raise ValueError("padding: use 1, 2 or 4 values (like in CSS)")
 
 
 def _child(children: tuple[Child, ...]) -> Node | None:
@@ -33,7 +33,7 @@ def _child(children: tuple[Child, ...]) -> Node | None:
 
 
 class Box(Node):
-    """Borda, padding, título e fundo em volta de um filho."""
+    """Border, padding, title and background around a child."""
 
     __slots__ = ("border", "border_style", "child", "padding", "title", "title_align", "title_style")
 
@@ -55,7 +55,7 @@ class Box(Node):
         elif border is False:
             border = None
         if border is not None and border not in BORDERS:
-            raise ValueError(f"borda desconhecida: {border!r} (opções: {', '.join(BORDERS)})")
+            raise ValueError(f"unknown border: {border!r} (options: {', '.join(BORDERS)})")
         self.child = _child(children)
         self.border = border
         self.border_style = as_style(border_style)
@@ -110,7 +110,7 @@ class Box(Node):
 
 @lru_cache(maxsize=4096)
 def _fade_cell(cs: CellStyle, bg_hex: str) -> CellStyle:
-    """Frente da célula misturada com o fundo do tema (mesma conta de `anim.blend`); sem truecolor, ganha DIM."""
+    """Cell foreground blended with the theme background (same math as `anim.blend`); without truecolor, it gets DIM."""
     faded = mix_sgr(cs[0], _rgb(bg_hex), FADE)
     if faded is None:
         return cs[0], cs[1], cs[2] | DIM, cs[3]
@@ -118,12 +118,12 @@ def _fade_cell(cs: CellStyle, bg_hex: str) -> CellStyle:
 
 
 class Panel(Box):
-    """Caixa com borda arredondada, título e destaque quando focada.
+    """Box with a rounded border, a title and a highlight when focused.
 
-        Panel(lista, title="Tarefas", focused=True, grow=1)
-        Panel(lista, title="Log", dim=True)     # painel inativo: conteúdo apagado
+        Panel(items, title="Tasks", focused=True, grow=1)
+        Panel(items, title="Log", dim=True)     # inactive panel: faded content
 
-    `dim=True` mistura a cor do texto com `$bg` (40%), como `blend(cor, "$bg", 0.4)`.
+    `dim=True` blends the text color with `$bg` (40%), like `blend(color, "$bg", 0.4)`.
     """
 
     __slots__ = ("dim",)
@@ -152,9 +152,9 @@ class Panel(Box):
 
 
 class Collapsible(Node):
-    """Seção que abre e fecha. O cabeçalho é clicável: `Click(target=id)` (passe `id=`).
+    """Section that opens and closes. The header is clickable: `Click(target=id)` (pass `id=`).
 
-        Collapsible("Detalhes", corpo, open=m.aberto, id="detalhes")
+        Collapsible("Details", body, open=m.open, id="details")
     """
 
     __slots__ = ("body", "open", "summary", "title")
@@ -191,7 +191,7 @@ class Collapsible(Node):
 
 
 class Rule(Node):
-    """Linha horizontal, com título opcional."""
+    """Horizontal line, with an optional title."""
 
     __slots__ = ("char", "title")
 
@@ -211,5 +211,5 @@ class Rule(Node):
             buf.put(rect.x + 2, rect.y, t, (self.style | Style(bold=True)).cell, rect)
 
 
-# atalho em minúsculas para montar a view com menos ruído
+# lowercase alias to build the view with less noise
 box = Box

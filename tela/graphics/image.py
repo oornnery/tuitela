@@ -1,17 +1,17 @@
-"""Imagens: decodificador PNG/PPM em Python puro, Bitmap, Image (meio-bloco) e Pixels (pixel art).
+"""Images: pure-Python PNG/PPM decoder, Bitmap, Image (half-block) and Pixels (pixel art).
 
-    Image("logo.png")                                   # caminho, bytes ou Bitmap
+    Image("logo.png")                                   # path, bytes or Bitmap
     Pixels("#.#\\n.#.", {"#": "$primary", ".": None})   # pixel art
 
-PNG aceito: 8 bits, tipos de cor 0 (cinza), 2 (RGB), 3 (paleta, com tRNS), 4 (cinza+alfa) e
-6 (RGBA), sem entrelaçamento, os cinco filtros. O resto (16 bits, 1/2/4 bits, Adam7, CRC errado,
-mais de MAX_PIXELS pixels, chunks que passam do fim) levanta ValueError com o motivo.
+Accepted PNG: 8 bits, color types 0 (gray), 2 (RGB), 3 (palette, with tRNS), 4 (gray+alpha) and
+6 (RGBA), not interlaced, all five filters. Anything else (16 bits, 1/2/4 bits, Adam7, bad CRC,
+more than MAX_PIXELS pixels, chunks past the end) raises ValueError with the reason.
 
-Protocolo kitty: o buffer de células não carrega sequências de escape cruas, então
-`Image(protocol="kitty")` por enquanto desenha em meio-bloco. `kitty_escape` já gera a sequência
-APC; para usá-la o núcleo precisaria de um gancho: o Buffer guardar "imagens" (escape + Rect)
-como guarda `floats`, e o App escrever essas sequências depois do diff do frame, com o cursor
-posicionado no Rect (e apagar a imagem com `a=d` quando o Rect some ou muda).
+Kitty protocol: the cell buffer does not carry raw escape sequences, so
+`Image(protocol="kitty")` draws in half-block for now. `kitty_escape` already builds the APC
+sequence; to use it the core would need a hook: the Buffer keeping "images" (escape + Rect)
+like it keeps `floats`, and the App writing those sequences after the frame diff, with the cursor
+placed on the Rect (and deleting the image with `a=d` when the Rect goes away or changes).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from ..render.style import CellStyle, Color, _rgb, cell_style, check_color, colo
 from ..render.theme import current_theme
 from .canvas import half_block
 
-MAX_PIXELS = 4096 * 4096  # proteção contra bombas de descompressão
+MAX_PIXELS = 4096 * 4096  # protection against decompression bombs
 MAX_FILE_BYTES = 64 * 1024 * 1024
 RGBA = 4
 OPAQUE = 255
@@ -43,15 +43,15 @@ PPM_MAGICS = (b"P6", b"P3")
 CHUNK_HEAD = struct.Struct(">I4s")
 CRC = struct.Struct(">I")
 IHDR_FORMAT = struct.Struct(">IIBBBBB")
-PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}  # tipo de cor -> bytes por pixel (8 bits)
+PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}  # color type -> bytes per pixel (8 bits)
 PNG_DEPTH = 8
 PALETTE_ENTRY = 3
 FILTER_COUNT = 5
 KITTY_CHUNK = 4096
 PROTOCOLS = ("auto", "blocks", "kitty")
 RESIZE_METHODS = ("nearest", "box")
-HALVES = 2  # pixels por célula na vertical (meio-bloco)
-PPM_HEADER_FIELDS = 3  # largura, altura, valor máximo
+HALVES = 2  # pixels per cell vertically (half-block)
+PPM_HEADER_FIELDS = 3  # width, height, max value
 PPM_WHITESPACE = b" \t\r\n"
 
 
@@ -60,7 +60,7 @@ PPM_WHITESPACE = b" \t\r\n"
 
 @dataclass(frozen=True)
 class Bitmap:
-    """Imagem RGBA imutável (`data` tem 4 bytes por pixel, linha a linha).
+    """Immutable RGBA image (`data` has 4 bytes per pixel, row by row).
 
         Bitmap.from_rows([[(255, 0, 0), (0, 0, 255, 128)]]).resize(4, 2)
     """
@@ -71,23 +71,23 @@ class Bitmap:
 
     def __post_init__(self) -> None:
         if self.width <= 0 or self.height <= 0:
-            raise ValueError(f"Bitmap: dimensões precisam ser > 0 (recebi {self.width}x{self.height})")
+            raise ValueError(f"Bitmap: dimensions must be > 0 (got {self.width}x{self.height})")
         if self.width * self.height > MAX_PIXELS:
-            raise ValueError(f"Bitmap: imagem grande demais ({self.width}x{self.height}, máximo {MAX_PIXELS} pixels)")
+            raise ValueError(f"Bitmap: image too large ({self.width}x{self.height}, max {MAX_PIXELS} pixels)")
         if len(self.data) != self.width * self.height * RGBA:
-            raise ValueError(f"Bitmap: esperava {self.width * self.height * RGBA} bytes RGBA, recebi {len(self.data)}")
+            raise ValueError(f"Bitmap: expected {self.width * self.height * RGBA} RGBA bytes, got {len(self.data)}")
 
     @classmethod
     def from_rows(cls, rows: Sequence[Sequence[Sequence[int]]]) -> Bitmap:
-        """Linhas de pixels (r, g, b) ou (r, g, b, a), de 0 a 255."""
+        """Rows of (r, g, b) or (r, g, b, a) pixels, from 0 to 255."""
         widths = {len(r) for r in rows}
         if len(widths) != 1:
-            raise ValueError("Bitmap.from_rows: todas as linhas precisam ter o mesmo tamanho")
+            raise ValueError("Bitmap.from_rows: all rows must have the same length")
         out = bytearray()
         for row in rows:
             for px in row:
                 if len(px) not in (RGBA - 1, RGBA) or not all(0 <= v <= CHANNEL_MAX for v in px):
-                    raise ValueError(f"Bitmap.from_rows: pixel inválido {px!r} (use (r, g, b) ou (r, g, b, a), 0-255)")
+                    raise ValueError(f"Bitmap.from_rows: invalid pixel {px!r} (use (r, g, b) or (r, g, b, a), 0-255)")
                 out += bytes(px) if len(px) == RGBA else bytes((*px, OPAQUE))
         return cls(widths.pop(), len(rows), bytes(out))
 
@@ -97,9 +97,9 @@ class Bitmap:
         return r, g, b, a
 
     def resize(self, width: int, height: int, *, method: str = "nearest") -> Bitmap:
-        """Novo Bitmap redimensionado: "nearest" (vizinho mais próximo) ou "box" (média da área)."""
+        """New resized Bitmap: "nearest" (nearest neighbour) or "box" (area average)."""
         if method not in RESIZE_METHODS:
-            raise ValueError(f"Bitmap.resize: método precisa ser um de {', '.join(RESIZE_METHODS)} (recebi {method!r})")
+            raise ValueError(f"Bitmap.resize: method must be one of {', '.join(RESIZE_METHODS)} (got {method!r})")
         if (width, height) == (self.width, self.height):
             return self
         return _resize(self, width, height, method)
@@ -108,7 +108,7 @@ class Bitmap:
 @lru_cache(maxsize=32)
 def _resize(bmp: Bitmap, width: int, height: int, method: str) -> Bitmap:
     if width <= 0 or height <= 0:
-        raise ValueError(f"Bitmap.resize: dimensões precisam ser > 0 (recebi {width}x{height})")
+        raise ValueError(f"Bitmap.resize: dimensions must be > 0 (got {width}x{height})")
     if method == "nearest":
         xs = [(x * bmp.width // width) * RGBA for x in range(width)]
         rows = []
@@ -145,54 +145,54 @@ def _box_average(bmp: Bitmap, xs: tuple[int, int], ys: tuple[int, int]) -> bytes
 
 
 def _chunks(data: bytes):
-    """(tipo, conteúdo) de cada chunk até o IEND, conferindo tamanhos e CRC."""
+    """(type, body) of each chunk up to IEND, checking sizes and CRC."""
     if not data.startswith(PNG_SIGNATURE):
-        raise ValueError("PNG inválido: assinatura ausente")
+        raise ValueError("invalid PNG: missing signature")
     pos = len(PNG_SIGNATURE)
     while pos + CHUNK_HEAD.size <= len(data):
         length, kind = CHUNK_HEAD.unpack_from(data, pos)
         start = pos + CHUNK_HEAD.size
         end = start + length
         if end + CRC.size > len(data):
-            raise ValueError(f"PNG inválido: chunk {kind!r} declara {length} bytes além do fim do arquivo")
+            raise ValueError(f"invalid PNG: chunk {kind!r} declares {length} bytes past the end of the file")
         body = data[start:end]
         if zlib.crc32(kind + body) != CRC.unpack_from(data, end)[0]:
-            raise ValueError(f"PNG corrompido: CRC errado no chunk {kind!r}")
+            raise ValueError(f"corrupt PNG: bad CRC in chunk {kind!r}")
         yield kind, body
         if kind == b"IEND":
             return
         pos = end + CRC.size
-    raise ValueError("PNG truncado: falta o chunk IEND")
+    raise ValueError("truncated PNG: missing IEND chunk")
 
 
 def _header(body: bytes) -> tuple[int, int, int]:
-    """(largura, altura, tipo de cor) depois de validar o IHDR."""
+    """(width, height, color type) after validating IHDR."""
     if len(body) != IHDR_FORMAT.size:
-        raise ValueError("PNG inválido: IHDR com tamanho errado")
+        raise ValueError("invalid PNG: IHDR has the wrong size")
     width, height, depth, color_type, compression, filtering, interlace = IHDR_FORMAT.unpack(body)
     if width == 0 or height == 0:
-        raise ValueError("PNG inválido: dimensões zeradas")
+        raise ValueError("invalid PNG: zero dimensions")
     if width * height > MAX_PIXELS:
-        raise ValueError(f"PNG grande demais: {width}x{height} (máximo {MAX_PIXELS} pixels)")
+        raise ValueError(f"PNG too large: {width}x{height} (max {MAX_PIXELS} pixels)")
     if color_type not in PNG_CHANNELS:
-        raise ValueError(f"PNG: tipo de cor {color_type} não suportado")
+        raise ValueError(f"PNG: color type {color_type} not supported")
     if depth != PNG_DEPTH:
-        raise ValueError(f"PNG: profundidade de {depth} bits não suportada (só 8 bits)")
+        raise ValueError(f"PNG: bit depth {depth} not supported (8 bits only)")
     if interlace:
-        raise ValueError("PNG: imagens entrelaçadas (Adam7) não são suportadas")
+        raise ValueError("PNG: interlaced images (Adam7) are not supported")
     if compression or filtering:
-        raise ValueError("PNG inválido: método de compressão ou filtro desconhecido")
+        raise ValueError("invalid PNG: unknown compression or filter method")
     return width, height, color_type
 
 
 def _inflate(compressed: bytes, expected: int) -> bytes:
     inflater = zlib.decompressobj()
     try:
-        raw = inflater.decompress(compressed, expected + 1)  # nunca descomprime além do esperado
+        raw = inflater.decompress(compressed, expected + 1)  # never decompresses past what is expected
     except zlib.error as e:
-        raise ValueError(f"PNG corrompido: dados zlib inválidos ({e})") from None
+        raise ValueError(f"corrupt PNG: invalid zlib data ({e})") from None
     if len(raw) != expected:
-        raise ValueError(f"PNG inválido: tamanho dos dados {len(raw)} bytes, esperava {expected}")
+        raise ValueError(f"invalid PNG: data size {len(raw)} bytes, expected {expected}")
     return raw
 
 
@@ -205,7 +205,7 @@ def _paeth(a: int, b: int, c: int) -> int:
 
 
 def _unfilter_line(kind: int, line: bytearray, prior: bytes, bpp: int) -> None:
-    """Desfaz o filtro de uma linha no lugar (a linha é um bytearray novo, local ao decodificador)."""
+    """Undoes a row's filter in place (the row is a new bytearray, local to the decoder)."""
     n = len(line)
     if kind == 1:
         for i in range(bpp, n):
@@ -231,7 +231,7 @@ def _unfilter(raw: bytes, width: int, height: int, bpp: int) -> bytes:
         start = y * (stride + 1)
         kind = raw[start]
         if kind >= FILTER_COUNT:
-            raise ValueError(f"PNG inválido: tipo de filtro {kind} na linha {y}")
+            raise ValueError(f"invalid PNG: filter type {kind} on row {y}")
         line = bytearray(raw[start + 1 : start + 1 + stride])
         _unfilter_line(kind, line, prior, bpp)
         prior = bytes(line)
@@ -241,12 +241,12 @@ def _unfilter(raw: bytes, width: int, height: int, bpp: int) -> bytes:
 
 def _palette_rgba(pixels: bytes, palette: bytes, alpha: bytes) -> bytes:
     if not palette:
-        raise ValueError("PNG inválido: imagem com paleta sem chunk PLTE")
+        raise ValueError("invalid PNG: palette image without a PLTE chunk")
     if len(palette) % PALETTE_ENTRY:
-        raise ValueError("PNG inválido: PLTE com tamanho que não é múltiplo de 3")
+        raise ValueError("invalid PNG: PLTE size is not a multiple of 3")
     count = len(palette) // PALETTE_ENTRY
     if max(pixels) >= count:
-        raise ValueError(f"PNG inválido: índice {max(pixels)} fora da paleta de {count} cores")
+        raise ValueError(f"invalid PNG: index {max(pixels)} outside the {count}-color palette")
     table = [palette[i * 3 : i * 3 + 3] + bytes((alpha[i] if i < len(alpha) else OPAQUE,)) for i in range(count)]
     return b"".join(table[i] for i in pixels)
 
@@ -270,13 +270,13 @@ def _to_rgba(pixels: bytes, color_type: int, palette: bytes, alpha: bytes) -> by
 
 
 def decode_png(data: bytes) -> Bitmap:
-    """Decodifica um PNG de 8 bits (tipos de cor 0, 2, 3, 4 e 6, sem entrelaçamento)."""
+    """Decodes an 8-bit PNG (color types 0, 2, 3, 4 and 6, not interlaced)."""
     header = None
     palette = alpha = b""
     idat = []
     for kind, body in _chunks(data):
         if header is None and kind != b"IHDR":
-            raise ValueError("PNG inválido: o primeiro chunk precisa ser IHDR")
+            raise ValueError("invalid PNG: the first chunk must be IHDR")
         if kind == b"IHDR":
             header = _header(body)
         elif kind == b"PLTE":
@@ -286,7 +286,7 @@ def decode_png(data: bytes) -> Bitmap:
         elif kind == b"IDAT":
             idat.append(body)
     if header is None or not idat:
-        raise ValueError("PNG inválido: nenhum chunk IDAT")
+        raise ValueError("invalid PNG: no IDAT chunk")
     width, height, color_type = header
     bpp = PNG_CHANNELS[color_type]
     raw = _inflate(b"".join(idat), height * (width * bpp + 1))
@@ -297,7 +297,7 @@ def decode_png(data: bytes) -> Bitmap:
 
 
 def _ppm_fields(data: bytes, count: int, pos: int) -> tuple[list[int], int]:
-    """`count` números do cabeçalho a partir de `pos`, pulando espaços e comentários (#)."""
+    """`count` header numbers from `pos`, skipping whitespace and comments (#)."""
     values = []
     while len(values) < count:
         while pos < len(data) and data[pos] in PPM_WHITESPACE:
@@ -310,34 +310,34 @@ def _ppm_fields(data: bytes, count: int, pos: int) -> tuple[list[int], int]:
         while pos < len(data) and data[pos : pos + 1].isdigit():
             pos += 1
         if start == pos:
-            raise ValueError("PPM inválido: cabeçalho incompleto")
+            raise ValueError("invalid PPM: incomplete header")
         values.append(int(data[start:pos]))
     return values, pos
 
 
 def decode_ppm(data: bytes) -> Bitmap:
-    """Decodifica PPM binário (P6) ou texto (P3) com até 8 bits por canal."""
+    """Decodes binary (P6) or text (P3) PPM with up to 8 bits per channel."""
     magic = data[:2]
     if magic not in PPM_MAGICS:
-        raise ValueError("PPM: só os formatos P6 e P3 são suportados")
+        raise ValueError("PPM: only the P6 and P3 formats are supported")
     (width, height, maxval), pos = _ppm_fields(data, PPM_HEADER_FIELDS, 2)
     if not 0 < maxval <= CHANNEL_MAX:
-        raise ValueError(f"PPM: valor máximo {maxval} não suportado (só 8 bits, até 255)")
+        raise ValueError(f"PPM: max value {maxval} not supported (8 bits only, up to 255)")
     if width * height > MAX_PIXELS or width <= 0 or height <= 0:
-        raise ValueError(f"PPM: dimensões inválidas ou grandes demais ({width}x{height})")
+        raise ValueError(f"PPM: invalid or too large dimensions ({width}x{height})")
     size = width * height * 3
     if magic == b"P6":
         samples = data[pos + 1 : pos + 1 + size]
     else:
         samples = bytes(min(int(v), maxval) for v in data[pos:].split()[:size])
     if len(samples) != size:
-        raise ValueError(f"PPM inválido: tamanho dos dados {len(samples)}, esperava {size}")
+        raise ValueError(f"invalid PPM: data size {len(samples)}, expected {size}")
     if maxval != CHANNEL_MAX:
         samples = bytes(v * CHANNEL_MAX // maxval for v in samples)
     return Bitmap(width, height, _to_rgba(samples, 2, b"", b""))
 
 
-# ---------------------------------------------------------------- carregamento com cache
+# ---------------------------------------------------------------- cached loading
 
 Source = Union[str, os.PathLike, bytes, Bitmap]
 
@@ -348,14 +348,14 @@ def _decode_bytes(data: bytes) -> Bitmap:
         return decode_png(data)
     if data[:2] in PPM_MAGICS:
         return decode_ppm(data)
-    raise ValueError("formato desconhecido (use PNG ou PPM)")
+    raise ValueError("unknown format (use PNG or PPM)")
 
 
 @lru_cache(maxsize=16)
 def _load_path(path: str, mtime_ns: int, size: int) -> Bitmap | str:
-    """Bitmap do arquivo, ou a mensagem de erro (erros também ficam no cache até o arquivo mudar)."""
+    """Bitmap of the file, or the error message (errors are cached too until the file changes)."""
     if size > MAX_FILE_BYTES:
-        return f"{path}: arquivo grande demais ({size} bytes)"
+        return f"{path}: file too large ({size} bytes)"
     try:
         with open(path, "rb") as f:
             return _decode_bytes(f.read())
@@ -366,7 +366,7 @@ def _load_path(path: str, mtime_ns: int, size: int) -> Bitmap | str:
 
 
 def load_bitmap(source: Source) -> Bitmap | str:
-    """Bitmap de um caminho, bytes ou Bitmap; em caso de erro devolve a mensagem (não levanta)."""
+    """Bitmap from a path, bytes or Bitmap; on error returns the message (does not raise)."""
     if isinstance(source, Bitmap):
         return source
     if isinstance(source, (bytes, bytearray)):
@@ -386,7 +386,7 @@ def load_bitmap(source: Source) -> Bitmap | str:
 
 
 def fit_size(width: int, height: int, max_w: float, max_h: float) -> tuple[int, int]:
-    """Tamanho que cabe em max_w x max_h mantendo a proporção, sem ampliar."""
+    """Size that fits in max_w x max_h keeping the aspect ratio, without upscaling."""
     scale = min(1.0, max_w / width, max_h / height)
     return max(1, math.floor(width * scale)), max(1, math.floor(height * scale))
 
@@ -397,12 +397,12 @@ def _blend(px: tuple[int, ...], bg: tuple[int, int, int]) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-CellRows = tuple[tuple[tuple[str, CellStyle], ...], ...]  # linhas de (caractere, estilo) prontas para desenhar
+CellRows = tuple[tuple[tuple[str, CellStyle], ...], ...]  # rows of (character, style) ready to draw
 
 
 @lru_cache(maxsize=16)
 def _image_cells(bmp: Bitmap, cols: int, rows: int, bg: str, mode: str) -> CellRows:
-    """Células (caractere, estilo) da imagem ajustada; `mode` entra na chave porque muda os códigos SGR."""
+    """(character, style) cells of the fitted image; `mode` is part of the key because it changes SGR codes."""
     w, h = fit_size(bmp.width, bmp.height, cols, rows * HALVES)
     small = bmp.resize(w, h, method="box" if w < bmp.width else "nearest")
     back = _rgb(bg)
@@ -419,9 +419,9 @@ def _image_cells(bmp: Bitmap, cols: int, rows: int, bg: str, mode: str) -> CellR
 
 
 class Image(Node):
-    """Imagem PNG/PPM em meio-bloco (dois pixels por célula), cabendo no espaço sem distorcer.
+    """PNG/PPM image in half-block (two pixels per cell), fitting the space without distortion.
 
-        Image("foto.png")                     # também aceita bytes ou um Bitmap
+        Image("photo.png")                    # also accepts bytes or a Bitmap
     """
 
     __slots__ = ("protocol", "source")
@@ -429,11 +429,11 @@ class Image(Node):
     def __init__(self, source: Source, *, protocol: str = "auto", **layout) -> None:
         super().__init__(**layout)
         if protocol not in PROTOCOLS:
-            raise ValueError(f"Image: protocol precisa ser um de {', '.join(PROTOCOLS)} (recebi {protocol!r})")
+            raise ValueError(f"Image: protocol must be one of {', '.join(PROTOCOLS)} (got {protocol!r})")
         self.source, self.protocol = source, protocol
 
     def _error(self, message: str) -> Text:
-        return Text(f"imagem: {message}", style="$error")
+        return Text(f"image: {message}", style="$error")
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         bmp = load_bitmap(self.source)
@@ -454,12 +454,12 @@ class Image(Node):
 
 
 def kitty_escape(png_bytes: bytes, cols: int, rows: int) -> str:
-    """Sequência APC do protocolo gráfico do kitty que mostra um PNG em cols x rows células.
+    """APC sequence of the kitty graphics protocol that shows a PNG in cols x rows cells.
 
-    O base64 vai em pedaços de 4096 bytes (m=1 em todos menos no último); q=2 silencia as respostas.
+    The base64 goes in 4096-byte chunks (m=1 on all but the last); q=2 silences the replies.
     """
     if cols <= 0 or rows <= 0:
-        raise ValueError(f"kitty_escape: colunas e linhas precisam ser > 0 (recebi {cols}, {rows})")
+        raise ValueError(f"kitty_escape: cols and rows must be > 0 (got {cols}, {rows})")
     payload = base64.standard_b64encode(png_bytes).decode("ascii")
     pieces = [payload[i : i + KITTY_CHUNK] for i in range(0, len(payload), KITTY_CHUNK)] or [""]
     out = []
@@ -484,14 +484,14 @@ def _pixel_grid(art: str | Sequence[Sequence[Color]], colors: Mapping[str, Color
         row = []
         for ch in line:
             if ch != TRANSPARENT and ch not in palette:
-                raise ValueError(f"Pixels: caractere {ch!r} sem cor no mapeamento (espaço é transparente)")
+                raise ValueError(f"Pixels: character {ch!r} has no color in the mapping (space is transparent)")
             row.append(palette.get(ch))
         grid.append(tuple(row))
     return tuple(grid)
 
 
 class Pixels(Node):
-    """Pixel art em meio-bloco: grade de cores (None é transparente) ou texto + mapa caractere -> cor.
+    """Half-block pixel art: a color grid (None is transparent) or text + a character -> color map.
 
         Pixels("#.#\\n.#.", {"#": "$primary", ".": None})
     """

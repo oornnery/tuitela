@@ -1,4 +1,4 @@
-"""Componentes próprios: uma classe com build() que devolve a árvore de nós."""
+"""Custom components: a class with build() that returns the node tree."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from ..page import Ctx, Page
 
 
 class Stat(Component):
-    """Cartão com um número, a variação e um minigráfico. Reutilizável como qualquer widget da lib."""
+    """Card with a number, its change and a small chart. Reusable like any library widget."""
 
     def __init__(self, title: str, value: str, delta: float, history: list[float], **layout) -> None:
         super().__init__(**layout)
@@ -24,7 +24,7 @@ class Stat(Component):
 
 
 class Quota(Component):
-    """Composição: um componente pode usar outros componentes."""
+    """Composition: a component can use other components."""
 
     def __init__(self, label: str, used: float, **layout) -> None:
         super().__init__(**layout)
@@ -38,16 +38,16 @@ class Quota(Component):
 def view(_state, ctx: Ctx):
     up = [0.2, 0.3, 0.25, 0.5, 0.6, 0.55, 0.8, 0.9]
     return col(
-        row(Stat("Vendas", "R$ 12,4 mil", 0.18, up, grow=1), Stat("Visitas", "8.210", 0.05, up[::2] + up[1::2], grow=1),
-            Stat("Erros", "37", -0.12, up[::-1], grow=1), gap=1),
-        Panel(Quota("disco", 0.42), Quota("memória", 0.71), Quota("cpu", 0.93),
-              title="Quota (componente dentro de Panel)"),
-        Text("Widgets da lib são classes; os seus também. build() roda uma vez por frame.", style="$muted"),
+        row(Stat("Sales", "$12.4k", 0.18, up, grow=1), Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1),
+            Stat("Errors", "37", -0.12, up[::-1], grow=1), gap=1),
+        Panel(Quota("disk", 0.42), Quota("memory", 0.71), Quota("cpu", 0.93),
+              title="Quota (component inside a Panel)"),
+        Text("Library widgets are classes; yours are too. build() runs once per frame.", style="$muted"),
         gap=1,
     )
 
 
-PAGE = Page("Componentes", "Básico", "crie widgets próprios com Component e build()", view, '''
+PAGE = Page("Components", "Basics", "build your own widgets with Component and build()", view, '''
 class Stat(Component):
     def __init__(self, title, value, **layout):
         super().__init__(**layout)

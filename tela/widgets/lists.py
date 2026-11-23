@@ -1,7 +1,7 @@
-"""Componentes de navegação: ListView, Table, Tabs, Tree, Select, Help e Toasts.
+"""Navigation components: ListView, Table, Tabs, Tree, Select, Help and Toasts.
 
-O estado (item selecionado, aba ativa, nós abertos) fica no seu model.
-Com `id=...`, cada item vira alvo de clique: `Click(target=(id, índice))`.
+The state (selected item, active tab, open nodes) lives in your model.
+With `id=...`, each item becomes a click target: `Click(target=(id, index))`.
 """
 
 from __future__ import annotations
@@ -22,14 +22,14 @@ from ..render.text import str_width, truncate
 from .charts import Spinner
 
 SELECTED = Style(fg="$bg", bg="$primary", bold=True)
-SELECT_MARKER = " ›"  # com um espaço antes, para não colar na borda do dropdown
-WIDTH_SAMPLE = 500  # linhas medidas para decidir a largura das colunas
+SELECT_MARKER = " ›"  # with a leading space, so it does not touch the dropdown border
+WIDTH_SAMPLE = 500  # rows measured to decide the column widths
 MAX_CELL_WIDTH = 40
 WIDTH_CACHE = 16
 ALIGNS = ("left", "right", "center")
-# (id das linhas, quantidade, cabeçalhos) -> ((primeira, última linha), larguras).
-# shortcut: trocar uma linha do meio de uma lista sem mudar o tamanho não refaz a medida;
-# passe uma lista nova (ou tupla) quando os dados mudarem.
+# (rows id, count, headers) -> ((first, last row), widths).
+# shortcut: replacing a middle row of a list without changing its size does not remeasure;
+# pass a new list (or tuple) when the data changes.
 _WIDTHS: dict = {}
 ItemRender = Callable[[Any], "str | Text"]
 
@@ -50,12 +50,12 @@ def _scroll(selected: int, height: int) -> int:
 
 
 class ListView(Node):
-    """Lista com item selecionado; rola sozinha para manter a seleção visível.
+    """List with a selected item; scrolls on its own to keep the selection visible.
 
         ListView(todos, selected, render=lambda t: Text(t.title, style="strike $muted" if t.done else None))
 
-    Com `drag=` (um `tela.drag.Drag`) e `id`, o item arrastado fica apagado e a linha sob o ponteiro
-    ganha o marcador de inserção.
+    With `drag=` (a `tela.drag.Drag`) and `id`, the dragged item is dimmed and the row under the pointer
+    gets the insertion marker.
     """
 
     __slots__ = ("drag", "focused", "items", "marker", "render_item", "selected", "selected_style")
@@ -111,13 +111,13 @@ class ListView(Node):
 
 
 class Table(Node):
-    """Tabela com cabeçalho, linha selecionada, listras e indicador de ordenação.
+    """Table with header, selected row, stripes and sort indicator.
 
-    Ordene as linhas no seu model; `sorted_by=(coluna, decrescente)` só desenha a seta.
-    `align` dá o alinhamento de cada coluna: "left", "right" ou "center".
+    Sort the rows in your model; `sorted_by=(column, descending)` only draws the arrow.
+    `align` sets each column's alignment: "left", "right" or "center".
 
-        Table.from_records([{"nome": "ana", "idade": 31}])     # dicts ou dataclasses; números à direita
-        Table.from_csv(Path("dados.csv"), zebra=True)          # ou o texto do CSV
+        Table.from_records([{"name": "ana", "age": 31}])       # dicts or dataclasses; numbers on the right
+        Table.from_csv(Path("data.csv"), zebra=True)           # or the CSV text
     """
 
     __slots__ = ("align", "columns", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by", "zebra")
@@ -139,7 +139,7 @@ class Table(Node):
     ) -> None:
         super().__init__(style, **layout)
         if align is not None and (len(align) != len(columns) or any(a not in ALIGNS for a in align)):
-            raise ValueError(f"Table: align precisa de um valor por coluna, entre {ALIGNS} (recebi {align!r})")
+            raise ValueError(f"Table: align needs one value per column, among {ALIGNS} (got {align!r})")
         self.align = align
         self.columns = columns
         self.rows = rows
@@ -152,11 +152,11 @@ class Table(Node):
 
     @classmethod
     def from_records(cls, records: Sequence[Any], columns: Sequence[str] | None = None, **kwargs) -> Table:
-        """Tabela de dicts ou dataclasses. As colunas vêm do primeiro registro (ou de `columns`);
-        colunas só de números ficam alinhadas à direita, a não ser que `align` diga outra coisa."""
+        """Table from dicts or dataclasses. Columns come from the first record (or from `columns`);
+        number-only columns are right-aligned, unless `align` says otherwise."""
         dicts = [asdict(r) if is_dataclass(r) and not isinstance(r, type) else r for r in records]
         if any(not isinstance(r, Mapping) for r in dicts):
-            raise TypeError("Table.from_records: cada registro precisa ser um dict ou uma dataclass")
+            raise TypeError("Table.from_records: each record must be a dict or a dataclass")
         names = list(columns) if columns is not None else list(dicts[0]) if dicts else []
         if "align" not in kwargs and dicts:
             kwargs["align"] = ["right" if all(_is_number(r.get(c)) for r in dicts) else "left" for c in names]
@@ -165,11 +165,11 @@ class Table(Node):
 
     @classmethod
     def from_csv(cls, source: str | Path, *, delimiter: str = ",", **kwargs) -> Table:
-        """Tabela de um CSV (um `Path` ou o texto). A primeira linha é o cabeçalho."""
+        """Table from a CSV (a `Path` or the text). The first row is the header."""
         text = source.read_text(encoding="utf-8") if isinstance(source, Path) else source
         lines = [line for line in csv.reader(io.StringIO(text), delimiter=delimiter) if line]
         if not lines:
-            raise ValueError("Table.from_csv: o CSV está vazio")
+            raise ValueError("Table.from_csv: the CSV is empty")
         return cls(lines[0], tuple(tuple(line) for line in lines[1:]), **kwargs)
 
     def _headers(self) -> list[str]:
@@ -180,7 +180,7 @@ class Table(Node):
         return out
 
     def _widths(self) -> list[int]:
-        """Largura de cada coluna, medida numa amostra das linhas e guardada enquanto os dados não mudam."""
+        """Width of each column, measured on a sample of rows and cached while the data does not change."""
         rows, headers = self.rows, tuple(self._headers())
         key = (id(rows), len(rows), headers)
         ends = (rows[0], rows[-1]) if rows else ()
@@ -203,7 +203,7 @@ class Table(Node):
     def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[str], widths: list[int], cs) -> None:
         line = Rect(rect.x, y, rect.w, 1)
         x = rect.x
-        for i, (cell, w) in enumerate(zip(cells, widths, strict=False)):  # linha com menos células é aceita
+        for i, (cell, w) in enumerate(zip(cells, widths, strict=False)):  # a row with fewer cells is accepted
             text = truncate(cell, w)
             free = w - str_width(text)
             how = self.align[i] if self.align else "left"
@@ -241,8 +241,8 @@ class Table(Node):
 
 
 class Tabs(Node):
-    """Abas com sublinhado na ativa. Ocupa 2 linhas. Com `drag=` e `id`, a aba arrastada fica apagada
-    e uma barra mostra onde ela vai cair (reordene com `tela.drag.reorder`)."""
+    """Tabs with the active one underlined. Takes 2 rows. With `drag=` and `id`, the dragged tab is dimmed
+    and a bar shows where it will land (reorder with `tela.drag.reorder`)."""
 
     __slots__ = ("active", "drag", "labels")
 
@@ -280,7 +280,7 @@ class Tabs(Node):
 
 @dataclass(frozen=True)
 class TreeNode:
-    """Item de árvore. `key` identifica o nó em `expanded` (padrão: o label)."""
+    """Tree item. `key` identifies the node in `expanded` (default: the label)."""
 
     label: str | Text
     children: tuple[TreeNode, ...] = ()
@@ -300,7 +300,7 @@ class TreeRow:
 
 
 def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozenset()) -> list[TreeRow]:
-    """Linhas visíveis da árvore, na ordem. Use o tamanho para navegar com ↑/↓."""
+    """Visible tree rows, in order. Use the length to navigate with ↑/↓."""
     out: list[TreeRow] = []
 
     def walk(nodes: Sequence[TreeNode], depth: int, guides: str) -> None:
@@ -316,7 +316,7 @@ def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozense
 
 
 class Tree(Node):
-    """Árvore com nós abrindo/fechando. `expanded` é um conjunto de `TreeNode.id`."""
+    """Tree with expandable/collapsible nodes. `expanded` is a set of `TreeNode.id`."""
 
     __slots__ = ("expanded", "focused", "roots", "selected")
     own_targets = True
@@ -348,8 +348,8 @@ class Tree(Node):
 
 
 class Select(Node):
-    """Caixa de seleção. Fechada mostra o valor; aberta (`open=True`) lista as opções num
-    dropdown flutuante, por cima do que estiver abaixo (não empurra o layout)."""
+    """Select box. Closed, it shows the value; open (`open=True`), it lists the options in a
+    floating dropdown, over whatever is below (it does not push the layout)."""
 
     __slots__ = ("focused", "highlighted", "open", "options", "selected")
     own_targets = True
@@ -385,8 +385,8 @@ class Select(Node):
 
 
 class Dropdown(Node):
-    """Fundo de um menu flutuante: preenche a área, desenha o conteúdo por cima e a sombra
-    (uma coluna à direita e uma linha abaixo; `shadow=False` tira)."""
+    """Background of a floating menu: fills the area, draws the content on top and the shadow
+    (one column to the right and one row below; `shadow=False` removes it)."""
 
     __slots__ = ("child", "shadow")
 
@@ -407,9 +407,9 @@ class Dropdown(Node):
 
 
 class Help(Node):
-    """Linha de atalhos: "↑/k sobe · q sai". Aceita um Update ou pares (tecla, descrição).
+    """Shortcut line: "↑/k up · q quit". Accepts an Update or (key, description) pairs.
 
-    Com `wrap=False` fica numa linha só e mostra apenas os atalhos que cabem inteiros.
+    With `wrap=False` it stays on one line and shows only the shortcuts that fit whole.
     """
 
     __slots__ = ("pairs", "wrap")
@@ -455,7 +455,7 @@ _TOAST_COLORS = {"info": "$primary", "success": "$success", "warning": "$warning
 
 
 class Toasts(Node):
-    """Pilha de notificações. Coloque com `Overlay(Toasts(...), align="right", valign="bottom")`."""
+    """Notification stack. Place it with `Overlay(Toasts(...), align="right", valign="bottom")`."""
 
     __slots__ = ("items", "toast_width")
 
@@ -491,7 +491,7 @@ class Toasts(Node):
 
 
 class Header(Component):
-    """Cabeçalho padrão: [spinner] título · subtítulo ............ direita."""
+    """Standard header: [spinner] title · subtitle ............ right."""
 
     __slots__ = ("right", "spinner_frame", "subtitle", "title")
 
@@ -517,10 +517,10 @@ class Header(Component):
 
 
 class Footer(Component):
-    """Rodapé padrão: atalhos à esquerda (só os que cabem) e informações à direita.
+    """Standard footer: shortcuts on the left (only those that fit) and info on the right.
 
-    `keys` pode ser um Update ou pares (tecla, descrição). Com Update, passe `model`
-    para mostrar só os atalhos ativos naquele estado.
+    `keys` can be an Update or (key, description) pairs. With an Update, pass `model`
+    to show only the shortcuts active in that state.
     """
 
     __slots__ = ("gap", "keys", "model", "right")
