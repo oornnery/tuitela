@@ -33,6 +33,14 @@ class Click:
 
 
 @dataclass(frozen=True, slots=True)
+class Press:
+    """Click target that stands for a key: clicking it reaches the app as `Key(key)`.
+    The shortcut lines (`Help`, `Footer`) use it, so every shortcut shown on screen is also a button."""
+
+    key: str
+
+
+@dataclass(frozen=True, slots=True)
 class Release:
     """Button released (end of a click or a drag). `target` is the `id` of the node drawn there, or None."""
 

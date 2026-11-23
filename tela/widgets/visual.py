@@ -174,11 +174,15 @@ class BigText(Node):
 
 # ---------------------------------------------------------------- paginator, calendar, diff
 
+DOT_STEP = 2  # columns from one paginator dot to the next (the dot and a space)
+
 
 class Paginator(Node):
-    """Page indicator: "● ○ ○" (kind="dots") or "2/5" (kind="numbers")."""
+    """Page indicator: "● ○ ○" (kind="dots") or "2/5" (kind="numbers").
+    With `id`, each dot is a click target `(id, page)`; in "numbers" the whole indicator is `(id, next page)`."""
 
     __slots__ = ("kind", "page", "total")
+    own_targets = True
 
     def __init__(self, page: int, total: int, *, kind: str = "dots", **layout) -> None:
         super().__init__(**layout)
@@ -195,6 +199,13 @@ class Paginator(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self._text().render(buf, rect)
+        if self.id is None or not self.total:
+            return
+        if self.kind == "numbers":
+            buf.regions.append(((self.id, (self.page + 1) % self.total), rect))
+            return
+        for i in range(min(self.total, (rect.w + 1) // DOT_STEP)):
+            buf.regions.append(((self.id, i), Rect(rect.x + i * DOT_STEP, rect.y, 1, 1)))
 
 
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",

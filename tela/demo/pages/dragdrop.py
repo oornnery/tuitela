@@ -15,6 +15,7 @@ from ... import (
     Tabs,
     Text,
     Update,
+    clamp,
     col,
     drag_ghost,
     dropped_paths,
@@ -39,12 +40,22 @@ class State(Model):
     tab: int = 0
     tab_drag: Drag = Drag(accepts=("days",))
     files: tuple[str, ...] = ()
+    card: tuple[str, int] = ("todo", 0)  # the card marked from the keyboard: (list, index)
+
+    @property
+    def marked(self) -> tuple[str, int]:
+        """The marked card, kept inside its list (a drop can make the list shorter)."""
+        name, i = self.card
+        return name, min(i, len(getattr(self, name)) - 1)
 
 
-def column(s: State, name: str) -> Panel:
+def column(s: State, name: str, focused: bool) -> Panel:
     items = getattr(s, name)
-    body = ListView(items, -1, focused=False, drag=s.cards, id=name) if items else Text("drop here", style="$muted")
-    return Panel(Box(body, id=name, height=LIST_ROWS), title=f"{name} ({len(items)})", grow=1)
+    marked = s.marked[1] if s.marked[0] == name else -1
+    body = (ListView(items, marked, focused=focused, drag=s.cards, id=name) if items
+            else Text("drop here", style="$muted"))
+    return Panel(Box(body, id=name, height=LIST_ROWS), title=f"{name} ({len(items)})", grow=1,
+                 focused=focused and s.card[0] == name)
 
 
 def ghost(s: State):
@@ -59,7 +70,7 @@ def view(s: State, ctx: Ctx):
     files = "\n".join(s.files[-MAX_FILES:]) or "drag files from the file manager onto the terminal"
     page = col(
         Tabs(s.tabs, s.tab, drag=s.tab_drag, id="days"),
-        row(column(s, "todo"), column(s, "done"), gap=1),
+        row(column(s, "todo", ctx.focused), column(s, "done", ctx.focused), gap=1),
         Panel(Text(files, style="$muted" if not s.files else None), title=f"dropped files ({len(s.files)})"),
         gap=1,
     )
@@ -74,8 +85,36 @@ def drag_cards(s: State, msg):
     if not s.cards.handles(msg):
         return None  # not a card: falls through to the tabs
     drag = s.cards.handle(msg)
+    if isinstance(msg, Click) and s.cards.draggable(msg.target):  # pressing a card marks it
+        return s.set(cards=drag, card=msg.target)
     lists = move_between({n: getattr(s, n) for n in LISTS}, *drag.dropped) if drag.dropped else {}
     return s.set(cards=drag, **lists)
+
+
+def other(name: str) -> str:
+    return LISTS[1 - LISTS.index(name)]
+
+
+@update.key("up", "k", "down", "j")
+def mark_card(s: State, key) -> State:
+    name, i = s.marked
+    step = -1 if key.name in ("up", "k") else 1
+    return s.set(card=(name, clamp(i + step, 0, max(0, len(getattr(s, name)) - 1))))
+
+
+@update.key("tab", "shift+tab", help="other list")
+def other_list(s: State) -> State:
+    name = other(s.card[0])
+    return s.set(card=(name, clamp(s.card[1], 0, max(0, len(getattr(s, name)) - 1))))
+
+
+@update.key("enter", " ", help="move card")
+def move_card(s: State) -> State:
+    name, i = s.marked
+    if i < 0:
+        return s
+    moved = s.set(**move_between({n: getattr(s, n) for n in LISTS}, (name, i), other(name)))
+    return moved.set(card=(name, clamp(i, 0, max(0, len(getattr(moved, name)) - 1))))
 
 
 @update.on(MOUSE)
@@ -95,6 +134,12 @@ def drag_tabs(s: State, msg):
 @update.key("left", "right", help="switch day")
 def switch_tab(s: State, key) -> State:
     return s.set(tab=(s.tab + (1 if key.name == "right" else -1)) % len(s.tabs))
+
+
+@update.key("shift+left", "shift+right", help="move day")
+def move_tab(s: State, key) -> State:
+    dst = clamp(s.tab + (1 if key.name == "shift+right" else -1), 0, len(s.tabs) - 1)
+    return s.set(tabs=reorder(s.tabs, s.tab, dst), tab=dst)
 
 
 @update.on(Paste)

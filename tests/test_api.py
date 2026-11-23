@@ -282,7 +282,7 @@ def test_demo_renders_every_page_with_its_code():
 def test_demo_navigation_search_and_palette():
     demo, t = _demo()
     t.press("down", "down", "enter")
-    assert t.model.page.name == "Components" and t.model.focus == "page"
+    assert t.model.page.name == demo.PAGES[2].name and t.model.focus == "page"
     t.press("esc")
     assert t.model.focus == "nav"
     t.press("ctrl+p").type("lists").press("enter")

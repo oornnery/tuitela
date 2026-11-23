@@ -14,6 +14,7 @@ SECTIONS = ("Summary", "Services", "Load per day")
 
 class State(Model):
     open: frozenset = frozenset({"Summary"})
+    sel: int = 0  # the marked section (↑/↓)
 
 
 def stat(title: str, value: str, values: list[float], color: str) -> Panel:
@@ -25,7 +26,9 @@ def view(s: State, ctx: Ctx):
     services = [[n, st if st == "ok" else f"{st} ({120 + ctx.frame % 80} ms)"] for n, st in SERVICES]
 
     def section(name: str, summary: str, *body):
-        return Collapsible(name, *body, open=name in s.open, summary=summary, id=("section", name))
+        marked = ctx.focused and SECTIONS[s.sel] == name
+        title = Text(f" {name} ", style="bold $bg on $primary" if marked else "bold")
+        return Collapsible(title, *body, open=name in s.open, summary=summary, id=("section", name))
 
     return col(
         Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
@@ -37,7 +40,7 @@ def view(s: State, ctx: Ctx):
         section("Services", f"{len(SERVICES)} items", Table(["service", "status"], services, zebra=True)),
         section("Load per day", "7 days",
                 BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)], maximum=100)),
-        Text("enter opens/closes all; a click opens one (Collapsible)", style="$muted"),
+        Text("↑/↓ marks a section · enter or a click opens it · a opens/closes all", style="$muted"),
         gap=1,
     )
 
@@ -45,14 +48,25 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("enter", " ", help="open/close all")
+@update.key("up", "k", "down", "j", help="section")
+def move(s: State, key) -> State:
+    step = -1 if key.name in ("up", "k") else 1
+    return s.set(sel=(s.sel + step) % len(SECTIONS))
+
+
+@update.key("enter", " ", help="open/close")
+def toggle_marked(s: State) -> State:
+    return s.set(open=s.open ^ {SECTIONS[s.sel]})
+
+
+@update.key("a", help="open/close all")
 def toggle_all(s: State) -> State:
     return s.set(open=frozenset() if s.open else frozenset(SECTIONS))
 
 
 @update.on(Click, target=("section", str))
 def toggle(s: State, msg: Click) -> State:
-    return s.set(open=s.open ^ {msg.target[1]})
+    return s.set(open=s.open ^ {msg.target[1]}, sel=SECTIONS.index(msg.target[1]))
 
 
 PAGE = Page("Dashboard", "Visual", "Grid of cards, animated data and sections that open and close", view, '''

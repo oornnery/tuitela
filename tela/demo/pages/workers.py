@@ -115,7 +115,7 @@ def cancelled(s: State, msg: WorkCancelled) -> State:
 
 
 PAGE = Page("Workers", "App", "background jobs with progress and cancel", view, '''
-return m, work(download, name="download")       # function, generator, async function or async generator
-@update.on(WorkProgress, name="download")       # each yield;  WorkDone has the result, WorkFailed the error
-return m, cancel("download")                    # then WorkCancelled("download") arrives
+return m, work(download, name="download")   # a function, generator or async one
+@update.on(WorkProgress, name="download")   # each yield; then WorkDone or WorkFailed
+return m, cancel("download")                # then WorkCancelled("download") arrives
 ''', State(), update, background=True)

@@ -96,7 +96,8 @@ TAG_COLORS = ("$primary", "$secondary", "$success", "$warning")
 
 
 class Tags(Node):
-    """Tags as colored chips, followed by the field to type the next one. Clicking the × removes: (id, index)."""
+    """Tags as colored chips, followed by the field to type the next one. With `id`, clicking a × is the
+    target `(id, index)` (remove that tag) and clicking anywhere else on the widget is `id` (focus it)."""
 
     __slots__ = ("focused", "placeholder", "state")
 

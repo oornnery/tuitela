@@ -55,7 +55,7 @@ def new_target(s: State) -> State:
 
 
 PAGE = Page("Charts", "Visual", "Progress, Sparkline, BarChart and Spinner", view, '''
-Progress(m.value, label=True)          Progress(0.8, gradient=("$primary", "$success"))
-m.set(value=approach(m.value, m.target))  # on each Tick: animates toward the target
-Sparkline(values, maximum=1)     BarChart([("mon", 40), ("tue", 72)])    Spinner(m.frame)
+Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
+m.set(value=approach(m.value, m.target))   # on each Tick: animates toward the target
+Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner(m.frame)
 ''', State(), update)

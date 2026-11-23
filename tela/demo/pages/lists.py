@@ -8,6 +8,7 @@ from ... import (
     ListView,
     Model,
     Panel,
+    Scroll,
     Selection,
     Text,
     Tree,
@@ -72,7 +73,7 @@ def list_keys(s: State, key: Key):
     return s.set(fruit=s.fruit.handle(key)) if s.fruit.handles(key) else None
 
 
-@update.on(Key)
+@update.on(Key, when=lambda s: not s.on_list)
 def tree_keys(s: State, key: Key):
     rows = flatten_tree(FILES, s.expanded)
     step = {"up": -1, "k": -1, "down": 1, "j": 1}.get(key.name)
@@ -97,8 +98,16 @@ def click_tree(s: State, msg: Click) -> State:
     return s.set(expanded=s.expanded ^ {node.id}) if node.children else s
 
 
+@update.on(Scroll, target=(lambda t: t in ("fruits", "tree"), int))
+def wheel(s: State, msg: Scroll) -> State:
+    """The wheel moves the selection of the list under the pointer (and focuses it)."""
+    key = Key("down" if msg.delta > 0 else "up")
+    on_list = msg.target[0] == "fruits"
+    return (list_keys if on_list else tree_keys)(s.set(on_list=on_list), key)
+
+
 PAGE = Page("Lists", "Data", "ListView with a custom render, search and Tree", view, '''
-ListView(fruits, m.sel.index, render=lambda f: Text(("● ", f.color), f.name), id="fruits")
+ListView(fruits, m.sel.index, render=lambda f: Text(f.name, style=f.color), id="list")
 m.set(sel=m.sel.handle(key))              # Selection: ↑/↓ j/k home/end pgup/pgdn
 Tree(roots, selected, expanded={"tela"})
 ''', State(), update, searchable=True)

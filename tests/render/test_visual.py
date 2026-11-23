@@ -23,6 +23,7 @@ from tela.render.style import (
     safe_link,
     set_color_mode,
 )
+from tela.render.syntax import highlight_line
 from tela.render.theme import THEMES, set_theme
 from tela.widgets.lists import Dropdown
 from tela.widgets.markdown import Markdown
@@ -255,3 +256,22 @@ def test_markdown_table_keeps_pipes_inside_code_and_wraps_when_narrow():
     narrow = render_to_string(Markdown(source), 26, 12)
     assert "log.txt" in narrow and all(len(line) <= 26 for line in narrow.split("\n"))
     assert "|---|" not in render_to_string(Markdown("a | b\n---|---\n1 | 2"), 20, 4)
+
+
+def test_highlight_covers_c_cpp_and_other_common_languages():
+    kinds = {text: style.fg for text, style in highlight_line('#include <stdio.h>', "c")}
+    assert kinds["#include"] == "$secondary"
+    line = dict(highlight_line('    std::cout << "oi" << endl;  // out', "cpp"))
+    assert line['"oi"'].fg == "$success" and line["// out"].fg == "$muted" and line["cout"].fg == "$warning"
+    assert dict(highlight_line("return 0;", "c++"))["return"].fg == "$secondary"
+    assert dict(highlight_line("SELECT name FROM users -- all", "sql"))["SELECT"].bold
+    assert dict(highlight_line("public static void main()", "java"))["public"].bold
+    assert dict(highlight_line("enabled: true", "yml"))["true"].fg == "$warning"
+
+
+def test_floating_boxes_do_not_inherit_the_color_of_what_is_under_them():
+    under = Text("x" * 400, style="italic $error")
+    fg = cell_style("$fg", None, 0)[0]
+    buf = render(layers(under, Modal("plain text", width=24)), 40, 10)
+    cells = [buf.styles[i] for i, ch in enumerate(buf.chars) if ch in "plain"]
+    assert cells and all(cell[0] == fg and not cell[2] for cell in cells)  # theme foreground, no italic

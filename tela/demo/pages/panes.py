@@ -71,7 +71,11 @@ def bar_picked(s: State, ev):
 update.bind("bar", when=lambda s: s.bar.sub is not None)  # arrows, enter, esc, click and mouse hover
 
 
-@update.key("b", help="menu bar")
+def bar_closed(s: State) -> bool:
+    return s.bar.sub is None
+
+
+@update.key("b", help="menu bar", when=bar_closed)
 def open_bar(s: State) -> State:
     return s.set(bar=s.bar.open())
 
@@ -84,7 +88,7 @@ def click_bar(s: State, msg: Click) -> State:
 update.bind("split")  # ctrl+←/→, click on the divider, drag and release
 
 
-@update.key("m", help="menu")
+@update.key("m", help="menu", when=bar_closed)
 def open_by_key(s: State):
     return s, menu(ACTIONS, tag="actions", at=s.pointer)
 
@@ -110,8 +114,8 @@ def hover(s: State, msg: MouseMove) -> State:
 
 
 PAGE = Page("Panes", "Basics", "menu bar, SplitPane, Tooltip and context menu", view, '''
-Menu(m.bar)     # MenuState(items=[("File", ["New", ("Export", ["PNG"])])], horizontal=True, id="bar")
-item = m.bar.picked(ev)                        # the picked item; update.bind("bar") handles the rest
+bar = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True, id="bar")
+Menu(m.bar)         item = m.bar.picked(ev)      # update.bind("bar") does the rest
 SplitPane(a, b, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
 Tooltip(Button("Actions", id="actions"), "opens the menu", show=m.hover)
 return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], at=(x, y))

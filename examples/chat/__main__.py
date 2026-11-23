@@ -27,7 +27,7 @@ def main() -> None:
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
                  prefs=prefs, intro=0)
     App(model, update, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
-        theme_key="ctrl+t", border="square").run()
+        select=True, theme_key="ctrl+t", border="square").run()
 
 
 if __name__ == "__main__":

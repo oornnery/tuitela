@@ -62,6 +62,7 @@ class Chat(Model):
     context: int = 0  # tokens the conversation takes in the model's window
     cost: float = 0.0  # dollars spent in this conversation
     limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
+    hover: Any = None  # id of the node under the mouse (for tooltips)
     closed: frozenset = frozenset()  # collapsed side panel sections
     # text field, menu and prompt history
     draft: Field = Field()

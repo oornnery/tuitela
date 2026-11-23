@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,7 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
 TITLE_CHARS = 60
+CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old sessions
 
 
 def state_dir() -> Path:
@@ -99,6 +100,8 @@ class SessionLoaded:
     entries: tuple[dict, ...]
     history: tuple
     title: str = ""  # name given with /rename (empty: the screen shows the first prompt)
+    # {"tokens": [in, out], "context": n, "cost": dollars}; context is estimated for sessions saved without it
+    usage: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -106,7 +109,8 @@ class SessionFailed:
     error: str
 
 
-def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = ""):
+def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = "",
+                 usage: dict | None = None):
     """Cmd: write the conversation (screen entries + messages for the model)."""
 
     def run() -> None:
@@ -115,6 +119,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             "id": session_id,
             "model": model,
             "title": title,
+            "usage": usage or {},
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
         }
@@ -157,6 +162,9 @@ def load_session(session_id: str):
         except (OSError, json.JSONDecodeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
-        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title)
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        if not usage.get("context"):  # saved before usage was stored: estimate from the size of the history
+            usage = {**usage, "context": len(json.dumps(data.get("history", []))) // CHARS_PER_TOKEN}
+        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage)
 
     return run

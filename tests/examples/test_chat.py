@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
-from chat.agent.stream import Compacted, Delta, Done, Thought, ToolCall, ToolResult, compact
+from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
 from chat.ui import commands, mentions
 from chat.ui import view as chat_view
 from chat.ui.config import INTRO_FRAMES
@@ -134,10 +134,15 @@ def test_stale_ask_is_answered_with_none():
 def test_slash_menu_and_submenus():
     m = press(update, Chat(), "/")
     assert [i.label for i in commands.menu_items(m)][:4] == ["/help", "/clear", "/new", "/resume"]
-    m = press(update, Chat(), *"/perm", "enter")
-    assert m.draft.value == "/permissions "
-    m = press(update, m, *"auto", "enter")
+    m = press(update, Chat(), *"/permissions auto", "enter")
     assert m.mode == "auto" and m.draft.value == ""
+    t = make_tester()
+    t.press(*"/perm", "enter")  # a command with options and no argument opens a picker
+    assert t.dialog is not None and "/permissions" in t.screen() and t.model.draft.value == ""
+    t.press(*"full", "enter")
+    assert t.model.mode == "full" and t.dialog is None
+    t.press(*"/model", "enter", *"opus", "enter")
+    assert t.model.model == "anthropic/claude-opus-5.5"
     m = press(update, Chat(), *"/model opus", "enter")
     assert m.model == "anthropic/claude-opus-5.5"
     m = press(update, Chat(), *"/xyz", "enter")
@@ -297,7 +302,8 @@ def test_compact_glues_agent_steps_but_keeps_turns_apart():
     lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.send(Tick()).screen().split("\n")]
     at = {name: next(i for i, line in enumerate(lines) if name in line)
           for name in ("first reply", "my question", "lookup(x)", "lookup(y)", "second reply")}
-    assert at["my question"] - at["first reply"] == 2 and at["lookup(x)"] - at["my question"] == 2
+    assert at["my question"] - at["first reply"] == 2
+    assert at["lookup(x)"] - at["my question"] == 2
     assert at["lookup(y)"] - at["lookup(x)"] == 1 and at["second reply"] - at["lookup(y)"] == 2
 
 
@@ -398,3 +404,50 @@ def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(
     assert "@notes.md" in t.screen()
     t.click(("menu", 0))
     assert t.model.draft.value == "see @notes.md "
+
+
+def test_answer_actions_are_visible_with_tooltips_and_copy_works():
+    t = make_tester(entries=(Entry("user", "hi"), Entry("assistant", "**bold** answer")))
+    screen = t.send(Tick()).screen()
+    assert "≡" in screen and "⧉" in screen and "click to view raw" not in screen
+    t.hover(("raw", 1))
+    assert t.model.hover == ("raw", 1) and "click to view raw (ctrl+r)" in t.screen()
+    t.click(("raw", 1)).hover("title")  # move away: the tooltip sits over the first line of the box
+    assert "**bold** answer" in t.screen() and "raw ·" in t.screen()
+    t.click(("copy", 1))
+    assert t.app.copied == "**bold** answer" and "copied" in t.toasts[-1]
+    t.hover("mode")
+    assert "click or shift+tab to switch" in t.screen()
+    t.click("mode")
+    assert t.model.mode == "auto"
+    t.hover("title")
+    assert "click to rename" in t.screen()
+
+
+def test_resume_restores_usage_and_estimates_context_for_old_sessions():
+    history = (ModelRequest(parts=[UserPromptPart(content="hello " * 400)]),)
+    store.save_session("20261123-090000", "x/y", [], history, "named",
+                       {"tokens": [1200, 300], "context": 900, "cost": 0.5})()
+    m = update(Chat(), store.load_session("20261123-090000")())
+    assert (m.tokens, m.context, m.cost, m.title) == ((1200, 300), 900, 0.5, "named")
+    store.save_session("20261123-080000", "x/y", [], history)()  # no usage saved, like older files
+    old = update(Chat(), store.load_session("20261123-080000")())
+    assert old.tokens == (0, 0) and 500 < old.context < 1000  # about 2400 characters of history
+    done = update(old.set(context=0, busy=True, run=1), Compacted(1, "s", (), (2000, 100)))[0]
+    assert "compacted: 2,000" in done.entries[-1].text
+
+
+def test_failed_search_goes_back_to_the_model_and_failed_turns_stay_in_history(monkeypatch):
+    tool = build.search_tool()
+
+    async def broken(query):
+        raise RuntimeError("No results found.")
+
+    monkeypatch.setattr(build, "duckduckgo_search_tool", lambda **kw: type("T", (), {"function": staticmethod(broken),
+                                                                                      "description": "search"})())
+    answer = asyncio.run(build.search_tool().function("holidays"))
+    assert "search failed (RuntimeError: No results found.)" in answer and tool.name == "duckduckgo_search"
+    history = failed_turn((), "next holiday?", "Boom: it broke")
+    assert len(history) == 2 and "Boom: it broke" in history[1].parts[0].content
+    m = update(Chat(run=1, busy=True, session="s"), Failed(1, "Boom: it broke", history))[0]
+    assert m.history == history and not m.busy and m.entries[-1].role == "error"

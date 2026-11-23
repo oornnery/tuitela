@@ -300,4 +300,4 @@ def view(m: Demo):
 
 def main() -> None:
     App(Demo(), update, view, subscriptions=subscriptions, hover=True, screenshot_key="f12", theme_key="ctrl+t",
-        border="square").run()
+        border="square", select=True, record_key="f11").run()

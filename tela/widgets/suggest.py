@@ -5,12 +5,17 @@
     Autocomplete(m.field, ITEMS, placeholder="header…")          # in the view
 
 `ITEMS` are strings or (text, description) pairs. ↑/↓ chooses, tab/enter accepts, esc closes.
+With an `id` (`Suggest(id="city")`), a click on a row picks it and a click anywhere else closes the dropdown:
+
+    update.bind("city", args=lambda m: (CITIES,))
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
+from typing import Any
 
+from ..core.keys import Click
 from ..core.state import Field, Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
@@ -29,12 +34,14 @@ def _pair(item) -> tuple[str, str]:
 
 
 class Suggest(Model):
-    """Autocomplete state: the text, the highlighted item and whether the dropdown is open."""
+    """Autocomplete state: the text, the highlighted item and whether the dropdown is open.
+    `id` names the dropdown rows' click targets `(id, row)` (the `Autocomplete` takes it as its own id)."""
 
     field: Field = Field()
     index: int = 0
     open: bool = True
     fuzzy: bool = False  # False: only what starts with the text; True: letters in order, at any position
+    id: Hashable | None = None
 
     @property
     def value(self) -> str:
@@ -55,12 +62,27 @@ class Suggest(Model):
     def showing(self, items: Sequence) -> list[tuple[str, str]]:
         return self.matches(items) if self.open else []
 
+    def _row(self, target: Any) -> int | None:
+        """The dropdown row of a click target `(id, row)` of this field, or None."""
+        mine = self.id is not None and isinstance(target, tuple) and len(target) == 2 and target[0] == self.id
+        return target[1] if mine and isinstance(target[1], int) else None
+
     def handles(self, key, items: Sequence) -> bool:
+        if isinstance(key, Click):
+            return bool(self.showing(items))  # a row picks, anything else closes the dropdown
         if self.showing(items) and getattr(key, "name", None) in ("up", "down", "tab", "enter", "esc"):
             return True
         return self.field.handles(key)
 
     def handle(self, key, items: Sequence) -> Suggest:
+        if isinstance(key, Click):
+            row = self._row(key.target)
+            if row is None:
+                return self.set(open=False)
+            # the rows are numbered from the top of the visible window, which keeps the highlighted row in view
+            # shortcut: assumes the default max_rows; pass the Autocomplete's max_rows here if one ever differs
+            first = max(0, min(self.index, len(self.showing(items)) - 1) - MAX_ROWS + 1)
+            return self.pick(items, first + row)
         found = self.showing(items)
         if found:
             match getattr(key, "name", None):
@@ -133,7 +155,8 @@ class Autocomplete(Node):
 
         Autocomplete(m.draft, suggestions=[("/help", "show help")], index=m.menu, query="/he", id="menu")
 
-    With `id`, each row is a click target `(id, row)`.
+    With `id` (by default the `Suggest`'s own), each row is a click target `(id, row)`, counted from the
+    top of the visible rows.
     """
 
     __slots__ = ("dropdown_width", "focused", "index", "items", "max_rows", "placeholder", "query", "state",
@@ -143,6 +166,8 @@ class Autocomplete(Node):
                  index: int = 0, query: str | None = None, placeholder: str = "", focused: bool = True,
                  max_rows: int = MAX_ROWS, dropdown_width: int | None = None, style: StyleLike = None,
                  **layout) -> None:
+        if isinstance(state, Suggest):
+            layout.setdefault("id", state.id)
         super().__init__(style, **layout)
         if isinstance(state, Field) and suggestions is None:
             raise ValueError("Autocomplete: with a Field, pass the rows in suggestions=")

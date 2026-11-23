@@ -99,7 +99,9 @@ class Drag(Model):
             case Release() | MouseMove(button=None) if self.source is not None:
                 return idle.set(x=msg.x, y=msg.y, dropped=self._drop(msg.target))
             case MouseMove() if self.source is not None:
-                return self.set(over=msg.target, x=msg.x, y=msg.y, moved=True, dropped=None)
+                # terminals report motion inside the pressed cell too: only leaving it starts the drag
+                moved = self.moved or (msg.x, msg.y) != (self.x, self.y)
+                return self.set(over=msg.target, x=msg.x, y=msg.y, moved=moved, dropped=None)
         return idle
 
     def _drop(self, target: Any) -> tuple | None:

@@ -168,3 +168,43 @@ def test_workers_keep_running_while_another_page_is_open():
         autopilot=script, headless=True, size=SIZE)
     workers = next(i for i, p in enumerate(demo.PAGES) if p.name == "Workers")
     assert final.section == 0 and "primes below" in dict(final.states[workers].status)["primes"]
+
+
+def test_mouse_reaches_tags_paginator_and_a_still_click_is_not_a_drag():
+    t = open_page("Controls")
+    t.click("tags")
+    assert t.model.state.sel == 2
+    t = open_page("Tabs")
+    t.click(("tabs", 2)).click(("notes", 2))
+    assert t.model.state.note == 2
+    t = open_page("Drag and drop")
+    tab = region(t, ("days", 2))
+    t.click(("days", 2)).send(MouseMove(tab.x, tab.y, "left"))  # motion reported inside the pressed cell
+    assert not t.model.state.tab_drag.active
+    t.send(MouseMove(tab.x + 1, tab.y, "left"))
+    assert t.model.state.tab_drag.active
+    t.send(Release(tab.x + 1, tab.y))
+    assert t.model.state.tab_drag.source is None
+
+
+def test_click_outside_closes_the_open_menu_bar():
+    t = open_page("Panes")
+    t.click(("bar", 0))
+    assert t.model.state.bar.sub is not None and "ctrl+s" in t.screen()  # the File menu is open
+    t.click("context")  # anything that is not the menu
+    assert t.model.state.bar.sub is None and "ctrl+s" not in t.screen()
+
+
+def test_form_select_keeps_the_keys_while_open_and_closes_on_outside_click():
+    t = open_page("Form")
+    t.app.model = t.model.set(states=tuple(
+        s.set(focus=s.focus.to("mode")) if i == t.model.section else s for i, s in enumerate(t.model.states)))
+    t.press("enter", "down", "down")
+    state = t.model.state
+    assert state.mode.open and state.mode.highlighted == 2 and state.focus.current == "mode"  # arrows stay inside
+    t.press("enter")
+    assert t.model.state.mode.value == "off" and not t.model.state.mode.open
+    t.press("enter").click("terms")
+    assert not t.model.state.mode.open  # a click outside closes the dropdown
+    t.click("mode").click(("mode", 1))
+    assert t.model.state.mode.value == "manual"

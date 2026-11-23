@@ -28,6 +28,7 @@ STYLES = {
     "func": Style(fg="$primary"),
     "decorator": Style(fg="$warning"),
     "constant": Style(fg="$warning", bold=True),
+    "directive": Style(fg="$secondary"),
 }
 
 
@@ -38,6 +39,7 @@ class Language:
     constants: frozenset[str] = frozenset()
     comment: str = "#"
     decorators: bool = False
+    directives: bool = False  # preprocessor lines: #include, #define...
 
 
 def _words(s: str) -> frozenset[str]:
@@ -77,6 +79,48 @@ LANGUAGES: dict[str, Language] = {
         _words("true false nil iota"),
         comment="//",
     ),
+    "c": Language(
+        _words("auto break case const continue default do else enum extern for goto if inline register restrict "
+               "return sizeof static struct switch typedef union volatile while"),
+        _words("char double float int long short signed unsigned void size_t bool FILE printf scanf malloc free "
+               "int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t"),
+        _words("NULL true false EOF stdin stdout stderr"),
+        comment="//",
+        directives=True,
+    ),
+    "cpp": Language(
+        _words("alignas auto break case catch class const constexpr continue default delete do else enum explicit "
+               "export extern for friend goto if inline namespace new noexcept operator private protected public "
+               "return sizeof static struct switch template this throw try typedef typename union using virtual "
+               "volatile while override final concept requires co_await co_return co_yield"),
+        _words("bool char double float int long short signed unsigned void size_t std string vector map set "
+               "unique_ptr shared_ptr cout cin cerr endl"),
+        _words("nullptr true false NULL"),
+        comment="//",
+        directives=True,
+    ),
+    "java": Language(
+        _words("abstract assert break case catch class const continue default do else enum extends final finally "
+               "for if implements import instanceof interface native new package private protected public return "
+               "static super switch synchronized this throw throws try void volatile while var record"),
+        _words("boolean byte char double float int long short String Integer Long Double Object List Map Set System"),
+        _words("true false null"),
+        decorators=True,
+        comment="//",
+    ),
+    "sql": Language(
+        _words("select from where and or not in is null as join left right inner outer on group by order having "
+               "limit offset insert into values update set delete create table alter drop index primary key "
+               "foreign references unique default distinct union all case when then else end with "
+               "SELECT FROM WHERE AND OR NOT IN IS NULL AS JOIN LEFT RIGHT INNER OUTER ON GROUP BY ORDER HAVING "
+               "LIMIT OFFSET INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE ALTER DROP INDEX PRIMARY KEY "
+               "FOREIGN REFERENCES UNIQUE DEFAULT DISTINCT UNION ALL CASE WHEN THEN ELSE END WITH"),
+        _words("count sum avg min max coalesce now COUNT SUM AVG MIN MAX COALESCE NOW "
+               "int integer text varchar boolean timestamp date INT INTEGER TEXT VARCHAR BOOLEAN TIMESTAMP DATE"),
+        _words("true false TRUE FALSE"),
+        comment="--",
+    ),
+    "yaml": Language(frozenset(), constants=_words("true false null yes no on off")),
     "bash": Language(
         _words("if then else elif fi for while do done case esac function in return export local echo cd"),
         _words("ls cat grep sed awk uv git python"),
@@ -86,7 +130,8 @@ LANGUAGES: dict[str, Language] = {
     "toml": Language(frozenset(), constants=_words("true false")),
 }
 _ALIASES = {"py": "python", "js": "javascript", "ts": "javascript", "typescript": "javascript", "rs": "rust",
-            "golang": "go", "sh": "bash", "shell": "bash", "zsh": "bash"}
+            "golang": "go", "sh": "bash", "shell": "bash", "zsh": "bash", "h": "c", "c++": "cpp", "cc": "cpp",
+            "cxx": "cpp", "hpp": "cpp", "hh": "cpp", "yml": "yaml", "postgres": "sql", "sqlite": "sql", "mysql": "sql"}
 
 
 def language(name: str | None) -> Language | None:
@@ -104,6 +149,8 @@ def _pattern(lang: Language) -> re.Pattern:
         r"(?P<string>\"\"\".*?\"\"\"|'''.*?'''|\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?|`[^`]*`?)",
         r"(?P<number>\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?)\b)",
     ]
+    if lang.directives:
+        parts.insert(0, r"(?P<directive>^\s*#\s*\w+)")
     if lang.decorators:
         parts.append(r"(?P<decorator>@[\w.]+)")
     parts += [r"(?P<func>\b[A-Za-z_]\w*(?=\s*\())", r"(?P<word>\b[A-Za-z_]\w*\b)"]

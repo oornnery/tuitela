@@ -13,6 +13,7 @@ from tela import (
     Panel,
     Progress,
     Text,
+    Tooltip,
     Viewport,
     col,
     markup,
@@ -22,7 +23,19 @@ from tela import (
 
 from ..agent.config import BRANCH, ROOT
 from .commands import menu_items, menu_query
-from .config import BULLET, LOGO, MENU_ROWS, PENCIL, RESULT, SPINNER, THINK_PREVIEW, TICK
+from .config import (
+    BULLET,
+    COPY_ICON,
+    ICON_ROOM,
+    LOGO,
+    MENU_ROWS,
+    PENCIL,
+    RAW_ICON,
+    RESULT,
+    SPINNER,
+    THINK_PREVIEW,
+    TICK,
+)
 from .intro import intro_view
 from .mentions import MENTIONED
 from .state import Chat, Entry
@@ -72,19 +85,38 @@ def user_view(e: Entry):
     return Box(Text(*parts, e.text[pos:]), style="on $surface", padding=(0, 1))
 
 
+def tip(node, text: str, hover) -> Tooltip:
+    """The node with a tooltip that shows while the mouse is over it (the node needs an `id`)."""
+    return Tooltip(node, text, show=hover is not None and hover == node.id)
+
+
 def bullet(color: str, i: int) -> Text:
-    """The bullet of a message; clicking it shows the content as received."""
+    """The bullet of a message; clicking it shows the content as received (the "raw" link says so)."""
     return Text(f"{BULLET} ", style=color, id=("raw", i))
+
+
+def icon(symbol: str, target, hover, text: str, on: bool = False):
+    """A one-character button with a tooltip: muted, highlighted under the mouse or while active."""
+    lit = on or hover == target
+    return tip(Text(symbol, style="bold $primary" if lit else "$muted", id=target, wrap=False), text, hover)
+
+
+def raw_icon(e: Entry, i: int, hover):
+    """Next to the bullet: switches between the formatted answer and the content as received."""
+    text = "click to view the formatted answer" if e.raw else "click to view raw (ctrl+r)"
+    return icon(RAW_ICON, ("raw", i), hover, text, on=e.raw)
 
 
 def raw_box(text: str):
     """Content exactly as received: no markdown, numbered lines."""
-    title = Text(f"raw · {len(text):,} chars · click the bullet to close", style="$muted")
+    title = Text(f"raw · {len(text):,} chars", style="$muted")
     return Box(col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
 
 
-def tool_view(e: Entry, i: int):
-    call = row(bullet("$success", i), Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
+def tool_view(e: Entry, i: int, hover=None):
+    more = ([icon(RAW_ICON, ("raw", i), hover, "click to view the full result", on=e.raw), Text(" ")]
+            if e.received else [])
+    call = row(bullet("$success", i), *more, Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
     results = [r for r in e.detail.split("\n")[1:] if r]
     if e.raw and e.received:
         return col(call, row(Text("  "), raw_box(e.received)))
@@ -93,7 +125,7 @@ def tool_view(e: Entry, i: int):
     return col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
 
 
-def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
+def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True, hover=None):
     match e.role:
         case "user":
             return user_view(e)
@@ -103,11 +135,16 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
             return Text((f"{BULLET} ", "$success"), ("Read ", "bold"), (e.text, "$secondary"),
                         (f"  ({e.detail})", "$muted"))
         case "assistant":
-            return row(bullet("$fg", i), raw_box(e.text) if e.raw else body(e.text, markdown))
+            content = raw_box(e.text) if e.raw else body(e.text, markdown)
+            if live:
+                return row(bullet("$fg", i), content)
+            copy_icon = icon(COPY_ICON, ("copy", i), hover, "click to copy this answer")
+            return row(bullet("$fg", i), raw_icon(e, i, hover), Text(" "), content, Text(" "), copy_icon,
+                       Text(ICON_ROOM))
         case "info":
             return row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
-            return tool_view(e, i)
+            return tool_view(e, i, hover)
         case _:
             return Text((f"{BULLET} ", "$error"), (e.text, "$error"))
 
@@ -116,17 +153,19 @@ def body(text: str, markdown: bool):
     return Markdown(text, grow=1) if markdown else Text(text, grow=1)
 
 
-def mode_badge(m: Chat) -> Text:
+def mode_badge(m: Chat):
     color = MODE_COLORS.get(m.mode, "$muted")
-    return Text(("● ", color), (m.mode, f"bold {color}"), wrap=False)
+    badge = Text(("● ", color), (m.mode, f"bold {color}"), wrap=False, id="mode")
+    return tip(badge, "permission mode: click or shift+tab to switch", m.hover)
 
 
 def header(m: Chat):
     """Top: where you are on the left; on the right, what is in effect: mode, thinking, model and context."""
     i, o = m.tokens
-    right = Text(mode_badge(m), SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
-                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
-    return Header(f"{LOGO} tela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None)
+    rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
+                (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
+    right = row(mode_badge(m), rest)
+    return Header(f"{LOGO} tela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None, clock="%H:%M")
 
 
 def fact(label: str, value: str) -> Text:
@@ -172,7 +211,8 @@ def sidebar(m: Chat):
             tools[e.text] = tools.get(e.text, 0) + 1
     none = Text("none yet", style="$muted")
     env = [fact("folder", ROOT.name), *([fact("branch", BRANCH)] if BRANCH else []), fact("session", m.session or "—")]
-    name = row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted"), id="title")
+    name = tip(row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted"), id="title"),
+               "click to rename the conversation (/rename)", m.hover)
     return Box(col(
         col(name, *env),
         context_section(m),
@@ -219,7 +259,7 @@ def spaced(m: Chat, last: int) -> list:
         glued = m.prefs.compact and before in STEPS and e.role in STEPS
         if not glued:
             out.append(Text(""))
-        out.append(entry_view(e, i, live=m.busy and i == last, markdown=m.prefs.markdown))
+        out.append(entry_view(e, i, live=m.busy and i == last, markdown=m.prefs.markdown, hover=m.hover))
         before = e.role
     return out
 
@@ -228,7 +268,7 @@ def view(m: Chat):
     if m.playing_intro:
         return intro_view(m.intro)
     last = len(m.entries) - 1
-    log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", grow=1)
+    log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", selectable=True, grow=1)
     prompt = Panel(
         row(Text("> ", style="$muted"), prompt_field(m)),
         border_style="$border",

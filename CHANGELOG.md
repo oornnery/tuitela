@@ -3,6 +3,15 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.0.5] - 2026-11-23
+
+### Added
+- Wrap, Align, sliding overlays, Tree loading on demand, draggable table rows, the declarative Form, AstView,
+  clickable shortcuts, the Clock, mouse text selection, the fuzzy Finder, frame effects and the countdown example.
+
+### Performance
+- Unchanged frames are skipped, text wrapping is cached, the Viewport draws only what is visible.
+
 ## [0.0.4] - 2026-11-23
 
 ### Added
@@ -28,6 +37,7 @@ change in any minor version.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.0.5]: https://github.com/oornnery/tuitela/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/oornnery/tuitela/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/oornnery/tuitela/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/oornnery/tuitela/compare/v0.0.1...v0.0.2

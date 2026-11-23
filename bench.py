@@ -7,6 +7,11 @@ Scenario 2: a 120x40 form with many small widgets (fields, checkboxes,
 switches, buttons) and wrapped text; the focus moves one field per frame
 and the focused field gets a new letter.
 
+Scenario 3: a 120x40 page of wrapped paragraphs (the same text every frame, only a counter changes).
+
+Scenario 4: a 160x50 Viewport over ~2000 lines of mixed content (a long chat log), scrolling one
+line per frame.
+
     uv run python bench.py           # human-readable result
     uv run python bench.py --json    # machine-readable result (both scenarios)
 """
@@ -15,7 +20,7 @@ import argparse
 import json
 import time
 
-from tela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, col, diff, render, row, spacer
+from tela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, Viewport, col, diff, render, row, spacer
 
 W, H, FRAMES = 160, 50, 300
 ROWS = [
@@ -30,6 +35,12 @@ LOREM = (
     "tela draws the whole node tree on every message and sends only the cells that changed to the terminal. "
     "This paragraph exists to measure Text line wrapping at a width that is not a multiple of the text. "
 )
+
+TEXT_W, TEXT_H = 120, 40
+PARAGRAPHS = 40
+
+LOG_W, LOG_H = 160, 50
+LOG_MESSAGES = 550  # each message takes ~4 lines with its gap: about 2000 lines in total
 
 
 def view(sel: int):
@@ -59,6 +70,28 @@ def form_view(frame: int):
         Panel(Grid(*toggles, columns=FORM_TOGGLES // 2), title="options"),
         Panel(Text(LOREM * 4, style="$muted"), title="help", grow=1),
         row(spacer(), Button("Cancel"), Button("Save", variant="primary", focused=focus == 0), gap=2),
+    )
+
+
+def text_view(frame: int):
+    paragraphs = [
+        Text(f"{i:02d}. " + LOREM * (1 + i % 3), style="$muted" if i % 2 else None) for i in range(PARAGRAPHS)
+    ]
+    return col(row(Text("text", style="bold $primary"), spacer(), Text(f"frame {frame}")), *paragraphs, gap=1)
+
+
+def log_message(i: int):
+    who = Text((f"user-{i % 7}", "bold $primary"), f"  {i:04d}", style="$muted")
+    body = Text(LOREM[: 40 + (i * 13) % len(LOREM)])
+    if i % 10 == 0:
+        return Panel(who, body, Text("code block line", style="$secondary"), title="pinned")
+    return col(who, body)
+
+
+def log_view(frame: int):
+    return col(
+        row(Text("chat", style="bold $primary"), spacer(), Text(f"scroll {frame}")),
+        Viewport(col(*(log_message(i) for i in range(LOG_MESSAGES)), gap=1), frame, anchor="bottom", grow=1),
     )
 
 
@@ -105,14 +138,21 @@ def main() -> None:
     args = parser.parse_args()
     table = measure(view, W, H, FRAMES)
     form = measure(form_view, FORM_W, FORM_H, FRAMES)
+    text = measure(text_view, TEXT_W, TEXT_H, FRAMES)
+    log = measure(log_view, LOG_W, LOG_H, FRAMES)
     if args.json:
-        results = {"table": {**table, "rows": len(ROWS)}, "form": {**form, "fields": FORM_FIELDS}}
+        results = {"table": {**table, "rows": len(ROWS)}, "form": {**form, "fields": FORM_FIELDS},
+                   "text": {**text, "paragraphs": PARAGRAPHS}, "viewport": {**log, "messages": LOG_MESSAGES}}
         print(json.dumps(results, indent=2))
         return
     print(f"screen {W}x{H}, {len(ROWS)} rows, {table['frames']} frames")
     print_result(table)
     print(f"form {FORM_W}x{FORM_H}, {FORM_FIELDS} fields, {form['frames']} frames")
     print_result(form)
+    print(f"text {TEXT_W}x{TEXT_H}, {PARAGRAPHS} paragraphs, {text['frames']} frames")
+    print_result(text)
+    print(f"viewport {LOG_W}x{LOG_H}, {LOG_MESSAGES} messages, {log['frames']} frames")
+    print_result(log)
 
 
 if __name__ == "__main__":

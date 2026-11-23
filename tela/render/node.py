@@ -4,12 +4,14 @@ Each node knows two things:
   measure(max_w) -> (w, h)   natural size fitting in max_w columns
   render(buf, rect)          draws inside rect
 
-Layout (grow, width, height, id) is a node argument; appearance lives in `style`.
+Layout (grow, width, height, id, selectable) is a node argument; appearance lives in `style`.
+`selectable=True` marks the node's text as an area the mouse can select in `App(select=True)`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
+from functools import lru_cache
 from typing import Union
 
 from .buffer import Buffer, CellStyle
@@ -18,6 +20,7 @@ from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
 Width = Union[int, str, None]  # columns or a percentage of the available width ("50%")
+TEXT_LAYOUT_CACHE = 4096  # (text, width) pairs whose line breaks are kept between frames
 
 
 def _percent(value: str) -> float:
@@ -27,7 +30,7 @@ def _percent(value: str) -> float:
 
 
 class Node:
-    __slots__ = ("grow", "height", "id", "max_width", "min_width", "style", "width")
+    __slots__ = ("grow", "height", "id", "max_width", "min_width", "selectable", "style", "width")
     own_targets = False  # True: the widget registers click targets per item, not the whole area
 
     def __init__(
@@ -40,6 +43,7 @@ class Node:
         min_width: int | None = None,
         max_width: int | None = None,
         id: Hashable | None = None,
+        selectable: bool = False,
     ) -> None:
         self.style = as_style(style)
         self.grow = grow
@@ -50,6 +54,7 @@ class Node:
         self.min_width = min_width
         self.max_width = max_width
         self.id = id
+        self.selectable = selectable
 
     def clamp_width(self, w: int, max_w: int) -> int:
         """Apply min_width/max_width (without going past max_w)."""
@@ -79,7 +84,13 @@ class Node:
             return
         if self.id is not None and not self.own_targets:
             buf.regions.append((self.id, rect))
+        if self.selectable:
+            buf.areas.append((self.text_area(rect), len(buf.regions)))
         self._render(buf, rect)
+
+    def text_area(self, rect: Rect) -> Rect:
+        """Part of `rect` that holds text a selection may copy (a Box leaves out its border and padding)."""
+        return rect
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         pass
@@ -155,22 +166,13 @@ class Text(Node):
         self.wrap = wrap
         self._force: Style | None = None
 
-    def _lines(self, w: int) -> list[tuple[int, int, bool]]:
+    def _lines(self, w: int) -> tuple[tuple[int, int, bool], ...]:
         """(start, end, ellipsis) of each visible line."""
-        s = self.plain
-        if self.wrap:
-            return [(a, b, False) for a, b in wrap_ranges(s, w)]
-        out, base = [], 0
-        for line in s.split("\n"):
-            end, ell = fit(s, base, base + len(line), w)
-            out.append((base, end, ell))
-            base += len(line) + 1
-        return out
+        return _text_layout(self.plain, w, self.wrap)[0]
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        lines = self._lines(max_w)
-        s = self.plain
-        return max((str_width(s[a:b]) + ell for a, b, ell in lines), default=0), len(lines)
+        lines, width = _text_layout(self.plain, max_w, self.wrap)
+        return width, len(lines)
 
     def _span_cell(self, span_style: Style) -> CellStyle:
         st = self.style | span_style
@@ -209,6 +211,21 @@ class Text(Node):
             if start >= b:
                 break
         return x, cell
+
+
+@lru_cache(maxsize=TEXT_LAYOUT_CACHE)
+def _text_layout(s: str, w: int, wrap: bool) -> tuple[tuple[tuple[int, int, bool], ...], int]:
+    """Lines of `s` at width `w` and the widest one. Plain text only: themes and colors do not affect it."""
+    if wrap:
+        lines = tuple((a, b, False) for a, b in wrap_ranges(s, w))
+    else:
+        out, base = [], 0
+        for line in s.split("\n"):
+            end, ell = fit(s, base, base + len(line), w)
+            out.append((base, end, ell))
+            base += len(line) + 1
+        lines = tuple(out)
+    return lines, max((str_width(s[a:b]) + ell for a, b, ell in lines), default=0)
 
 
 def _spans(parts: Sequence[Part]):

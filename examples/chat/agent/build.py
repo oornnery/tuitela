@@ -13,7 +13,7 @@ from collections.abc import MutableSet
 from pathlib import Path
 from typing import Any
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, Tool
 from pydantic_ai.capabilities import HandleDeferredToolCalls, LocalWorkspace
 from pydantic_ai.common_tools.duckduckgo import duckduckgo_search_tool
 from pydantic_ai.models.openrouter import OpenRouterModel
@@ -34,6 +34,20 @@ def resolve_model(model: Any, api_key: str | None) -> Any:
     return OpenRouterModel(model, provider=OpenRouterProvider(api_key=api_key, app_title="tela chat"))
 
 
+def search_tool() -> Tool:
+    """Web search that never brings the run down: a failed search (no results, rate limit, network)
+    goes back to the model as text, so it can try other words or answer without it."""
+    inner = duckduckgo_search_tool(max_results=SEARCH_RESULTS)
+
+    async def duckduckgo_search(query: str) -> Any:
+        try:
+            return await inner.function(query)
+        except Exception as e:
+            return f"search failed ({type(e).__name__}: {e}). Try different words, or answer without searching."
+
+    return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)
+
+
 def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet,
                 root: Path | None = None) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run."""
@@ -46,7 +60,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     return Agent(
         model,
         instructions=INSTRUCTIONS,
-        tools=[duckduckgo_search_tool(max_results=SEARCH_RESULTS)],
+        tools=[search_tool()],
         capabilities=[
             LocalWorkspace(root),
             FileSystem(),

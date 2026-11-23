@@ -38,7 +38,7 @@ def test_explorer_browses_filters_and_copies(tmp_path, monkeypatch):
     (tmp_path / "README.md").write_text("# Title\n")
     e = load("explorer")
     monkeypatch.setattr(e, "ROOT", tmp_path)
-    t = Tester(App(e.Explorer(), e.update, e.view), (100, 24))
+    t = Tester(App(e.Explorer(), e.update, e.view), (100, 24), cmds=True)  # cmds: the search index scan
     assert "src/" in t.screen() and "README.md" in t.screen()
     t.press("enter", "down")
     assert "main.py" in t.screen() and "print" in t.screen()  # opened the folder and shows the preview
@@ -48,13 +48,29 @@ def test_explorer_browses_filters_and_copies(tmp_path, monkeypatch):
     assert "main.py" not in t.screen().split("files")[1].split("README")[0]
 
 
-def test_monitor_renders_and_sorts():
+def test_monitor_shows_usage_filters_sorts_and_pauses():
     m = load("monitor")
-    t = Tester(App(m.Monitor(), m.update, m.view), (110, 34))
-    for used in ((10, 100), (60, 200)):
-        t.send(m.Sample(used, 0.5, 16.0, 1.2, (("1", "init", "12", "1"), ("7", "python", "300", "4"))))
-    assert t.model.cpu[-1] == 0.5 and "python" in t.screen() and "50%" in t.screen()
-    assert m.sorted_processes(t.model)[0][1] == "python"  # most memory first
+    t = Tester(App(m.Monitor(), m.update, m.view, subscriptions=m.subscriptions), (130, 38))
+
+    def reading(busy: int, total: int, ticks: int):
+        procs = (m.Proc(1, "init", 12, 1, 0, "S"), m.Proc(7, "python", 300, 4, ticks, "R"))
+        return m.Sample((busy, total), ((busy, total), (0, total)), 0.5, 16.0, (1.2, 1.0, 0.8), (total * 10, total),
+                        (0.25, 100.0), 3725.0, procs)
+
+    t.send(reading(10, 100, 0)).send(reading(60, 200, 25))
+    screen = t.screen()
+    assert t.model.cpu[-1] == 0.5 and t.model.cores == (0.5, 0.0)
+    assert "python" in screen and "50%" in screen and "up 01:02" in screen and "25 of 100 GB" in screen
+    assert t.model.shown[0][1] == "python" and t.model.shown[0][2] == "50.0"  # 25 ticks of 50 per core
     t.press("s")
-    assert t.model.sort[0] == 3
-    assert isinstance(m.sample(), m.Sample)
+    assert t.model.sort == (3, True)
+    t.press("/", *"ini", "enter")
+    assert [r[1] for r in t.model.shown] == ["init"] and "1 of 2" in t.screen()
+    t.press("x")
+    assert "End init (pid 1)?" in t.screen()
+    t.press("esc", "p")
+    assert m.subscriptions(t.model) == [] and "paused" in t.screen()
+    t.press("p", "+")
+    assert m.subscriptions(t.model)[0].seconds == 2.0
+    assert isinstance(m.sample(), m.Sample) and m.human(1536) == "1.5 KB"
+

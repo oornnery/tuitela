@@ -23,7 +23,7 @@ def view(s: State, ctx: Ctx):
         Panel(LineChart(series, colors=("$primary", "$secondary"), minimum=-1, maximum=1, height=6),
               title="LineChart (braille)"),
         row(
-            Panel(Calendar(s.day, id="cal"), title="Calendar (click a day or the arrows)", width=40),
+            Panel(Calendar(s.day, id="cal"), title="Calendar (arrows, [ ], click)", width=40),
             Panel(Diff(OLD, NEW), Text(""), Text(f"picked date: {s.day.value:%Y-%m-%d}", style="$muted"),
                   title="Diff", grow=1),
             gap=1,
@@ -44,6 +44,6 @@ def pick(s: State, msg: Click) -> State:
 
 PAGE = Page("Widgets+", "Visual", "LineChart, Calendar and Diff (from Ratatui, Bubble Tea and OpenTUI)", view, '''
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
-Calendar(m.day, id="cal")     m.set(day=m.day.handle(key))     # DateState: day, month, year
+Calendar(m.day, id="cal")       m.set(day=m.day.handle(key))     # DateState
 Diff(before, after)
 ''', State(), update)

@@ -193,7 +193,9 @@ class MenuState(Model):
                 if self.sub is not None or self.horizontal:
                     keys += BACK_KEYS
                 return name in keys or (name == "esc" and self.sub is not None)
-            case Click(target=target) | MouseMove(target=target):
+            case Click(target=target):
+                return self._path(target) is not None or self.sub is not None  # a click outside closes it
+            case MouseMove(target=target):
                 return self._path(target) is not None
         return False
 
@@ -204,6 +206,8 @@ class MenuState(Model):
             case Click(target=target) if (path := self._path(target)):
                 again = self.horizontal and self.sub is not None and path == (self.index,)
                 return self.close() if again else self.at(path)  # clicking the open menu again closes it
+            case Click():
+                return self.close()  # clicked outside an open menu
             case MouseMove(target=target) if (path := self._path(target)):
                 closed_bar = self.horizontal and self.sub is None  # the bar only opens on a click or a key
                 return self if closed_bar else self.at(path)
@@ -251,11 +255,14 @@ class Menu(Node):
         if self.id is not None and not item.disabled:
             buf.regions.append(((self.id, *self.path, index), rect))
 
-    def _float_sub(self, buf: Buffer, sub: MenuState, x: int, y: int) -> None:
+    def _float_sub(self, buf: Buffer, sub: MenuState, x: int, y: int, left: int | None = None) -> None:
+        """Submenu box at (x, y); when it does not fit on the right, it ends at column `left` instead."""
         child = Menu(sub.items, sub.index, style=self.style, id=self.id)
         child.sub, child.path = sub.sub, (*self.path, self.selected)
-        box = Box(child, border=True, border_style="$primary", style=Style(bg="$surface"))
+        box = Box(child, border=True, border_style="$primary", style=Style(fg="$fg", bg="$surface"))
         w, h = box.measure(buf.w)
+        if x + w > buf.w and left is not None and left - w >= 0:
+            x = left - w
         buf.float(box, Rect(x, y, w, h))
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
@@ -270,8 +277,7 @@ class Menu(Node):
             self._item(buf, line, item, row == self.selected and not item.disabled)
             self._target(buf, row, item, line)
             if self.sub is not None and row == self.selected:
-                # shortcut: always opens right, so near the screen edge it covers the parent; open left if that bothers
-                self._float_sub(buf, self.sub, line.x + line.w + 1, line.y - 1)
+                self._float_sub(buf, self.sub, line.x + line.w + 1, line.y - 1, line.x - 1)
 
     def _bar(self, buf: Buffer, rect: Rect) -> None:
         buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
@@ -341,7 +347,7 @@ class MenuDialog:
         return self, []
 
     def view(self) -> Node:
-        box = Box(Menu(self.state), border=True, border_style="$primary", style=Style(bg="$surface"))
+        box = Box(Menu(self.state), border=True, border_style="$primary", style=Style(fg="$fg", bg="$surface"))
         return _FloatAt(box, self.at, id=("menu", "backdrop"))
 
 

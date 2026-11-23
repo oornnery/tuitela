@@ -7,10 +7,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
+from typing import Any
 
 from ..core.drag import DRAGGED, DROP, DROP_BAR, Drag, drop_bar_x, drop_index
-from ..core.keys import Key
+from ..core.keys import Click, Key
 from ..core.state import Field, Model, clamp, insert_at, remove_at, set_at
 from ..layout.stack import Col, Row
 from ..render.buffer import Buffer
@@ -174,7 +175,8 @@ class KeyValueRow(Model):
 class KeyValueState(Model):
     """Rows of (enabled, key, value), like Posting's headers table.
     tab/shift+tab move through the cells, ↑/↓ change row, enter adds a row, ctrl+d deletes,
-    space on the checkbox toggles it.
+    space on the checkbox toggles it. With `id`, each cell is a click target `(id, row, col)`: a click
+    moves there (and toggles a checkbox).
 
         headers = KeyValueState(); m.set(headers=m.headers.handle(key)); headers.pairs()
     """
@@ -182,6 +184,7 @@ class KeyValueState(Model):
     rows: tuple = (KeyValueRow(),)
     row: int = 0
     col: int = KEY
+    id: Hashable | None = None
 
     def __post_init__(self) -> None:
         if not self.rows:
@@ -209,14 +212,30 @@ class KeyValueState(Model):
         changed = r.set(key=r.key.handle(key)) if self.col == KEY else r.set(value=r.value.handle(key))
         return self.set(rows=set_at(self.rows, self.row, changed))
 
-    def handles(self, key: Key) -> bool:
+    def _cell(self, target: Any) -> tuple[int, int] | None:
+        """(row, col) of a click target `(id, row, col)` of this editor, or None."""
+        if self.id is None or not isinstance(target, tuple) or len(target) != 3 or target[0] != self.id:
+            return None
+        row, col = target[1], target[2]
+        ok = isinstance(row, int) and isinstance(col, int) and 0 <= row < len(self.rows) and CHECK <= col <= VALUE
+        return (row, col) if ok else None
+
+    def handles(self, key: Any) -> bool:
+        if isinstance(key, Click):
+            return self._cell(key.target) is not None
         if getattr(key, "name", None) in ("tab", "shift+tab", "up", "down", "enter", "ctrl+d"):
             return True
         if self.col == CHECK:
             return getattr(key, "name", None) == " "
         return (self.current.key if self.col == KEY else self.current.value).handles(key)
 
-    def handle(self, key: Key) -> KeyValueState:
+    def handle(self, key: Any) -> KeyValueState:
+        if isinstance(key, Click):
+            cell = self._cell(key.target)
+            if cell is None:
+                return self
+            moved = self.set(row=cell[0], col=cell[1])
+            return moved._edit(Key(" ")) if cell[1] == CHECK else moved
         match key.name:
             case "tab":
                 return self._step(1)
@@ -232,7 +251,8 @@ class KeyValueState(Model):
 
 
 class KeyValueEditor(Component):
-    """Editable key-value table (headers, variables, parameters).
+    """Editable key-value table (headers, variables, parameters). With a `KeyValueState(id=...)`, the cells
+    are click targets `(id, row, col)`.
 
         KeyValueEditor(m.headers, focused=m.focus == "headers")
     """
@@ -247,12 +267,16 @@ class KeyValueEditor(Component):
         def here(col: int) -> bool:
             return self.focused and self.state.row == i and self.state.col == col
 
+        def cell(col: int) -> Hashable | None:
+            return None if self.state.id is None else (self.state.id, i, col)
+
         check = Text("[✓]" if r.enabled else "[ ]",
-                     style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"), width=CHECK_WIDTH)
+                     style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"), width=CHECK_WIDTH,
+                     id=cell(CHECK))
         dim = Style() if r.enabled else Style(fg="$muted")
-        return Row(check, Input(r.key, placeholder="key", focused=here(KEY), style=dim, grow=1),
+        return Row(check, Input(r.key, placeholder="key", focused=here(KEY), style=dim, grow=1, id=cell(KEY)),
                    Text(" │ ", style="$border"),
-                   Input(r.value, placeholder="value", focused=here(VALUE), style=dim, grow=1))
+                   Input(r.value, placeholder="value", focused=here(VALUE), style=dim, grow=1, id=cell(VALUE)))
 
     def build(self) -> Node:
         header = Row(Text("", width=CHECK_WIDTH), Text("key", style="bold $muted", grow=1),

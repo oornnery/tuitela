@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import csv
 import io
+import time
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, is_dataclass
 from pathlib import Path
 from typing import Any
 
 from ..core.drag import DRAGGED, DROP, DROP_BAR, DROP_MARKER, Drag, drop_bar_x, drop_index
+from ..core.keymap import key_from_label
+from ..core.keys import Click, Press
+from ..core.state import Model, clamp
 from ..layout.stack import Row, Spacer
 from ..render.buffer import Buffer
 from ..render.node import Component, Node, Rect, Text
@@ -22,11 +26,16 @@ from ..render.text import str_width, truncate
 from .charts import Spinner
 
 SELECTED = Style(fg="$bg", bg="$primary", bold=True)
+SELECT_KEYS = ("up", "k", "down", "j", "home", "end", "enter", " ", "esc", "tab", "shift+tab")  # handled while open
+SELECT_CLOSE_KEYS = ("esc", "tab", "shift+tab")
+SELECT_OPEN_KEYS = ("enter", " ")
+CLOCK_SECONDS, CLOCK_MINUTES = 1.0, 60.0  # how often a clock needs a new frame
 SELECT_MARKER = " ›"  # with a leading space, so it does not touch the dropdown border
 WIDTH_SAMPLE = 500  # rows measured to decide the column widths
 MAX_CELL_WIDTH = 40
 WIDTH_CACHE = 16
 ALIGNS = ("left", "right", "center")
+DRAG_PAD = 2  # columns before a draggable Table's cells: the drop marker and a space
 # (rows id, count, headers) -> ((first, last row), widths).
 # shortcut: replacing a middle row of a list without changing its size does not remeasure;
 # pass a new list (or tuple) when the data changes.
@@ -115,12 +124,15 @@ class Table(Node):
 
     Sort the rows in your model; `sorted_by=(column, descending)` only draws the arrow.
     `align` sets each column's alignment: "left", "right" or "center".
+    With `drag=` (a `tela.drag.Drag`) and `id`, the rows can be dragged like ListView items: the dragged row
+    is dimmed and the row under the pointer gets the insertion marker (reorder with `tela.drag.reorder`).
 
         Table.from_records([{"name": "ana", "age": 31}])       # dicts or dataclasses; numbers on the right
         Table.from_csv(Path("data.csv"), zebra=True)           # or the CSV text
     """
 
-    __slots__ = ("align", "columns", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by", "zebra")
+    __slots__ = ("align", "columns", "drag", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by",
+                 "zebra")
 
     def __init__(
         self,
@@ -135,6 +147,7 @@ class Table(Node):
         zebra: bool = False,
         sorted_by: tuple[int, bool] | None = None,
         align: Sequence[str] | None = None,
+        drag: Drag | None = None,
         **layout,
     ) -> None:
         super().__init__(style, **layout)
@@ -149,6 +162,7 @@ class Table(Node):
         self.gap = gap
         self.zebra = zebra
         self.sorted_by = sorted_by
+        self.drag = drag
 
     @classmethod
     def from_records(cls, records: Sequence[Any], columns: Sequence[str] | None = None, **kwargs) -> Table:
@@ -198,7 +212,8 @@ class Table(Node):
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         ws = self._widths()
-        return sum(ws) + self.gap * (len(ws) - 1), len(self.rows) + 2
+        pad = DRAG_PAD if self.drag is not None else 0
+        return pad + sum(ws) + self.gap * (len(ws) - 1), len(self.rows) + 2
 
     def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[str], widths: list[int], cs) -> None:
         line = Rect(rect.x, y, rect.w, 1)
@@ -214,30 +229,41 @@ class Table(Node):
         if rect.h < 3:
             return
         widths = self._widths()
-        header = self._headers()
-        self._line(buf, rect.y, rect, header, widths, (self.style | self.header_style).cell)
+        pad = DRAG_PAD if self.drag is not None else 0
+        cells = Rect(rect.x + pad, rect.y, max(0, rect.w - pad), rect.h)
+        self._line(buf, rect.y, cells, self._headers(), widths, (self.style | self.header_style).cell)
         if self.id is not None:
-            x = rect.x
+            x = cells.x
             for i, w in enumerate(widths):
                 buf.regions.append(((self.id, "header", i), Rect(x, rect.y, w, 1)))
                 x += w + self.gap
         buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | Style(fg="$border")).cell, rect)
+        self._body(buf, rect, cells, widths)
+
+    def _body(self, buf: Buffer, rect: Rect, cells: Rect, widths: list[int]) -> None:
         body_h = rect.h - 2
         offset = _scroll(self.selected or 0, body_h)
         base, stripe = self.style.cell, (self.style | Style(bg="$surface")).cell
+        dragged, target = drop_index(self.drag, self.id)
         for r, idx in enumerate(range(offset, min(len(self.rows), offset + body_h))):
             y = rect.y + 2 + r
             line = Rect(rect.x, y, rect.w, 1)
             cs = base
-            if idx == self.selected:
+            if idx == dragged:
+                cs = (self.style | DRAGGED).cell
+            elif idx == target:
+                cs = (self.style | DROP).cell
+            elif idx == self.selected:
                 cs = (self.style | self.selected_style).cell
             elif self.zebra and idx % 2:
                 cs = stripe
             if cs is not base:
                 buf.fill(line, " ", cs)
+            if idx == target and idx != dragged:
+                buf.put(line.x, y, DROP_MARKER, cs, line)
             if self.id is not None:
                 buf.regions.append(((self.id, idx), line))
-            self._line(buf, y, rect, self.rows[idx], widths, cs)
+            self._line(buf, y, cells, self.rows[idx], widths, cs)
 
 
 class Tabs(Node):
@@ -280,16 +306,34 @@ class Tabs(Node):
 
 @dataclass(frozen=True)
 class TreeNode:
-    """Tree item. `key` identifies the node in `expanded` (default: the label)."""
+    """Tree item. `key` identifies the node in `expanded` (default: the label).
+
+    Children are either given (`children`) or loaded on demand by `load(node)`, which is only called
+    while the node is expanded (once per flatten/render). A node with `load` shows as expandable before
+    its children are known:
+
+        TreeNode("src/", key="src", data=path, load=lambda n: [TreeNode(p.name) for p in n.data.iterdir()])
+    """
 
     label: str | Text
     children: tuple[TreeNode, ...] = ()
     key: Hashable | None = None
     data: Any = field(default=None, compare=False)
+    load: Callable[[TreeNode], Sequence[TreeNode]] | None = field(default=None, compare=False)
 
     @property
     def id(self) -> Hashable:
         return self.key if self.key is not None else self.label
+
+    @property
+    def expandable(self) -> bool:
+        return bool(self.children) or self.load is not None
+
+    def kids(self) -> tuple[TreeNode, ...]:
+        """The given children, or the loaded ones (calls `load`)."""
+        if self.children or self.load is None:
+            return self.children
+        return tuple(self.load(self))
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,17 +352,19 @@ def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozense
             last = i == len(nodes) - 1
             branch = "" if depth == 0 else ("└─ " if last else "├─ ")
             out.append(TreeRow(n, depth, guides + branch))
-            if n.children and n.id in expanded:
-                walk(n.children, depth + 1, guides + ("" if depth == 0 else ("   " if last else "│  ")))
+            if n.id in expanded and n.expandable:
+                walk(n.kids(), depth + 1, guides + ("" if depth == 0 else ("   " if last else "│  ")))
 
     walk(roots, 0, "")
     return out
 
 
 class Tree(Node):
-    """Tree with expandable/collapsible nodes. `expanded` is a set of `TreeNode.id`."""
+    """Tree with expandable/collapsible nodes. `expanded` is a set of `TreeNode.id`.
+    Nodes with `load` get their children when expanded; each Tree loads them once (measure and render share it).
+    """
 
-    __slots__ = ("expanded", "focused", "roots", "selected")
+    __slots__ = ("_view", "expanded", "focused", "roots", "selected")
     own_targets = True
 
     def __init__(self, roots: Sequence[TreeNode], selected: int = 0, expanded: frozenset | set = frozenset(),
@@ -328,17 +374,21 @@ class Tree(Node):
         self.selected = selected
         self.expanded = expanded
         self.focused = focused
+        self._view: ListView | None = None
 
     def _items(self) -> list[Text]:
         out = []
         for r in flatten_tree(self.roots, self.expanded):
             n = r.node
-            icon = ("▾ " if n.id in self.expanded else "▸ ") if n.children else "  "
+            icon = ("▾ " if n.id in self.expanded else "▸ ") if n.expandable else "  "
             out.append(Text((r.prefix, "$border"), (icon, "$primary"), n.label, wrap=False))
         return out
 
     def _list(self) -> ListView:
-        return ListView(self._items(), self.selected, style=self.style, marker=" ", focused=self.focused, id=self.id)
+        if self._view is None:
+            self._view = ListView(self._items(), self.selected, style=self.style, marker=" ", focused=self.focused,
+                                  id=self.id)
+        return self._view
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._list().measure(max_w)
@@ -347,15 +397,75 @@ class Tree(Node):
         self._list().render(buf, rect)
 
 
+class SelectState(Model):
+    """A select box's options, the chosen one and whether the dropdown is open.
+
+        mode: SelectState = SelectState(options=("auto", "manual", "off"), id="mode")     # in the model
+        update.bind("mode", when=lambda m: m.focus.is_on("mode") or m.mode.open)          # in the update
+        Select(m.mode, focused=m.focus.is_on("mode"))                                     # in the view
+        m.mode.value                                                                      # "auto"
+
+    Closed: enter or space opens. Open: ↑/↓ move, enter picks, esc or tab closes; a click on an option picks
+    it, a click on the box toggles it and a click anywhere else closes it. Turn the app's own tab and arrow
+    shortcuts off while `open` (`when=`): shortcuts run before `bind` and would take the keys from the dropdown.
+    """
+
+    options: tuple = ()
+    index: int = 0
+    open: bool = False
+    highlighted: int = 0
+    id: Hashable | None = None
+
+    @property
+    def value(self) -> Any:
+        return self.options[self.index] if self.options else None
+
+    def _option(self, target: Any) -> int | None:
+        """The option index of a click target `(id, i)` of this select, or None."""
+        mine = self.id is not None and isinstance(target, tuple) and len(target) == 2 and target[0] == self.id
+        return target[1] if mine and isinstance(target[1], int) and 0 <= target[1] < len(self.options) else None
+
+    def handles(self, msg: Any) -> bool:
+        if isinstance(msg, Click):
+            return self.open or (self.id is not None and msg.target == self.id)
+        name = getattr(msg, "name", None)
+        return name in (SELECT_KEYS if self.open else SELECT_OPEN_KEYS)
+
+    def handle(self, msg: Any) -> SelectState:
+        if isinstance(msg, Click):
+            option = self._option(msg.target)
+            if option is not None and self.open:
+                return self.set(index=option, open=False)
+            toggled = self.id is not None and msg.target == self.id
+            return self.set(open=not self.open, highlighted=self.index) if toggled else self.set(open=False)
+        name = getattr(msg, "name", None)
+        if not self.open:
+            return self.set(open=True, highlighted=self.index) if name in SELECT_OPEN_KEYS else self
+        if name in ("enter", " "):
+            return self.set(index=self.highlighted, open=False)
+        if name in SELECT_CLOSE_KEYS:
+            return self.set(open=False)
+        steps = {"up": -1, "k": -1, "down": 1, "j": 1, "home": -len(self.options), "end": len(self.options)}
+        return self.set(highlighted=clamp(self.highlighted + steps.get(name, 0), 0, max(0, len(self.options) - 1)))
+
+
 class Select(Node):
     """Select box. Closed, it shows the value; open (`open=True`), it lists the options in a
-    floating dropdown, over whatever is below (it does not push the layout)."""
+    floating dropdown, over whatever is below (it does not push the layout).
+
+        Select(m.mode, focused=...)                       # a SelectState: keys and clicks handled by bind
+        Select(options, index, open=..., highlighted=...) # or keep the pieces in your own model
+    """
 
     __slots__ = ("focused", "highlighted", "open", "options", "selected")
     own_targets = True
 
-    def __init__(self, options: Sequence[str], selected: int = 0, *, open: bool = False, focused: bool = False,
-                 highlighted: int | None = None, style: StyleLike = None, **layout) -> None:
+    def __init__(self, options: Sequence[str] | SelectState, selected: int = 0, *, open: bool = False,
+                 focused: bool = False, highlighted: int | None = None, style: StyleLike = None, **layout) -> None:
+        if isinstance(options, SelectState):
+            state = options
+            layout.setdefault("id", state.id)
+            options, selected, open, highlighted = state.options, state.index, state.open, state.highlighted
         super().__init__(style, **layout)
         self.options = options
         self.selected = selected
@@ -441,6 +551,32 @@ class Help(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self._fit(rect.w).render(buf, rect)
+        x = rect.x
+        for i, (k, desc) in enumerate(self.pairs):  # each shortcut on the first line is a button for its key
+            x += str_width(" · ") if i else 0
+            size = str_width(f"{k} {desc}")
+            if x + size > rect.x + rect.w:
+                break
+            buf.regions.append((Press(key_from_label(k)), Rect(x, rect.y, size, 1)))
+            x += size
+
+
+class Clock(Node):
+    """The current time, redrawn by the app as it changes: `Clock()` or `Clock("%H:%M")`."""
+
+    __slots__ = ("format",)
+
+    def __init__(self, format: str = "%H:%M:%S", *, style: StyleLike = "$muted", **layout) -> None:
+        super().__init__(style, **layout)
+        self.format = format
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return min(max_w, str_width(time.strftime(self.format))), 1
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        buf.put(rect.x, rect.y, time.strftime(self.format), self.style.cell, rect)
+        step = CLOCK_SECONDS if "%S" in self.format else CLOCK_MINUTES
+        buf.refresh = step if buf.refresh is None else min(buf.refresh, step)
 
 
 @dataclass(frozen=True)
@@ -482,7 +618,7 @@ class Toasts(Node):
         for toast, t in zip(self.items, self._texts(rect.w), strict=True):
             h = t.measure(rect.w - 3)[1] + 2
             area = Rect(rect.x, y, rect.w, min(h, rect.y + rect.h - y))
-            buf.fill(area, " ", Style(bg="$surface").cell)
+            buf.fill(area, " ", Style(fg="$fg", bg="$surface").cell)
             bar = Style(fg=_TOAST_COLORS.get(toast.kind, "$primary"), bg="$surface").cell
             for yy in range(area.y, area.y + area.h):
                 buf.put(area.x, yy, "▌", bar, area)
@@ -491,13 +627,15 @@ class Toasts(Node):
 
 
 class Header(Component):
-    """Standard header: [spinner] title · subtitle ............ right."""
+    """Standard header: [spinner] title · subtitle ............ right  clock.
+    `clock=True` shows the current time (or pass a format, e.g. `clock="%H:%M"`)."""
 
-    __slots__ = ("right", "spinner_frame", "subtitle", "title")
+    __slots__ = ("clock", "right", "spinner_frame", "subtitle", "title")
 
     def __init__(self, title: str, subtitle: str | None = None, *, right: Any = None,
-                 spinner_frame: int | None = None, **layout) -> None:
+                 spinner_frame: int | None = None, clock: bool | str = False, **layout) -> None:
         super().__init__(**layout)
+        self.clock = clock
         self.title = title
         self.subtitle = subtitle
         self.right = right
@@ -513,6 +651,8 @@ class Header(Component):
         if self.right is not None:
             right = self.right
             parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))
+        if self.clock:
+            parts += [Text("  "), Clock(self.clock) if isinstance(self.clock, str) else Clock()]
         return Row(*parts)
 
 

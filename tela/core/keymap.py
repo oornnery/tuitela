@@ -9,6 +9,15 @@ KEY_LABELS = {
 _ALIASES = {"space": " ", "escape": "esc", "return": "enter"}
 
 
+_NAMES = {label: name for name, label in KEY_LABELS.items()}
+
+
+def key_from_label(label: str) -> str:
+    """The key a shortcut label stands for: "↑/k" -> "up", "space" -> " ", "ctrl+p" -> "ctrl+p"."""
+    first = label if label == "/" else label.split("/")[0]
+    return _NAMES.get(first, first)
+
+
 def key_names(keys: tuple[str, ...]) -> tuple[str, ...]:
     """Replace aliases ("space", "escape", "return") with the name that arrives in `Key`."""
     return tuple(_ALIASES.get(k, k) for k in keys)

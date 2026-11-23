@@ -36,7 +36,7 @@ class State(Model):
     size: int = 0
     langs: MultiSelectState = MultiSelectState(count=len(LANGS), chosen=frozenset({0}))
     step: int = 0
-    kv: KeyValueState = KeyValueState()
+    kv: KeyValueState = KeyValueState(id="pairs")
     tabs: tuple[str, ...] = FILES
     tab: int = 0
 
@@ -83,7 +83,7 @@ update.bind("langs", when=lambda s: s.focus.is_on("multi"))
 update.bind("kv", when=lambda s: s.focus.is_on("kv"))
 
 
-@update.key("up", "down", when=lambda s: s.focus.is_on("radio"))
+@update.key("up", "down", help="choose", when=lambda s: s.focus.is_on("radio"))
 def radio_keys(s: State, key) -> State:
     return s.set(size=clamp(s.size + (1 if key.name == "down" else -1), 0, len(SIZES) - 1))
 
@@ -127,6 +127,11 @@ def click_radio(s: State, msg: Click) -> State:
 def click_lang(s: State, msg: Click) -> State:
     langs = s.langs.set(cursor=msg.target[1]).toggle(msg.target[1])
     return s.set(langs=langs, focus=s.focus.to("multi"))
+
+
+@update.on(Click, target=("pairs", int, int))
+def click_cell(s: State, msg: Click) -> State:
+    return s.set(kv=s.kv.handle(msg), focus=s.focus.to("kv"))
 
 
 @update.on(Click, target=("tab", int))

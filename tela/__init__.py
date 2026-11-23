@@ -22,24 +22,27 @@ from .core.effects import (
     toast,
 )
 from .core.focus import Focus
-from .core.keys import Click, Key, MouseMove, Paste, Release, Scroll
+from .core.keys import Click, Key, MouseMove, Paste, Press, Release, Scroll
 from .core.pilot import Pilot
 from .core.protocols import Handles
 from .core.resource import Loaded, Resource, load
+from .core.selection import area_text
 from .core.state import Field, Model, Selection, approach, clamp, insert_at, move, remove_at, set_at
 from .core.update import Update
 from .core.worker import WorkCancelled, WorkDone, WorkFailed, WorkProgress, cancel, work
 from .graphics.canvas import Canvas
-from .graphics.diagram import Diagram, GraphView, Sequence, SequenceView, parse_diagram
+from .graphics.diagram import Diagram, parse_diagram
 from .graphics.graph import Graph, GraphEdge, GraphNode, layout_graph
+from .graphics.graphview import GraphView
 from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
 from .graphics.plot import Plot
 from .graphics.qrcode import QRCode, qr_matrix
-from .layout.box import Box, Collapsible, Panel, Rule, box
+from .graphics.sequence import Sequence, SequenceView
+from .layout.box import Box, Collapsible, Padding, Panel, Rule, box
 from .layout.menu import Menu, MenuItem, MenuState, menu
 from .layout.overlay import Layers, Modal, Overlay, layers
 from .layout.panes import SplitPane, SplitState, Tooltip
-from .layout.stack import Center, Col, Grid, Row, Spacer, Stack, center, col, row, spacer
+from .layout.stack import Align, Center, Col, Grid, Row, Spacer, Stack, Wrap, center, col, row, spacer, wrap
 from .layout.viewport import Viewport
 from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, gradient, linear, pulse
 from .render.buffer import Buffer, diff
@@ -51,6 +54,7 @@ from .render.record import Recorder
 from .render.style import Style, cell_link, color_mode, default_border, safe_link, set_border, set_color_mode
 from .render.syntax import Code, highlight_line
 from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
+from .widgets.astview import AstView, ast_span, ast_tree
 from .widgets.charts import BarChart, Progress, Sparkline, Spinner, spinner
 from .widgets.choices import (
     ClosableTabs,
@@ -63,14 +67,19 @@ from .widgets.choices import (
     Stepper,
 )
 from .widgets.controls import Breadcrumbs, Slider, Tags, TagsState, slide
-from .widgets.dialogs import pick_color, pick_date, pick_file
+from .widgets.dialogs import adjust_color, palette_from, pick_color, pick_date, pick_file
+from .widgets.finder import Finder, FinderState, find, fuzzy_match
+from .widgets.form import Form, FormItem, FormState
 from .widgets.forms import Button, Checkbox, FormField, Input, Switch, TextArea
+from .widgets.fx import Fireworks, Rain, Reveal, Snow
 from .widgets.lists import (
+    Clock,
     Footer,
     Header,
     Help,
     ListView,
     Select,
+    SelectState,
     Table,
     Tabs,
     Toast,
@@ -99,7 +108,9 @@ from .widgets.visual import (
 
 __all__ = [
     "THEMES",
+    "Align",
     "App",
+    "AstView",
     "Autocomplete",
     "BarChart",
     "BigText",
@@ -116,6 +127,7 @@ __all__ = [
     "Changed",
     "Checkbox",
     "Click",
+    "Clock",
     "ClosableTabs",
     "Closed",
     "Code",
@@ -130,9 +142,15 @@ __all__ = [
     "Drag",
     "Every",
     "Field",
+    "Finder",
+    "FinderState",
+    "Fireworks",
     "Focus",
     "Footer",
+    "Form",
     "FormField",
+    "FormItem",
+    "FormState",
     "Gauge",
     "Graph",
     "GraphEdge",
@@ -165,6 +183,7 @@ __all__ = [
     "MultiSelectState",
     "Node",
     "Overlay",
+    "Padding",
     "Paginator",
     "Panel",
     "Paste",
@@ -172,20 +191,24 @@ __all__ = [
     "Pilot",
     "Pixels",
     "Plot",
+    "Press",
     "Progress",
     "Prompted",
     "QRCode",
     "Quit",
     "RadioGroup",
+    "Rain",
     "Recorder",
     "Rect",
     "Release",
     "Resize",
     "Resource",
+    "Reveal",
     "Row",
     "Rule",
     "Scroll",
     "Select",
+    "SelectState",
     "Selection",
     "Sequence",
     "SequenceView",
@@ -193,6 +216,7 @@ __all__ = [
     "Setting",
     "Shimmer",
     "Slider",
+    "Snow",
     "Spacer",
     "Sparkline",
     "Spinner",
@@ -224,8 +248,13 @@ __all__ = [
     "WorkDone",
     "WorkFailed",
     "WorkProgress",
+    "Wrap",
+    "adjust_color",
     "alert",
     "approach",
+    "area_text",
+    "ast_span",
+    "ast_tree",
     "blend",
     "bounce",
     "box",
@@ -249,8 +278,10 @@ __all__ = [
     "ease_in_out",
     "ease_out",
     "every",
+    "find",
     "flatten_tree",
     "format_duration",
+    "fuzzy_match",
     "gradient",
     "highlight_line",
     "insert_at",
@@ -265,6 +296,7 @@ __all__ = [
     "move",
     "move_between",
     "palette",
+    "palette_from",
     "parse_diagram",
     "pick_color",
     "pick_date",
@@ -297,4 +329,5 @@ __all__ = [
     "to_text",
     "toast",
     "work",
+    "wrap",
 ]

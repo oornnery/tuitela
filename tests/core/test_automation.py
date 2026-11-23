@@ -8,8 +8,12 @@ import pytest
 
 from tela import (
     App,
+    Click,
+    Footer,
+    Header,
     Key,
     Model,
+    Press,
     Text,
     Update,
     WorkCancelled,
@@ -146,3 +150,34 @@ def test_tester_runs_cmds_and_workers_inline_when_asked():
     assert Tester(App(Jobs(), update, view), (40, 5)).press("c", "s").model == Jobs()  # default: cmds do not run
     t.hover("count").scroll(1, "count").paste("x").resize(20, 3)
     assert len(t.screen().split("\n")) == 3
+
+
+def test_clicking_a_shortcut_in_the_footer_presses_its_key():
+    update = make_update()
+    update.key("up", "k", help="more")(lambda m: m.set(count=m.count + 5))
+    t = Tester(App(Jobs(), update, lambda m: col(view(m), Footer([("↑/k", "more"), ("+", "one"), ("q", "quit")]))),
+               (50, 6))
+    plus = next(r for target, r in t.app._last.regions if target == Press("+"))
+    up = next(r for target, r in t.app._last.regions if target == Press("up"))
+    t.send(Click(plus.x, plus.y)).send(Click(up.x + 1, up.y))
+    assert t.model.count == 6
+    quit_at = next(r for target, r in t.app._last.regions if target == Press("q"))
+    t.send(Click(quit_at.x, quit_at.y))
+    assert not t.running
+
+
+def test_header_clock_asks_for_a_redraw_and_the_app_draws_without_messages():
+    frames = []
+
+    def clock_view(m: Jobs):
+        frames.append(1)
+        return Header("app", clock=True)
+
+    async def script(pilot):
+        assert pilot.app._last.refresh == 1.0 and ":" in pilot.screen().split("\n")[0][-8:]
+        before = len(frames)
+        await pilot.pause(1.15)  # no message was sent: only the clock asks for the new frame
+        assert len(frames) > before
+
+    App(Jobs(), make_update(), clock_view).run(autopilot=script, headless=True, size=(40, 3))
+    assert Tester(App(Jobs(), make_update(), lambda m: Header("app")), (40, 3)).app._last.refresh is None

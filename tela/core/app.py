@@ -31,12 +31,13 @@ from ..render.buffer import Buffer, diff
 from ..render.export import to_svg
 from ..render.node import Node, render
 from ..render.record import Recorder
-from ..render.style import cell_style, set_border
-from ..render.theme import SetTheme, Theme, set_theme
+from ..render.style import cell_style, color_mode, default_border, set_border
+from ..render.theme import SetTheme, Theme, current_theme, set_theme
 from ..widgets.lists import Toast, Toasts
 from .effects import Copy, Effect, Every, OpenDialog, Send, ShowToast, pick_theme
-from .keys import Click, Key, KeyParser, MouseMove, Paste, Release, Scroll
+from .keys import Click, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync
+from .selection import MouseSelection, highlight, select_step
 from .terminal import HeadlessTerminal, open_terminal
 from .worker import CancelWork, Work, WorkCancelled, WorkDone, WorkFailed, run_job, run_job_now
 
@@ -54,6 +55,11 @@ def quit(*_: Any) -> Any:
 class Resize:
     width: int
     height: int
+
+
+@dataclass(frozen=True, slots=True)
+class _Stale:
+    """The frame on screen went out of date by itself (a clock ticked): draw again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +120,7 @@ class App:
         border: str | None = None,
         mouse: bool = True,
         hover: bool = False,
+        select: bool = False,
         background: bool = True,
         quit_on_ctrl_c: bool = True,
         hot_reload: bool = False,
@@ -134,6 +141,10 @@ class App:
             set_border(border)  # default for Panel, Modal, dialogs and Box(border=True)
         self.mouse = mouse
         self.hover = hover
+        # True: a left drag inside a `selectable` node selects its text and copies it on release
+        self.select = select
+        self._selection = MouseSelection()
+        self.selected_text: str | None = None  # text of the last mouse selection
         self.background = background
         # False: ctrl+c reaches update as Key("ctrl+c") (e.g. to ask for confirmation)
         self.quit_on_ctrl_c = quit_on_ctrl_c
@@ -156,6 +167,7 @@ class App:
         self._workers: dict[Any, tuple[asyncio.Task, threading.Event]] = {}
         self._recorder: Recorder | None = None
         self._size = (0, 0)
+        self._refresh: asyncio.TimerHandle | None = None  # pending redraw asked by a clock
         self._waiting: list[asyncio.Future] = []  # pilot markers resolved after the next draw
         self._term: Any = None
         self.copied: str | None = None  # last text sent to the clipboard
@@ -308,6 +320,8 @@ class App:
             raise msg.error
         if isinstance(msg, Stop):
             return False
+        if isinstance(msg, _Stale):
+            return True
         if isinstance(msg, Sync):
             self._waiting.append(msg.done)
             return True
@@ -325,7 +339,11 @@ class App:
         if isinstance(msg, Key) and self.theme_key and msg.name == self.theme_key and self._dialog is None:
             self._effect(pick_theme(tag="__theme__"))
             return True
+        if self.select and self._dialog is None and self._select(msg):
+            return True
         msg = self._target(msg)
+        if isinstance(msg, Click) and isinstance(msg.target, Press):
+            msg = Key(msg.target.key)  # a shortcut shown on screen was clicked
         if self._dialog is not None and isinstance(msg, (Key, Click, Release, Scroll, MouseMove, Paste)):
             self._dialog, out = self._dialog.handle(msg)
             for o in out:
@@ -343,6 +361,18 @@ class App:
         else:
             self.model = result
         return True
+
+    def _select(self, msg: Any) -> bool:
+        """Feed the mouse selection; True when it consumed `msg`. Copies the text when a drag ends."""
+        self._selection, consumed, text = select_step(self._selection, msg, self._last)
+        if text is not None:
+            self.selected_text = text
+            if text:
+                self._effect(Copy(text))
+                lines = text.count("\n") + 1
+                count = f"{len(text)} characters" + (f" in {lines} lines" if lines > 1 else "")
+                self.notify(count, "success", "Copied")
+        return consumed
 
     # ------------------------------------------------------------ development extras
 
@@ -424,7 +454,21 @@ class App:
                 Overlay(Toasts(self._toasts), align="right", valign="bottom", margin=2) if self._toasts else None,
                 self._dialog.view() if self._dialog is not None else None,
             )
-        return render(node, *size, base=base)
+        buf = render(node, *size, base=base)
+        if self._selection.range is not None:
+            highlight(buf, self._selection.range)
+        return buf
+
+    def _screen_state(self) -> tuple:
+        """Everything `frame` reads: while it stays equal, the next frame would be identical."""
+        return (self.model, self._dialog, self._toasts, self._selection, self.view, current_theme(), default_border(),
+                color_mode())
+
+    def _release_waiting(self) -> None:
+        for done in self._waiting:  # the pilot was waiting for this frame
+            if not done.done():
+                done.set_result(None)
+        self._waiting.clear()
 
     def _draw(self, term, prev: Buffer | None, size: tuple[int, int]) -> Buffer:
         buf = self.frame(size)
@@ -435,17 +479,32 @@ class App:
             if self._recorder is not None:
                 self._recorder.write(out)
         self._last = buf
-        for done in self._waiting:  # the pilot was waiting for this frame
-            if not done.done():
-                done.set_result(None)
-        self._waiting.clear()
+        self._schedule_refresh(buf.refresh)
+        self._release_waiting()
         return buf
+
+    def _schedule_refresh(self, seconds: float | None) -> None:
+        """A frame with a clock asks to be redrawn when the time on it changes."""
+        if self._refresh is not None:
+            self._refresh.cancel()
+            self._refresh = None
+        if seconds:
+            delay = seconds - time.time() % seconds  # land on the next second (or minute)
+            self._refresh = asyncio.get_running_loop().call_later(delay, self._queue.put_nowait, _Stale())
 
     async def _autopilot(self, script: Callable[[Pilot], Any]) -> None:
         pilot = Pilot(self)
         await pilot.pause()
         await script(pilot)
         await pilot.quit()
+
+    async def _next_batch(self) -> list[Any]:
+        """Wait for a message, then batch what arrived together (repeated keys, ticks) into a single frame."""
+        msgs = [await self._queue.get()]
+        deadline = time.monotonic() + self.frame_time / 4
+        while not self._queue.empty() and time.monotonic() < deadline:
+            msgs.append(self._queue.get_nowait())
+        return msgs
 
     async def _main(self, autopilot: Callable[[Pilot], Any] | None = None,
                     terminal: HeadlessTerminal | None = None) -> None:
@@ -470,11 +529,8 @@ class App:
                     self._track(asyncio.ensure_future(self._watch()))
                 prev = self._draw(term, None, size)
                 while True:
-                    msgs = [await self._queue.get()]
-                    # batch what arrived together (repeated keys, ticks) into a single frame
-                    deadline = time.monotonic() + self.frame_time / 4
-                    while not self._queue.empty() and time.monotonic() < deadline:
-                        msgs.append(self._queue.get_nowait())
+                    msgs = await self._next_batch()
+                    before = self._screen_state()
                     for m in msgs:
                         if isinstance(m, Resize):
                             size = self._size = (m.width, m.height)
@@ -487,6 +543,10 @@ class App:
                         if not self._apply(m):
                             return
                     self._sync_subscriptions()
+                    stale = any(isinstance(m, _Stale) for m in msgs)
+                    if prev is not None and not stale and self._screen_state() == before:
+                        self._release_waiting()  # nothing on screen would change: skip building the frame
+                        continue
                     prev = self._draw(term, prev, size)
             finally:
                 term.detach()

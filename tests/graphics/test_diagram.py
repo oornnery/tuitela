@@ -4,16 +4,7 @@ from itertools import pairwise
 
 import pytest
 
-from tela.graphics.diagram import (
-    Diagram,
-    GraphView,
-    Sequence,
-    SequenceStep,
-    SequenceView,
-    activations,
-    parse_diagram,
-    sequence_layout,
-)
+from tela.graphics.diagram import Diagram, parse_diagram
 from tela.graphics.graph import (
     DIRECTIONS,
     EDGE_KINDS,
@@ -26,6 +17,8 @@ from tela.graphics.graph import (
     back_edges,
     layout_graph,
 )
+from tela.graphics.graphview import GraphView
+from tela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
 from tela.render.node import render, render_to_string
 from tela.render.style import Style
 
@@ -501,7 +494,7 @@ def test_parse_mermaid_sequence():
     ("flow\n\n  --> B", "line 3: expected a node"),
     ("graph TD\n  subgraph x", "line 2: 'subgraph' is not supported yet"),
     ("sequence\n  A -> B: hi\n  this is nothing", "line 3: could not understand"),
-    ("sequenceDiagram\n  loop forever", "line 2: 'loop' is not supported yet"),
+    ("sequenceDiagram\n  par forever", "line 2: 'par' is not supported yet"),
 ])
 def test_syntax_errors_name_the_line(source, message):
     with pytest.raises(ValueError, match=message):

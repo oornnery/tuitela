@@ -219,6 +219,11 @@ def menu_query(m: Chat) -> str:
     return arg.strip() if sep else m.draft.value
 
 
+def pick_option(m: Chat, cmd: Command):
+    """Dialog with the options of a command (/model, /permissions, /thinking): type to filter, enter picks."""
+    return palette(cmd.options(m), title=f"/{cmd.name}", tag=("option", cmd.name))
+
+
 def run_command(m: Chat):
     """Enter with text starting with "/": run the marked item or the typed command."""
     items = menu_items(m)
@@ -227,7 +232,7 @@ def run_command(m: Chat):
     if items:
         item = items[min(m.menu, len(items) - 1)]
         if item.value is None and item.command.options is not None and not arg:
-            return complete(m)  # opens the options submenu
+            return cleared, pick_option(m, item.command)  # a command with options opens a picker
         return item.command.run(cleared, item.value or arg.strip())
     cmd = BY_NAME.get(name)
     if cmd is None:

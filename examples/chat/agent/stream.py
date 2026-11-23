@@ -64,6 +64,14 @@ class Done:
 class Failed:
     run: int
     error: str
+    history: tuple = ()  # the turn that failed (prompt + what went wrong), so the model knows about it next time
+
+
+def failed_turn(history: tuple, prompt: str, error: str) -> tuple:
+    """The history plus the prompt that failed and a note of the error, as two messages."""
+    note = f"[this turn stopped before an answer: {error}]"
+    asked, told = ModelRequest(parts=[UserPromptPart(content=prompt)]), ModelResponse(parts=[TextPart(content=note)])
+    return (*history, asked, told)
 
 
 def translate(ev: Any, run: int):
@@ -134,9 +142,10 @@ def ask(req: Request):
                         next_event = asyncio.ensure_future(it.__anext__())
                     pending = {next_event, next_ask}
         except RunCancelled:
-            yield Failed(req.run, "stopped")
+            yield Failed(req.run, "stopped", failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:
-            yield Failed(req.run, f"{type(e).__name__}: {e}")
+            error = f"{type(e).__name__}: {e}"
+            yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))
         finally:
             for f in pending:
                 f.cancel()

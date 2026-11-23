@@ -107,7 +107,7 @@ def cancelled(s: State, msg: Cancelled) -> State:
 
 PAGE = Page("Pickers", "Input", "dialogs to pick a file, folder, date and color", view, '''
 return m, pick_file(".", tag="file")          # Picked("file", Path); only_dirs=True
-return m, pick_file(".", save=True, name="notes.txt")   # file name; asks before overwriting
+return m, pick_file(".", save=True, name="notes.txt")   # asks before overwriting
 return m, pick_date(tag="date")               # Picked("date", date)
 return m, pick_color("#7aa2f7", tag="color")  # Picked("color", "#rrggbb")
 ''', State(), update)

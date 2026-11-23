@@ -76,6 +76,9 @@ class Box(Node):
             cw = max(cw, self._title_width() + 4)
         return cw + left + r, ch + t + b
 
+    def text_area(self, rect: Rect) -> Rect:
+        return rect.inset(*self._extras())
+
     def _title_width(self) -> int:
         t = self.title
         return str_width(t.plain if isinstance(t, Text) else t or "") + 2
@@ -115,6 +118,15 @@ def _fade_cell(cs: CellStyle, bg_hex: str) -> CellStyle:
     if faded is None:
         return cs[0], cs[1], cs[2] | DIM, cs[3]
     return faded, cs[1], cs[2], cs[3]
+
+
+class Padding(Box):
+    """Space around the child: `Padding(child, 1)`, `Padding(child, (1, 2))` or 4 values, like `Box(padding=...)`."""
+
+    __slots__ = ()
+
+    def __init__(self, child: Child, padding=1, style: StyleLike = None, **layout) -> None:
+        super().__init__(child, style=style, padding=padding, **layout)
 
 
 class Panel(Box):

@@ -23,8 +23,8 @@ def view(s: State, ctx: Ctx):
     elif s.tab == 1:
         body = BarChart([("jan", 40), ("feb", 65), ("mar", 52), ("apr", 88)], maximum=100)
     else:
-        body = col(Text(NOTES[s.note]), row(Paginator(s.note, len(NOTES)), Text("   n next note", style="$muted")),
-                   gap=1)
+        pager = row(Paginator(s.note, len(NOTES), id="notes"), Text("   n or click a dot", style="$muted"))
+        body = col(Text(NOTES[s.note]), pager, gap=1)
     return col(Tabs(LABELS, s.tab, id="tabs"), Panel(body, title=LABELS[s.tab], focused=ctx.focused, grow=1), grow=1)
 
 
@@ -46,6 +46,11 @@ def next_note(s: State) -> State:
     return s.set(note=(s.note + 1) % len(NOTES))
 
 
+@update.on(Click, target=("notes", int))
+def click_note(s: State, msg: Click) -> State:
+    return s.set(note=msg.target[1])
+
+
 @update.on(Click, target=("tabs", int))
 def click_tab(s: State, msg: Click) -> State:
     return s.set(tab=msg.target[1])
@@ -54,5 +59,5 @@ def click_tab(s: State, msg: Click) -> State:
 PAGE = Page("Tabs", "Data", "Tabs with content per tab and Paginator", view, '''
 Tabs(("Summary", "Numbers", "Notes"), m.tab, id="tabs")
 @update.on(Click, target=("tabs", int))        # click on a label
-Paginator(m.page, total)                       Paginator(m.page, total, kind="numbers")
+Paginator(m.page, total, id="pages")         Paginator(m.page, total, kind="numbers")
 ''', State(), update)

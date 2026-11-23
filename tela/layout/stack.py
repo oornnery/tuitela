@@ -90,10 +90,11 @@ class Stack(Node):
         pos = rect.x if self.horizontal else rect.y
         end = pos + (rect.w if self.horizontal else rect.h)
         for c, size in zip(self.children, self._sizes(rect), strict=True):
-            n = min(size, end - pos)
-            if n <= 0:
+            if pos >= end:
                 break
-            c.render(buf, self._cross(c, rect, pos, n))
+            n = min(size, end - pos)
+            if n > 0:  # an empty child takes no room, but the ones after it are still drawn
+                c.render(buf, self._cross(c, rect, pos, n))
             pos += size + self.gap
 
     def _cross(self, c: Node, rect: Rect, pos: int, n: int) -> Rect:
@@ -138,22 +139,107 @@ class Spacer(Node):
         super().__init__(grow=grow)
 
 
-class Center(Node):
-    """Center the child horizontally and vertically."""
+H_ALIGN = ("left", "center", "right")
+V_ALIGN = ("top", "center", "bottom")
 
-    __slots__ = ("child",)
 
-    def __init__(self, child: Child, style: StyleLike = None, **layout) -> None:
+def place(area: Rect, w: int, h: int, align: str, valign: str) -> Rect:
+    """Rect of size (w, h), clamped to `area` and positioned in it: left/center/right, top/center/bottom
+    ("middle" is accepted as center)."""
+    w, h = min(w, area.w), min(h, area.h)
+
+    def offset(free: int, how: str) -> int:
+        return 0 if how in ("left", "top") else free // 2 if how in ("center", "middle") else free
+
+    return Rect(area.x + offset(area.w - w, align), area.y + offset(area.h - h, valign), w, h)
+
+
+class Align(Node):
+    """Position the child in the area: `align` left/center/right, `valign` top/center/bottom.
+
+        Align(status, "right")                 # right edge, at the top
+        Align(button, "center", "bottom")
+    """
+
+    __slots__ = ("align", "child", "valign")
+
+    def __init__(self, child: Child, align: str = "left", valign: str = "top", style: StyleLike = None,
+                 **layout) -> None:
         super().__init__(style, **layout)
+        if align not in H_ALIGN or valign not in V_ALIGN:
+            raise ValueError(f"align: {', '.join(H_ALIGN)}; valign: {', '.join(V_ALIGN)}")
         self.child = as_node(child)
+        self.align = align
+        self.valign = valign
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self.child.measure(max_w)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         w, h = self.child.measure(rect.w)
-        h = min(h, rect.h)
-        self.child.render(buf, Rect(rect.x + (rect.w - w) // 2, rect.y + (rect.h - h) // 2, w, h))
+        self.child.render(buf, place(rect, w, h, self.align, self.valign))
+
+
+class Center(Align):
+    """Center the child horizontally and vertically."""
+
+    __slots__ = ()
+
+    def __init__(self, child: Child, style: StyleLike = None, **layout) -> None:
+        super().__init__(child, "center", "center", style, **layout)
+
+
+class Wrap(Node):
+    """Children side by side that break onto a new line when they do not fit (tags, chips).
+    `gap` separates the children on a line, `line_gap` the lines. A child wider than the line gets the whole line.
+
+        Wrap(*(Text(f" {t} ", style="$bg on $primary") for t in tags), gap=1)
+    """
+
+    __slots__ = ("children", "gap", "line_gap")
+
+    def __init__(self, *children: Child, gap: int = 1, line_gap: int = 0, style: StyleLike = None,
+                 **layout) -> None:
+        super().__init__(style, **layout)
+        self.children = [as_node(c) for c in children]
+        self.gap = gap
+        self.line_gap = line_gap
+
+    def _lines(self, max_w: int) -> list[list[tuple[Node, int, int]]]:
+        """Children per line, each with its (width, height); measure and render both use it."""
+        lines: list[list[tuple[Node, int, int]]] = []
+        line: list[tuple[Node, int, int]] = []
+        used = 0
+        for c in self.children:
+            w, h = c.measure(max_w)
+            w = min(w, max_w)
+            if line and used + self.gap + w > max_w:
+                lines.append(line)
+                line, used = [], 0
+            used += (self.gap if line else 0) + w
+            line.append((c, w, h))
+        if line:
+            lines.append(line)
+        return lines
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        lines = self._lines(max_w)
+        w = max((sum(cw for _, cw, _ in ln) + self.gap * (len(ln) - 1) for ln in lines), default=0)
+        h = sum(max(ch for _, _, ch in ln) for ln in lines)
+        return w, h + self.line_gap * max(0, len(lines) - 1)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.style.bg is not None:
+            buf.fill(rect, " ", self.style.cell)
+        y, bottom = rect.y, rect.y + rect.h
+        for ln in self._lines(rect.w):
+            if y >= bottom:
+                break
+            x = rect.x
+            for c, w, h in ln:
+                c.render(buf, Rect(x, y, w, min(h, bottom - y)))
+                x += w + self.gap
+            y += max(h for _, _, h in ln) + self.line_gap
 
 
 class Grid(Node):
@@ -208,4 +294,4 @@ class Grid(Node):
 
 
 # lowercase aliases to build the view with less noise
-row, col, center, spacer = Row, Col, Center, Spacer
+row, col, center, spacer, wrap = Row, Col, Center, Spacer, Wrap

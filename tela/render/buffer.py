@@ -41,7 +41,7 @@ def shade_cell(cs: CellStyle, amount: float) -> CellStyle:
 
 
 class Buffer:
-    __slots__ = ("chars", "floats", "h", "regions", "styles", "w")
+    __slots__ = ("areas", "chars", "floats", "h", "refresh", "regions", "styles", "w")
 
     def __init__(self, w: int, h: int, base: CellStyle = DEFAULT) -> None:
         self.w = max(0, w)
@@ -51,8 +51,13 @@ class Buffer:
         self.styles: list[CellStyle] = [base] * n
         # areas of nodes with an `id`, in drawing order (the last one is on top)
         self.regions: list[tuple[Hashable, Rect]] = []
+        # text areas of `selectable` nodes, in drawing order, each with len(regions) when it was registered:
+        # click targets after that index were drawn inside the area
+        self.areas: list[tuple[Rect, int]] = []
         # floating nodes (dropdowns, tooltips): drawn after the tree, above everything
         self.floats: list[tuple[Any, Rect]] = []
+        # seconds until this frame goes stale by itself (a clock sets it); None: only messages change it
+        self.refresh: float | None = None
 
     def float(self, node: object, rect: Rect) -> None:
         """Schedule `node` to be drawn in `rect` after the tree (it goes on top)."""
@@ -67,31 +72,37 @@ class Buffer:
 
     def blit(self, src: Buffer, x: int, y: int, src_y: int, h: int, clip: Rect | None = None) -> None:
         """Copy rows src_y..src_y+h of `src` to (x, y). A None color inherits the destination."""
+        if src.refresh is not None:  # a clock inside a scrolled area still asks for its redraw
+            self.refresh = src.refresh if self.refresh is None else min(self.refresh, src.refresh)
         x0, y0, x1, y1 = self._clip(clip)
-        for r in range(h):
+        left, right = max(x, x0), min(x + src.w, x1)
+        n = right - left
+        for r in range(h if n > 0 else 0):
             sy, dy = src_y + r, y + r
             if not (0 <= sy < src.h and y0 <= dy < y1):
                 continue
-            for sx in range(src.w):
-                dx = x + sx
-                if not x0 <= dx < x1:
-                    continue
-                si, di = sy * src.w + sx, dy * self.w + dx
-                cs = src.styles[si]
-                fg, bg = cs[0], cs[1]
-                old = self.styles[di]
-                self.chars[di] = src.chars[si]
-                self.styles[di] = (fg if fg is not None else old[0], bg if bg is not None else old[1], cs[2], cs[3])
+            si, di = sy * src.w + left - x, dy * self.w + left
+            self.chars[di : di + n] = src.chars[si : si + n]
+            self.styles[di : di + n] = [
+                cs if cs[0] is not None and cs[1] is not None
+                else (cs[0] if cs[0] is not None else old[0], cs[1] if cs[1] is not None else old[1], cs[2], cs[3])
+                for cs, old in zip(src.styles[si : si + n], self.styles[di : di + n], strict=True)
+            ]
         dy0 = y - src_y
         view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
         for node, r in src.floats:  # floats inside a Viewport bubble up to the screen
             self.floats.append((node, Rect(r.x + x, r.y + dy0, r.w, r.h)))
+        first = len(self.regions)
+        kept = [first]  # kept[i]: where src.regions[i] would land (for the areas' indices)
         for target, r in src.regions:
-            moved = Rect(r.x + x, r.y + dy0, r.w, r.h)
-            top, bottom = max(moved.y, view.y), min(moved.y + moved.h, view.y + view.h)
-            left, right = max(moved.x, view.x), min(moved.x + moved.w, view.x + view.w)
-            if top < bottom and left < right:
-                self.regions.append((target, Rect(left, top, right - left, bottom - top)))
+            moved = _moved(r, x, dy0, view)
+            if moved is not None:
+                self.regions.append((target, moved))
+            kept.append(len(self.regions))
+        for r, index in src.areas:
+            moved = _moved(r, x, dy0, view)
+            if moved is not None:
+                self.areas.append((moved, kept[index]))
 
     def recolor(self, rect: Rect, fn: Callable[[CellStyle], CellStyle]) -> None:
         """Replace the style of each cell in the area with `fn(style)` (use a cached `fn`)."""
@@ -133,6 +144,8 @@ class Buffer:
         x0, y0, x1, y1 = self._clip(clip)
         if y < y0 or y >= y1:
             return x
+        if s.isascii():
+            return self._put_ascii(x, y, s, cs, x0, x1)
         fg, bg, fl, link = cs
         opaque = fg is not None and bg is not None
         row = y * self.w
@@ -158,6 +171,33 @@ class Buffer:
                     styles[i + 1] = st
             x += w
         return x
+
+    def _put_ascii(self, x: int, y: int, s: str, cs: CellStyle, x0: int, x1: int) -> int:
+        """`put` for one-column characters: whole slices instead of cell by cell (same result)."""
+        end = x + len(s) if x + len(s) <= x1 else max(x, x1)  # where the cell-by-cell loop stops
+        a, b = max(x, x0), min(x + len(s), x1)
+        if a >= b:
+            return end
+        row = y * self.w
+        i, j = row + a, row + b
+        chars, styles = self.chars, self.styles
+        if chars[i] == CONT and i > row:  # do not leave half of a wide character behind
+            chars[i - 1] = " "
+        if j < row + self.w and chars[j] == CONT:
+            chars[j] = " "
+        chars[i:j] = s[a - x : b - x]
+        fg, bg, fl, link = cs
+        if fg is not None and bg is not None:
+            styles[i:j] = [cs] * (j - i)
+            return end
+        last_old = st = cs
+        for k in range(i, j):
+            old = styles[k]
+            if old is not last_old:  # neighbors usually share the style: reuse it
+                last_old = old
+                st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
+            styles[k] = st
+        return end
 
     def fill(self, rect: Rect, ch: str, cs: CellStyle) -> None:
         x0, y0, x1, y1 = self._clip(rect)
@@ -193,6 +233,16 @@ class Buffer:
             row = self.chars[y * self.w : (y + 1) * self.w]
             out.append("".join(row).rstrip())
         return out
+
+
+def _moved(r: Rect, dx: int, dy: int, view: Rect) -> Rect | None:
+    """`r` shifted by (dx, dy) and clipped to `view`; None when nothing of it shows."""
+    x, y = r.x + dx, r.y + dy
+    top, bottom = max(y, view.y), min(y + r.h, view.y + view.h)
+    left, right = max(x, view.x), min(x + r.w, view.x + view.w)
+    if top < bottom and left < right:
+        return Rect(left, top, right - left, bottom - top)
+    return None
 
 
 def _switch(prev: CellStyle | None, cur: CellStyle) -> str:

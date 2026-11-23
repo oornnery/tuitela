@@ -14,6 +14,7 @@ from tela import (
     Code,
     Confirmed,
     Key,
+    MouseMove,
     Paste,
     Picked,
     Prompted,
@@ -22,9 +23,11 @@ from tela import (
     Text,
     Update,
     choose,
+    copy,
     every,
     quit,
     set_at,
+    toast,
 )
 
 from ..agent.bridge import Ask
@@ -33,6 +36,7 @@ from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, load_session, save_prefs, save_prompt, save_session
 from ..agent.stream import Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
 from .commands import (
+    BY_NAME,
     ask_exit,
     cmd_clear,
     cmd_rename,
@@ -98,7 +102,8 @@ def send_prompt(m: Chat):
 def autosave(m: Chat):
     if not m.session:
         return None
-    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title)
+    usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost}
+    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage)
 
 
 # ---------------------------------------------------------------- stream
@@ -169,7 +174,7 @@ def on_compacted(m: Chat, msg: Compacted):
     """The summary replaces the history sent to the model; the messages on screen stay."""
     i, o = msg.tokens
     _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
-    before = m.context
+    before = m.context or i  # the request that wrote the summary carried the whole history
     m = m.set(busy=False, history=msg.history, context=o, tokens=(m.tokens[0] + i, m.tokens[1] + o),
               cost=m.cost + i * price_in + o * price_out)
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
@@ -178,8 +183,10 @@ def on_compacted(m: Chat, msg: Compacted):
 
 
 @update.on(Failed)
-def on_failed(m: Chat, msg: Failed) -> Chat:
-    return m.add(Entry("error", msg.error)).set(busy=False, token=None)
+def on_failed(m: Chat, msg: Failed):
+    """The failed turn stays in the history, so "what went wrong?" has an answer."""
+    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history)
+    return m, autosave(m)
 
 
 # ---------------------------------------------------------------- agent requests (permission, question)
@@ -237,6 +244,12 @@ def confirmed_exit(m: Chat):
     quit()
 
 
+@update.on(Picked, tag=("option", str))
+def option_picked(m: Chat, msg: Picked):
+    """The value chosen in the picker of /model, /permissions or /thinking."""
+    return BY_NAME[msg.tag[1]].run(m, msg.value)
+
+
 @update.on(Picked, tag="resume")
 def resume_picked(m: Chat, msg: Picked):
     return m, load_session(msg.value)
@@ -246,7 +259,10 @@ def resume_picked(m: Chat, msg: Picked):
 def session_loaded(m: Chat, msg: SessionLoaded) -> Chat:
     entries = tuple(Entry(**{k: e[k] for k in ("role", "text", "detail", "open") if k in e}) for e in msg.entries)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
-    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title)
+    tokens = msg.usage.get("tokens") or (0, 0)
+    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title,
+                 tokens=(int(tokens[0]), int(tokens[1])), context=int(msg.usage.get("context") or 0),
+                 cost=float(msg.usage.get("cost") or 0.0))
 
 
 @update.on(SessionFailed)
@@ -302,6 +318,20 @@ def click_menu(m: Chat, msg: Click):
     first = max(0, min(m.menu, len(items) - 1) - MENU_ROWS + 1)  # the dropdown shows a window of the list
     m = m.set(menu=min(first + msg.target[1], len(items) - 1))
     return complete(m) if items[0].file is not None else run_command(m)
+
+
+@update.on(MouseMove)
+def on_hover(m: Chat, msg: MouseMove) -> Chat:
+    """Remember what is under the mouse, so the view can show its tooltip."""
+    return m if msg.target == m.hover else m.set(hover=msg.target)
+
+
+@update.on(Click, target=("copy", int))
+def click_copy(m: Chat, msg: Click):
+    return m, [copy(m.entries[msg.target[1]].text), toast("answer copied to the clipboard", "success")]
+
+
+update.on(Click, target="mode", when=lambda m: not m.busy)(next_mode)
 
 
 def toggle_raw(m: Chat, i: int) -> Chat:

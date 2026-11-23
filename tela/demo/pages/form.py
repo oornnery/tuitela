@@ -13,16 +13,17 @@ from ... import (
     Model,
     Panel,
     Select,
+    SelectState,
     Switch,
     Text,
     TextArea,
     Update,
-    clamp,
     col,
     row,
     toast,
 )
 from ...core.focus import Focus
+from ...core.update import UNHANDLED
 from ..page import Ctx, Page
 
 FIELDS = ("name", "notes", "active", "mode", "terms", "save")
@@ -35,9 +36,7 @@ class State(Model):
     name: Field = Field()
     notes: Field = Field(multiline=True)
     active: bool = True
-    mode: int = 0
-    mode_open: bool = False
-    mode_hl: int = 0
+    mode: SelectState = SelectState(options=MODES, id="mode")
     agree: bool = False
 
 
@@ -57,8 +56,7 @@ def view(s: State, ctx: Ctx):
             line("Notes", Box(TextArea(s.notes, placeholder="write something…", focused=f == "notes"), style=surface,
                               padding=(0, 1), grow=1, id="notes"), height=4),
             line("Active", Switch(s.active, "get notifications", focused=f == "active", id="active")),
-            line("Mode", Select(MODES, s.mode, open=s.mode_open, focused=f == "mode", highlighted=s.mode_hl,
-                                width=20, id="mode")),
+            line("Mode", Select(s.mode, focused=f == "mode", width=20)),
             line("", Checkbox("I accept the terms", s.agree, focused=f == "terms", id="terms")),
             line("", Button("Save", variant="primary", focused=f == "save", width=12, id="save")),
             gap=1,
@@ -78,7 +76,7 @@ def on(name: str):
 
 
 def not_typing(s: State) -> bool:
-    return s.focus.current not in TEXT_FIELDS
+    return s.focus.current not in TEXT_FIELDS and not s.mode.open
 
 
 def save(s: State):
@@ -86,12 +84,21 @@ def save(s: State):
         return s.set(focus=s.focus.to("name")), toast("fill in the name", "error", "Form")
     if not s.agree:
         return s.set(focus=s.focus.to("terms")), toast("accept the terms", "warning", "Form")
-    return s, toast(f"{s.name.value} saved ({MODES[s.mode]})", "success", "Form")
+    return s, toast(f"{s.name.value} saved ({s.mode.value})", "success", "Form")
 
 
-@update.on(Click, target=("mode", int))
-def click_option(s: State, msg: Click) -> State:
-    return s.set(mode=msg.target[1], mode_open=False, focus=s.focus.to("mode"))
+@update.on(Click)
+def select_clicks(s: State, msg: Click):
+    """The select handles clicks on itself and, while open, anywhere: a click outside closes it and still
+    reaches what was clicked."""
+    if not s.mode.handles(msg):
+        return None
+    mine = msg.target == s.mode.id or (isinstance(msg.target, tuple) and msg.target[0] == s.mode.id)
+    if mine:
+        return s.set(mode=s.mode.handle(msg), focus=s.focus.to("mode"))
+    closed = s.set(mode=s.mode.handle(msg))
+    result = update.dispatch(closed, msg)
+    return closed if result is UNHANDLED else result
 
 
 @update.on(Click, target=lambda t: t in FIELDS)
@@ -100,20 +107,12 @@ def click_field(s: State, msg: Click):
     return activate(s) if msg.target not in TEXT_FIELDS else s
 
 
-@update.on(Key, when=lambda s: s.focus.is_on("mode") and s.mode_open)
-def select_keys(s: State, key: Key) -> State:
-    match key.name:
-        case "up" | "down":
-            return s.set(mode_hl=clamp(s.mode_hl + (1 if key.name == "down" else -1), 0, len(MODES) - 1))
-        case "enter" | " ":
-            return s.set(mode=s.mode_hl, mode_open=False)
-        case "esc":
-            return s.set(mode_open=False)
-    return s
+# while the dropdown is open the select owns the keys: arrows move inside it instead of changing field
+update.bind("mode", when=lambda s: s.mode.open)
 
 
 # tab/shift+tab and clicks on the ids; the clicks above come first because they also activate the field
-update.focus("focus", help="next field")
+update.focus("focus", help="next field", when=lambda s: not s.mode.open)
 
 
 def next_field(s: State) -> State:
@@ -156,7 +155,7 @@ def activate(s: State):
         case "terms":
             return s.set(agree=not s.agree)
         case "mode":
-            return s.set(mode_open=True, mode_hl=s.mode)
+            return s.set(mode=s.mode.handle(Key("enter")))
     return save(s)
 
 
