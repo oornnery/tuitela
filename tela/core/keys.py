@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import codecs
-from collections.abc import Hashable
 from dataclasses import dataclass
-from typing import Union
+from typing import Any, Union
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +29,7 @@ class Click:
     x: int
     y: int
     button: str = "left"
-    target: Hashable | None = None
+    target: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +39,7 @@ class Release:
     x: int
     y: int
     button: str | None = "left"
-    target: Hashable | None = None
+    target: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +49,7 @@ class Scroll:
     x: int
     y: int
     delta: int
-    target: Hashable | None = None
+    target: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +59,7 @@ class MouseMove:
     x: int
     y: int
     button: str | None = None
-    target: Hashable | None = None
+    target: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,7 +179,7 @@ class KeyParser:
     def _step(self, s: str, i: int) -> tuple[Event | None, int]:
         """Lê um evento a partir de s[i]. Devolve (evento ou None, próxima posição)."""
         if self._paste is not None:
-            return self._pasting(s, i)
+            return self._pasting(self._paste, s, i)
         if s.startswith(PASTE_START, i):
             self._paste = []
             return None, i + len(PASTE_START)
@@ -188,12 +187,12 @@ class KeyParser:
             return _escape(s, i)
         return _plain(s[i]), i + 1
 
-    def _pasting(self, s: str, i: int) -> tuple[Event | None, int]:
+    def _pasting(self, chunks: list[str], s: str, i: int) -> tuple[Event | None, int]:
         """Dentro de uma colagem: junta tudo até o marcador de fim (que pode vir noutro `feed`)."""
         end = s.find(PASTE_END, i)
         if end < 0:
-            self._paste.append(s[i:])
+            chunks.append(s[i:])
             return None, len(s)
-        text = "".join(self._paste) + s[i:end]
+        text = "".join(chunks) + s[i:end]
         self._paste = None
         return Paste(text), end + len(PASTE_END)

@@ -8,12 +8,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable
 from functools import lru_cache
+from typing import Any
 
 from .geometry import Rect
 from .style import DIM, CellStyle, cell_link, sgr
 from .text import clusters
 
-DEFAULT: CellStyle = (None, None, 0)
+Amount = float  # dentro de Buffer, `float` é o método que agenda flutuantes
+
+DEFAULT: CellStyle = (None, None, 0, None)
 CONT = ""  # segunda metade de um caractere largo
 SHADE = 0.5  # quanto `shade` escurece por padrão (0 nada, 1 preto)
 SHADOW = 0.6  # sombra de modais e dropdowns
@@ -32,9 +35,9 @@ def mix_sgr(code: str | None, rgb: tuple[int, int, int], t: float) -> str | None
 @lru_cache(maxsize=4096)
 def shade_cell(cs: CellStyle, amount: float) -> CellStyle:
     """Célula escurecida rumo ao preto; sem frente truecolor, ganha DIM."""
-    fg, bg, fl = cs[0], cs[1], cs[2]
+    fg, bg, fl, link = cs
     new_fg, new_bg = mix_sgr(fg, (0, 0, 0), amount), mix_sgr(bg, (0, 0, 0), amount)
-    return (new_fg or fg, new_bg or bg, fl if new_fg else fl | DIM) + cs[3:]
+    return new_fg or fg, new_bg or bg, fl if new_fg else fl | DIM, link
 
 
 class Buffer:
@@ -49,7 +52,7 @@ class Buffer:
         # áreas de nós com `id`, na ordem em que foram desenhadas (a última fica por cima)
         self.regions: list[tuple[Hashable, Rect]] = []
         # nós flutuantes (dropdowns, tooltips): desenhados depois da árvore, por cima de tudo
-        self.floats: list[tuple[object, Rect]] = []
+        self.floats: list[tuple[Any, Rect]] = []
 
     def float(self, node: object, rect: Rect) -> None:
         """Agenda `node` para ser desenhado em `rect` depois da árvore (fica por cima)."""
@@ -78,7 +81,7 @@ class Buffer:
                 fg, bg = cs[0], cs[1]
                 old = self.styles[di]
                 self.chars[di] = src.chars[si]
-                self.styles[di] = (fg if fg is not None else old[0], bg if bg is not None else old[1], cs[2]) + cs[3:]
+                self.styles[di] = (fg if fg is not None else old[0], bg if bg is not None else old[1], cs[2], cs[3])
         dy0 = y - src_y
         view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
         for node, r in src.floats:  # flutuantes de dentro de um Viewport sobem para a tela
@@ -98,11 +101,11 @@ class Buffer:
             a, b = yy * self.w + x0, yy * self.w + x1
             styles[a:b] = map(fn, styles[a:b])
 
-    def shade(self, rect: Rect, amount: float = SHADE) -> None:
+    def shade(self, rect: Rect, amount: Amount = SHADE) -> None:
         """Escurece uma área misturando as cores truecolor com preto; as outras ganham DIM."""
         self.recolor(rect, lambda cs: shade_cell(cs, amount))
 
-    def shadow(self, rect: Rect, amount: float = SHADOW) -> None:
+    def shadow(self, rect: Rect, amount: Amount = SHADOW) -> None:
         """Sombra de um flutuante em `rect`: uma coluna à direita e uma linha abaixo."""
         self.shade(Rect(rect.x + rect.w, rect.y + 1, 1, rect.h), amount)
         self.shade(Rect(rect.x + 1, rect.y + rect.h, rect.w, 1), amount)
@@ -130,7 +133,7 @@ class Buffer:
         x0, y0, x1, y1 = self._clip(clip)
         if y < y0 or y >= y1:
             return x
-        fg, bg, fl, link = cs[0], cs[1], cs[2], cs[3:]
+        fg, bg, fl, link = cs
         opaque = fg is not None and bg is not None
         row = y * self.w
         chars, styles = self.chars, self.styles
@@ -145,7 +148,7 @@ class Buffer:
                 old = styles[i]
                 if not opaque and old is not last_old:  # vizinhas costumam ter o mesmo estilo: reaproveita
                     last_old = old
-                    st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl) + link
+                    st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
                 self._fix_wide(i, row)
                 chars[i] = c
                 styles[i] = st
@@ -161,7 +164,7 @@ class Buffer:
         if x0 >= x1 or y0 >= y1:
             return
         n = x1 - x0
-        fg, bg, fl, link = cs[0], cs[1], cs[2], cs[3:]
+        fg, bg, fl, link = cs
         chars, styles = self.chars, self.styles
         opaque = fg is not None and bg is not None
         for y in range(y0, y1):
@@ -177,11 +180,11 @@ class Buffer:
                 continue
             first = styles[a]
             if styles[a:b].count(first) == n:  # faixa com um estilo só (o comum): uma atribuição
-                styles[a:b] = [(fg if fg is not None else first[0], bg if bg is not None else first[1], fl) + link] * n
+                styles[a:b] = [(fg if fg is not None else first[0], bg if bg is not None else first[1], fl, link)] * n
                 continue
             for i in range(a, b):
                 old = styles[i]
-                styles[i] = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl) + link
+                styles[i] = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
 
     def lines(self) -> list[str]:
         """Texto puro, sem estilos (útil em testes)."""
@@ -211,12 +214,13 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
     last_style: CellStyle | None = None
     cx = cy = -1
     cc, cst = cur.chars, cur.styles
-    pc = prev.chars if prev else None
-    pst = prev.styles if prev else None
+    full = prev is None  # sem frame anterior: desenha tudo
+    pc = [] if prev is None else prev.chars
+    pst = [] if prev is None else prev.styles
     for y in range(cur.h):
         a = y * w
         b = a + w
-        if pc is not None and pc[a:b] == cc[a:b] and pst[a:b] == cst[a:b]:  # type: ignore[index]
+        if not full and pc[a:b] == cc[a:b] and pst[a:b] == cst[a:b]:
             continue
         x = 0
         while x < w:
@@ -225,17 +229,17 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
                 x += 1
                 continue
             st = cst[i]
-            if pc is not None and pc[i] == cc[i] and pst[i] == st:  # type: ignore[index]
+            if not full and pc[i] == cc[i] and pst[i] == st:
                 x += 1
                 continue
             # estende o trecho enquanto as células seguintes mudaram e têm o mesmo estilo:
             # um único "mover + cor + texto" em vez de um por célula
             j = x + 1
-            if pc is None:
+            if full:
                 while j < w and cst[a + j] == st:
                     j += 1
             else:
-                while j < w and cst[a + j] == st and (pc[a + j] != cc[a + j] or pst[a + j] != st):  # type: ignore[index]
+                while j < w and cst[a + j] == st and (pc[a + j] != cc[a + j] or pst[a + j] != st):
                     j += 1
             if j < w and cc[a + j] == CONT:  # não corta um caractere largo ao meio
                 j += 1

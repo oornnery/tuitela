@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ... import Click, Field, Input, Key, Model, Panel, TextArea, Update, col, row, set_at
 from ..page import Ctx, Page
 
@@ -18,7 +20,7 @@ class Ponto:
         return ((self.x - outro.x) ** 2 + (self.y - outro.y) ** 2) ** 0.5
 '''
 # (título, várias linhas?, argumentos do widget, valor inicial)
-KINDS = (
+KINDS: tuple[tuple[str, bool, dict[str, Any], str], ...] = (
     ("Input", False, {"placeholder": "digite algo…"}, ""),
     ("Input(password=True)", False, {"password": True}, "segredo"),
     ("TextArea", True, {}, "texto livre\nsem números de linha"),

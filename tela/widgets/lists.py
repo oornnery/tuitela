@@ -6,8 +6,11 @@ Com `id=...`, cada item vira alvo de clique: `Click(target=(id, índice))`.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Sequence
-from dataclasses import dataclass, field
+import csv
+import io
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, is_dataclass
+from pathlib import Path
 from typing import Any
 
 from ..core.drag import DRAGGED, DROP, DROP_BAR, DROP_MARKER, Drag, drop_bar_x, drop_index
@@ -23,6 +26,7 @@ SELECT_MARKER = " ›"  # com um espaço antes, para não colar na borda do drop
 WIDTH_SAMPLE = 500  # linhas medidas para decidir a largura das colunas
 MAX_CELL_WIDTH = 40
 WIDTH_CACHE = 16
+ALIGNS = ("left", "right", "center")
 # (id das linhas, quantidade, cabeçalhos) -> ((primeira, última linha), larguras).
 # shortcut: trocar uma linha do meio de uma lista sem mudar o tamanho não refaz a medida;
 # passe uma lista nova (ou tupla) quando os dados mudarem.
@@ -35,6 +39,10 @@ def _as_text(x: Any, render: ItemRender | None) -> Text:
     if isinstance(v, Text):
         return v
     return Text(v if isinstance(v, str) else str(v), wrap=False)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _scroll(selected: int, height: int) -> int:
@@ -51,6 +59,7 @@ class ListView(Node):
     """
 
     __slots__ = ("drag", "focused", "items", "marker", "render_item", "selected", "selected_style")
+    own_targets = True
 
     def __init__(
         self,
@@ -79,9 +88,7 @@ class ListView(Node):
         widths = (_as_text(i, self.render_item).measure(max_w)[0] for i in self.items)
         return max(widths, default=0) + pad, len(self.items)
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
-        if rect.w <= 0 or rect.h <= 0:
-            return
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         offset = _scroll(self.selected, rect.h)
         pad = str_width(self.marker) + 1
         sel_style = self.selected_style if self.focused else Style(bg="$surface", bold=True)
@@ -107,9 +114,13 @@ class Table(Node):
     """Tabela com cabeçalho, linha selecionada, listras e indicador de ordenação.
 
     Ordene as linhas no seu model; `sorted_by=(coluna, decrescente)` só desenha a seta.
+    `align` dá o alinhamento de cada coluna: "left", "right" ou "center".
+
+        Table.from_records([{"nome": "ana", "idade": 31}])     # dicts ou dataclasses; números à direita
+        Table.from_csv(Path("dados.csv"), zebra=True)          # ou o texto do CSV
     """
 
-    __slots__ = ("columns", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by", "zebra")
+    __slots__ = ("align", "columns", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by", "zebra")
 
     def __init__(
         self,
@@ -123,9 +134,13 @@ class Table(Node):
         gap: int = 2,
         zebra: bool = False,
         sorted_by: tuple[int, bool] | None = None,
+        align: Sequence[str] | None = None,
         **layout,
     ) -> None:
         super().__init__(style, **layout)
+        if align is not None and (len(align) != len(columns) or any(a not in ALIGNS for a in align)):
+            raise ValueError(f"Table: align precisa de um valor por coluna, entre {ALIGNS} (recebi {align!r})")
+        self.align = align
         self.columns = columns
         self.rows = rows
         self.selected = selected
@@ -134,6 +149,28 @@ class Table(Node):
         self.gap = gap
         self.zebra = zebra
         self.sorted_by = sorted_by
+
+    @classmethod
+    def from_records(cls, records: Sequence[Any], columns: Sequence[str] | None = None, **kwargs) -> Table:
+        """Tabela de dicts ou dataclasses. As colunas vêm do primeiro registro (ou de `columns`);
+        colunas só de números ficam alinhadas à direita, a não ser que `align` diga outra coisa."""
+        dicts = [asdict(r) if is_dataclass(r) and not isinstance(r, type) else r for r in records]
+        if any(not isinstance(r, Mapping) for r in dicts):
+            raise TypeError("Table.from_records: cada registro precisa ser um dict ou uma dataclass")
+        names = list(columns) if columns is not None else list(dicts[0]) if dicts else []
+        if "align" not in kwargs and dicts:
+            kwargs["align"] = ["right" if all(_is_number(r.get(c)) for r in dicts) else "left" for c in names]
+        rows = tuple(tuple("" if r.get(c) is None else str(r.get(c)) for c in names) for r in dicts)
+        return cls(names, rows, **kwargs)
+
+    @classmethod
+    def from_csv(cls, source: str | Path, *, delimiter: str = ",", **kwargs) -> Table:
+        """Tabela de um CSV (um `Path` ou o texto). A primeira linha é o cabeçalho."""
+        text = source.read_text(encoding="utf-8") if isinstance(source, Path) else source
+        lines = [line for line in csv.reader(io.StringIO(text), delimiter=delimiter) if line]
+        if not lines:
+            raise ValueError("Table.from_csv: o CSV está vazio")
+        return cls(lines[0], tuple(tuple(line) for line in lines[1:]), **kwargs)
 
     def _headers(self) -> list[str]:
         out = list(self.columns)
@@ -166,8 +203,11 @@ class Table(Node):
     def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[str], widths: list[int], cs) -> None:
         line = Rect(rect.x, y, rect.w, 1)
         x = rect.x
-        for cell, w in zip(cells, widths, strict=False):  # linha com menos células que colunas é aceita
-            buf.put(x, y, truncate(cell, w), cs, line)
+        for i, (cell, w) in enumerate(zip(cells, widths, strict=False)):  # linha com menos células é aceita
+            text = truncate(cell, w)
+            free = w - str_width(text)
+            how = self.align[i] if self.align else "left"
+            buf.put(x + (free if how == "right" else free // 2 if how == "center" else 0), y, text, cs, line)
             x += w + self.gap
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
@@ -242,7 +282,7 @@ class Tabs(Node):
 class TreeNode:
     """Item de árvore. `key` identifica o nó em `expanded` (padrão: o label)."""
 
-    label: str
+    label: str | Text
     children: tuple[TreeNode, ...] = ()
     key: Hashable | None = None
     data: Any = field(default=None, compare=False)
@@ -279,6 +319,7 @@ class Tree(Node):
     """Árvore com nós abrindo/fechando. `expanded` é um conjunto de `TreeNode.id`."""
 
     __slots__ = ("expanded", "focused", "roots", "selected")
+    own_targets = True
 
     def __init__(self, roots: Sequence[TreeNode], selected: int = 0, expanded: frozenset | set = frozenset(),
                  *, focused: bool = True, style: StyleLike = None, **layout) -> None:
@@ -302,7 +343,7 @@ class Tree(Node):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._list().measure(max_w)
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         self._list().render(buf, rect)
 
 
@@ -311,6 +352,7 @@ class Select(Node):
     dropdown flutuante, por cima do que estiver abaixo (não empurra o layout)."""
 
     __slots__ = ("focused", "highlighted", "open", "options", "selected")
+    own_targets = True
 
     def __init__(self, options: Sequence[str], selected: int = 0, *, open: bool = False, focused: bool = False,
                  highlighted: int | None = None, style: StyleLike = None, **layout) -> None:
@@ -324,9 +366,7 @@ class Select(Node):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max((str_width(o) for o in self.options), default=0) + 4, 1
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
-        if rect.w <= 0 or rect.h <= 0:
-            return
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         head = Rect(rect.x, rect.y, rect.w, 1)
         if self.id is not None:
             buf.regions.append((self.id, head))

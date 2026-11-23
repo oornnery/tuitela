@@ -1,4 +1,4 @@
-"""Seletores: diálogos prontos para escolher arquivo, pasta, data e cor."""
+"""Seletores: diálogos prontos para abrir e salvar arquivo, escolher pasta, data e cor."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ SWATCH = " " * 12
 LABEL_WIDTH = 9
 DIALOGS = {  # tag: (rótulo do botão, tecla)
     "arquivo": ("Arquivo", "f"),
+    "salvar": ("Salvar", "s"),
     "pasta": ("Pasta", "p"),
     "data": ("Data", "d"),
     "cor": ("Cor", "c"),
@@ -33,6 +34,7 @@ DIALOGS = {  # tag: (rótulo do botão, tecla)
 
 class State(Model):
     file: str = "—"
+    saved: str = "—"
     folder: str = "—"
     day: str = "—"
     color: str = START_COLOR
@@ -48,7 +50,7 @@ def view(s: State, ctx: Ctx):
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
     return col(
         row(*buttons, gap=2),
-        Panel(answer("arquivo", s.file), answer("pasta", s.folder), answer("data", s.day),
+        Panel(answer("arquivo", s.file), answer("salvar", s.saved), answer("pasta", s.folder), answer("data", s.day),
               answer("cor", s.color), swatch, swatch, title="Últimas respostas"),
         Text(s.last, style="$muted"),
         Text("um arquivo arrastado para o terminal com o diálogo aberto é escolhido na hora", style="$muted"),
@@ -60,6 +62,8 @@ def open_dialog(s: State, tag: str):
     match tag:
         case "arquivo":
             return s, pick_file(".", tag="arquivo")
+        case "salvar":
+            return s, pick_file(".", tag="salvar", save=True, name="notas.txt")
         case "pasta":
             return s, pick_file(".", tag="pasta", only_dirs=True)
         case "data":
@@ -70,7 +74,7 @@ def open_dialog(s: State, tag: str):
 update = Update()
 
 
-@update.key("f", "p", "d", "c", help="abre um diálogo")
+@update.key("f", "s", "p", "d", "c", help="abre um diálogo")
 def by_key(s: State, key):
     return open_dialog(s, next(tag for tag, (_, k) in DIALOGS.items() if k == key.name))
 
@@ -85,6 +89,8 @@ def picked(s: State, msg: Picked) -> State:
     match msg.tag:
         case "arquivo":
             s = s.set(file=msg.value.name)
+        case "salvar":
+            s = s.set(saved=f"{msg.value.parent.name}/{msg.value.name} (o demo não grava nada)")
         case "pasta":
             s = s.set(folder=str(msg.value))
         case "data":
@@ -101,6 +107,7 @@ def cancelled(s: State, msg: Cancelled) -> State:
 
 PAGE = Page("Seletores", "Entrada", "diálogos para escolher arquivo, pasta, data e cor", view, '''
 return m, pick_file(".", tag="arq")           # Picked("arq", Path); only_dirs=True
+return m, pick_file(".", save=True, name="notas.txt")   # nome do arquivo; confirma antes de sobrescrever
 return m, pick_date(tag="data")               # Picked("data", date)
 return m, pick_color("#7aa2f7", tag="cor")    # Picked("cor", "#rrggbb")
 ''', State(), update)

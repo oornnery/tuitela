@@ -14,13 +14,8 @@ from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
 
-YES, ALWAYS, NO = "Sim", "Sim, e não perguntar de novo", "Não"
-TITLES = {"command": "Rodar comando?", "write": "Alterar arquivo?"}
-# motivos que o harness manda em inglês; os outros (ex.: os das nossas regras) passam como vieram
-REASONS = {
-    "Read-only mode asks before every command.": "O modo read-only pergunta antes de cada comando.",
-    "Read-only mode asks before every file write.": "O modo read-only pergunta antes de cada escrita.",
-}
+YES, ALWAYS, NO = "Yes", "Yes, and don't ask again", "No"
+TITLES = {"command": "Run command?", "write": "Change file?"}
 
 
 @dataclass(frozen=True)
@@ -50,8 +45,8 @@ class Bridge:
     async def approve(self, request: PermissionRequest) -> PermissionDecision:
         """Approver do `ask_permissions` do harness (escritas e comandos)."""
         command = request.action == "command"
-        answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Permitir?"),
-                                 subject=request.subject, reason=REASONS.get(request.reason, request.reason or ""),
+        answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
+                                 subject=request.subject, reason=request.reason or "",
                                  options=(YES, ALWAYS, NO), language="bash" if command else None)
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
 
@@ -60,7 +55,7 @@ class Bridge:
         approvals: dict[str, bool] = {}
         for call in requests.approvals:
             args = ", ".join(f"{k}={v!r}" for k, v in call.args_as_dict().items())
-            answer = await self._ask(kind="permission", title="Permitir ferramenta?",
+            answer = await self._ask(kind="permission", title="Allow tool?",
                                      subject=f"{call.tool_name}({args})", reason="", options=(YES, NO))
             approvals[call.tool_call_id] = answer == YES
         return DeferredToolResults(approvals=approvals)

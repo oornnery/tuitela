@@ -100,7 +100,7 @@ class Tags(Node):
 
     __slots__ = ("focused", "placeholder", "state")
 
-    def __init__(self, state: TagsState, *, focused: bool = True, placeholder: str = "nova etiqueta…",
+    def __init__(self, state: TagsState, *, focused: bool = True, placeholder: str = "new tag…",
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
         self.state = state

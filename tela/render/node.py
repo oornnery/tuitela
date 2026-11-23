@@ -28,6 +28,7 @@ def _percent(value: str) -> float:
 
 class Node:
     __slots__ = ("grow", "height", "id", "max_width", "min_width", "style", "width")
+    own_targets = False  # True: o widget registra os alvos de clique por item, não a área inteira
 
     def __init__(
         self,
@@ -76,7 +77,7 @@ class Node:
     def render(self, buf: Buffer, rect: Rect) -> None:
         if rect.w <= 0 or rect.h <= 0:
             return
-        if self.id is not None:
+        if self.id is not None and not self.own_targets:
             buf.regions.append((self.id, rect))
         self._render(buf, rect)
 

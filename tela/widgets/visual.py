@@ -9,6 +9,7 @@ import calendar
 import difflib
 import json
 from collections.abc import Sequence
+from dataclasses import field
 from datetime import date, timedelta
 from itertools import pairwise
 from typing import Any
@@ -196,12 +197,12 @@ class Paginator(Node):
         self._text().render(buf, rect)
 
 
-MONTHS = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
-          "novembro", "dezembro")
+MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+          "november", "december")
 DAYS_IN_WEEK = 7
 MONTHS_IN_YEAR = 12
 WEEKEND_COLUMN = 5  # sábado e domingo ficam apagados
-WEEKDAYS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def add_months(d: date, delta: int) -> date:
@@ -219,11 +220,7 @@ class DateState(Model):
         m.set(dia=m.dia.click(msg.target[1]))        # com Calendar(m.dia, id="cal")
     """
 
-    value: date = None  # type: ignore[assignment]  # None vira hoje no __post_init__
-
-    def __post_init__(self) -> None:
-        if self.value is None:
-            object.__setattr__(self, "value", date.today())
+    value: date = field(default_factory=date.today)
 
     def move(self, *, days: int = 0, months: int = 0, years: int = 0) -> DateState:
         value = self.value + timedelta(days=days) if days else self.value

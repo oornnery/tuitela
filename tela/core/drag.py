@@ -65,8 +65,8 @@ class Drag(Model):
     """
 
     accepts: tuple = ()
-    source: Hashable | None = None
-    over: Hashable | None = None
+    source: Any = None
+    over: Any = None
     x: int = 0
     y: int = 0
     moved: bool = False

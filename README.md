@@ -92,9 +92,13 @@ return m, palette(["abrir", "salvar"], tag="cmd")      # paleta com busca aproxi
 return m, alert("Feito.", title="Info")                # Closed("alert")
 return m, pick_theme()                                 # seletor de tema com prévia
 return m, pick_file(".", tag="arq")                    # Picked("arq", Path); only_dirs=True escolhe pasta
+return m, pick_file(".", save=True, name="notas.txt")   # salvar: pede o nome e confirma antes de sobrescrever
+return m, settings([Setting("md", "Markdown", m.md), Setting("modo", "Modo", m.modo, options=MODOS)])
+#   cada mudança manda Changed(tag, key, value) na hora; esc manda Closed(tag)
 return m, pick_date(tag="dia")                         # Picked("dia", date)
 return m, pick_color("#7aa2f7", tag="cor")             # Picked("cor", "#rrggbb")
 return m, menu(["Abrir", ("Copiar", "ctrl+c"), None, "Apagar"], tag="ctx", at=(msg.x, msg.y))
+return m, menu(["Abrir", ("Exportar", ["PNG", "SVG"])], at=(x, y))           # (rótulo, [itens]) é um submenu
 return m, [copy(m.texto.copy()), toast("copiado")]     # área de transferência (OSC 52)
 ```
 
@@ -136,12 +140,24 @@ class Tela(Model):
 |---|---|
 | Layout | `Row`, `Col`, `Box`, `Panel` (`dim=True`), `Grid`, `Center`, `Spacer`, `Rule`, `Stack`, `Viewport`, `Collapsible`, `Layers`, `Overlay`, `Modal` (com sombra), `SplitPane` |
 | Moldura | `Header`, `Footer`, `Help`, `Breadcrumbs`, `Toast`, `Toasts`, `Tooltip`, `Menu`, `MenuItem` |
-| Texto | `Text`, `Markdown` (código colorido e links), `Code`, `BigText`, `Shimmer` |
+| Texto | `Text`, `Markdown` (tabelas, código colorido e links), `Code`, `BigText`, `Shimmer` |
 | Navegação | `ListView`, `Table`, `Tabs`, `ClosableTabs`, `Tree`, `TreeNode`, `JsonView`, `Select`, `Paginator`, `Stepper` |
 | Formulário | `Input`, `TextArea`, `Autocomplete`, `FormField`, `Checkbox`, `Switch`, `Slider`, `Tags`, `Button`, `RadioGroup`, `MultiSelect`, `KeyValueEditor`, `ThemePicker` |
 | Indicadores e gráficos | `Progress`, `Sparkline`, `BarChart`, `LineChart`, `Spinner`, `Gauge`, `Heatmap`, `Calendar`, `Diff`, `Canvas`, `BrailleCanvas`, `Plot`, `QRCode`, `Image`, `Bitmap`, `Pixels` |
 | Estado | `Model`, `Field`, `Selection`, `Suggest`, `TagsState`, `DateState`, `Focus`, `Resource`, `Drag`, `SplitState`, `MenuState`, `MultiSelectState`, `KeyValueState`, `KeyValueRow`, `Stopwatch`, `Countdown` |
 | Animação | `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `approach` |
+
+Barra de menus e tabela a partir de dados:
+
+```python
+barra: MenuState = MenuState(items=[("Arquivo", ["Novo", ("Salvar", "ctrl+s")]), ("Ajuda", ["Sobre"])],
+                             horizontal=True, id="barra")      # no model
+Menu(m.barra)                                                  # na view; o submenu aberto flutua por cima
+item = m.barra.picked(ev)                                      # no update, antes de update.bind("barra")
+
+Table.from_records([{"nome": "ana", "idade": 31}])             # dicts ou dataclasses; números à direita
+Table.from_csv(Path("dados.csv"), align=("left", "right"))     # ou o texto do CSV
+```
 
 Todo widget é uma classe. `row`, `col`, `box`, `center`, `spacer`, `layers` e `spinner` são apelidos em minúsculas,
 para a view ficar com menos ruído.

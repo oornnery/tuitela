@@ -54,6 +54,7 @@ class Done:
     run: int
     history: tuple
     tokens: tuple[int, int]
+    context: int = 0  # tokens que a conversa ocupa agora (o último pedido ao modelo e a resposta dele)
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,9 @@ def translate(ev: Any, run: int):
             return ToolResult(run, str(getattr(part, "content", part)))
         case AgentRunResultEvent(result=result):
             u = result.usage
-            return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens))
+            last = getattr(result.all_messages()[-1], "usage", None)  # uso só da última resposta do modelo
+            context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
+            return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens), context)
     return None
 
 

@@ -93,7 +93,8 @@ class Bitmap:
 
     def pixel(self, x: int, y: int) -> tuple[int, int, int, int]:
         i = (y * self.width + x) * RGBA
-        return tuple(self.data[i : i + RGBA])  # type: ignore[return-value]
+        r, g, b, a = self.data[i : i + RGBA]
+        return r, g, b, a
 
     def resize(self, width: int, height: int, *, method: str = "nearest") -> Bitmap:
         """Novo Bitmap redimensionado: "nearest" (vizinho mais próximo) ou "box" (média da área)."""
@@ -284,9 +285,9 @@ def decode_png(data: bytes) -> Bitmap:
             alpha = body
         elif kind == b"IDAT":
             idat.append(body)
-    if not idat:
+    if header is None or not idat:
         raise ValueError("PNG inválido: nenhum chunk IDAT")
-    width, height, color_type = header  # type: ignore[misc]
+    width, height, color_type = header
     bpp = PNG_CHANNELS[color_type]
     raw = _inflate(b"".join(idat), height * (width * bpp + 1))
     return Bitmap(width, height, _to_rgba(_unfilter(raw, width, height, bpp), color_type, palette, alpha))
@@ -384,7 +385,7 @@ def load_bitmap(source: Source) -> Bitmap | str:
 # ---------------------------------------------------------------- Image
 
 
-def fit_size(width: int, height: int, max_w: int, max_h: int) -> tuple[int, int]:
+def fit_size(width: int, height: int, max_w: float, max_h: float) -> tuple[int, int]:
     """Tamanho que cabe em max_w x max_h mantendo a proporção, sem ampliar."""
     scale = min(1.0, max_w / width, max_h / height)
     return max(1, math.floor(width * scale)), max(1, math.floor(height * scale))
@@ -411,7 +412,7 @@ def _image_cells(bmp: Bitmap, cols: int, rows: int, bg: str, mode: str) -> CellR
         for c in range(w):
             top = _blend(small.pixel(c, r * HALVES), back)
             bottom = _blend(small.pixel(c, r * HALVES + 1), back) if r * HALVES + 1 < h else None
-            ch, fg, bgc = half_block(top, bottom)  # type: ignore[misc]
+            ch, fg, bgc = half_block(top, bottom) or (" ", None, None)
             line.append((ch, cell_style(fg, bgc, 0)))
         out.append(tuple(line))
     return tuple(out)

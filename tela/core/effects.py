@@ -114,6 +114,15 @@ class Picked:
     value: Any
 
 
+@dataclass(frozen=True)
+class Changed:
+    """Um ajuste do diálogo `settings` mudou: `key` é o nome do ajuste, `value` o valor novo."""
+
+    tag: Hashable
+    key: str
+    value: Any
+
+
 # ---------------------------------------------------------------- diálogos
 # handle(evento) -> (diálogo ou None para fechar, [mensagens ou efeitos])
 
@@ -201,7 +210,7 @@ class ChoiceDialog:
             Text(""),
             row(*buttons, gap=2),
             Text(""),
-            Help([("←/→", "escolhe"), ("enter", "confirma"), ("1-9", "atalho"), ("esc", "cancela")], wrap=False),
+            Help([("←/→", "choose"), ("enter", "confirm"), ("1-9", "shortcut"), ("esc", "cancel")], wrap=False),
             title=self.title,
             width=72,
             id="dialog",
@@ -232,7 +241,7 @@ class PromptDialog:
             Text(""),
             Input(self.field.value, self.field.cursor, self.placeholder, style="on $bg"),
             Text(""),
-            Help([("enter", "confirma"), ("esc", "cancela")], wrap=False),
+            Help([("enter", "confirm"), ("esc", "cancel")], wrap=False),
             title=self.title,
             width=56,
             id="dialog",
@@ -253,7 +262,7 @@ class AlertDialog:
         return self, []
 
     def view(self) -> Node:
-        return Modal(*self.body, Text(""), Text("qualquer tecla fecha", style="$muted", align="right"),
+        return Modal(*self.body, Text(""), Text("press any key to close", style="$muted", align="right"),
                      title=self.title, width=self.width, id="dialog")
 
 
@@ -319,9 +328,9 @@ class PaletteDialog:
         items = found[start : start + self.rows]
         body = (ListView(items, sel - start, render=lambda i: Text((i[0].ljust(width), "bold"), (i[1], "$muted")),
                          marker=" ", id="dialog-item")
-                if items else Text("nada encontrado", style="$muted"))
+                if items else Text("nothing found", style="$muted"))
         return Modal(
-            row(Text("› ", style="$primary"), Input(self.field.value, self.field.cursor, "buscar…", grow=1)),
+            row(Text("› ", style="$primary"), Input(self.field.value, self.field.cursor, "search…", grow=1)),
             Text(""),
             body,
             title=self.title,
@@ -368,13 +377,13 @@ def alert(*body: Any, title: str = "", width: int = 60, tag: Hashable = "alert")
     return OpenDialog(AlertDialog(tuple(Text(b) if isinstance(b, str) else b for b in body), title, width, tag))
 
 
-def confirm(question: str, *, title: str = "Confirmar", yes: str = "Sim", no: str = "Cancelar",
+def confirm(question: str, *, title: str = "Confirm", yes: str = "Yes", no: str = "Cancel",
             tag: Hashable = "confirm", danger: bool = False, also: tuple[str, ...] = ()) -> OpenDialog:
     """Pergunta sim/não. Responde com Confirmed(tag) ou Cancelled(tag). `also`: teclas extras que confirmam."""
     return OpenDialog(ConfirmDialog(question, title, yes, no, tag, danger, also))
 
 
-def choose(question: str, options: Sequence[str], *, title: str = "Escolha", tag: Hashable = "choose",
+def choose(question: str, options: Sequence[str], *, title: str = "Choose", tag: Hashable = "choose",
            body: Sequence[Any] = (), default: int = 0) -> OpenDialog:
     """Várias opções em botões. Responde Picked(tag, opção) ou Cancelled(tag)."""
     if not options:
@@ -388,7 +397,7 @@ def prompt(question: str, *, title: str = "", value: str = "", placeholder: str 
     return OpenDialog(PromptDialog(question, title or question, Field(value), placeholder, tag))
 
 
-def palette(items: Sequence[str | tuple[str, str]], *, title: str = "Comandos", tag: Hashable = "palette",
+def palette(items: Sequence[str | tuple[str, str]], *, title: str = "Commands", tag: Hashable = "palette",
             rows: int = 10) -> OpenDialog:
     pairs = tuple((i, "") if isinstance(i, str) else (i[0], i[1]) for i in items)
     return OpenDialog(PaletteDialog(pairs, title, tag, sel=Selection(count=len(pairs)), rows=rows))

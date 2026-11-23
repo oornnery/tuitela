@@ -515,3 +515,11 @@ def test_diagram_widget_click_targets():
     buf = render(Diagram(NATIVE_FLOW, selected="B", id="d"), lay.width, lay.height)
     box = lay.box("C")
     assert buf.target_at(box.x + 1, box.y + 1) == ("d", "C")
+
+
+def test_flow_accepts_label_in_the_middle_of_the_arrow():
+    source = "fluxo\n A -- sim --> B\n B -. talvez .-> C\n C == já ==> D\n D --- E --> F\n A -- pré-pago --- F"
+    graph = parse_diagram(source)
+    assert [(e.source, e.target, e.label, e.kind) for e in graph.edges] == [
+        ("A", "B", "sim", "arrow"), ("B", "C", "talvez", "dotted"), ("C", "D", "já", "thick"),
+        ("D", "E", "", "line"), ("E", "F", "", "arrow"), ("A", "F", "pré-pago", "line")]

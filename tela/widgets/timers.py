@@ -76,13 +76,13 @@ class Countdown(Model):
     """
 
     total: float = 60.0
-    remaining: float | None = None  # None: começa cheio
+    remaining: float = math.inf  # o padrão começa cheio (limitado a `total`)
     running: bool = False
 
     def __post_init__(self) -> None:
         if self.total <= 0:
             raise ValueError(f"Countdown: total precisa ser > 0 (recebi {self.total})")
-        remaining = self.total if self.remaining is None else min(self.total, max(0.0, self.remaining))
+        remaining = min(self.total, max(0.0, self.remaining))
         object.__setattr__(self, "remaining", remaining)
 
     @property
@@ -205,7 +205,8 @@ class Heatmap(Node):
         super().__init__(**layout)
         if not colors:
             raise ValueError("Heatmap: passe pelo menos uma cor")
-        grid = _grid_from_days(values) if isinstance(values, Mapping) and values else [list(r) for r in values]
+        rows = (_grid_from_days(values) if values else ()) if isinstance(values, Mapping) else values
+        grid: list[list[float | None]] = [list(r) for r in rows]
         if any(v is not None and v < 0 for r in grid for v in r):
             raise ValueError("Heatmap: valores não podem ser negativos")
         self.grid, self.colors = grid, gradient(colors, LEVELS)

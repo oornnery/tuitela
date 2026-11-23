@@ -49,6 +49,30 @@ def load_prompts() -> tuple[str, ...]:
     return tuple(out)
 
 
+def load_prefs() -> dict:
+    """Preferências da tela salvas (só as chaves com valor True/False); vazio se não houver arquivo."""
+    try:
+        data = json.loads((state_dir() / "prefs.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, bool)} if isinstance(data, dict) else {}
+
+
+def save_prefs(prefs: dict):
+    """Cmd: grava as preferências. Erro de disco não derruba o chat."""
+
+    def run() -> None:
+        path = state_dir() / "prefs.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(prefs), encoding="utf-8")
+        except OSError:
+            return None
+        return None
+
+    return run
+
+
 def save_prompt(prompt: str):
     """Cmd: acrescenta o prompt ao arquivo. Erro de disco não derruba o chat."""
 
@@ -74,6 +98,7 @@ class SessionLoaded:
     model: str
     entries: tuple[dict, ...]
     history: tuple
+    title: str = ""  # nome dado com /rename (vazio: a tela mostra a primeira pergunta)
 
 
 @dataclass(frozen=True)
@@ -81,7 +106,7 @@ class SessionFailed:
     error: str
 
 
-def save_session(session_id: str, model: str, entries: list[dict], history: tuple):
+def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = ""):
     """Cmd: grava a conversa (entradas da tela + mensagens para o modelo)."""
 
     def run() -> None:
@@ -89,6 +114,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
         data = {
             "id": session_id,
             "model": model,
+            "title": title,
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
         }
@@ -114,7 +140,8 @@ def list_sessions() -> list[tuple[str, str]]:
         except (OSError, json.JSONDecodeError):
             continue
         first = next((e.get("text", "") for e in data.get("entries", []) if e.get("role") == "user"), "")
-        out.append((path.stem, first.replace("\n", " ")[:TITLE_CHARS] or "(vazia)"))
+        title = data.get("title") if isinstance(data.get("title"), str) else ""
+        out.append((path.stem, (title or first).replace("\n", " ")[:TITLE_CHARS] or "(empty)"))
     return out
 
 
@@ -129,6 +156,7 @@ def load_session(session_id: str):
             entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
         except (OSError, json.JSONDecodeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
-        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history)
+        title = data.get("title") if isinstance(data.get("title"), str) else ""
+        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title)
 
     return run

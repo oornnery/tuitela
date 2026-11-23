@@ -91,11 +91,7 @@ class Input(Node):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, 1
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
-        if rect.w <= 0 or rect.h <= 0:
-            return
-        if self.id is not None:
-            buf.regions.append((self.id, rect))
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.style.bg is not None:  # fundo do campo vale para a linha inteira, não só atrás das letras
             buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         muted = (self.style | Style(fg="$muted")).cell
@@ -106,9 +102,9 @@ class Input(Node):
             buf.put(rect.x + rect.w - suf, rect.y, self.suffix, muted, rect)
         inner = Rect(rect.x + pre, rect.y, max(0, rect.w - pre - suf), 1)
         if inner.w > 0:
-            self._render(buf, inner)
+            self._field(buf, inner)
 
-    def _render(self, buf: Buffer, rect: Rect) -> None:
+    def _field(self, buf: Buffer, rect: Rect) -> None:
         cs = self.style.cell
         if not self.value and self.placeholder:
             ph = (self.style | PLACEHOLDER).cell

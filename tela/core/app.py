@@ -175,10 +175,15 @@ class App:
         self._tasks.add(task)
         task.add_done_callback(self._task_done)
 
+    def _queue_all(self, events: Iterable[Any]) -> None:
+        for event in events:
+            self._queue.put_nowait(event)
+
     def _task_done(self, task: asyncio.Task) -> None:
         self._tasks.discard(task)
-        if not task.cancelled() and task.exception() is not None:
-            self._queue.put_nowait(_Crash(task.exception()))  # type: ignore[arg-type]
+        error = None if task.cancelled() else task.exception()
+        if error is not None:
+            self._queue.put_nowait(_Crash(error))
 
     def _effect(self, eff: Effect) -> None:
         match eff:
@@ -269,9 +274,9 @@ class App:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(to_svg(self._last))
         except OSError as e:
-            self.notify(f"não deu para salvar: {e}", "error", "Screenshot")
+            self.notify(f"could not save: {e}", "error", "Screenshot")
             return
-        self.notify(path, "success", "Screenshot salvo")
+        self.notify(path, "success", "Screenshot saved")
 
     def _reload(self, path: str) -> None:
         """Executa o arquivo de novo e troca view/update pelas versões novas (o model continua)."""
@@ -280,13 +285,13 @@ class App:
         try:
             fresh = runpy.run_path(path, run_name="__tela_reload__")
         except Exception as e:
-            self.notify(f"{type(e).__name__}: {e}", "error", "Recarga falhou")
+            self.notify(f"{type(e).__name__}: {e}", "error", "Reload failed")
             return
         for attr in ("view", "update"):
             name = names.get(id(getattr(self, attr)))
             if name and name in fresh:
                 setattr(self, attr, fresh[name])
-        self.notify(os.path.basename(path), "success", "Recarregado")
+        self.notify(os.path.basename(path), "success", "Reloaded")
 
     async def _watch(self) -> None:
         try:
@@ -335,7 +340,7 @@ class App:
             self._term = term
             term.attach(
                 loop,
-                lambda data: [self._queue.put_nowait(e) for e in parser.feed(data)],
+                lambda data: self._queue_all(parser.feed(data)),
                 lambda w, h: self._queue.put_nowait(Resize(w, h)),
             )
             try:

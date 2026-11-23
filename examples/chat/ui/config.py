@@ -9,4 +9,5 @@ THINK_PREVIEW = 3  # linhas do pensamento mostradas enquanto o modelo pensa
 BULLET = "•"
 RESULT = "└"
 LOGO = "*"
+PENCIL = "✎"  # ao lado do nome da conversa: clique para renomear
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"

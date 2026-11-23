@@ -48,7 +48,7 @@ def test_wide_chars():
     buf = render(text("日本x"), 5, 1)
     assert buf.lines() == ["日本x"]
     # sobrescrever metade de um caractere largo não deixa lixo
-    buf.put(1, 0, "Z", (None, None, 0))
+    buf.put(1, 0, "Z", (None, None, 0, None))
     assert buf.lines() == [" Z本x"]
 
 
@@ -92,7 +92,7 @@ def test_colors_produce_sgr():
 
 def test_box_bg_inherited_by_text():
     b = render(Box(text("x", style="#ffffff"), style="on #000000"), 3, 1)
-    fg, bg, _ = b.styles[0]
+    fg, bg, _, _ = b.styles[0]
     assert fg == "38;2;255;255;255" and bg == "48;2;0;0;0"
 
 
@@ -126,7 +126,7 @@ def test_edit():
 
 def test_clip_never_writes_outside_rect():
     buf = Buffer(6, 1)
-    buf.put(0, 0, "abcdef", (None, None, 0), Rect(1, 0, 3, 1))
+    buf.put(0, 0, "abcdef", (None, None, 0, None), Rect(1, 0, 3, 1))
     assert buf.lines() == [" bcd"]
 
 

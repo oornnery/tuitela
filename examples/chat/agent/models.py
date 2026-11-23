@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 MODELS_URL = "https://openrouter.ai/api/v1/models"
 MODELS_TIMEOUT = 15
@@ -12,6 +12,8 @@ PER_MILLION = 1_000_000
 @dataclass(frozen=True)
 class ModelsLoaded:
     models: tuple[tuple[str, str], ...]
+    # id -> (janela de contexto em tokens, preço por token de entrada, preço por token de saída)
+    limits: dict[str, tuple[int, float, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -34,10 +36,21 @@ def _model_entry(item: object) -> tuple[str, str] | None:
     try:
         cost_in = float(pricing.get("prompt", "")) * PER_MILLION
         cost_out = float(pricing.get("completion", "")) * PER_MILLION
-        parts.append("grátis" if cost_in == cost_out == 0 else f"${cost_in:g}/${cost_out:g} por 1M")
+        parts.append("free" if cost_in == cost_out == 0 else f"${cost_in:g}/${cost_out:g} per 1M")
     except (TypeError, ValueError):
         pass
     return item["id"], " · ".join(parts)
+
+
+def _model_limits(item: dict) -> tuple[int, float, float]:
+    """(janela de contexto, preço por token de entrada, de saída); zero no que a API não informou."""
+    ctx = item.get("context_length")
+    pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+    try:
+        prices = float(pricing.get("prompt", "")), float(pricing.get("completion", ""))
+    except (TypeError, ValueError):
+        prices = 0.0, 0.0
+    return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 
 def fetch_models():
@@ -50,5 +63,8 @@ def fetch_models():
             data = json.load(resp).get("data", [])
     except Exception as e:
         return ModelsFailed(f"{type(e).__name__}: {e}")
-    models = sorted(e for e in map(_model_entry, data if isinstance(data, list) else []) if e)
-    return ModelsLoaded(tuple(models)) if models else ModelsFailed("a API não devolveu modelos")
+    items = [(e, item) for item in (data if isinstance(data, list) else []) if (e := _model_entry(item))]
+    if not items:
+        return ModelsFailed("the API returned no models")
+    limits = {e[0]: _model_limits(item) for e, item in items}
+    return ModelsLoaded(tuple(sorted(e for e, _ in items)), limits)

@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
-from chat.agent.stream import Delta, Thought
+from chat.agent.stream import Delta, Done, Thought
 from chat.ui import commands, mentions
 from chat.ui.state import Chat, Entry, Tick
 from chat.ui.update import subscriptions, update
@@ -17,7 +17,7 @@ from chat.ui.view import view
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tela import App, Key, Picked
+from tela import App, Changed, Key, Picked
 from tela.testing import Tester, press
 
 
@@ -72,7 +72,7 @@ def test_reading_tools_run_without_asking():
 def test_command_asks_and_denial_reaches_the_model():
     m, stream = send(Chat(model=TestModel(call_tools=["run_command"])), "rode")
     m, asked = drive(m, stream, [NO])
-    assert asked[0].title == "Rodar comando?" and asked[0].options == (YES, ALWAYS, NO)
+    assert asked[0].title == "Run command?" and asked[0].options == (YES, ALWAYS, NO)
     assert "denied" in tool_entry(m).detail and m.asks == ()
 
 
@@ -93,7 +93,7 @@ def test_full_mode_never_asks_and_search_rule_asks():
     assert drive(m, stream)[1] == []
     m, stream = send(Chat(model=TestModel(call_tools=["duckduckgo_search"])), "busque")
     m, asked = drive(m, stream, [NO])
-    assert asked[0].title == "Permitir ferramenta?" and "duckduckgo_search" in asked[0].subject
+    assert asked[0].title == "Allow tool?" and "duckduckgo_search" in asked[0].subject
 
 
 def test_ask_user_question_becomes_a_choice_dialog():
@@ -105,7 +105,7 @@ def test_ask_user_question_becomes_a_choice_dialog():
         msg = await bridge.queue.get()
         t = make_tester(run=1)
         t.send(msg)
-        assert "O assistente pergunta:" in t.screen() and "Qual cor?" in t.screen() and "2. verde" in t.screen()
+        assert "The assistant asks:" in t.screen() and "Qual cor?" in t.screen() and "2. verde" in t.screen()
         t.press("2")
         response = await task
         return response.answers[0].selected
@@ -134,7 +134,7 @@ def test_slash_menu_and_submenus():
     m = press(update, Chat(), *"/model opus", "enter")
     assert m.model == "anthropic/claude-opus-5.5"
     m = press(update, Chat(), *"/xyz", "enter")
-    assert "comando desconhecido" in m.entries[-1].text
+    assert "unknown command" in m.entries[-1].text
     assert press(update, Chat(), "/", "c", "tab").draft.value == "/clear"
     assert press(update, Chat(), "/", "esc").draft.value == ""
 
@@ -142,7 +142,7 @@ def test_slash_menu_and_submenus():
 def test_help_theme_clear_and_exit_dialogs():
     t = make_tester(entries=(Entry("user", "oi"),))
     t.press("?")
-    assert "Ajuda" in t.screen() and "/permissions" in t.screen()
+    assert "Help" in t.screen() and "/permissions" in t.screen()
     t.press("esc")
     t.type("/theme").press("enter", "down")
     assert t.app.theme.name == "catppuccin-mocha"
@@ -151,7 +151,7 @@ def test_help_theme_clear_and_exit_dialogs():
     t.press("ctrl+l", "left", "enter")
     assert t.model.entries == ()
     t.press("ctrl+c")
-    assert "Sair do tela chat?" in t.screen()
+    assert "Quit tela chat?" in t.screen()
     t.press("ctrl+c")
     assert not t.running
 
@@ -176,7 +176,7 @@ def test_each_thinking_opens_on_its_own():
     t = make_tester()
     t.app.model = m.set(busy=False)
     t.send(Tick())
-    assert "passo" not in t.screen() and "clique para ver" in t.screen()
+    assert "passo" not in t.screen() and "click to view" in t.screen()
     t.press("ctrl+o")
     assert "passo 2" in t.screen() and "passo 1" not in t.screen()
     t.click(("entry", 1))
@@ -223,7 +223,7 @@ def test_prompt_history_and_sessions():
     assert store.list_sessions() == [("20261123-100000", "oi")]
     t = make_tester()
     t.type("/resume").press("enter")
-    assert "Retomar conversa" in t.screen()
+    assert "Resume conversation" in t.screen()
     t.send(store.load_session("20261123-100000")())
     assert t.model.entries[0].text == "oi" and len(t.model.history) == 1
     assert isinstance(store.load_session("../../etc/passwd")(), store.SessionFailed)
@@ -232,7 +232,7 @@ def test_prompt_history_and_sessions():
 def test_model_list_from_api_is_validated():
     good = {"id": "x/y", "context_length": 200000, "supported_parameters": ["tools"],
             "pricing": {"prompt": "0.000002", "completion": "0.00001"}}
-    assert models._model_entry(good) == ("x/y", "200k · $2/$10 por 1M")
+    assert models._model_entry(good) == ("x/y", "200k · $2/$10 per 1M")
     assert models._model_entry({**good, "supported_parameters": []}) is None
     assert models._model_entry("lixo") is None
     m = update(Chat(), models.ModelsLoaded((("a/um", "1k"), ("b/dois", "2k"))))
@@ -244,7 +244,7 @@ def test_view_renders_every_entry_kind():
                Entry("tool", "run_command", '{"command":"ls"}\n2 linhas'), Entry("assistant", "**olá**"),
                Entry("info", "nota"), Entry("error", "falhou"))
     out = make_tester(entries=entries).screen()
-    for piece in ("> oi @a.py", "Leu a.py", "Pensamento", "run_command", "└ 2 linhas", "olá", "nota", "falhou"):
+    for piece in ("> oi @a.py", "Read a.py", "Thinking", "run_command", "└ 2 linhas", "olá", "nota", "falhou"):
         assert piece in out, piece
 
 
@@ -254,3 +254,79 @@ def test_agent_package_never_imports_tela():
     for path in folder.glob("*.py"):
         code = path.read_text()
         assert "from tela" not in code and "import tela" not in code and "from ..ui" not in code, path.name
+
+
+def test_settings_hide_parts_change_mode_and_are_saved():
+    t = make_tester()
+    entries = (Entry("thinking", "hum"), Entry("tool", "ler", "a.py"),
+               Entry("assistant", "| a | b |\n|---|---|\n| 1 | 2 |"))
+    t.app.model = t.model.set(entries=entries)
+    t.press("f2")
+    assert "Settings" in t.screen() and "Side panel" in t.screen()
+    t.press("down", " ", "down", " ", "esc")  # desliga Pensamento e Ferramentas
+    assert not t.model.prefs.thinking and not t.model.prefs.tools
+    screen = t.screen()
+    assert "click to view" not in screen and "ler(" not in screen and "│ b" in screen and "|---|" not in screen
+    _, save = update(t.model, Changed("settings", "compact", True))  # o Tester não roda cmds: roda aqui
+    save()
+    assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
+                                  "sidebar": True, "compact": True}
+    assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
+    t.press("shift+tab")
+    assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # só no cabeçalho
+    t.press("ctrl+b")
+    assert not t.model.prefs.sidebar and "▾ Files" not in t.screen() and "● auto" in t.screen()
+    t.press("f2", *["down"] * 3, " ", "esc")  # desliga o cabeçalho
+    assert "● auto" not in t.screen() and "permissions: auto" in t.screen()
+    t.press(*"/settings", "enter")
+    assert "Settings" in t.screen()
+
+
+def test_compact_glues_agent_steps_but_keeps_turns_apart():
+    entries = (Entry("assistant", "resposta um"), Entry("user", "pergunta"), Entry("tool", "busca", "x"),
+               Entry("tool", "busca", "y"), Entry("assistant", "resposta dois"))
+    t = make_tester(entries=entries)
+    t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True))
+    lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.send(Tick()).screen().split("\n")]
+    at = {name: next(i for i, line in enumerate(lines) if name in line)
+          for name in ("resposta um", "pergunta", "busca(x)", "busca(y)", "resposta dois")}
+    assert at["pergunta"] - at["resposta um"] == 2 and at["busca(x)"] - at["pergunta"] == 2
+    assert at["busca(y)"] - at["busca(x)"] == 1 and at["resposta dois"] - at["busca(y)"] == 2
+
+
+def test_side_panel_shows_context_cost_and_collapses_sections():
+    limits = {"x/y": (200_000, 1e-6, 5e-6)}
+    assert models._model_limits({"context_length": 200_000, "pricing": {"prompt": "0.000001", "completion": "5e-6"}}) \
+        == limits["x/y"]
+    assert models._model_limits({"pricing": "lixo"}) == (0, 0.0, 0.0)
+    m = update(Chat(model="x/y", api_key="k"), models.ModelsLoaded((("x/y", "200k"),), limits))
+    m = update(m.set(entries=(Entry("user", "primeira pergunta"), Entry("read", "README.md", "9 linhas")), run=1),
+               Done(1, (), (10_000, 2_000), 50_000))[0]
+    assert m.context == 50_000 and m.cost == pytest.approx(0.02)
+    t = make_tester()
+    t.app.model = m
+    screen = t.send(Tick()).screen()
+    assert "primeira pergunta" in screen and "25% used" in screen and "50K / 200K" in screen
+    assert "spent $0.02" in screen and "README.md" in screen and "branch" in screen
+    t.click(("side", "Files"))
+    assert "▸ Files  1" in t.screen() and t.model.closed == {"Files"}
+    t.click(("side", "Files"))
+    assert "▾ Files" in t.screen()
+    assert commands.do_clear(t.model).context == 0 and commands.do_clear(t.model).cost == 0
+
+
+def test_rename_by_click_and_by_command_is_saved_with_the_session():
+    t = make_tester(entries=(Entry("user", "primeira pergunta"),), session="20261123-101010")
+    screen = t.send(Tick()).screen()
+    assert "primeira pergunta" in screen and "✎" in screen and "▾ Environment" not in screen and "branch" in screen
+    t.click("title")
+    assert "Rename" in t.screen()
+    t.press("ctrl+a", *"Jogo do Palmeiras", "enter")
+    assert t.model.title == "Jogo do Palmeiras" and "Jogo do Palmeiras" in t.screen()
+    t.press(*"/rename Outro nome", "enter")
+    assert t.model.title == "Outro nome" and t.model.name == "Outro nome"
+    store.save_session(t.model.session, "x/y", [], (), t.model.title)()
+    assert store.list_sessions() == [("20261123-101010", "Outro nome")]
+    loaded = store.load_session("20261123-101010")()
+    assert update(t.model.set(title=""), loaded).title == "Outro nome"
+    assert commands.do_clear(t.model).name == "New conversation"

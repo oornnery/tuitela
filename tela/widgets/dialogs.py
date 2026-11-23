@@ -81,8 +81,10 @@ class FileDialog:
     only_dirs: bool
     listings: tuple[tuple[Path, tuple[Entry, ...]], ...] = ()  # só das pastas já abertas
     expanded: frozenset = frozenset()
-    field: Field = Field()
+    field: Field = Field()  # filtro; salvando, é o nome do arquivo
     sel: int = 0
+    save: bool = False
+    confirm: Path | None = None  # arquivo que já existe, esperando o "sobrescrever?"
 
     def _list(self, path: Path) -> tuple[Entry, ...]:
         return dict(self.listings).get(path) or ()
@@ -95,7 +97,8 @@ class FileDialog:
 
     def at(self, root: Path) -> FileDialog:
         """Recomeça a árvore em outra pasta."""
-        fresh = replace(self, root=root, listings=(), expanded=frozenset(), field=Field(), sel=0)
+        field = self.field if self.save else Field()
+        fresh = replace(self, root=root, listings=(), expanded=frozenset(), field=field, sel=0)
         return fresh._with_listing(root)
 
     def rows(self) -> list[FileRow]:
@@ -108,7 +111,7 @@ class FileDialog:
                     walk(child, depth + 1)
 
         walk(self.root, 0)
-        query = self.field.value
+        query = "" if self.save else self.field.value
         return [r for r in out if fuzzy(query, r.path.name) is not None] if query else out
 
     def toggle(self, path: Path) -> FileDialog:
@@ -149,8 +152,43 @@ class FileDialog:
             return replace(self, field=self.field.handle(paste), sel=0), []
         return self, []
 
+    def folder(self, found: list[FileRow]) -> Path:
+        """Pasta de destino ao salvar: a pasta marcada, se estiver aberta; senão a pasta onde o item marcado está."""
+        if not found:
+            return self.root
+        chosen = found[min(self.sel, len(found) - 1)]
+        return chosen.path if chosen.path in self.expanded else chosen.path.parent
+
+    def _save(self, found: list[FileRow]):
+        name = self.field.value.strip()
+        if not name or Path(name).name != name or name in (".", ".."):
+            return self, []  # vazio ou com separador de pasta: não é um nome de arquivo
+        path = self.folder(found) / name
+        if path.is_dir():
+            return self, []
+        if path.exists():
+            return replace(self, confirm=path), []
+        return None, [Picked(self.tag, path)]
+
+    def _handle_save(self, ev: Any, found: list[FileRow]):
+        """O que muda ao salvar; None deixa o evento com o tratamento comum (setas, pastas, rolagem)."""
+        if self.confirm is not None:
+            if isinstance(ev, Key) and ev.name == "enter":
+                return None, [Picked(self.tag, self.confirm)]
+            return (replace(self, confirm=None), []) if isinstance(ev, (Key, Click)) else (self, [])
+        match ev:
+            case Key(name="enter"):
+                return self._save(found)
+            case Click(target=("file-item", int(i))) if 0 <= i < len(found) and not found[i].is_dir:
+                return replace(self, sel=i, field=Field(found[i].path.name)), []
+            case Paste() if self.field.handles(ev):
+                return replace(self, field=self.field.handle(ev)), []
+        return None
+
     def handle(self, ev: Any):
         found = self.rows()
+        if self.save and (handled := self._handle_save(ev, found)) is not None:
+            return handled
         moves = {"up": -1, "down": 1, "pgup": -PAGE, "pgdn": PAGE}
         match ev:
             case Key(name="esc") | Click(target=("dialog", "backdrop")):
@@ -164,7 +202,7 @@ class FileDialog:
             case Key(name="backspace") if not self.field.value:
                 return self.at(self.root.parent), []
             case Key():
-                return replace(self, field=self.field.handle(ev), sel=0), []
+                return replace(self, field=self.field.handle(ev), sel=self.sel if self.save else 0), []
             case Click(target=("file-item", int(i))):
                 return self._activate(found, i)
             case Click(target=("file-crumbs", int(i))):
@@ -183,33 +221,51 @@ class FileDialog:
             return Text(indent, (icon, "$primary"), (r.path.name + "/", "bold"), wrap=False)
         return Text(indent + "  ", r.path.name, wrap=False)
 
+    def _footer(self, found: list[FileRow]) -> list[Node]:
+        if not self.save:
+            return [Help([("enter", "pick/open"), ("←/→", "close/open"), ("⌫", "up"), ("esc", "cancel")],
+                         wrap=False)]
+        if self.confirm is not None:
+            return [Text((f"{self.confirm.name} already exists. ", "bold $warning"), "enter overwrites · esc back")]
+        return [Text(("save to ", "$muted"), f"{self.folder(found).name}/", wrap=False),
+                Help([("enter", "save"), ("↑/↓", "folder"), ("←/→", "close/open"), ("esc", "cancel")], wrap=False)]
+
     def view(self) -> Node:
         found = self.rows()
         if found:
             body: Node = ListView([self._label(r) for r in found], min(self.sel, len(found) - 1), marker=" ",
                                   height=min(len(found), FILE_ROWS), id="file-item")
         else:
-            body = Text("nada encontrado" if self.field.value else "pasta vazia ou sem permissão", style="$muted")
+            body = Text("nothing found" if self.field.value and not self.save else "empty folder or no permission",
+                        style="$muted")
+        placeholder = "file name…" if self.save else "filter…"
+        title = "Save file" if self.save else "Choose folder" if self.only_dirs else "Open file"
         return Modal(
             Breadcrumbs(self.root.parts[-MAX_CRUMBS:], id="file-crumbs"),
-            row(Text("› ", style="$primary"), Input(self.field.value, self.field.cursor, "filtrar…", grow=1)),
+            row(Text("› ", style="$primary"), Input(self.field.value, self.field.cursor, placeholder, grow=1)),
             Text(""),
             body,
             Text(""),
-            Help([("enter", "escolhe/abre"), ("←/→", "fecha/abre"), ("⌫", "sobe"), ("esc", "cancela")], wrap=False),
-            title="Escolher pasta" if self.only_dirs else "Abrir arquivo",
+            *self._footer(found),
+            title=title,
             width=FILE_DIALOG_WIDTH,
             id="dialog",
         )
 
 
 def pick_file(start: str | Path = ".", *, tag: Hashable = "file", show_hidden: bool = False,
-              only_dirs: bool = False) -> OpenDialog:
-    """Árvore de pastas a partir de `start`; digite para filtrar. Responde Picked(tag, Path) ou Cancelled(tag)."""
+              only_dirs: bool = False, save: bool = False, name: str = "") -> OpenDialog:
+    """Árvore de pastas a partir de `start`; digite para filtrar. Responde Picked(tag, Path) ou Cancelled(tag).
+
+    Com `save=True` o campo é o nome do arquivo (começa em `name`) e o destino é a pasta aberta com → (ou a raiz); se o
+    arquivo já existe, pede confirmação antes de responder. O diálogo não grava nada: quem salva é o app.
+    """
     root = Path(start).expanduser().resolve()
     if not root.is_dir():
         raise ValueError(f"pick_file: {str(root)!r} não é uma pasta")
-    return OpenDialog(FileDialog(root, tag, show_hidden, only_dirs).at(root))
+    if save and only_dirs:
+        raise ValueError("pick_file: save=True e only_dirs=True não combinam")
+    return OpenDialog(FileDialog(root, tag, show_hidden, only_dirs, field=Field(name), save=save).at(root))
 
 
 # ---------------------------------------------------------------- data
@@ -244,9 +300,9 @@ class DateDialog:
         return Modal(
             Calendar(self.state, id="date"),
             Text(""),
-            Help([("←↑↓→", "dia"), ("pgup/pgdn", "mês"), ("{ }", "ano"), ("t", "hoje"), ("enter", "escolhe")],
+            Help([("←↑↓→", "day"), ("pgup/pgdn", "month"), ("{ }", "year"), ("t", "today"), ("enter", "pick")],
                  wrap=False),
-            title="Escolher data",
+            title="Pick a date",
             width=DATE_DIALOG_WIDTH,
             id="dialog",
         )
@@ -293,6 +349,7 @@ class _Swatches(Node):
     """Grade de amostras; a marcada fica entre [ ]. Cada amostra é alvo `(id, linha, coluna)`."""
 
     __slots__ = ("col", "grid", "row")
+    own_targets = True
 
     def __init__(self, grid: tuple[tuple[str, ...], ...], row: int, col: int, **layout) -> None:
         super().__init__(**layout)
@@ -301,7 +358,7 @@ class _Swatches(Node):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return min(max_w, max(len(r) for r in self.grid) * SWATCH + 1), len(self.grid)
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         mark = Style(fg="$fg", bold=True).cell
         for r, colors in enumerate(self.grid[: rect.h]):
             y = rect.y + r
@@ -347,15 +404,15 @@ class ColorDialog:
 
     def view(self) -> Node:
         color = self.color
-        preview = Text(("antes ", "$muted"), (PREVIEW, Style(bg=self.initial)), f" {self.initial}   ",
-                       ("agora ", "$muted"), (PREVIEW, Style(bg=color)), (f" {color}", "bold"), wrap=False)
+        preview = Text(("before ", "$muted"), (PREVIEW, Style(bg=self.initial)), f" {self.initial}   ",
+                       ("now ", "$muted"), (PREVIEW, Style(bg=color)), (f" {color}", "bold"), wrap=False)
         return Modal(
             _Swatches(self.grid, self.row, self.col, id="color"),
             Text(""),
             preview,
             Text(""),
-            Help([("←↑↓→", "move"), ("enter", "escolhe"), ("esc", "cancela")], wrap=False),
-            title="Escolher cor",
+            Help([("←↑↓→", "move"), ("enter", "pick"), ("esc", "cancel")], wrap=False),
+            title="Pick a color",
             width=COLOR_DIALOG_WIDTH,
             id="dialog",
         )

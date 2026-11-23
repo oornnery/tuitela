@@ -59,7 +59,7 @@ def test_shade_darkens_truecolor_and_dims_the_rest():
     buf.styles[0] = cell_style("#c8c8c8", BG, 0)
     buf.styles[1] = cell_style("red", None, 0)
     buf.shade(Rect(0, 0, 2, 1))
-    fg, bg, fl = buf.styles[0]
+    fg, bg, fl, _ = buf.styles[0]
     assert _rgb_of(fg) < (200, 200, 200) and _rgb_of(bg) < (100, 100, 100)
     assert not fl & DIM
     assert buf.styles[1][2] & DIM
@@ -239,7 +239,19 @@ def test_date_state_navigates_days_months_years_and_clicks():
 
 def test_calendar_with_state_has_clickable_arrows():
     buf = render(Calendar(DateState(date(2026, 11, 23)), id="cal"), 28, 8)
-    assert buf.lines()[0] == "« ‹    novembro 2026     › »"
+    assert buf.lines()[0] == "« ‹    november 2026     › »"
     assert buf.target_at(0, 0) == ("cal", "prev-year") and buf.target_at(27, 0) == ("cal", "next-year")
     assert buf.target_at(2, 0) == ("cal", "prev") and ("cal", 23) in [t for t, _ in buf.regions]
     assert "«" not in render_to_string(Calendar(2026, 11), 28, 8)  # mês fixo: sem setas
+
+
+def test_markdown_table_keeps_pipes_inside_code_and_wraps_when_narrow():
+    source = ('| Comando | O que faz |\n|---|---:|\n| `grep -E "erro|falha" log.txt` | Regex **estendido** |\n'
+              "| `grep -v` | sem |\n\nfim")
+    wide = render_to_string(Markdown(source), 60, 8).split("\n")
+    assert wide[0].split("│")[0].strip() == "Comando" and "┼" in wide[1]
+    assert 'grep -E "erro|falha" log.txt' in wide[2] and wide[2].rstrip().endswith("Regex estendido")
+    assert wide[3].rstrip().endswith("sem") and wide[-1] == "fim"
+    narrow = render_to_string(Markdown(source), 26, 12)
+    assert "log.txt" in narrow and all(len(line) <= 26 for line in narrow.split("\n"))
+    assert "|---|" not in render_to_string(Markdown("a | b\n---|---\n1 | 2"), 20, 4)

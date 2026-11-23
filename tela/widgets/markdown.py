@@ -1,4 +1,4 @@
-"""Markdown básico: títulos, parágrafos, listas, citações, código, régua e estilos inline.
+"""Markdown básico: títulos, parágrafos, listas, citações, código, tabelas, régua e estilos inline.
 
 Inline: **negrito**, *itálico* ou _itálico_, `código`, ~~riscado~~ e [texto](url).
 Links http, https e mailto viram links clicáveis (OSC 8); outros esquemas ficam só como texto.
@@ -25,6 +25,11 @@ _STYLES = {"b": "bold", "s": "strike $muted", "c": "$warning on $surface", "lt":
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _BULLET = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING_STYLES = {1: "bold $primary", 2: "bold $secondary", 3: "bold $fg"}
+_TABLE_RULE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
+_TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` dentro de código ou escapado não separa
+TABLE_GAP = 3  # colunas entre as células (onde fica o separador │)
+MIN_COLUMN = 6  # largura mínima de uma coluna quando a tabela não cabe
+WIDE = 10_000  # largura "sem limite" para medir o texto sem quebra
 
 
 def inline(source: str, style: StyleLike = None) -> Text:
@@ -34,7 +39,7 @@ def inline(source: str, style: StyleLike = None) -> Text:
     for m in _INLINE.finditer(source):
         if m.start() > pos:
             parts.append(source[pos : m.start()])
-        kind = m.lastgroup if m.lastgroup != "lu" else "lt"
+        kind = "lt" if m.lastgroup == "lu" else m.lastgroup or ""  # toda alternativa do padrão tem nome
         body = m.group("lt") if kind == "lt" else m.group(kind)
         if kind == "c":
             body = f" {body} "
@@ -44,6 +49,77 @@ def inline(source: str, style: StyleLike = None) -> Text:
         pos = m.end()
     parts.append(source[pos:])
     return Text(*parts, style=style)
+
+
+def _cells(line: str) -> list[str]:
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
+    return [c.strip().replace("\\|", "|") for c in _TABLE_CELL.findall(body)]
+
+
+def _is_table(lines: list[str], i: int) -> bool:
+    """Linha com `|` seguida da linha de traços (`|---|:--:|`)."""
+    if "|" not in lines[i] or i + 1 >= len(lines):
+        return False
+    rule = lines[i + 1].strip()
+    return "|" in rule and bool(_TABLE_RULE.match(rule))
+
+
+def _align(mark: str) -> str:
+    mark = mark.strip()
+    if mark.startswith(":") and mark.endswith(":"):
+        return "center"
+    return "right" if mark.endswith(":") else "left"
+
+
+class _Table(Node):
+    """Tabela do markdown: células com estilos inline, que quebram linha quando a tabela não cabe."""
+
+    __slots__ = ("columns", "rows")
+
+    def __init__(self, header: list[str], aligns: list[str], rows: list[list[str]]) -> None:
+        super().__init__()
+        self.columns = len(header)
+        padded = [(r + [""] * self.columns)[: self.columns] for r in rows]
+        aligns = (aligns + ["left"] * self.columns)[: self.columns]
+        self.rows = [[inline(c, style="bold $primary" if i == 0 else None) for c in r]
+                     for i, r in enumerate([header, *padded])]
+        for row_cells in self.rows:
+            for cell, how in zip(row_cells, aligns, strict=True):
+                cell.align = how
+
+    def _widths(self, max_w: int) -> list[int]:
+        widths = [max(r[c].measure(WIDE)[0] for r in self.rows) for c in range(self.columns)]
+        room = max_w - TABLE_GAP * (self.columns - 1)
+        while sum(widths) > room and max(widths) > MIN_COLUMN:  # tira da coluna mais larga até caber
+            widths[widths.index(max(widths))] -= 1
+        return widths
+
+    def _heights(self, widths: list[int]) -> list[int]:
+        return [max(cell.measure(w)[1] for cell, w in zip(r, widths, strict=True)) for r in self.rows]
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        widths = self._widths(max_w)
+        return sum(widths) + TABLE_GAP * (self.columns - 1), sum(self._heights(widths)) + 1
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        widths = self._widths(rect.w)
+        line = as_style("$border").cell
+        y = rect.y
+        for i, (cells, h) in enumerate(zip(self.rows, self._heights(widths), strict=True)):
+            x = rect.x
+            for c, (cell, w) in enumerate(zip(cells, widths, strict=True)):
+                cell.render(buf, Rect(x, y, w, h))
+                x += w + TABLE_GAP
+                if c < self.columns - 1:
+                    for dy in range(h):
+                        buf.put(x - 2, y + dy, "│", line, rect)
+            y += h
+            if i == 0:
+                rule = "─┼─".join("─" * w for w in widths)
+                buf.put(rect.x, y, rule, line, rect)
+                y += 1
 
 
 def _blocks(source: str) -> list[Node]:
@@ -73,6 +149,16 @@ def _blocks(source: str) -> list[Node]:
             out.append(Box(block, style="on $surface", padding=(0, 1)))
         elif not stripped:
             flush()
+        elif _is_table(lines, i):
+            flush()
+            header, aligns = _cells(line), [_align(c) for c in _cells(lines[i + 1])]
+            i += 2
+            body: list[list[str]] = []
+            while i < len(lines) and "|" in lines[i] and lines[i].strip():
+                body.append(_cells(lines[i]))
+                i += 1
+            out.append(_Table(header, aligns, body))
+            continue
         elif m := _HEADING.match(stripped):
             flush()
             level = len(m.group(1))

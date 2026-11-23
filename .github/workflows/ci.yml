@@ -12,13 +12,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Lint num job separado: enquanto houver achados antigos do ruff, os testes continuam visíveis.
+  # Lint e tipos num job separado: uma falha aqui não esconde o resultado dos testes.
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uvx ruff check
+      - run: uvx ty@0.0.108 check  # versão fixa: o ty ainda muda de regras entre versões
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})

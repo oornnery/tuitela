@@ -16,7 +16,7 @@ FADE = 0.4  # quanto o conteúdo de um Panel(dim=True) se aproxima do fundo
 
 def _box_values(v) -> tuple[int, int, int, int]:
     if isinstance(v, int):
-        return (v,) * 4
+        return v, v, v, v
     if len(v) == 2:
         return (v[0], v[1], v[0], v[1])
     if len(v) == 4:
@@ -78,7 +78,7 @@ class Box(Node):
 
     def _title_width(self) -> int:
         t = self.title
-        return str_width(t if isinstance(t, str) else t.plain) + 2  # type: ignore[union-attr]
+        return str_width(t.plain if isinstance(t, Text) else t or "") + 2
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         cell = self.style.cell
@@ -89,7 +89,7 @@ class Box(Node):
             self.child.render(buf, rect.inset(*self._extras()))
 
     def _draw_border(self, buf: Buffer, rect: Rect) -> None:
-        tl, tr, bl, br, hz, vt = BORDERS[self.border]  # type: ignore[index]
+        tl, tr, bl, br, hz, vt = BORDERS[self.border or default_border()]
         bc = (self.style | self.border_style).cell
         x, y, w, h = rect
         buf.put(x, y, tl + hz * (w - 2) + tr, bc, rect)
@@ -113,8 +113,8 @@ def _fade_cell(cs: CellStyle, bg_hex: str) -> CellStyle:
     """Frente da célula misturada com o fundo do tema (mesma conta de `anim.blend`); sem truecolor, ganha DIM."""
     faded = mix_sgr(cs[0], _rgb(bg_hex), FADE)
     if faded is None:
-        return (cs[0], cs[1], cs[2] | DIM) + cs[3:]
-    return (faded, *cs[1:])
+        return cs[0], cs[1], cs[2] | DIM, cs[3]
+    return faded, cs[1], cs[2], cs[3]
 
 
 class Panel(Box):
@@ -158,6 +158,7 @@ class Collapsible(Node):
     """
 
     __slots__ = ("body", "open", "summary", "title")
+    own_targets = True
 
     def __init__(self, title: str | Text, *body: Child, open: bool = False, summary: str | None = None,
                  style: StyleLike = None, **layout) -> None:
@@ -180,9 +181,7 @@ class Collapsible(Node):
         bw, bh = self.body.measure(max(0, max_w - 2))
         return max(hw, bw + 2), hh + bh
 
-    def render(self, buf: Buffer, rect: Rect) -> None:
-        if rect.w <= 0 or rect.h <= 0:
-            return
+    def _render(self, buf: Buffer, rect: Rect) -> None:
         header = Rect(rect.x, rect.y, rect.w, 1)
         if self.id is not None:
             buf.regions.append((self.id, header))

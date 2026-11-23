@@ -4,6 +4,7 @@ from .core.app import App, Quit, Resize, quit, tick
 from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
 from .core.effects import (
     Cancelled,
+    Changed,
     Closed,
     Confirmed,
     Every,
@@ -33,8 +34,9 @@ from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm, kitty
 from .graphics.plot import Plot
 from .graphics.qrcode import QRCode, qr_matrix
 from .layout.box import Box, Collapsible, Panel, Rule, box
+from .layout.menu import Menu, MenuItem, MenuState, menu
 from .layout.overlay import Layers, Modal, Overlay, layers
-from .layout.panes import Menu, MenuItem, MenuState, SplitPane, SplitState, Tooltip, menu
+from .layout.panes import SplitPane, SplitState, Tooltip
 from .layout.stack import Center, Col, Grid, Row, Spacer, Stack, center, col, row, spacer
 from .layout.viewport import Viewport
 from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, gradient, linear, pulse
@@ -75,6 +77,7 @@ from .widgets.lists import (
 )
 from .widgets.markdown import Markdown
 from .widgets.pickers import ThemePicker, theme_names
+from .widgets.settings import Setting, settings
 from .widgets.suggest import Autocomplete, Suggest
 from .widgets.timers import Countdown, Gauge, Heatmap, Stopwatch, format_duration
 from .widgets.visual import (
@@ -106,6 +109,7 @@ __all__ = [
     "Cancelled",
     "Canvas",
     "Center",
+    "Changed",
     "Checkbox",
     "Click",
     "ClosableTabs",
@@ -180,6 +184,7 @@ __all__ = [
     "Sequence",
     "SequenceView",
     "SetTheme",
+    "Setting",
     "Shimmer",
     "Slider",
     "Spacer",
@@ -269,6 +274,7 @@ __all__ = [
     "set_border",
     "set_color_mode",
     "set_theme",
+    "settings",
     "slide",
     "spacer",
     "spinner",

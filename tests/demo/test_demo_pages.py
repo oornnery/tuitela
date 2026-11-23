@@ -130,3 +130,23 @@ def test_diagrams_redraw_while_typing_and_click_marks_a_node():
     assert "Banco" in t.screen() and t.model.state.selected is None
     t.press("enter").type("x y")
     assert "linha 7" in t.screen()  # texto inválido vira mensagem de erro, sem exceção
+
+
+def test_menu_bar_opens_submenu_and_picks_by_key_and_click():
+    t = open_page("Painéis")
+    t.press("b", "down", "down", "right")
+    assert "PNG" in t.screen() and "Salvar" in t.screen()
+    t.press("down", "enter")
+    assert t.model.state.picked == "SVG" and t.model.state.bar.sub is None
+    t.click(("barra", 2)).click(("barra", 2, 1))
+    assert t.model.state.picked == "Sobre"
+    t.click(("barra", 0)).press("esc")
+    assert t.model.state.bar.sub is None and t.model.focus == "page"
+
+
+def test_pickers_save_dialog_answers_with_the_new_path():
+    t = open_page("Seletores")
+    t.press("s")
+    assert "Save file" in t.screen() and "notas.txt" in t.screen()
+    t.press("enter")
+    assert "notas.txt" in t.model.state.saved

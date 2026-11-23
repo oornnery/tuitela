@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from tela import THEMES, Key, SetTheme, Text, alert, confirm, palette, pick_theme, send
+from tela import THEMES, Key, SetTheme, Setting, Text, alert, confirm, palette, pick_theme, prompt, send, settings
 
 from ..agent.config import EFFORTS, MODES
 from ..agent.store import list_sessions, new_session_id
@@ -14,17 +14,20 @@ from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
 
 SHORTCUTS = (
-    ("enter", "envia a mensagem"),
-    ("esc", "interrompe a resposta"),
-    ("↑/↓", "prompts anteriores (campo vazio)"),
-    ("pgup/pgdn", "rola a conversa (ou a roda do mouse)"),
-    ("/", "abre o menu de comandos"),
-    ("@", "cita um arquivo (vai junto na mensagem)"),
-    ("ctrl+o", "abre/fecha o último pensamento (clique abre qualquer um)"),
-    ("ctrl+t", "troca o tema"),
-    ("ctrl+l", "limpa a conversa"),
-    ("?", "abre esta ajuda"),
-    ("ctrl+c", "interrompe ou sai (pede confirmação)"),
+    ("enter", "send the message"),
+    ("esc", "stop the answer"),
+    ("↑/↓", "previous prompts (empty field)"),
+    ("pgup/pgdn", "scroll the conversation (or mouse wheel)"),
+    ("/", "open the command menu"),
+    ("@", "mention a file (sent with the message)"),
+    ("ctrl+o", "open/close the latest thinking (click opens any)"),
+    ("f2", "open settings (what is shown, permissions, thinking)"),
+    ("shift+tab", "switch the permission mode"),
+    ("ctrl+b", "show/hide the side panel"),
+    ("ctrl+t", "switch the theme"),
+    ("ctrl+l", "clear the conversation"),
+    ("?", "open this help"),
+    ("ctrl+c", "stop or quit (asks first)"),
 )
 
 
@@ -43,49 +46,84 @@ def _rows(title: str, pairs) -> list:
 
 
 def help_dialog():
-    return alert(*_rows("Comandos", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""),
-                 *_rows("Atalhos", SHORTCUTS), title="Ajuda", width=72)
+    return alert(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""),
+                 *_rows("Shortcuts", SHORTCUTS), title="Help", width=72)
 
 
 def ask_exit(m: Chat):
-    return m, confirm("Sair do tela chat? A conversa fica salva em /resume.", title="Sair", yes="Sair",
+    return m, confirm("Quit tela chat? The conversation stays saved in /resume.", title="Quit", yes="Quit",
                       danger=True, tag="exit", also=("ctrl+c",))
 
 
 def cmd_clear(m: Chat, _arg: str):
     if not m.entries:
         return m
-    return m, confirm("Apagar todas as mensagens e o histórico enviado ao modelo?", title="Limpar conversa",
-                      yes="Limpar", danger=True, tag="clear")
+    return m, confirm("Delete all messages and the history sent to the model?", title="Clear conversation",
+                      yes="Clear", danger=True, tag="clear")
 
 
 def do_clear(m: Chat) -> Chat:
-    return m.set(entries=(), history=(), tokens=(0, 0), scroll=0)
+    return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="")
 
 
 def cmd_new(m: Chat, _arg: str) -> Chat:
-    return do_clear(m).set(session=new_session_id()).add(Entry("info", "nova conversa"))
+    return do_clear(m).set(session=new_session_id()).add(Entry("info", "new conversation"))
+
+
+MAX_TITLE = 60
+
+
+def cmd_rename(m: Chat, arg: str = ""):
+    """/rename nome: dá um nome à conversa. Sem nome, abre um campo para digitar."""
+    if not arg:
+        return m, prompt("Conversation name", title="Rename", value=m.name, tag="rename")
+    return m.set(title=arg.strip()[:MAX_TITLE])
 
 
 def cmd_resume(m: Chat, _arg: str):
     sessions = list_sessions()  # lê só a pasta de conversas; rápido o bastante para o update
     if not sessions:
-        return m.add(Entry("info", "nenhuma conversa salva ainda"))
-    return m, palette(sessions, title="Retomar conversa", tag="resume")
+        return m.add(Entry("info", "no saved conversations yet"))
+    return m, palette(sessions, title="Resume conversation", tag="resume")
 
 
 def cmd_model(m: Chat, arg: str) -> Chat:
     if not arg:
-        return m.add(Entry("info", f"modelo atual: `{m.model_name}`"))
-    return m.set(model=arg).add(Entry("info", f"modelo: `{arg}`"))
+        return m.add(Entry("info", f"current model: `{m.model_name}`"))
+    return m.set(model=arg).add(Entry("info", f"model: `{arg}`"))
 
 
 def cmd_theme(m: Chat, arg: str):
     if not arg:
         return m, pick_theme()
     if arg not in THEMES:
-        return m.add(Entry("error", f"tema desconhecido: {arg}"))
+        return m.add(Entry("error", f"unknown theme: {arg}"))
     return m, send(SetTheme(arg))
+
+
+PREFS = (  # (campo de Prefs, rótulo, ajuda)
+    ("markdown", "Markdown", "format answers: headings, lists, tables and code"),
+    ("thinking", "Show thinking", "show the model's thinking (collapsed, click to open)"),
+    ("tools", "Show tools", "show tool calls and files read"),
+    ("header", "Header", "folder, mode, thinking, model and tokens at the top"),
+    ("sidebar", "Side panel", "session, files read and tools used (ctrl+b)"),
+    ("compact", "Compact", "group the agent steps (thinking, tools); the rest stays apart"),
+)
+
+
+def cmd_settings(m: Chat, _arg: str = ""):
+    items = [Setting(key, label, getattr(m.prefs, key), help=text) for key, label, text in PREFS]
+    items += [
+        Setting("mode", "Permissions", m.mode, options=tuple(dict(MODES)), help="when the assistant asks first"),
+        Setting("effort", "Thinking", m.effort, options=tuple(dict(EFFORTS)), help="how much the model thinks first"),
+    ]
+    return m, settings(items, title="Settings", tag="settings")
+
+
+def next_mode(m: Chat) -> Chat:
+    """shift+tab: passa para o próximo modo de permissão."""
+    names = tuple(dict(MODES))
+    return m.set(mode=names[(names.index(m.mode) + 1) % len(names)])
 
 
 def _choice(field: str, options: tuple[tuple[str, str], ...], label: str):
@@ -99,27 +137,29 @@ def _choice(field: str, options: tuple[tuple[str, str], ...], label: str):
 
 def cmd_tokens(m: Chat, _arg: str) -> Chat:
     i, o = m.tokens
-    return m.add(Entry("info", f"nesta conversa: **{i}** tokens de entrada e **{o}** de saída"))
+    return m.add(Entry("info", f"this conversation: **{i}** input tokens and **{o}** output tokens"))
 
 
 def _mark(current: str, value: str) -> str:
-    return "(atual)" if value == current else ""
+    return "(current)" if value == current else ""
 
 
 COMMANDS = (
-    Command("help", "mostra os comandos", lambda m, _a: (m, help_dialog())),
-    Command("clear", "limpa a conversa", cmd_clear),
-    Command("new", "começa uma conversa nova (a atual fica salva)", cmd_new),
-    Command("resume", "retoma uma conversa salva", cmd_resume),
-    Command("model", "troca o modelo (digite para filtrar)", cmd_model,
+    Command("help", "show the commands", lambda m, _a: (m, help_dialog())),
+    Command("clear", "clear the conversation", cmd_clear),
+    Command("new", "start a new conversation (the current one stays saved)", cmd_new),
+    Command("resume", "resume a saved conversation", cmd_resume),
+    Command("rename", "name the conversation", cmd_rename),
+    Command("model", "switch the model (type to filter)", cmd_model,
             lambda m: [(name, f"{desc}  {_mark(m.model_name, name)}") for name, desc in m.models]),
-    Command("permissions", "quando pedir permissão (modo do harness)", _choice("mode", MODES, "permissões"),
+    Command("permissions", "when to ask for permission (harness mode)", _choice("mode", MODES, "permissions"),
             lambda m: [(v, f"{d}  {_mark(m.mode, v)}") for v, d in MODES]),
-    Command("thinking", "quanto o modelo pensa", _choice("effort", EFFORTS, "pensamento"),
+    Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             lambda m: [(v, f"{d}  {_mark(m.effort, v)}") for v, d in EFFORTS]),
-    Command("theme", "troca o tema (com prévia)", cmd_theme),
-    Command("tokens", "mostra o uso de tokens", cmd_tokens),
-    Command("exit", "sai do chat", lambda m, _a: ask_exit(m)),
+    Command("settings", "turn on and off what the screen shows", cmd_settings),
+    Command("theme", "switch the theme (with preview)", cmd_theme),
+    Command("tokens", "show token usage", cmd_tokens),
+    Command("exit", "quit the chat", lambda m, _a: ask_exit(m)),
 )
 BY_NAME = {c.name: c for c in COMMANDS}
 
@@ -166,7 +206,7 @@ def run_command(m: Chat):
         return item.command.run(cleared, item.value or arg.strip())
     cmd = BY_NAME.get(name)
     if cmd is None:
-        return cleared.add(Entry("error", f"comando desconhecido: /{name} (veja /help)"))
+        return cleared.add(Entry("error", f"unknown command: /{name} (see /help)"))
     return cmd.run(cleared, arg.strip())
 
 

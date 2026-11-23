@@ -155,7 +155,7 @@ class Canvas(Node):
         """Vários pontos numa forma só (bom para séries longas: um Canvas novo em vez de um por ponto)."""
         return self._shape(tuple((round(x), round(y)) for x, y in points), color, char)
 
-    def line(self, x0: int, y0: int, x1: int, y1: int, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
+    def line(self, x0: float, y0: float, x1: float, y1: float, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         return self._shape(line_points(x0, y0, x1, y1), color, char)
 
     def rect(self, x: int, y: int, w: int, h: int, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
@@ -168,7 +168,7 @@ class Canvas(Node):
         _check_size(w, h, "Canvas.fill_rect")
         return self._shape(tuple((x + i, y + j) for j in range(h) for i in range(w)), color, char)
 
-    def circle(self, cx: int, cy: int, r: int, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
+    def circle(self, cx: float, cy: float, r: float, color: Color, *, char: str = DEFAULT_CHAR) -> Canvas:
         if r < 0:
             raise ValueError(f"Canvas.circle: raio não pode ser negativo (recebi {r})")
         return self._shape(circle_points(cx, cy, r), color, char)

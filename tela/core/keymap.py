@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 KEY_LABELS = {
-    " ": "espaço", "up": "↑", "down": "↓", "left": "←", "right": "→", "enter": "enter",
+    " ": "space", "up": "↑", "down": "↓", "left": "←", "right": "→", "enter": "enter",
     "esc": "esc", "tab": "tab", "shift+tab": "⇧tab", "backspace": "⌫", "pgup": "pgup", "pgdn": "pgdn",
 }
 _ALIASES = {"space": " ", "escape": "esc", "return": "enter"}

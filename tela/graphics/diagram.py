@@ -488,6 +488,12 @@ SHAPE_OPENERS = (("((", "))", "circle"), ("(", ")", "round"), ("[", "]", "box"),
 
 NODE_RE = re.compile(r"\s*(?P<id>\w+)(?P<shape>\(\(.*?\)\)|\(.*?\)|\[.*?\]|\{.*?\})?\s*")
 EDGE_RE = re.compile(r"(?P<op>-\.+->?|={2,}>|={3,}|-{2,}>|-{3,})\s*(?:\|(?P<label>[^|]*)\|)?\s*")
+# rótulo no meio da seta, como no Mermaid: `A -- texto --> B`, `A -. texto .-> B`, `A == texto ==> B`
+# shortcut: também casa dentro do texto de um nó (`A[x -- y --> z]`); trocar por um tokenizador se aparecer
+INLINE_LABEL_RE = re.compile(
+    r"(?<![-=.])(?:--(?![-.>])\s*(?P<l1>[^|]+?)\s*(?P<o1>-{2,}>|-{3,})"
+    r"|-\.(?![-.>])\s*(?P<l2>[^|]+?)\s*\.+-(?P<o2>>?)"
+    r"|==(?![=>])\s*(?P<l3>[^|]+?)\s*(?P<o3>={2,}>|={3,}))")
 PARTICIPANT_RE = re.compile(r"(?:participant|participante|actor|ator)\s+(?P<name>.+?)(?:\s+as\s+(?P<label>.+))?$",
                             re.IGNORECASE)
 NOTE_RE = re.compile(r"(?:nota|note)\s+(?:(?:over|sobre|left of|right of)\s+)?(?P<who>[^:]+?)\s*:\s*(?P<text>.*)$",
@@ -549,8 +555,18 @@ def _edge_kind(op: str) -> str:
     return "arrow" if op.endswith(">") else "line"
 
 
+def _inline_label(m: re.Match) -> str:
+    """`-- texto -->` vira `-->|texto|`, a forma que o resto do parser entende."""
+    if m["l1"] is not None:
+        return f"{m['o1']}|{m['l1']}|"
+    if m["l2"] is not None:
+        return f"-.-{m['o2']}|{m['l2']}|"
+    return f"{m['o3']}|{m['l3']}|"
+
+
 def _flow_statement(text: str) -> tuple[list[tuple[GraphNode, bool]], list[GraphEdge]]:
     """Uma linha de fluxo: `A[x] --> B --> C`, com rótulos opcionais `-->|texto|`."""
+    text = INLINE_LABEL_RE.sub(_inline_label, text)
     node, explicit, pos = _flow_node(text, 0)
     found, edges = [(node, explicit)], []
     while pos < len(text):

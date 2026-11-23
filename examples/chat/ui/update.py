@@ -9,12 +9,14 @@ from pydantic_ai import CancellationToken
 from tela import (
     Box,
     Cancelled,
+    Changed,
     Click,
     Code,
     Confirmed,
     Key,
     Paste,
     Picked,
+    Prompted,
     Scroll,
     SetTheme,
     Text,
@@ -28,9 +30,20 @@ from tela import (
 from ..agent.bridge import Ask
 from ..agent.build import resolve_model
 from ..agent.models import ModelsFailed, ModelsLoaded
-from ..agent.store import SessionFailed, SessionLoaded, load_session, save_prompt, save_session
+from ..agent.store import SessionFailed, SessionLoaded, load_session, save_prefs, save_prompt, save_session
 from ..agent.stream import Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
-from .commands import ask_exit, cmd_clear, do_clear, help_dialog, menu_items, on_menu_key, run_command
+from .commands import (
+    ask_exit,
+    cmd_clear,
+    cmd_rename,
+    cmd_settings,
+    do_clear,
+    help_dialog,
+    menu_items,
+    next_mode,
+    on_menu_key,
+    run_command,
+)
 from .config import TICK
 from .mentions import attach_files
 from .state import Chat, Entry, Tick
@@ -55,7 +68,7 @@ def send_prompt(m: Chat):
     if prompt.startswith("/"):
         return run_command(m)
     if not m.ready:
-        return m.add(Entry("error", "defina OPENROUTER_API_KEY para conversar")).set(draft=m.draft.clear())
+        return m.add(Entry("error", "set OPENROUTER_API_KEY to chat")).set(draft=m.draft.clear())
     run = m.run + 1
     token = CancellationToken()
     full, read = attach_files(prompt)
@@ -63,7 +76,7 @@ def send_prompt(m: Chat):
                                          scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:],
                                          hist_pos=-1)
     for name, lines in read:
-        m = m.add(Entry("read", name, f"{lines} linhas"))
+        m = m.add(Entry("read", name, f"{lines} lines"))
     req = Request(resolve_model(m.model, m.api_key), full, m.history, run, token, m.effort, m.mode, m.remembered)
     return m, [ask(req), save_prompt(prompt)]
 
@@ -71,7 +84,7 @@ def send_prompt(m: Chat):
 def autosave(m: Chat):
     if not m.session:
         return None
-    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history)
+    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title)
 
 
 # ---------------------------------------------------------------- stream
@@ -124,13 +137,15 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
 def summary(content: str) -> str:
     text = content.strip()
     lines = text.count("\n") + 1
-    return f"{lines} linhas" if lines > 1 else text[:80]
+    return f"{lines} lines" if lines > 1 else text[:80]
 
 
 @update.on(Done)
 def on_done(m: Chat, msg: Done):
     i, o = msg.tokens
-    m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None)
+    _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
+    m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
+              context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out)
     return m, autosave(m)
 
 
@@ -149,7 +164,7 @@ def on_ask(m: Chat, msg: Ask):
     body = [Text(""), Box(subject, style="on $bg", padding=(0, 1))]
     if msg.reason:
         body.append(Text(msg.reason, style="$muted"))
-    question = "O assistente quer:" if msg.kind == "permission" else "O assistente pergunta:"
+    question = "The assistant wants to:" if msg.kind == "permission" else "The assistant asks:"
     dialog = choose(question, msg.options, title=msg.title, tag=("ask", aid), body=body)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), dialog
 
@@ -176,12 +191,12 @@ def ask_cancelled(m: Chat, msg: Cancelled) -> Chat:
 
 @update.on(ModelsLoaded)
 def on_models(m: Chat, msg: ModelsLoaded) -> Chat:
-    return m.set(models=msg.models)
+    return m.set(models=msg.models, limits=msg.limits)
 
 
 @update.on(ModelsFailed)
 def on_models_failed(m: Chat, msg: ModelsFailed) -> Chat:
-    return m.add(Entry("error", f"não deu para listar os modelos ({msg.error}); usando a lista fixa"))
+    return m.add(Entry("error", f"could not list the models ({msg.error}); using the built-in list"))
 
 
 @update.on(Confirmed, tag="clear")
@@ -202,13 +217,22 @@ def resume_picked(m: Chat, msg: Picked):
 @update.on(SessionLoaded)
 def session_loaded(m: Chat, msg: SessionLoaded) -> Chat:
     entries = tuple(Entry(**{k: e[k] for k in ("role", "text", "detail", "open") if k in e}) for e in msg.entries)
-    note = Entry("info", f"conversa `{msg.id}` retomada ({len(entries)} mensagens)")
-    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0)
+    note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
+    return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title)
 
 
 @update.on(SessionFailed)
 def session_failed(m: Chat, msg: SessionFailed) -> Chat:
-    return m.add(Entry("error", f"não deu para abrir a conversa: {msg.error}"))
+    return m.add(Entry("error", f"could not open the conversation: {msg.error}"))
+
+
+@update.on(Changed, tag="settings")
+def setting_changed(m: Chat, msg: Changed):
+    """Cada mudança do diálogo de ajustes vale na hora; as preferências da tela ficam salvas."""
+    if msg.key in ("mode", "effort"):
+        return m.set(**{msg.key: msg.value})
+    prefs = m.prefs.set(**{msg.key: msg.value})
+    return m.set(prefs=prefs), save_prefs(asdict(prefs))
 
 
 @update.on(SetTheme)
@@ -222,6 +246,23 @@ def theme_changed(m: Chat) -> Chat:
 def toggle_entry(m: Chat, i: int) -> Chat:
     e = m.entries[i]
     return m.set(entries=set_at(m.entries, i, e.set(open=not e.open)))
+
+
+@update.on(Click, target="title")
+def click_title(m: Chat):
+    return cmd_rename(m)
+
+
+@update.on(Prompted, tag="rename")
+def renamed(m: Chat, msg: Prompted):
+    m = cmd_rename(m, msg.value) if msg.value.strip() else m.set(title="")  # vazio volta à primeira pergunta
+    return m, autosave(m)
+
+
+@update.on(Click, target=("side", str))
+def click_section(m: Chat, msg: Click) -> Chat:
+    """Abre ou recolhe uma seção do painel lateral."""
+    return m.set(closed=m.closed ^ {msg.target[1]})
 
 
 @update.on(Click, target=("entry", int))
@@ -259,6 +300,15 @@ def toggle_latest_thinking(m: Chat) -> Chat:
 @update.key("?", when=lambda m: not m.draft.value and not m.busy)
 def question_mark(m: Chat):
     return m, help_dialog()
+
+
+update.key("f2", when=lambda m: not m.busy)(cmd_settings)
+update.key("shift+tab", when=lambda m: not m.busy and not menu_items(m))(next_mode)
+
+
+@update.key("ctrl+b")
+def toggle_sidebar(m: Chat):
+    return setting_changed(m, Changed("settings", "sidebar", not m.prefs.sidebar))
 
 
 @update.key("ctrl+l", when=lambda m: not m.busy)

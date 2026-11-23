@@ -3,6 +3,12 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.0.3] - 2026-11-23
+
+### Added
+- Menu bar with submenus, save dialog, Table from records and CSV, Markdown tables, the settings dialog, a chat
+  example with a side panel, preferences and session titles.
+
 ## [0.0.2] - 2026-11-23
 
 ### Added
@@ -16,5 +22,6 @@ change in any minor version.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.0.3]: https://github.com/oornnery/tuitela/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/oornnery/tuitela/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/oornnery/tuitela/releases/tag/v0.0.1

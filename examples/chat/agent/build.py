@@ -41,7 +41,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
     permissions = Permissions(
         mode,
         remembered=remembered,
-        rules=[PermissionRule("ask", tools=[SEARCH_TOOL], reason="busca na web")],
+        rules=[PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search")],
     )
     return Agent(
         model,

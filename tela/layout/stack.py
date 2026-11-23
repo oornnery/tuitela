@@ -77,8 +77,9 @@ class Stack(Node):
             for i, s in enumerate(sizes):
                 if s < 0:
                     share = free - given if i == last else free * (-s) // total_grow
-                    if self.horizontal and kids[i].max_width is not None:
-                        share = min(share, kids[i].max_width)
+                    limit = kids[i].max_width
+                    if self.horizontal and limit is not None:
+                        share = min(share, limit)
                     sizes[i] = share
                     given += share
         return sizes

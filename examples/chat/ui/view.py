@@ -1,4 +1,4 @@
-"""A tela do chat: boas-vindas, conversa, status, campo de texto, popup e rodapé."""
+"""A tela do chat: cabeçalho, conversa, painel lateral, campo de texto, popup e rodapé."""
 
 from __future__ import annotations
 
@@ -6,11 +6,13 @@ from tela import (
     Box,
     Collapsible,
     Footer,
+    Header,
     Input,
     ListView,
     Markdown,
     Overlay,
     Panel,
+    Progress,
     Style,
     Text,
     Viewport,
@@ -18,27 +20,36 @@ from tela import (
     layers,
     markup,
     row,
+    spacer,
 )
 
-from ..agent.config import ROOT
+from ..agent.config import BRANCH, ROOT
 from .commands import MenuItem, menu_items
-from .config import BULLET, LOGO, MENU_ROWS, RESULT, SPINNER, THINK_PREVIEW, TICK
+from .config import BULLET, LOGO, MENU_ROWS, PENCIL, RESULT, SPINNER, THINK_PREVIEW, TICK
 from .mentions import MENTIONED
 from .state import Chat, Entry
 
-FOOTER_KEYS = (("enter", "envia"), ("esc", "interrompe"), ("pgup/pgdn", "rola"), ("/", "comandos"),
-               ("@", "arquivo"), ("?", "ajuda"), ("ctrl+c", "sai"))
+FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "file"),
+               ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+b", "panel"), ("?", "help"), ("pgup/pgdn", "scroll"),
+               ("ctrl+c", "quit"))
+SIDEBAR_WIDTH = 36
+CONTEXT_WARN = 0.8  # fração da janela a partir da qual a barra muda de cor
+MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
+HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # papel da mensagem: preferência que o esconde
+SEP = ("  │  ", "$border")
+STEPS = ("thinking", "tool", "read")  # passos do agente: no modo compacto ficam sem linha em branco entre si
 # rodapé (1) + espaço (1) + caixa do campo (3) + padding de baixo (1): o popup fica logo acima do campo
 POPUP_BOTTOM = 6
 
 
 def welcome(m: Chat):
     return Panel(
-        markup(f"[bold $secondary]{LOGO}[/] Bem-vindo ao [bold]tela chat[/]!"),
+        markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tela chat[/]!"),
         Text(""),
-        markup("  [$muted]digite[/] / [$muted]para ver os comandos e[/] ? [$muted]para a ajuda"),
-        Text(f"  modelo: {m.model_name} · pensamento: {m.effort} · permissões: {m.mode}", style="$muted"),
-        Text(f"  pasta:  {ROOT}", style="$muted"),
+        markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help"),
+        *([] if m.prefs.header else  # sem cabeçalho, o estado aparece aqui
+          [Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")]),
+        Text(f"  folder: {ROOT}", style="$muted"),
         border_style="$secondary",
         padding=(0, 1),
         width=80,
@@ -50,9 +61,9 @@ def thinking_view(e: Entry, i: int, live: bool):
     lines = e.text.strip().split("\n")
     if live:
         body = Text("\n".join(lines[-THINK_PREVIEW:]), style="italic $muted")
-        return Collapsible(Text("Pensando…", style="italic $muted"), body, open=True)
-    return Collapsible(Text("Pensamento", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
-                       open=e.open, summary=f"{len(lines)} linhas · clique para ver", id=("entry", i))
+        return Collapsible(Text("Thinking…", style="italic $muted"), body, open=True)
+    return Collapsible(Text("Thinking", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
+                       open=e.open, summary=f"{len(lines)} lines · click to view", id=("entry", i))
 
 
 def user_view(e: Entry):
@@ -71,34 +82,108 @@ def tool_view(e: Entry):
     return col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
 
 
-def entry_view(e: Entry, i: int = 0, live: bool = False):
+def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
     match e.role:
         case "user":
             return user_view(e)
         case "thinking":
             return thinking_view(e, i, live)
         case "read":
-            return Text((f"{BULLET} ", "$success"), ("Leu ", "bold"), (e.text, "$secondary"),
+            return Text((f"{BULLET} ", "$success"), ("Read ", "bold"), (e.text, "$secondary"),
                         (f"  ({e.detail})", "$muted"))
         case "assistant":
-            return row(Text(f"{BULLET} ", style="$fg"), Markdown(e.text, grow=1))
+            return row(Text(f"{BULLET} ", style="$fg"), body(e.text, markdown))
         case "info":
-            return row(Text(f"  {RESULT} ", style="$muted"), Markdown(e.text, grow=1))
+            return row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
             return tool_view(e)
         case _:
             return Text((f"{BULLET} ", "$error"), (e.text, "$error"))
 
 
+def body(text: str, markdown: bool):
+    return Markdown(text, grow=1) if markdown else Text(text, grow=1)
+
+
+def mode_badge(m: Chat) -> Text:
+    color = MODE_COLORS.get(m.mode, "$muted")
+    return Text(("● ", color), (m.mode, f"bold {color}"), wrap=False)
+
+
+def header(m: Chat):
+    """Topo: onde você está à esquerda; à direita, o que está valendo: modo, pensamento, modelo e contexto."""
+    i, o = m.tokens
+    right = Text(mode_badge(m), SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
+                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
+    return Header(f"{LOGO} tela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None)
+
+
+def fact(label: str, value: str) -> Text:
+    return Text((f"{label} ", "$muted"), value, wrap=False)
+
+
+def side_section(m: Chat, name: str, summary: str, *lines):
+    """Seção do painel que abre e fecha com um clique no título."""
+    return Collapsible(Text(name, style="bold"), *lines, open=name not in m.closed, summary=summary,
+                       id=("side", name))
+
+
+def context_section(m: Chat):
+    """Quanto da janela do modelo a conversa ocupa, os tokens gastos e o custo."""
+    window = m.limits.get(m.model_name, (0, 0.0, 0.0))[0]
+    used = f"{m.context:,} tokens"
+    lines = [Text(used, style="$muted")]
+    if window:
+        ratio = m.context / window
+        lines = [Text((f"{ratio:.0%} used", "bold"), (f"  {compact(m.context)} / {compact(window)}", "$muted")),
+                 Progress(ratio, style="$warning" if ratio > CONTEXT_WARN else "$primary", grow=1)]
+    i, o = m.tokens
+    lines += [fact("↑ input", f"{i:,}"), fact("↓ output", f"{o:,}"), fact("spent", f"${m.cost:.2f}"),
+              fact("messages", str(sum(e.role == "user" for e in m.entries)))]
+    return side_section(m, "Context", used, *lines)
+
+
+def compact(n: int) -> str:
+    """330300 -> 330.3K, 1000000 -> 1M."""
+    for size, unit in ((1_000_000, "M"), (1_000, "K")):
+        if n >= size:
+            return f"{n / size:.1f}".removesuffix(".0") + unit
+    return str(n)
+
+
+def sidebar(m: Chat):
+    """Painel lateral: nome da conversa (clique renomeia), ambiente, contexto, arquivos e ferramentas.
+    As seções recolhem com um clique, para as listas longas não tomarem o painel."""
+    files = list(dict.fromkeys(e.text for e in m.entries if e.role == "read"))
+    tools: dict[str, int] = {}
+    for e in m.entries:
+        if e.role == "tool":
+            tools[e.text] = tools.get(e.text, 0) + 1
+    none = Text("none yet", style="$muted")
+    env = [fact("folder", ROOT.name), *([fact("branch", BRANCH)] if BRANCH else []), fact("session", m.session or "—")]
+    name = row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted"), id="title")
+    return Box(col(
+        col(name, *env),
+        context_section(m),
+        side_section(m, "Files", str(len(files)),
+                     *([Text(f, style="$secondary", wrap=False) for f in files] or [none])),
+        side_section(m, "Tools", f"{sum(tools.values())} calls",
+                     *([fact(f"{n}×", name) for name, n in tools.items()] or [none])),
+        spacer(),
+        Text(str(ROOT), style="$muted", wrap=False),
+        gap=1,
+    ), style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH)
+
+
 def status(m: Chat):
     if not m.busy:
         return None
     secs = (m.frame - m.started) * TICK
-    doing = "Esperando você…" if m.asks else "Pensando…"
+    doing = "Waiting for you…" if m.asks else "Thinking…"
     return row(
         Text(SPINNER[m.frame % len(SPINNER)], style="$secondary"),
         Text(f" {doing} ", style="$secondary"),
-        Text(f"({secs:.0f}s · esc para interromper)", style="$muted"),
+        Text(f"({secs:.0f}s · esc to stop)", style="$muted"),
     )
 
 
@@ -122,17 +207,35 @@ def menu_popup(m: Chat, items: list[MenuItem]):
     return Overlay(popup, align="left", valign="bottom", margin=(0, 0, POPUP_BOTTOM, 2))
 
 
+def spaced(m: Chat, last: int) -> list:
+    """As mensagens com uma linha em branco entre elas. No modo compacto, só os passos do agente
+    (pensamento, ferramentas, arquivos lidos) ficam juntos; perguntas e respostas continuam separadas."""
+    out: list = []
+    before = None
+    for i, e in enumerate(m.entries):
+        if not getattr(m.prefs, HIDDEN_BY.get(e.role, ""), True):
+            continue
+        glued = m.prefs.compact and before in STEPS and e.role in STEPS
+        if not glued:
+            out.append(Text(""))
+        out.append(entry_view(e, i, live=m.busy and i == last, markdown=m.prefs.markdown))
+        before = e.role
+    return out
+
+
 def view(m: Chat):
     last = len(m.entries) - 1
-    entries = [entry_view(e, i, live=m.busy and i == last) for i, e in enumerate(m.entries)]
-    log = Viewport(col(welcome(m), *entries, gap=1), m.scroll, anchor="bottom", grow=1)
+    log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", grow=1)
     prompt = Panel(
-        row(Text("> ", style="$muted"), Input(m.draft, placeholder="pergunte algo…", focused=not m.busy, grow=1)),
+        row(Text("> ", style="$muted"), Input(m.draft, placeholder="ask something…", focused=not m.busy, grow=1)),
         border_style="$border",
         padding=(0, 1),
     )
+    chat = col(*(p for p in (log, status(m), prompt) if p is not None), gap=1, grow=1)
+    body = row(chat, sidebar(m), gap=1, grow=1) if m.prefs.sidebar else chat
     i, o = m.tokens
-    footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if i or o else None)
-    main = Box(col(*(p for p in (log, status(m), prompt, footer) if p is not None), gap=1), padding=(1, 2))
+    footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
+    main = Box(col(*(p for p in (header(m) if m.prefs.header else None, body, footer) if p is not None), gap=1),
+               padding=(1, 2))
     items = menu_items(m)
     return layers(main, menu_popup(m, items) if items else None)

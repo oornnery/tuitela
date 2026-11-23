@@ -28,7 +28,7 @@ class ThemePicker(Modal):
 
     __slots__ = ()
 
-    def __init__(self, selected: int, *, active: str | None = None, title: str = "Tema",
+    def __init__(self, selected: int, *, active: str | None = None, title: str = "Theme",
                  id: str = "themes") -> None:
         themes = list(THEMES.items())
         # página inteira (não uma janela que segue o item): passar o mouse não faz a lista andar
@@ -42,7 +42,7 @@ class ThemePicker(Modal):
             on = i == selected
             chips = [Text("  ", style=f"on {getattr(theme, t)}", wrap=False) for t in TOKENS]
             label = Text(("› " if on else "  ", "$primary"), (name, "bold $primary" if on else "$fg"),
-                         (" (atual)" if name == active else "", "$muted"), wrap=False, width=26)
+                         (" (current)" if name == active else "", "$muted"), wrap=False, width=26)
             rows.append(Row(label, *chips, id=(id, i)))
-        keys = Help([("↑/↓", "prévia"), ("enter", "aplica"), ("esc", "cancela")], wrap=False)
+        keys = Help([("↑/↓", "preview"), ("enter", "apply"), ("esc", "cancel")], wrap=False)
         super().__init__(*rows, Text(""), keys, title=title, width=56, id=id)

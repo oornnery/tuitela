@@ -89,7 +89,7 @@ def attach_files(prompt: str) -> tuple[str, list[tuple[str, int]]]:
         if path is None:
             continue
         text = path.read_bytes()[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
-        blocks.append(f'<arquivo caminho="{name}">\n{text}\n</arquivo>')
+        blocks.append(f'<file path="{name}">\n{text}\n</file>')
         read.append((name, text.count("\n") + 1))
     if not blocks:
         return prompt, []

@@ -10,4 +10,4 @@
   │                                                      │
   ╰──────────────────────────────────────────────────────╯
 
-  ↑/k/↓/j move · espaço/x/enter marca · a nova · e edita
+  ↑/k/↓/j move · space/x/enter marca · a nova · e edita

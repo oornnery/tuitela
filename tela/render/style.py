@@ -18,10 +18,10 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache
-from typing import Union
+from typing import Any, Union
 
 Color = Union[str, int, None]
-CellStyle = tuple  # (fg_sgr | None, bg_sgr | None, flags), mais o link no fim quando houver
+CellStyle = tuple[Union[str, None], Union[str, None], int, Union[str, None]]  # (fg_sgr, bg_sgr, flags, link)
 
 BOLD, DIM, ITALIC, UNDERLINE, REVERSE, STRIKE = 1, 2, 4, 8, 16, 32
 _FLAG_SGR = ((BOLD, "1"), (DIM, "2"), (ITALIC, "3"), (UNDERLINE, "4"), (REVERSE, "7"), (STRIKE, "9"))
@@ -230,14 +230,12 @@ def _hex_sgr(rgb: tuple[int, int, int], fg: bool) -> str:
 
 @lru_cache(maxsize=4096)
 def cell_style(fg: Color, bg: Color, flags: int, link: str | None = None) -> CellStyle:
-    # sem link a célula fica com 3 itens: menos memória e quem desempacota 3 continua valendo
-    cs = (color_sgr(fg, True), color_sgr(bg, False), flags)
-    return cs if link is None else (*cs, link)
+    return color_sgr(fg, True), color_sgr(bg, False), flags, link
 
 
 def cell_link(cs: CellStyle) -> str | None:
     """URL (OSC 8) de uma célula, se tiver."""
-    return cs[3] if len(cs) > 3 else None
+    return cs[3]
 
 
 @lru_cache(maxsize=4096)
@@ -331,7 +329,7 @@ def _merge(a: Style, b: Style) -> Style:
 
 @lru_cache(maxsize=1024)
 def _parse(spec: str) -> Style:
-    kw: dict[str, object] = {}
+    kw: dict[str, Any] = {}
     words = spec.split()
     i = 0
     while i < len(words):
@@ -357,7 +355,7 @@ def _parse(spec: str) -> Style:
         else:
             kw["fg"] = check_color(int(w) if w.isdigit() else w)
         i += 1
-    return Style(**kw)  # type: ignore[arg-type]
+    return Style(**kw)
 
 
 def as_style(s: StyleLike) -> Style:

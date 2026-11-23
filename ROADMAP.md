@@ -15,7 +15,7 @@ widget parecido, estender com uma opção em vez de criar outro.
 - **Estado pronto:** `Field` (desfazer, seleção, palavra, busca), `Selection`, `Suggest`, `TagsState`,
   `DateState`, `Focus`, `Drag`.
 - **Widgets:** todos são classes; `Component` para criar os próprios. Layout, formulário, navegação,
-  indicadores, painéis (`SplitPane`, `Tooltip`, `Menu`), escolhas, tempo, gráficos (`Canvas`, `Image`,
+  indicadores, painéis (`SplitPane`, `Tooltip`, `Menu` com submenus e barra de menus), escolhas, tempo, gráficos (`Canvas`, `Image`,
   `QRCode`, `Plot`), diagramas em texto (`Diagram`: fluxograma e sequência) e grafos (`Graph`, `GraphView`).
 - **Visual:** 13 temas com contraste testado, sombras, queda para 256/16 cores e `NO_COLOR`, links (OSC 8),
   borda padrão configurável.
@@ -23,24 +23,20 @@ widget parecido, estender com uma opção em vez de criar outro.
 - **Organização:** `tela/core` (app, update, efeitos, estado, terminal), `tela/render` (buffer, nós, estilo, tema),
   `tela/layout` (`box`, `stack`, `overlay`, `viewport`, `panes`), `tela/widgets`, `tela/graphics`, `tela/demo` (uma
   página por arquivo). Tudo que é público se importa de `tela`. Testes agrupados pelas mesmas pastas.
-- **Ferramentas:** lint limpo, CI (Linux, macOS, Windows), cobertura em 86%, pacote instalável com o demo,
+- **Ferramentas:** lint e tipos (`ty`) limpos, CI (Linux, macOS, Windows), cobertura em 86%, pacote com o demo,
   `Tester` e snapshots, exportação SVG, recarga a quente, bench com dois cenários.
 
 ## Próximos passos, do mais simples e útil ao mais complexo
 
 ### 1. Pendências pequenas
 
-- `Diagram`: rótulo no formato `A -- texto --> B`, blocos `loop`/`alt`, rolagem horizontal para grafos largos.
-- Formato da célula: hoje tem 3 itens, ou 4 quando há link. Padronizar.
-- Cinco widgets sobrescrevem `render()` em vez de `_render()`; falta um gancho único para alvos por item.
-- 96 erros do verificador de tipos (`ty`); depois de zerar, ligar no CI.
-- Arquivo `LICENSE` (o projeto declara MIT só nos metadados).
+- `Diagram`: blocos `loop`/`alt` na sequência, rolagem horizontal para grafos largos.
 
 ### 2. Opções em widgets que já existem
 
-- `pick_file(save=True)`: salvar com nome e confirmação antes de sobrescrever.
-- `Menu(horizontal=True)` com itens aninhados: barra de menus com submenus.
-- `Table`: aceitar registros e CSV, alinhamento por coluna, arrastar para reordenar linhas.
+- `Table`: arrastar para reordenar linhas.
+- `Menu`: submenu abrir para a esquerda quando não cabe à direita.
+- `pick_file(save=True)`: ←/→ abrem pastas, então o cursor do nome só anda com home/end; rever.
 - `Tree`: provedor de filhos plugável (pastas remotas, dados sob demanda).
 - `Overlay`: entrada com animação (barra lateral que desliza).
 - `Wrap`: filhos que quebram em linhas; `Padding` e `Align` como atalhos do `Box`.

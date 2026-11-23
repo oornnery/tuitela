@@ -590,7 +590,7 @@ def test_visual_widgets():
     assert render_to_string(Paginator(1, 3), 10, 1) == "○ ● ○"
     assert render_to_string(Paginator(1, 3, kind="numbers"), 10, 1) == "2/3"
     buf = render(Calendar(2026, 11, selected=23, today=date(2026, 11, 1), id="cal"), 28, 8)
-    assert "novembro 2026" in buf.lines()[0] and any(t == ("cal", 23) for t, _ in buf.regions)
+    assert "november 2026" in buf.lines()[0] and any(t == ("cal", 23) for t, _ in buf.regions)
     assert render_to_string(Diff("a\nb", "a\nc"), 20, 4).splitlines()[1:] == [" a", "-b", "+c"]
     cells = render(Progress(1, gradient=("$primary", "$success"), width=5), 5, 1).styles
     assert cells[0][0] != cells[4][0]  # degradê: a primeira e a última célula têm cores diferentes

@@ -1,6 +1,6 @@
 """Chat no estilo Claude Code: tela + Pydantic AI + Pydantic AI Harness + OpenRouter.
 
-    uv run --group chat python examples/chat
+    uv run --group chat examples/chat
 
 Precisa de OPENROUTER_API_KEY no ambiente. Modelo: TELA_CHAT_MODEL (padrão em agent/config.py).
 """
@@ -11,21 +11,21 @@ import os
 import sys
 from pathlib import Path
 
-if __package__ in (None, ""):  # rodando como `python examples/chat`: torna `chat` importável
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    __package__ = "chat"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # torna `chat` importável de qualquer pasta
 
+from chat.agent.models import fetch_models
+from chat.agent.store import load_prefs, load_prompts, new_session_id
+from chat.ui.state import Chat, Prefs
+from chat.ui.update import subscriptions, update
+from chat.ui.view import view
 from tela import App
-
-from .agent.models import fetch_models
-from .agent.store import load_prompts, new_session_id
-from .ui.state import Chat
-from .ui.update import subscriptions, update
-from .ui.view import view
 
 
 def main() -> None:
-    model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id())
+    known = Prefs.__dataclass_fields__
+    prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
+    model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
+                 prefs=prefs)
     App(model, update, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
         theme_key="ctrl+t", border="square").run()
 

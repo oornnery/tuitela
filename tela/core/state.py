@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from .keys import Paste
 
-try:
-    from typing import dataclass_transform
-except ImportError:  # Python 3.10
-    def dataclass_transform(**_kw):  # type: ignore[no-redef]
-        return lambda cls: cls
+if TYPE_CHECKING:  # o verificador de tipos conhece typing_extensions; em tempo de execução não é dependência
+    from typing_extensions import dataclass_transform
+else:
+    try:
+        from typing import dataclass_transform
+    except ImportError:  # Python 3.10
+        def dataclass_transform(**_kw):
+            return lambda cls: cls
 
 T = TypeVar("T")
 M = TypeVar("M", bound="Model")
@@ -34,7 +37,7 @@ class Model:
         dataclass(frozen=True)(cls)
 
     def set(self: M, **changes: Any) -> M:
-        return replace(self, **changes)  # type: ignore[type-var]
+        return replace(self, **changes)  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]
 
 
 def clamp(value: int, low: int, high: int) -> int:

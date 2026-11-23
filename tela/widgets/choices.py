@@ -75,7 +75,7 @@ class MultiSelectState(Model):
         return self.set(chosen=self.chosen ^ {index}) if 0 <= index < self.count else self
 
     def handles(self, key: Key) -> bool:
-        return key.name in _MOVES or key.name in (" ", "a", "n")
+        return getattr(key, "name", None) in _MOVES or getattr(key, "name", None) in (" ", "a", "n")
 
     def handle(self, key: Key) -> MultiSelectState:
         name = key.name
@@ -210,10 +210,10 @@ class KeyValueState(Model):
         return self.set(rows=set_at(self.rows, self.row, changed))
 
     def handles(self, key: Key) -> bool:
-        if key.name in ("tab", "shift+tab", "up", "down", "enter", "ctrl+d"):
+        if getattr(key, "name", None) in ("tab", "shift+tab", "up", "down", "enter", "ctrl+d"):
             return True
         if self.col == CHECK:
-            return key.name == " "
+            return getattr(key, "name", None) == " "
         return (self.current.key if self.col == KEY else self.current.value).handles(key)
 
     def handle(self, key: Key) -> KeyValueState:
@@ -255,8 +255,8 @@ class KeyValueEditor(Component):
                    Input(r.value, placeholder="valor", focused=here(VALUE), style=dim, grow=1))
 
     def build(self) -> Node:
-        header = Row(Text("", width=CHECK_WIDTH), Text("chave", style="bold $muted", grow=1),
-                     Text(" │ ", style="$border"), Text("valor", style="bold $muted", grow=1))
+        header = Row(Text("", width=CHECK_WIDTH), Text("key", style="bold $muted", grow=1),
+                     Text(" │ ", style="$border"), Text("value", style="bold $muted", grow=1))
         return Col(header, *(self._line(i, r) for i, r in enumerate(self.state.rows)), style=self.style)
 
 

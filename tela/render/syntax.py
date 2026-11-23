@@ -44,7 +44,6 @@ def _words(s: str) -> frozenset[str]:
     return frozenset(s.split())
 
 
-_C_LIKE = {"comment": "//"}
 LANGUAGES: dict[str, Language] = {
     "python": Language(
         _words("and as assert async await break class continue def del elif else except finally for from global "
@@ -61,7 +60,7 @@ LANGUAGES: dict[str, Language] = {
         _words("console Math JSON Promise Array Object String Number Boolean Map Set this"),
         _words("true false null undefined NaN"),
         decorators=True,
-        **_C_LIKE,
+        comment="//",
     ),
     "rust": Language(
         _words("fn let mut pub struct enum impl trait for in while loop if else match return use mod crate self "
@@ -69,14 +68,14 @@ LANGUAGES: dict[str, Language] = {
         _words("String Vec Option Result Box Some None Ok Err println format vec i32 i64 u8 u32 u64 usize f64 "
                "bool str Self"),
         _words("true false"),
-        **_C_LIKE,
+        comment="//",
     ),
     "go": Language(
         _words("func package import var const type struct interface map chan go defer return if else for range "
                "switch case default break continue select fallthrough"),
         _words("string int int64 float64 bool byte rune error make new len cap append panic fmt"),
         _words("true false nil iota"),
-        **_C_LIKE,
+        comment="//",
     ),
     "bash": Language(
         _words("if then else elif fi for while do done case esac function in return export local echo cd"),
