@@ -8,12 +8,12 @@ from tela import (
     Box,
     Checkbox,
     Click,
-    FocusRing,
+    Code,
+    Field,
     Grid,
     Help,
     Input,
     Key,
-    Keymap,
     ListView,
     Markdown,
     Modal,
@@ -35,11 +35,12 @@ from tela import (
     Toasts,
     Tree,
     TreeNode,
+    Update,
     Viewport,
     clamp,
     col,
-    edit_area,
     flatten_tree,
+    highlight_line,
     layers,
     markup,
     move,
@@ -51,9 +52,8 @@ from tela import (
     set_at,
     set_theme,
 )
-from tela import Code, Field, highlight_line
-from tela.keys import KeyParser, MouseMove
-from tela.style import BOLD, STRIKE
+from tela.core.keys import KeyParser, MouseMove
+from tela.render.style import BOLD, STRIKE
 from tela.testing import assert_snapshot, press
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
@@ -186,30 +186,35 @@ def test_flatten_tree():
 
 
 def test_mouse_parser():
-    events = KeyParser().feed(b"\x1b[<0;5;3M\x1b[<0;5;3m\x1b[<65;1;1M\x1b[<64;1;1M\x1b[<32;2;2M")
+    events = KeyParser().feed(b"\x1b[<0;5;3M\x1b[<65;1;1M\x1b[<64;1;1M\x1b[<32;2;2M")
     assert events == [Click(4, 2), Scroll(0, 0, 1), Scroll(0, 0, -1), MouseMove(1, 1, "left")]
 
 
 def test_edit_area():
-    v, c = "ab\ncde", 5  # cursor em "e"
-    assert edit_area(v, c, Key("up")) == (v, 2)
-    assert edit_area(v, 1, Key("down")) == (v, 4)
-    assert edit_area(v, 1, Key("enter")) == ("a\nb\ncde", 2)
-    assert edit_area(v, 4, Key("home")) == (v, 3)
+    v = "ab\ncde"
+
+    def at(cursor: int, name: str) -> tuple[str, int]:
+        f = Field(v, cursor, multiline=True).handle(Key(name))
+        return f.value, f.cursor
+
+    assert at(5, "up") == (v, 2)  # cursor em "e"
+    assert at(1, "down") == (v, 4)
+    assert at(1, "enter") == ("a\nb\ncde", 2)
+    assert at(4, "home") == (v, 3)
 
 
-def test_keymap_binds_defaults_and_help():
-    keys = Keymap()
-    keys.bind("+", "up", help="soma")(lambda m: m + 1)
-    keys.bind("x")(lambda m, k: m * 10)
-    keys.default(lambda m, k: -1)
+def test_update_keys_bind_and_help():
+    keys = Update()
+    keys.key("+", "up", help="soma")(lambda m: m + 1)
+    keys.key("x", "space")(lambda m, k: m * 10)
     assert keys(1, Key("+")) == 2 and keys(1, Key("up")) == 2
-    assert keys(2, Key("x")) == 20
-    assert keys(2, Key("z")) == -1
+    assert keys(2, Key("x")) == 20 and keys(2, Key(" ")) == 20
+    assert keys(2, Key("z")) == 2
     assert keys(2, "não é tecla") == 2
     assert render_to_string(keys.help(), 20, 1) == "+/↑ soma"
+    assert render_to_string(Help(keys), 20, 1) == "+/↑ soma"
     with pytest.raises(ValueError, match="já tem atalho"):
-        keys.bind("+")(lambda m: m)
+        keys.key("+")(lambda m: m)
 
 
 # ---------------------------------------------------------------- estado
@@ -229,14 +234,12 @@ def test_model_and_helpers():
     assert set_at(t, 1, 9) == (1, 9, 3) and remove_at(t, 0) == (2, 3)
     assert move(t, 0, 5) == ((2, 3, 1), 2)
     assert clamp(5, 0, -1) == 0
-    f = FocusRing(("a", "b"))
-    assert f == "a" and f.next() == "b" and f.prev() == "b" and f.to("b").current == "b"
 
 
 def test_press_and_quit():
-    keys = Keymap()
-    keys.bind("+")(lambda m: m.set(n=m.n + 1))
-    keys.bind("q")(quit)
+    keys = Update()
+    keys.key("+")(lambda m: m.set(n=m.n + 1))
+    keys.key("q")(quit)
     assert press(keys, Counter(), "+", "+", "q", "+").n == 2
 
 
@@ -288,12 +291,13 @@ def test_demo_navigation_search_and_palette():
     assert t.model.searching and "ListView (2)" in t.screen()  # Uva e Amora
     t.press("enter", "down")
     assert not t.model.searching and t.model.state.fruit.index == 1
-    t.click(("nav", 0))
-    assert t.model.page.name == "Texto" and t.model.query.value == ""
+    tabela = next(i for i, p in enumerate(demo.PAGES) if p.name == "Tabela")
+    t.click(("nav", tabela))  # o menu rola com a seleção; clica num item que está visível
+    assert t.model.page.name == "Tabela" and t.model.query.value == ""
 
 
 def test_demo_pages_keep_their_own_state():
-    demo, t = _demo("Tabela")
+    _, t = _demo("Tabela")
     t.press("s", "down")
     assert t.model.state.sort == (1, False) and t.model.state.row.index == 1
     t.press("esc", "down", "up")  # sai e volta: o estado da página continua lá
@@ -301,7 +305,7 @@ def test_demo_pages_keep_their_own_state():
 
 
 def test_demo_form_types_q_and_saves_with_toast():
-    demo, t = _demo("Formulário")
+    _, t = _demo("Formulário")
     t.type("Ana q")
     assert t.model.state.name.value == "Ana q"  # q no campo é texto, não sai
     t.click("termos")
@@ -310,7 +314,7 @@ def test_demo_form_types_q_and_saves_with_toast():
 
 
 def test_demo_dialogs_theme_and_quit():
-    demo, t = _demo("Janelas")
+    _, t = _demo("Janelas")
     t.press("p").type("Bia").press("enter")
     assert "Prompted(tag='p', value='Bia')" in t.model.state.reply
     t.press("o", "2")
@@ -338,7 +342,7 @@ def test_demo_subscriptions_and_animation_follow_the_page():
 
 
 def test_demo_fields_validation_and_tabs():
-    demo, t = _demo("Campos")
+    _, t = _demo("Campos")
     t.type("oi").press("tab").type("x").press("tab", "tab", "tab").type("q")
     assert t.model.state.fields[0].value == "oi" and t.model.state.fields[1].value == "segredox"
     assert t.model.state.fields[4].value.startswith("q")  # no editor, q é texto
@@ -367,7 +371,7 @@ def test_custom_component_builds_once_per_instance():
 
 
 def test_highlight_line_python_and_unknown_language():
-    from tela.syntax import STYLES
+    from tela.render.syntax import STYLES
 
     spans = dict(highlight_line('def ola(n=1): return "oi"  # c', "python"))
     assert spans["def"] == STYLES["keyword"] and spans["ola"] == STYLES["func"]
@@ -426,7 +430,7 @@ def _counter_app():
 
 
 def test_update_decorators_keys_attrs_and_help():
-    t, update = _counter_app()
+    t, _ = _counter_app()
     t.press("+", "+")
     assert t.model.n == 2 and t.toasts == ["agora 1", "agora 2"]
     assert "+ soma · q sai" in t.screen()
@@ -470,8 +474,6 @@ def test_palette_prompt_and_theme_dialogs():
 
 
 def test_update_when_and_include_and_fallback():
-    from tela import Update
-
     inner = Update()
     outer = Update()
     outer.key("x", when=lambda m: m > 0)(lambda m: m * 10)
@@ -508,7 +510,7 @@ def test_layout_align_percent_minmax_and_collapsible():
 
 
 def test_svg_export_and_colored_snapshot(tmp_path):
-    from tela.export import to_svg
+    from tela.render.export import to_svg
 
     svg = to_svg(render(Text("oi", style="bold $primary"), 4, 1))
     assert svg.startswith("<svg") and ">oi<" in svg and 'font-weight="bold"' in svg
@@ -577,7 +579,7 @@ def test_visual_widgets():
     from datetime import date
 
     from tela import BigText, Calendar, Diff, LineChart, Paginator
-    from tela.visual import BrailleCanvas
+    from tela.widgets.visual import BrailleCanvas
 
     c = BrailleCanvas(1, 1)
     c.line(0, 0, 1, 3)
@@ -640,7 +642,7 @@ def test_select_dropdown_floats_without_pushing_layout():
     ui = col(Select(["um", "dois", "três"], 1, open=True, id="s"), Text("abaixo"))
     assert ui.measure(20)[1] == 2
     buf = render(ui, 20, 5)
-    assert buf.lines()[1:4] == ["  um", "› dois", "  três"] and buf.target_at(1, 3) == ("s", 2)
+    assert buf.lines()[1:4] == ["   um", " › dois", "   três"] and buf.target_at(1, 3) == ("s", 2)
 
 
 def test_slider_tags_breadcrumbs():
@@ -662,7 +664,7 @@ def test_slider_tags_breadcrumbs():
 
 def test_json_view_shimmer_paste_and_copy():
     from tela import JsonView, Paste, Shimmer, Update, copy, json_tree
-    from tela.keys import KeyParser
+    from tela.core.keys import KeyParser
     from tela.testing import Tester
 
     data = {"users": [{"id": 1}], "ok": True}

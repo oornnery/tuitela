@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ... import Box, Text, col, markup, row
-from ...style import TOKENS
+from ...render.style import TOKENS
 from ..page import Ctx, Page
 
 SAMPLE = "Texto longo quebra por palavras e respeita a largura disponível, inclusive com acentos e 日本語."

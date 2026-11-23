@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import Node, Panel, Text, Update
+from .. import Code, Node, Panel, Update
 
 GROUPS = ("Básico", "Entrada", "Dados", "Visual", "App")
 
@@ -45,5 +45,5 @@ class Page:
 
 
 def code_box(code: str) -> Panel:
-    return Panel(Text(code.strip("\n"), style="$fg", wrap=False), title="código", style="on $surface",
+    return Panel(Code(code.strip("\n"), "python", line_numbers=False), title="código", style="on $surface",
                  border_style="$border", title_style="$muted")

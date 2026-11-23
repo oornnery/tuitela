@@ -7,16 +7,43 @@ entrega as mensagens para a página visível. É o mesmo desenho que serve para 
 from __future__ import annotations
 
 from .. import (
-    App, Box, Click, Component, Confirmed, Field, Footer, Header, Input, Key, Model, Panel, Picked, Scroll, Text,
-    Update, alert, col, confirm, current_theme, every, markup, palette, pick_theme, quit, row, set_at,
+    App,
+    Box,
+    Click,
+    Component,
+    Confirmed,
+    Field,
+    Footer,
+    Header,
+    Input,
+    Key,
+    Model,
+    Panel,
+    Picked,
+    Scroll,
+    Text,
+    Update,
+    Viewport,
+    alert,
+    col,
+    confirm,
+    current_theme,
+    every,
+    markup,
+    palette,
+    pick_theme,
+    quit,
+    row,
+    set_at,
 )
-from ..update import UNHANDLED
+from ..core.update import UNHANDLED
 from .page import GROUPS, Ctx, Page, Tick, code_box
 from .pages import PAGES
 
 TICK = 0.08
 MAX_EVENTS = 14
 SIDEBAR_WIDTH = 22
+SIDEBAR_CONTEXT = 10  # linhas mantidas acima do item marcado (o maior grupo tem 8 páginas)
 NAV_KEYS = (("↑/↓", "seção"), ("enter", "abre"), ("ctrl+p", "comandos"), ("ctrl+t", "tema"), ("?", "ajuda"),
             ("q", "sai"))
 ACTIONS = {"trocar tema": "t", "ajuda": "?", "sair": "q"}
@@ -52,20 +79,22 @@ class Demo(Model):
 
 
 shell = Update()
+pages = Update()  # repassa a mensagem para o Update da página aberta (um `mount` por página)
 
 
 def subscriptions(m: Demo):
     return [every(TICK, Tick()), *m.page.subscriptions(m.state)]
 
 
-def to_page(m: Demo, msg):
-    """Entrega a mensagem ao Update da página aberta e guarda o estado novo dela."""
-    result = m.page.update.dispatch(m.state, msg)
-    if result is UNHANDLED:
-        return UNHANDLED
-    state, cmd = result if isinstance(result, tuple) else (result, None)
-    m = m.set(states=set_at(m.states, m.section, state))
-    return m if cmd is None else (m, cmd)
+def mount_page(section: int, page: Page) -> None:
+    pages.mount(lambda m: m.states[section],
+                lambda m, state: m.set(states=set_at(m.states, section, state)),
+                page.update,
+                when=lambda m: m.section == section)
+
+
+for _section, _page in enumerate(PAGES):
+    mount_page(_section, _page)
 
 
 # ---------------------------------------------------------------- relógio, paleta e saída
@@ -73,7 +102,7 @@ def to_page(m: Demo, msg):
 
 @shell.on(Tick)
 def tick(m: Demo):
-    result = to_page(m.set(frame=m.frame + 1), Tick())
+    result = pages.dispatch(m.set(frame=m.frame + 1), Tick())
     return m.set(frame=m.frame + 1) if result is UNHANDLED else result
 
 
@@ -161,7 +190,7 @@ def nav_key(m: Demo, key: Key):
 def page_message(m: Demo, msg):
     if isinstance(msg, Key) and m.focus != "page":
         return None
-    result = to_page(m, msg)
+    result = pages.dispatch(m, msg)
     if result is not UNHANDLED:
         if isinstance(msg, Click):  # clicar num componente da página dá o foco a ela
             model, *cmd = result if isinstance(result, tuple) else (result,)
@@ -203,6 +232,7 @@ class Sidebar(Component):
     def build(self):
         selected = "bold $bg on $primary" if self.focused else "bold on $surface"
         rows: list = []
+        marked = 0
         for group in GROUPS:
             if rows:
                 rows.append(Text(""))
@@ -211,9 +241,14 @@ class Sidebar(Component):
                 if p.group != group:
                     continue
                 on = i == self.section
-                rows.append(Text(f" {'›' if on else ' '} {p.name}".ljust(SIDEBAR_WIDTH - 4), style=selected if on else None,
+                if on:
+                    marked = len(rows)
+                label = f" {'›' if on else ' '} {p.name}".ljust(SIDEBAR_WIDTH - 4)
+                rows.append(Text(label, style=selected if on else None,
                                  wrap=False, id=("nav", i)))
-        return Panel(*rows, title="tela", focused=self.focused, width=SIDEBAR_WIDTH)
+        # o menu rola junto com a seleção, deixando acima dela linhas suficientes para o título do grupo
+        menu = Viewport(col(*rows), max(0, marked - SIDEBAR_CONTEXT), scrollbar=False)
+        return Panel(menu, title="tela", focused=self.focused, width=SIDEBAR_WIDTH)
 
 
 def page_view(m: Demo):

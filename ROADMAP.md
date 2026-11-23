@@ -1,76 +1,79 @@
-# Avaliação e roteiro do tela
+# Roteiro do tela
 
 Objetivo da lib: bonita, simples de usar e rápida. A API se inspira no Textual, o desempenho no Ratatui, o
-visual no Bubble Tea e no Lip Gloss; `terma` e OpenTUI servem de referência de widgets.
+visual no Bubble Tea e no Lip Gloss; `terma`, OpenTUI e os widgets da lista awesome-textualize servem de
+referência do que trazer.
 
-## Onde estamos
+Regras ao trazer algo de fora: usar o vocabulário da própria lib (não copiar nomes) e, quando já existe um
+widget parecido, estender com uma opção em vez de criar outro.
 
-- Núcleo Elm: `Model`, `Update` com decoradores, efeitos (`toast`, `confirm`, `choose`, `prompt`, `palette`,
-  `alert`, `pick_theme`, `copy`) e assinaturas (`every`).
-- Todo widget é uma classe; `Component` com `build()` para criar os próprios.
-- 3,2 ms por frame no bench (160x50, tabela de 5 mil linhas), cerca de 300 fps.
-- 90 testes; demo com 22 páginas, uma por arquivo; exemplos: todo, contador, pomodoro, explorador, monitor, chat.
+## Feito
 
-## Dívidas pequenas (limpeza)
+- **Núcleo:** `Model`, `Update` com decoradores (`on`, `key`, `bind`, `mount`, `focus`), efeitos e diálogos
+  (`toast`, `confirm`, `choose`, `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`,
+  `pick_date`, `pick_color`), assinaturas (`every`), `Resource` para dados assíncronos.
+- **Estado pronto:** `Field` (desfazer, seleção, palavra, busca), `Selection`, `Suggest`, `TagsState`,
+  `DateState`, `Focus`, `Drag`.
+- **Widgets:** todos são classes; `Component` para criar os próprios. Layout, formulário, navegação,
+  indicadores, painéis (`SplitPane`, `Tooltip`, `Menu`), escolhas, tempo, gráficos (`Canvas`, `Image`,
+  `QRCode`, `Plot`), diagramas em texto (`Diagram`: fluxograma e sequência) e grafos (`Graph`, `GraphView`).
+- **Visual:** 13 temas com contraste testado, sombras, queda para 256/16 cores e `NO_COLOR`, links (OSC 8),
+  borda padrão configurável.
+- **Entrada:** mouse com soltar e arrastar, colagem em bloco, arquivo solto no terminal, área de transferência.
+- **Organização:** `tela/core` (app, update, efeitos, estado, terminal), `tela/render` (buffer, nós, estilo, tema),
+  `tela/layout` (`box`, `stack`, `overlay`, `viewport`, `panes`), `tela/widgets`, `tela/graphics`, `tela/demo` (uma
+  página por arquivo). Tudo que é público se importa de `tela`. Testes agrupados pelas mesmas pastas.
+- **Ferramentas:** lint limpo, CI (Linux, macOS, Windows), cobertura em 86%, pacote instalável com o demo,
+  `Tester` e snapshots, exportação SVG, recarga a quente, bench com dois cenários.
 
-1. Cinco widgets sobrescrevem `render()` em vez de `_render()` (`ListView`, `Tree`, `Select`, `Collapsible`,
-   `Input`) para registrar alvos de clique por item. Falta um gancho único para isso.
-2. Duas funções passam de 50 linhas: `KeyParser.feed` e `markdown._blocks`.
-3. API duplicada: `Keymap` (o `Update` substitui), `edit`/`edit_area` (o `Field` substitui) e `tick` (o `every`
-   substitui na maioria dos casos). O chat ainda guarda `draft` e `cursor` soltos em vez de um `Field`.
-4. Sem configuração de lint e tipos no `pyproject.toml`, sem CI e sem medida de cobertura.
-5. O driver do Windows nunca rodou num Windows de verdade.
+## Próximos passos, do mais simples e útil ao mais complexo
 
-## API: o que mais simplifica o uso
+### 1. Pendências pequenas
 
-1. **Foco automático.** Hoje cada tela escreve o próprio `tab`/`shift+tab` com `FocusRing`. Widgets focáveis com
-   ordem de tabulação resolvida pelo App tirariam o maior bloco de código repetido dos formulários.
-2. **Protocolo único de estado.** `Field`, `Selection`, `Suggest` e `TagsState` já têm `handle(key)` e
-   `handles(key)`. Falta formalizar (`Protocol`) e deixar o `Update` rotear sozinho:
-   `update.bind("nome")` no lugar de um handler por campo.
-3. **Sub-modelos.** O shell do demo repassa mensagens para a página aberta na mão (`to_page`). Um
-   `update.mount(get, set, sub_update)` faria isso em uma linha e serviria para qualquer app com várias telas.
-4. **Dados assíncronos.** Um `Resource` com os estados carregando, pronto e erro, para o padrão de buscar dados
-   com um cmd.
-5. **Variantes de estilo.** `variant="primary"` existe só no `Button`. Estender para `Panel`, `Text`, `Tags` e
-   `Progress`, com tokens de espaçamento.
+- `Diagram`: rótulo no formato `A -- texto --> B`, blocos `loop`/`alt`, rolagem horizontal para grafos largos.
+- Formato da célula: hoje tem 3 itens, ou 4 quando há link. Padronizar.
+- Cinco widgets sobrescrevem `render()` em vez de `_render()`; falta um gancho único para alvos por item.
+- 96 erros do verificador de tipos (`ty`); depois de zerar, ligar no CI.
+- Arquivo `LICENSE` (o projeto declara MIT só nos metadados).
 
-## Visual
+### 2. Opções em widgets que já existem
 
-1. Sombra sob modais e dropdowns (o `terma` tem `float_shadow`).
-2. Mais temas: rose-pine, dracula, kanagawa, everforest, solarized.
-3. Respeitar `NO_COLOR` e cair para 256 ou 16 cores quando o terminal não tem truecolor.
-4. Cursor de verdade do terminal nos campos de texto (hoje é uma célula invertida), com piscar opcional.
-5. Painel sem foco mais apagado, e transição animada de foco.
-6. Links clicáveis (OSC 8) em `Markdown` e `Text`.
+- `pick_file(save=True)`: salvar com nome e confirmação antes de sobrescrever.
+- `Menu(horizontal=True)` com itens aninhados: barra de menus com submenus.
+- `Table`: aceitar registros e CSV, alinhamento por coluna, arrastar para reordenar linhas.
+- `Tree`: provedor de filhos plugável (pastas remotas, dados sob demanda).
+- `Overlay`: entrada com animação (barra lateral que desliza).
+- `Wrap`: filhos que quebram em linhas; `Padding` e `Align` como atalhos do `Box`.
+- `Form` declarativo: campos, validação e envio em cima de `Focus` e `Field`.
+- `pick_color`: editar e gerar paleta.
+- `AstView`: árvore de sintaxe de um código Python, em cima do `Tree`.
 
-## Widgets que faltam
+### 3. Desempenho
 
-| Origem | Widget |
-|---|---|
-| terma | `SplitPane` redimensionável, `Tooltip`, `Menu` de contexto, `FilePicker`, modo "jump" |
-| terma, Bubble Tea | desfazer/refazer, seleção e busca no `TextArea` |
-| awesome-textualize | `DatePicker`, `ColorPicker`, `Countdown`/`Stopwatch`, QR code, imagem (kitty, sixel, meio-bloco) |
-| Posting | abas que fecham, editor de pares chave-valor |
-| Ratatui | `Gauge`, `Canvas` com formas, mapa de calor |
-| Bubble Tea | `RadioGroup`, lista de múltipla seleção, assistente em passos |
+- Não redesenhar quando o model não mudou.
+- Cache de quebra de linha do `Text` por (texto, largura).
+- `Viewport` desenhar só a janela visível.
+- Guardar a árvore entre frames e medir só o que mudou.
 
-## Desempenho
+### 4. Terminal
 
-1. Não redesenhar quando o model não mudou (hoje toda mensagem gera um frame).
-2. Cache de quebra de linha do `Text` por (texto, largura).
-3. `Viewport` desenha o filho inteiro a cada frame; falta desenhar só a janela visível.
-4. Guardar a árvore entre frames e medir só o que mudou (o `terma` chama de `retained_renderer`).
-5. Depois disso, o núcleo em Rust (buffer, diff, layout) sem mudar a API.
+- Cursor real do terminal nos campos de texto.
+- Imagem pelo protocolo do kitty (a sequência já é gerada; falta o gancho no núcleo).
+- Modo inline (sem tela alternativa), suspender com `ctrl+z`, eventos de foco da janela.
+- Protocolo de teclado do kitty, para `ctrl+shift+letra`, `ctrl+enter` e `ctrl+backspace` de verdade.
+- Rodar o driver do Windows num Windows real.
 
-## Terminal
+### 5. Itens complexos (por último)
 
-1. Modo inline (sem tela alternativa), para ferramentas de linha de comando.
-2. Protocolo de teclado do kitty, para combinações como `ctrl+shift+p` e `ctrl+enter`.
-3. Suspender com `ctrl+z` e eventos de foco da janela.
+- Buscador no estilo fzf, com prévia, integrado ao exemplo do explorador.
+- Efeitos visuais: neve, chuva de caracteres, fogos, texto que se revela.
+- Editor de nós: caixas arrastáveis e ligações criadas arrastando de uma porta a outra.
+- Editor modal de exemplo (modos normal, inserção e visual, movimentos e operadores) com módulo de apoio.
+- Terminal embutido básico (só Linux e macOS) como exemplo, com módulo de integração.
+- Multiplexador de exemplo, em cima do terminal embutido e do `SplitPane`.
+- Núcleo em Rust (buffer, diff, layout) sem mudar a API.
 
-## Próximos passos sugeridos
+## Fora do escopo
 
-1. Foco automático, protocolo de estado e sub-modelos (API 1 a 3).
-2. Passada visual: sombras, temas, queda de cores e cursor real.
-3. `SplitPane`, `Menu`, `Tooltip`, `FilePicker`, `DatePicker` e desfazer no `TextArea`.
+PDF e vídeo (precisam de decodificadores grandes), widgets que dependem de serviços externos, e classes
+utilitárias no estilo Tailwind (o estilo em texto já cobre).

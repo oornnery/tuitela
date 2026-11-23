@@ -1,24 +1,24 @@
-from tela import App, Keymap, Model, Panel, center, col, markup, quit
+from tela import App, Model, Panel, Update, center, col, markup, quit
 
 
 class Counter(Model):
     count: int = 0
 
 
-keys = Keymap()
+update = Update()
 
 
-@keys.bind("+", "up", help="soma")
+@update.key("+", "up", help="soma")
 def inc(m: Counter) -> Counter:
     return m.set(count=m.count + 1)
 
 
-@keys.bind("-", "down", help="subtrai")
+@update.key("-", "down", help="subtrai")
 def dec(m: Counter) -> Counter:
     return m.set(count=m.count - 1)
 
 
-keys.bind("q", "esc", help="sai")(quit)
+update.key("q", "esc", help="sai")(quit)
 
 
 def view(m: Counter):
@@ -27,7 +27,7 @@ def view(m: Counter):
         Panel(
             col(
                 markup(f"valor: [bold {color}]{m.count}[/]"),
-                keys.help(),
+                update.help(),
                 gap=1,
             ),
             title="Contador",
@@ -38,5 +38,5 @@ def view(m: Counter):
 
 
 if __name__ == "__main__":
-    final = App(Counter(), keys, view).run()
+    final = App(Counter(), update, view).run()
     print(f"terminou em {final.count}")

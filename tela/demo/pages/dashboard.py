@@ -28,7 +28,8 @@ def view(s: State, ctx: Ctx):
         return Collapsible(name, *body, open=name in s.open, summary=summary, id=("section", name))
 
     return col(
-        Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"), stat("Memória", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
+        Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
+             stat("Memória", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
              stat("Requisições/s", f"{int(300 + req[-1] * 900)}", req, "$success"),
              stat("Erros", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error"), columns=4, gap=1),
         section("Resumo", "4 serviços, 1 lento",

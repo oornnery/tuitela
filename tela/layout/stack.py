@@ -1,0 +1,210 @@
+"""Linhas, colunas, grid e espaçadores."""
+
+from __future__ import annotations
+
+from ..render.buffer import Buffer
+from ..render.node import Child, Node, Rect, as_node
+from ..render.style import StyleLike
+
+CROSS = ("stretch", "start", "center", "end")
+
+
+class Stack(Node):
+    """Linha ou coluna. Filhos com grow dividem o espaço que sobra.
+
+    `align` posiciona os filhos no outro eixo: "stretch" (ocupam tudo, padrão), "start", "center" ou "end".
+    """
+
+    __slots__ = ("align", "children", "gap", "horizontal")
+
+    def __init__(self, children, horizontal: bool, gap: int = 0, style: StyleLike = None, *,
+                 align: str = "stretch", **layout) -> None:
+        super().__init__(style, **layout)
+        if align not in CROSS:
+            raise ValueError(f"align: {', '.join(CROSS)}")
+        self.children = [as_node(c) for c in children]
+        self.horizontal = horizontal
+        self.gap = gap
+        self.align = align
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        kids = self.children
+        gaps = self.gap * max(0, len(kids) - 1)
+        w = h = 0
+        if self.horizontal:
+            # como no _sizes: filhos fixos primeiro; os com grow dividem o que sobra
+            remaining = max_w - gaps
+            for c in kids:
+                if not c.grow:
+                    cw, ch = c.measure(max(0, remaining))
+                    w, h, remaining = w + cw, max(h, ch), remaining - cw
+            total_grow = sum(c.grow for c in kids)
+            free = max(0, remaining)
+            for c in kids:
+                if c.grow:
+                    cw, ch = c.measure(free * c.grow // total_grow)
+                    w, h = w + cw, max(h, ch)
+            return w + gaps, h
+        for c in kids:
+            cw, ch = c.measure(max_w)
+            w = max(w, cw)
+            h += ch
+        return w, h + gaps
+
+    def _sizes(self, rect: Rect) -> list[int]:
+        main = rect.w if self.horizontal else rect.h
+        kids = self.children
+        gaps = self.gap * max(0, len(kids) - 1)
+        sizes: list[int] = []
+        used = total_grow = 0
+        remaining = main - gaps
+        for c in kids:
+            if c.grow:
+                sizes.append(-c.grow)
+                total_grow += c.grow
+                continue
+            if self.horizontal:
+                n = c.measure(max(0, remaining))[0]
+                remaining -= n
+            else:
+                n = c.measure(rect.w)[1]
+            sizes.append(n)
+            used += n
+        if total_grow:
+            free = max(0, main - gaps - used)
+            last = max(i for i, s in enumerate(sizes) if s < 0)
+            given = 0
+            for i, s in enumerate(sizes):
+                if s < 0:
+                    share = free - given if i == last else free * (-s) // total_grow
+                    if self.horizontal and kids[i].max_width is not None:
+                        share = min(share, kids[i].max_width)
+                    sizes[i] = share
+                    given += share
+        return sizes
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.style.bg is not None:
+            buf.fill(rect, " ", self.style.cell)
+        pos = rect.x if self.horizontal else rect.y
+        end = pos + (rect.w if self.horizontal else rect.h)
+        for c, size in zip(self.children, self._sizes(rect), strict=True):
+            n = min(size, end - pos)
+            if n <= 0:
+                break
+            c.render(buf, self._cross(c, rect, pos, n))
+            pos += size + self.gap
+
+    def _cross(self, c: Node, rect: Rect, pos: int, n: int) -> Rect:
+        """Área do filho: o eixo principal já foi decidido; aqui entra o `align` no outro eixo."""
+        if self.horizontal:
+            if self.align == "stretch":
+                return Rect(pos, rect.y, n, rect.h)
+            h = min(c.measure(n)[1], rect.h)
+            off = {"start": 0, "center": (rect.h - h) // 2, "end": rect.h - h}[self.align]
+            return Rect(pos, rect.y + off, n, h)
+        if self.align == "stretch":
+            return Rect(rect.x, pos, rect.w, n)
+        w = min(c.measure(rect.w)[0], rect.w)
+        off = {"start": 0, "center": (rect.w - w) // 2, "end": rect.w - w}[self.align]
+        return Rect(rect.x + off, pos, w, n)
+
+
+class Row(Stack):
+    """Filhos lado a lado. `row(...)` é o atalho."""
+
+    __slots__ = ()
+
+    def __init__(self, *children: Child, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+                 **layout) -> None:
+        super().__init__(children, True, gap, style, align=align, **layout)
+
+
+class Col(Stack):
+    """Filhos um embaixo do outro. `col(...)` é o atalho."""
+
+    __slots__ = ()
+
+    def __init__(self, *children: Child, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+                 **layout) -> None:
+        super().__init__(children, False, gap, style, align=align, **layout)
+
+
+class Spacer(Node):
+    __slots__ = ()
+
+    def __init__(self, grow: int = 1) -> None:
+        super().__init__(grow=grow)
+
+
+class Center(Node):
+    """Centraliza o filho na horizontal e na vertical."""
+
+    __slots__ = ("child",)
+
+    def __init__(self, child: Child, style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        self.child = as_node(child)
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return self.child.measure(max_w)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        w, h = self.child.measure(rect.w)
+        h = min(h, rect.h)
+        self.child.render(buf, Rect(rect.x + (rect.w - w) // 2, rect.y + (rect.h - h) // 2, w, h))
+
+
+class Grid(Node):
+    """Grade de colunas iguais. Com altura sobrando (grow/height), as linhas esticam por igual.
+
+        Grid(a, b, c, d, columns=2, gap=1)
+    """
+
+    __slots__ = ("children", "col_gap", "columns", "row_gap")
+
+    def __init__(self, *children: Child, columns: int = 2, gap: int | tuple[int, int] = 1,
+                 style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        if columns < 1:
+            raise ValueError("columns precisa ser >= 1")
+        self.children = [as_node(c) for c in children]
+        self.columns = columns
+        self.row_gap, self.col_gap = (gap, gap) if isinstance(gap, int) else gap
+
+    def _cell_w(self, w: int) -> int:
+        return max(0, (w - self.col_gap * (self.columns - 1)) // self.columns)
+
+    def _rows(self) -> list[list[Node]]:
+        c = self.columns
+        return [self.children[i : i + c] for i in range(0, len(self.children), c)]
+
+    def _heights(self, w: int) -> list[int]:
+        cw = self._cell_w(w)
+        return [max(n.measure(cw)[1] for n in r) for r in self._rows()]
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        hs = self._heights(max_w)
+        return max_w, sum(hs) + self.row_gap * max(0, len(hs) - 1)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.style.bg is not None:
+            buf.fill(rect, " ", self.style.cell)
+        hs = self._heights(rect.w)
+        if not hs:
+            return
+        extra = rect.h - sum(hs) - self.row_gap * (len(hs) - 1)
+        if extra > 0:
+            hs = [h + extra // len(hs) + (1 if i < extra % len(hs) else 0) for i, h in enumerate(hs)]
+        cw = self._cell_w(rect.w)
+        y = rect.y
+        for r, h in zip(self._rows(), hs, strict=True):
+            x = rect.x
+            for n in r:
+                n.render(buf, Rect(x, y, cw, min(h, rect.y + rect.h - y)))
+                x += cw + self.col_gap
+            y += h + self.row_gap
+
+
+# atalho em minúsculas para montar a view com menos ruído
+row, col, center, spacer = Row, Col, Center, Spacer

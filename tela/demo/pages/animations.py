@@ -3,7 +3,20 @@
 from __future__ import annotations
 
 from ... import (
-    BigText, Model, Progress, Text, Tween, Update, blend, bounce, col, ease_in, ease_in_out, ease_out, linear, pulse,
+    BigText,
+    Model,
+    Progress,
+    Text,
+    Tween,
+    Update,
+    blend,
+    bounce,
+    col,
+    ease_in,
+    ease_in_out,
+    ease_out,
+    linear,
+    pulse,
     row,
 )
 from ..page import Ctx, Page, Tick

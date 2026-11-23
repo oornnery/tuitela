@@ -40,7 +40,8 @@ def view(_state, ctx: Ctx):
     return col(
         row(Stat("Vendas", "R$ 12,4 mil", 0.18, up, grow=1), Stat("Visitas", "8.210", 0.05, up[::2] + up[1::2], grow=1),
             Stat("Erros", "37", -0.12, up[::-1], grow=1), gap=1),
-        Panel(Quota("disco", 0.42), Quota("memória", 0.71), Quota("cpu", 0.93), title="Quota (componente dentro de Panel)"),
+        Panel(Quota("disco", 0.42), Quota("memória", 0.71), Quota("cpu", 0.93),
+              title="Quota (componente dentro de Panel)"),
         Text("Widgets da lib são classes; os seus também. build() roda uma vez por frame.", style="$muted"),
         gap=1,
     )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ... import Box, Grid, Panel, Rule, Text, col, row
-from ...style import BORDERS
+from ...render.style import BORDERS
 from ..page import Ctx, Page
 
 

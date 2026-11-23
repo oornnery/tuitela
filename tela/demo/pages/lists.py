@@ -3,7 +3,19 @@
 from __future__ import annotations
 
 from ... import (
-    Click, Key, ListView, Model, Panel, Selection, Text, Tree, TreeNode, Update, clamp, flatten_tree, row,
+    Click,
+    Key,
+    ListView,
+    Model,
+    Panel,
+    Selection,
+    Text,
+    Tree,
+    TreeNode,
+    Update,
+    clamp,
+    flatten_tree,
+    row,
 )
 from ..page import Ctx, Page
 

@@ -1,0 +1,237 @@
+"""Arrastar e soltar: Release no parser, estado Drag, listas e abas reordenáveis, SplitPane e arquivos soltos."""
+
+import pytest
+
+from tela.core.app import App
+from tela.core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
+from tela.core.effects import Cancelled, Picked
+from tela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scroll
+from tela.core.state import Model
+from tela.core.update import Update
+from tela.layout.box import Box
+from tela.layout.overlay import layers
+from tela.layout.panes import SplitPane, SplitState
+from tela.layout.stack import Row
+from tela.render.node import Text, render
+from tela.render.style import DIM
+from tela.testing import Tester
+from tela.widgets.choices import ClosableTabs
+from tela.widgets.dialogs import pick_file
+from tela.widgets.lists import ListView, Tabs
+
+# ---------------------------------------------------------------- parser
+
+
+def test_parser_reports_release_and_keeps_other_mouse_events():
+    events = KeyParser().feed(b"\x1b[<0;5;3M\x1b[<0;5;3m\x1b[<2;1;1m\x1b[<65;1;1M\x1b[<32;2;2M")
+    assert events == [Click(4, 2), Release(4, 2), Release(0, 0, "right"), Scroll(0, 0, 1),
+                      MouseMove(1, 1, "left")]
+
+
+def test_parser_ignores_wheel_release_and_garbage():
+    assert KeyParser().feed(b"\x1b[<64;1;1m\x1b[<1;;1m") == []
+
+
+# ---------------------------------------------------------------- ajudas puras
+
+
+def test_reorder_moves_item_to_target_position():
+    assert reorder(("a", "b", "c", "d"), 0, 2) == ("b", "c", "a", "d")
+    assert reorder(("a", "b", "c", "d"), 3, 1) == ("a", "d", "b", "c")
+    assert reorder(("a", "b"), 1, 1) == ("a", "b")
+    with pytest.raises(ValueError):
+        reorder(("a",), 0, 5)
+
+
+def test_move_between_lists_and_to_the_end_of_an_empty_list():
+    lists = {"todo": ("a", "b"), "done": ("x",)}
+    assert move_between(lists, ("todo", 0), ("done", 0)) == {"todo": ("b",), "done": ("a", "x")}
+    assert move_between(lists, ("todo", 1), "done") == {"todo": ("a",), "done": ("x", "b")}
+    assert move_between(lists, ("todo", 0), ("todo", 1)) == {"todo": ("b", "a"), "done": ("x",)}
+    assert lists == {"todo": ("a", "b"), "done": ("x",)}  # não muda o original
+    with pytest.raises(ValueError):
+        move_between(lists, ("nada", 0), "done")
+
+
+def test_drag_state_lifecycle():
+    d = Drag(accepts=("todo",))
+    assert not d.handles(Click(0, 0, target="outro"))
+    d = d.handle(Click(1, 1, target=("todo", 0)))
+    assert d.source == ("todo", 0) and not d.active  # só apertou: ainda não arrastou
+    d = d.handle(MouseMove(1, 2, "left", target=("todo", 1)))
+    assert d.active and d.over == ("todo", 1) and (d.x, d.y) == (1, 2)
+    d = d.handle(Release(1, 2, target=("todo", 1)))
+    assert d.dropped == (("todo", 0), ("todo", 1)) and not d.active and d.source is None
+    assert d.handle(MouseMove(0, 0, target=None)).dropped is None
+
+
+def test_drag_without_motion_or_outside_targets_drops_nothing():
+    d = Drag(accepts=("todo",))
+    assert d.handle(Click(1, 1, target=("todo", 0))).handle(Release(1, 1, target=("todo", 0))).dropped is None
+    moved = d.handle(Click(1, 1, target=("todo", 0))).handle(MouseMove(5, 5, "left", target="cabecalho"))
+    assert moved.handle(Release(5, 5, target="cabecalho")).dropped is None
+
+
+def test_motion_without_button_ends_drag_when_release_is_lost():
+    d = Drag(accepts=("todo",)).handle(Click(1, 1, target=("todo", 0)))
+    d = d.handle(MouseMove(1, 2, "left", target=("todo", 1)))
+    d = d.handle(MouseMove(1, 2, None, target=("todo", 1)))
+    assert d.dropped == (("todo", 0), ("todo", 1)) and d.source is None
+
+
+# ---------------------------------------------------------------- fluxo completo pelo App
+
+
+class Board(Model):
+    todo: tuple = ("lavar", "passar", "cozinhar")
+    done: tuple = ()
+    drag: Drag = Drag(accepts=("todo", "done"))
+
+
+board_update = Update()
+
+
+@board_update.on((Click, MouseMove, Release))
+def drag_cards(m, msg):
+    if not m.drag.handles(msg):
+        return None
+    drag = m.drag.handle(msg)
+    if drag.dropped is None:
+        return m.set(drag=drag)
+    return m.set(drag=drag, **move_between({"todo": m.todo, "done": m.done}, *drag.dropped))
+
+
+def board_view(m):
+    lists = Row(ListView(m.todo, -1, drag=m.drag, id="todo", width=20, height=5),
+                Box(ListView(m.done, -1, drag=m.drag, id="done"), id="done", width=20, height=5))
+    return layers(lists, drag_ghost(m.drag, "movendo"))
+
+
+def point(t, target):
+    for got, r in t.app._last.regions:
+        if got == target:
+            return r.x, r.y
+    raise AssertionError(f"alvo não está na tela: {target!r}")
+
+
+def test_kanban_drag_moves_card_between_lists():
+    t = Tester(App(Board(), board_update, board_view), size=(60, 8))
+    x, y = point(t, ("todo", 0))
+    t.send(Click(x, y))
+    t.send(MouseMove(x, y + 1, "left"))
+    assert t.model.drag.over == ("todo", 1)
+    assert "movendo" in t.screen()
+    t.send(MouseMove(30, 3, "left"))
+    t.send(Release(30, 3))
+    assert t.model.todo == ("passar", "cozinhar") and t.model.done == ("lavar",)
+    assert "movendo" not in t.screen()
+    x, y = point(t, ("todo", 0))
+    t.send(Click(x, y)).send(MouseMove(x, y + 1, "left")).send(Release(x, y + 1))
+    assert t.model.todo == ("cozinhar", "passar")
+
+
+def test_list_view_marks_dragged_row_and_drop_row():
+    drag = Drag(accepts=("l",)).handle(Click(0, 0, target=("l", 0))).handle(MouseMove(0, 2, "left", target=("l", 2)))
+    buf = render(ListView(["a", "b", "c"], -1, drag=drag, id="l"), 10, 3)
+    assert buf.styles[2][2] & DIM  # linha arrastada: apagada
+    assert buf.chars[20] == "▶"  # marcador de inserção na linha sob o ponteiro
+    plain = render(ListView(["a", "b", "c"], -1, id="l"), 10, 3)
+    assert plain.chars[20] != "▶"
+
+
+def test_tabs_and_closable_tabs_show_drop_bar():
+    drag = Drag(accepts=("t",)).handle(Click(0, 0, target=("t", 0))).handle(MouseMove(9, 0, "left", target=("t", 2)))
+    for widget in (Tabs(["um", "dois", "tres"], drag=drag, id="t"), ClosableTabs(["um", "dois", "tres"], drag=drag,
+                                                                                 id="t")):
+        line = render(widget, 40, 2).lines()[0]
+        assert "┃" in line
+        assert line.rstrip().endswith("┃")  # depois da última aba: soltar move para o fim
+
+
+def test_tab_reorder_through_app():
+    class Tabbed(Model):
+        labels: tuple = ("a", "b", "c")
+        drag: Drag = Drag(accepts=("abas",))
+
+    update = Update()
+
+    @update.on((Click, MouseMove, Release))
+    def drag_tab(m, msg):
+        if not m.drag.handles(msg):
+            return None
+        drag = m.drag.handle(msg)
+        if drag.dropped is None:
+            return m.set(drag=drag)
+        (_, i), (_, j) = drag.dropped
+        return m.set(drag=drag, labels=reorder(m.labels, i, j))
+
+    t = Tester(App(Tabbed(), update, lambda m: Tabs(m.labels, drag=m.drag, id="abas")), size=(30, 3))
+    x0, y = point(t, ("abas", 0))
+    x2, _ = point(t, ("abas", 2))
+    t.send(Click(x0, y)).send(MouseMove(x2, y, "left")).send(Release(x2, y))
+    assert t.model.labels == ("b", "c", "a")
+
+
+def test_drag_ghost_follows_pointer_and_hides_when_idle():
+    assert drag_ghost(Drag(), "x") is None
+    drag = Drag(accepts=("l",)).handle(Click(0, 0, target=("l", 0))).handle(MouseMove(3, 1, "left", target=None))
+    lines = render(layers(Text(""), drag_ghost(drag, "card")), 20, 3).lines()
+    assert "card" in lines[1] and lines[1].index("card") > 3
+
+
+# ---------------------------------------------------------------- split pane
+
+
+def test_split_pane_drag_ends_on_release():
+    s = SplitState(id="split").handle(Click(10, 1, target=("split", "divider")))
+    buf = render(SplitPane(Text("a"), Text("b"), ratio=s.ratio, dragging=s.dragging, id="split"), 21, 3)
+    s = s.handle(MouseMove(15, 1, "left", target=buf.target_at(15, 1)))
+    assert s.dragging and s.handles(Release(16, 1))
+    s = s.handle(Release(16, 1, target=buf.target_at(16, 1)))
+    assert not s.dragging and s.ratio == pytest.approx(0.8)
+    assert not s.handles(Click(0, 0, target=None))  # outro clique não é mais do divisor
+
+
+# ---------------------------------------------------------------- arquivos soltos
+
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "com espaço.txt").write_text("x")
+    (tmp_path / "b.txt").write_text("y")
+    (tmp_path / "pasta").mkdir()
+    return tmp_path
+
+
+def test_dropped_paths_parses_quoted_escaped_urls_and_several(files):
+    spaced = files / "com espaço.txt"
+    assert dropped_paths(f"'{spaced}'") == (spaced,)
+    assert dropped_paths(str(spaced).replace(" ", "\\ ")) == (spaced,)
+    assert dropped_paths("file://" + str(spaced).replace(" ", "%20").replace("ç", "%C3%A7")) == (spaced,)
+    assert dropped_paths(f"'{spaced}' {files / 'b.txt'}\n") == (spaced, files / "b.txt")
+    assert dropped_paths(f"{files / 'nada.txt'} texto qualquer") == ()
+    assert dropped_paths("'sem fim \x00 \"") == ()
+
+
+def run_dialog(cmd):
+    got = []
+    update = Update()
+    update.on(Click)(lambda m: (m, cmd))
+    update.on((Picked, Cancelled))(lambda m, msg: got.append(msg) or m)
+    t = Tester(App(0, update, lambda m: Text("fundo", id="abrir")), size=(80, 24))
+    t.click("abrir")
+    return t, got
+
+
+def test_pick_file_picks_a_dropped_file(files):
+    t, got = run_dialog(pick_file(files, tag="abrir"))
+    t.send(Paste(f"'{files / 'com espaço.txt'}'"))
+    assert got == [Picked("abrir", files / "com espaço.txt")] and t.dialog is None
+
+
+def test_pick_file_navigates_to_a_dropped_folder_and_filters_plain_text(files):
+    t, got = run_dialog(pick_file(files.parent, tag="abrir"))
+    t.send(Paste(str(files / "pasta")))
+    assert t.dialog.root == files / "pasta" and got == []
+    t.send(Paste("abc"))
+    assert t.dialog.field.value == "abc"

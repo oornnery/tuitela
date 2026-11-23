@@ -48,7 +48,7 @@ def fetch_models():
     try:
         with urllib.request.urlopen(MODELS_URL, timeout=MODELS_TIMEOUT) as resp:
             data = json.load(resp).get("data", [])
-    except Exception as e:  # noqa: BLE001 — sem rede: fica a lista fixa
+    except Exception as e:
         return ModelsFailed(f"{type(e).__name__}: {e}")
     models = sorted(e for e in map(_model_entry, data if isinstance(data, list) else []) if e)
     return ModelsLoaded(tuple(models)) if models else ModelsFailed("a API não devolveu modelos")

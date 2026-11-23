@@ -12,8 +12,30 @@ import sys
 from pathlib import Path
 
 from tela import (
-    App, Breadcrumbs, Click, Code, Field, Footer, Input, Key, Markdown, Model, Panel, Scroll, Text, Tree, TreeNode,
-    Update, Viewport, clamp, col, copy, flatten_tree, quit, row, toast,
+    App,
+    Breadcrumbs,
+    Click,
+    Code,
+    Field,
+    Footer,
+    Input,
+    Key,
+    Markdown,
+    Model,
+    Panel,
+    Scroll,
+    Text,
+    Tree,
+    TreeNode,
+    Update,
+    Viewport,
+    clamp,
+    col,
+    copy,
+    flatten_tree,
+    quit,
+    row,
+    toast,
 )
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()

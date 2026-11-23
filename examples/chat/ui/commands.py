@@ -9,9 +9,9 @@ from typing import Any
 from tela import THEMES, Key, SetTheme, Text, alert, confirm, palette, pick_theme, send
 
 from ..agent.config import EFFORTS, MODES
+from ..agent.store import list_sessions, new_session_id
 from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
-from ..agent.store import list_sessions, new_session_id
 
 SHORTCUTS = (
     ("enter", "envia a mensagem"),
@@ -140,12 +140,12 @@ def menu_items(m: Chat) -> list[MenuItem]:
     """Itens do popup, derivados do texto: "/mo" filtra comandos, "/model " lista opções, "@rea" lista arquivos."""
     if m.busy or m.menu < 0:
         return []
-    mention = mention_at_cursor(m.draft, m.cursor)
+    mention = mention_at_cursor(m.draft.value, m.draft.cursor)
     if mention:
         return [MenuItem(f"@{f}", "", file=f) for f in match_files(mention.group(1))[:50]]
-    if not m.draft.startswith("/"):
+    if not m.draft.value.startswith("/"):
         return []
-    name, sep, arg = m.draft[1:].partition(" ")
+    name, sep, arg = m.draft.value[1:].partition(" ")
     if not sep:
         return [MenuItem(f"/{c.name}", c.help, c) for c in COMMANDS if c.name.startswith(name.lower())]
     cmd = BY_NAME.get(name)
@@ -157,8 +157,8 @@ def menu_items(m: Chat) -> list[MenuItem]:
 def run_command(m: Chat):
     """Enter com o texto começando em "/": executa o item marcado ou o comando digitado."""
     items = menu_items(m)
-    name, _, arg = m.draft[1:].partition(" ")
-    cleared = m.set(draft="", cursor=0, menu=0)
+    name, _, arg = m.draft.value[1:].partition(" ")
+    cleared = m.set(draft=m.draft.clear(), menu=0)
     if items:
         item = items[min(m.menu, len(items) - 1)]
         if item.value is None and item.command.options is not None and not arg:
@@ -177,13 +177,14 @@ def complete(m: Chat) -> Chat:
         return m
     item = items[min(m.menu, len(items) - 1)]
     if item.file is not None:
-        start = mention_at_cursor(m.draft, m.cursor).start(1) - 1  # posição do "@"
-        head = m.draft[:start] + f"@{item.file} "
-        return m.set(draft=head + m.draft[m.cursor :].lstrip(), cursor=len(head), menu=0)
+        start = mention_at_cursor(m.draft.value, m.draft.cursor).start(1) - 1  # posição do "@"
+        text, cursor = m.draft.value, m.draft.cursor
+        head = text[:start] + f"@{item.file} "
+        return m.set(draft=m.draft.set_text(head + text[cursor:].lstrip(), len(head)), menu=0)
     draft = f"/{item.command.name} " + (item.value or "")
     if item.value is None and item.command.options is None:
         draft = draft.rstrip()
-    return m.set(draft=draft, cursor=len(draft), menu=0)
+    return m.set(draft=m.draft.set_text(draft), menu=0)
 
 
 def on_menu_key(m: Chat, key: Key, items: list[MenuItem]):
@@ -199,5 +200,5 @@ def on_menu_key(m: Chat, key: Key, items: list[MenuItem]):
         case "esc" if items[0].file is not None:
             return m.set(menu=-1)  # fecha o popup de arquivos sem apagar o texto
         case "esc":
-            return m.set(draft="", cursor=0, menu=0)
+            return m.set(draft=m.draft.clear(), menu=0)
     return None

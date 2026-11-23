@@ -9,3 +9,4 @@ tela.zip
 .claude/
 dist/
 .coverage
+build/

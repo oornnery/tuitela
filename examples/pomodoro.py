@@ -11,8 +11,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from tela import (
-    App, BigText, Footer, Header, Key, Model, Panel, Progress, Slider, Text, Update, center, col, every, quit, row,
-    slide, toast,
+    App,
+    BigText,
+    Footer,
+    Header,
+    Key,
+    Model,
+    Panel,
+    Progress,
+    Slider,
+    Text,
+    Update,
+    center,
+    col,
+    every,
+    quit,
+    row,
+    slide,
+    toast,
 )
 
 MIN_MINUTES, MAX_MINUTES = 1, 60

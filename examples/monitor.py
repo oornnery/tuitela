@@ -15,8 +15,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tela import (
-    App, Click, Footer, Grid, Header, Key, LineChart, Model, Panel, Progress, Selection, Sparkline, Table, Text,
-    Update, col, every, quit, row,
+    App,
+    Click,
+    Footer,
+    Grid,
+    Header,
+    Key,
+    LineChart,
+    Model,
+    Panel,
+    Progress,
+    Selection,
+    Sparkline,
+    Table,
+    Text,
+    Update,
+    col,
+    every,
+    quit,
+    row,
 )
 
 HISTORY = 120

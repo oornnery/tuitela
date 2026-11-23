@@ -33,7 +33,8 @@ def make_line(n: int) -> tuple[str, str, str]:
 
 
 def view(s: State, ctx: Ctx):
-    lines = [Text((f"{t} ", "$muted"), (f"{lvl:<6}", f"bold {COLORS[lvl]}"), msg, wrap=False) for t, lvl, msg in s.lines]
+    lines = [Text((f"{t} ", "$muted"), (f"{lvl:<6}", f"bold {COLORS[lvl]}"), msg, wrap=False)
+             for t, lvl, msg in s.lines]
     body = col(*lines) if lines else Text("esperando linhas…", style="$muted")
     return Panel(Viewport(body, s.scroll, anchor="bottom"),
                  title=f"{len(s.lines)} linhas · {'pausado' if s.paused else 'ao vivo'}", focused=ctx.focused, grow=1)

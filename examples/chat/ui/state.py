@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from tela import Model
+from tela import Field, Model
 
 from ..agent.config import MODEL, MODELS
 
@@ -38,8 +38,7 @@ class Chat(Model):
     session: str = ""
     tokens: tuple[int, int] = (0, 0)
     # campo de texto, menu e histórico de prompts
-    draft: str = ""
-    cursor: int = 0
+    draft: Field = Field()
     menu: int = 0  # item marcado no popup; -1 fecha o popup de arquivos
     prompts: tuple[str, ...] = ()
     hist_pos: int = -1

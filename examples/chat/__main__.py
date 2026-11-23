@@ -15,13 +15,13 @@ if __package__ in (None, ""):  # rodando como `python examples/chat`: torna `cha
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     __package__ = "chat"
 
-from tela import App  # noqa: E402
+from tela import App
 
-from .agent.models import fetch_models  # noqa: E402
-from .agent.store import load_prompts, new_session_id  # noqa: E402
-from .ui.state import Chat  # noqa: E402
-from .ui.update import subscriptions, update  # noqa: E402
-from .ui.view import view  # noqa: E402
+from .agent.models import fetch_models
+from .agent.store import load_prompts, new_session_id
+from .ui.state import Chat
+from .ui.update import subscriptions, update
+from .ui.view import view
 
 
 def main() -> None:

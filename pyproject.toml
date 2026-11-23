@@ -4,18 +4,100 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tela"
-version = "0.0.1"
+version = "0.0.2"
 description = "TUI em Python com arquitetura Elm, estilos encadeáveis e render por diff"
+readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+keywords = ["tui", "terminal", "elm", "console", "widgets", "ansi"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: Terminals",
+    "Typing :: Typed",
+]
 dependencies = []
+
+# TODO: preencher quando o repositório público existir (não inventar URL).
+# [project.urls]
+# Homepage = "https://<host>/<dono>/tela"
+# Source = "https://<host>/<dono>/tela"
+# Issues = "https://<host>/<dono>/tela/issues"
 
 [project.scripts]
 tela = "tela.demo:main"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest", "pytest-cov"]
 chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
 
-[tool.setuptools]
-packages = ["tela"]
+# Descoberta automática: sem ela o wheel perde tela.demo e tela.demo.pages e o comando `tela` quebra.
+[tool.setuptools.packages.find]
+include = ["tela*"]
+
+[tool.setuptools.package-data]
+tela = ["py.typed"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "PIE", "PT"]
+ignore = [
+    # Aliases em tempo de execução (`Event = Union[...]`, 7 casos). No 3.10 `A | B` também funciona em runtime,
+    # então este ignore pode sair quando os 7 forem convertidos (depois do merge dos outros ramos).
+    "UP007",
+    # Texto de interface e docstrings em português, com `×`, `›`, `–` e afins de propósito.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    # `itens + (novo,)` é o jeito de acrescentar a uma tupla imutável do model.
+    "RUF005",
+    # Defaults imutáveis de model (`Field()`, `Selection()`): são congelados, compartilhar é seguro.
+    "RUF009",
+    # Testes juntam várias checagens num assert para caber na tela; a mensagem do pytest já mostra qual falhou.
+    "PT018",
+    # `pytest.raises(ValueError)` sem `match` em casos em que a mensagem não importa.
+    "PT011",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Estes arquivos ajustam o sys.path antes de importar o pacote do exemplo.
+"examples/chat/__main__.py" = ["E402"]
+"tests/examples/test_chat.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tela"]
+
+[tool.ty.environment]
+python-version = "3.10"
+
+[tool.ty.src]
+include = ["tela"]
+
+[tool.coverage.run]
+source = ["tela"]
+omit = ["tela/demo/*"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]

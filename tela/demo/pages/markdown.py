@@ -61,4 +61,5 @@ def wheel(s: State, msg: Scroll) -> State:
 
 PAGE = Page("Markdown", "Dados", "Markdown com código colorido, dentro de um Viewport", view, '''
 Viewport(Markdown(texto), offset=m.rolagem)     # offset maior que o possível é ajustado
+Markdown("veja a [documentação](https://example.com)")    # link clicável (OSC 8)
 ''', State(), update)

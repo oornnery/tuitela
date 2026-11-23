@@ -3,9 +3,26 @@
 from __future__ import annotations
 
 from ... import (
-    Box, Button, Checkbox, Click, Field, FocusRing, Input, Key, Model, Panel, Select, Switch, Text, TextArea, Update,
-    clamp, col, row, toast,
+    Box,
+    Button,
+    Checkbox,
+    Click,
+    Field,
+    Input,
+    Key,
+    Model,
+    Panel,
+    Select,
+    Switch,
+    Text,
+    TextArea,
+    Update,
+    clamp,
+    col,
+    row,
+    toast,
 )
+from ...core.focus import Focus
 from ..page import Ctx, Page
 
 FIELDS = ("nome", "notas", "ativo", "modo", "termos", "salvar")
@@ -14,7 +31,7 @@ MODES = ("automático", "manual", "desligado")
 
 
 class State(Model):
-    focus: FocusRing = FocusRing(FIELDS)
+    focus: Focus = Focus(FIELDS)
     name: Field = Field()
     notes: Field = Field(multiline=True)
     active: bool = True
@@ -57,7 +74,7 @@ update = Update()
 
 
 def on(name: str):
-    return lambda s: s.focus.current == name
+    return lambda s: s.focus.is_on(name)
 
 
 def not_typing(s: State) -> bool:
@@ -72,7 +89,18 @@ def save(s: State):
     return s, toast(f"{s.name.value} salvo ({MODES[s.mode]})", "success", "Formulário")
 
 
-@update.on(Key, when=lambda s: s.focus.current == "modo" and s.mode_open)
+@update.on(Click, target=("modo", int))
+def click_option(s: State, msg: Click) -> State:
+    return s.set(mode=msg.target[1], mode_open=False, focus=s.focus.to("modo"))
+
+
+@update.on(Click, target=lambda t: t in FIELDS)
+def click_field(s: State, msg: Click):
+    s = s.set(focus=s.focus.to(msg.target))
+    return activate(s) if msg.target not in TEXT_FIELDS else s
+
+
+@update.on(Key, when=lambda s: s.focus.is_on("modo") and s.mode_open)
 def select_keys(s: State, key: Key) -> State:
     match key.name:
         case "up" | "down":
@@ -84,12 +112,14 @@ def select_keys(s: State, key: Key) -> State:
     return s
 
 
-@update.key("tab", help="próximo campo")
+# tab/shift+tab e clique nos ids; os cliques acima vêm antes porque também ativam o campo
+update.focus("focus", help="próximo campo")
+
+
 def next_field(s: State) -> State:
     return s.set(focus=s.focus.next())
 
 
-@update.key("shift+tab")
 def prev_field(s: State) -> State:
     return s.set(focus=s.focus.prev())
 
@@ -128,17 +158,6 @@ def activate(s: State):
         case "modo":
             return s.set(mode_open=True, mode_hl=s.mode)
     return save(s)
-
-
-@update.on(Click, target=("modo", int))
-def click_option(s: State, msg: Click) -> State:
-    return s.set(mode=msg.target[1], mode_open=False, focus=s.focus.to("modo"))
-
-
-@update.on(Click, target=lambda t: t in FIELDS)
-def click_field(s: State, msg: Click):
-    s = s.set(focus=s.focus.to(msg.target))
-    return activate(s) if msg.target not in TEXT_FIELDS else s
 
 
 PAGE = Page("Formulário", "Entrada", "Input, TextArea, Switch, Select, Checkbox e Button", view, '''

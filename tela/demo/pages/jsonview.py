@@ -4,7 +4,22 @@ from __future__ import annotations
 
 import json
 
-from ... import Click, JsonView, Key, Model, Panel, Shimmer, Text, Update, clamp, col, copy, flatten_tree, json_tree, toast
+from ... import (
+    Click,
+    JsonView,
+    Key,
+    Model,
+    Panel,
+    Shimmer,
+    Text,
+    Update,
+    clamp,
+    col,
+    copy,
+    flatten_tree,
+    json_tree,
+    toast,
+)
 from ..page import Ctx, Page
 
 DATA = {

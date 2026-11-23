@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 from tela import (
-    Box, Collapsible, Footer, Input, ListView, Markdown, Overlay, Panel, Style, Text, Viewport, col, layers, markup,
+    Box,
+    Collapsible,
+    Footer,
+    Input,
+    ListView,
+    Markdown,
+    Overlay,
+    Panel,
+    Style,
+    Text,
+    Viewport,
+    col,
+    layers,
+    markup,
     row,
 )
 
-from .commands import MenuItem, menu_items
 from ..agent.config import ROOT
+from .commands import MenuItem, menu_items
 from .config import BULLET, LOGO, MENU_ROWS, RESULT, SPINNER, THINK_PREVIEW, TICK
 from .mentions import MENTIONED
 from .state import Chat, Entry
@@ -114,7 +127,7 @@ def view(m: Chat):
     entries = [entry_view(e, i, live=m.busy and i == last) for i, e in enumerate(m.entries)]
     log = Viewport(col(welcome(m), *entries, gap=1), m.scroll, anchor="bottom", grow=1)
     prompt = Panel(
-        row(Text("> ", style="$muted"), Input(m.draft, m.cursor, "pergunte algo…", focused=not m.busy, grow=1)),
+        row(Text("> ", style="$muted"), Input(m.draft, placeholder="pergunte algo…", focused=not m.busy, grow=1)),
         border_style="$border",
         padding=(0, 1),
     )

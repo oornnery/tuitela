@@ -3,8 +3,31 @@
 from __future__ import annotations
 
 from tela import (
-    App, Box, Click, Confirmed, Field, Input, Key, ListView, Model, Panel, Progress, Scroll, Selection, Text,
-    Update, col, confirm, markup, pick_theme, quit, remove_at, row, set_at, spacer, toast,
+    App,
+    Box,
+    Click,
+    Confirmed,
+    Field,
+    Input,
+    Key,
+    ListView,
+    Model,
+    Panel,
+    Progress,
+    Scroll,
+    Selection,
+    Text,
+    Update,
+    col,
+    confirm,
+    markup,
+    pick_theme,
+    quit,
+    remove_at,
+    row,
+    set_at,
+    spacer,
+    toast,
 )
 
 

@@ -16,10 +16,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .app import Quit, _is_cmd
-from .keys import Click, Key
-from .buffer import diff
-from .node import Node, render, render_to_string
+from .core.app import Quit, _is_cmd
+from .core.keys import Click, Key
+from .render.buffer import diff
+from .render.node import Node, render, render_to_string
 
 
 def press(update: Callable[[Any, Any], Any], model: Any, *keys: str | Any) -> Any:

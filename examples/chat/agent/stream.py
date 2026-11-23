@@ -9,13 +9,19 @@ from typing import Any
 
 from pydantic_ai import AgentRunResultEvent, CancellationToken, RunCancelled
 from pydantic_ai.messages import (
-    FunctionToolCallEvent, FunctionToolResultEvent, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta,
-    ThinkingPart, ThinkingPartDelta,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    ThinkingPart,
+    ThinkingPartDelta,
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 
-from .build import build_agent
 from .bridge import Bridge
+from .build import build_agent
 
 
 @dataclass(frozen=True)
@@ -123,7 +129,7 @@ def ask(req: Request):
                     pending = {next_event, next_ask}
         except RunCancelled:
             yield Failed(req.run, "interrompido")
-        except Exception as e:  # noqa: BLE001 — erro de rede/API vira mensagem na tela, não derruba o app
+        except Exception as e:
             yield Failed(req.run, f"{type(e).__name__}: {e}")
         finally:
             for f in pending:

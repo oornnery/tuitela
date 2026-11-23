@@ -1,6 +1,7 @@
 from tela import (
     Box,
     Buffer,
+    Field,
     Key,
     ListView,
     Style,
@@ -8,17 +9,16 @@ from tela import (
     Text,
     col,
     diff,
-    edit,
     render,
     render_to_string,
     row,
     spacer,
 )
-from tela.keys import KeyParser
-from tela.node import Rect
+from tela.core.keys import KeyParser
+from tela.render.node import Rect
+from tela.render.text import str_width, truncate, wrap
 
 text = Text
-from tela.text import str_width, truncate, wrap
 
 
 def test_box_with_border_and_padding():
@@ -116,12 +116,12 @@ def test_key_match():
 
 
 def test_edit():
-    v, c = edit("", 0, Key("a"))
-    v, c = edit(v, c, Key("b"))
-    v, c = edit(v, c, Key("left"))
-    v, c = edit(v, c, Key("x"))
-    assert (v, c) == ("axb", 2)
-    assert edit(v, c, Key("backspace")) == ("ab", 1)
+    f = Field()
+    for name in ("a", "b", "left", "x"):
+        f = f.handle(Key(name))
+    assert (f.value, f.cursor) == ("axb", 2)
+    f = f.handle(Key("backspace"))
+    assert (f.value, f.cursor) == ("ab", 1)
 
 
 def test_clip_never_writes_outside_rect():
@@ -151,7 +151,7 @@ def _apply(ansi: str, lines: list[str], w: int) -> list[str]:
     """Mini terminal: aplica 'mover cursor' e texto sobre as linhas (ignora cores)."""
     import re
 
-    from tela.text import char_width
+    from tela.render.text import char_width
 
     grid = [list(line.ljust(w)) for line in lines]
     for cells in grid:  # cada caractere largo ocupa duas células

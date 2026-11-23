@@ -4,7 +4,22 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ... import Click, Code, Key, Markdown, Model, Panel, Text, Tree, TreeNode, Update, Viewport, clamp, flatten_tree, row
+from ... import (
+    Click,
+    Code,
+    Key,
+    Markdown,
+    Model,
+    Panel,
+    Text,
+    Tree,
+    TreeNode,
+    Update,
+    Viewport,
+    clamp,
+    flatten_tree,
+    row,
+)
 from ..page import Ctx, Page
 
 ROOT = Path.cwd()

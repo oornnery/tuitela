@@ -7,7 +7,21 @@ from dataclasses import asdict
 from pydantic_ai import CancellationToken
 
 from tela import (
-    Box, Cancelled, Click, Code, Confirmed, Key, Paste, Picked, Scroll, SetTheme, Text, Update, choose, edit, every, quit,
+    Box,
+    Cancelled,
+    Click,
+    Code,
+    Confirmed,
+    Key,
+    Paste,
+    Picked,
+    Scroll,
+    SetTheme,
+    Text,
+    Update,
+    choose,
+    every,
+    quit,
     set_at,
 )
 
@@ -35,17 +49,17 @@ def subscriptions(m: Chat):
 
 
 def send_prompt(m: Chat):
-    prompt = m.draft.strip()
+    prompt = m.draft.value.strip()
     if not prompt or m.busy:
         return m
     if prompt.startswith("/"):
         return run_command(m)
     if not m.ready:
-        return m.add(Entry("error", "defina OPENROUTER_API_KEY para conversar")).set(draft="", cursor=0)
+        return m.add(Entry("error", "defina OPENROUTER_API_KEY para conversar")).set(draft=m.draft.clear())
     run = m.run + 1
     token = CancellationToken()
     full, read = attach_files(prompt)
-    m = m.add(Entry("user", prompt)).set(draft="", cursor=0, busy=True, run=run, started=m.frame, token=token,
+    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), busy=True, run=run, started=m.frame, token=token,
                                          scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:],
                                          hist_pos=-1)
     for name, lines in read:
@@ -242,7 +256,7 @@ def toggle_latest_thinking(m: Chat) -> Chat:
     return m
 
 
-@update.key("?", when=lambda m: not m.draft and not m.busy)
+@update.key("?", when=lambda m: not m.draft.value and not m.busy)
 def question_mark(m: Chat):
     return m, help_dialog()
 
@@ -263,16 +277,14 @@ def browse(m: Chat, step: int) -> Chat:
         return m
     pos = (len(m.prompts) if m.hist_pos < 0 else m.hist_pos) + step
     if pos >= len(m.prompts):
-        return m.set(hist_pos=-1, draft="", cursor=0)
-    text = m.prompts[max(0, pos)]
-    return m.set(hist_pos=max(0, pos), draft=text, cursor=len(text))
+        return m.set(hist_pos=-1, draft=m.draft.clear())
+    return m.set(hist_pos=max(0, pos), draft=m.draft.set_text(m.prompts[max(0, pos)]))
 
 
 @update.on(Paste, when=lambda m: not m.busy)
 def on_paste(m: Chat, msg: Paste) -> Chat:
     """Texto colado entra inteiro no campo (quebras de linha viram espaço), sem enviar no meio."""
-    text = " ".join(msg.text.splitlines())
-    return m.set(draft=m.draft[: m.cursor] + text + m.draft[m.cursor :], cursor=m.cursor + len(text), hist_pos=-1)
+    return m.set(draft=m.draft.paste(msg.text), hist_pos=-1)
 
 
 @update.on(Key)
@@ -283,7 +295,7 @@ def on_key(m: Chat, key: Key):
         if handled is not None:
             return handled
     match key.name:
-        case "up" if not m.busy and (not m.draft or m.hist_pos >= 0):
+        case "up" if not m.busy and (not m.draft.value or m.hist_pos >= 0):
             return browse(m, -1)
         case "down" if m.hist_pos >= 0:
             return browse(m, 1)
@@ -293,7 +305,7 @@ def on_key(m: Chat, key: Key):
             return m.set(scroll=m.scroll + 10)
         case "pgdn":
             return m.set(scroll=max(0, m.scroll - 10))
-    draft, cursor = edit(m.draft, m.cursor, key)
-    changed = draft != m.draft
-    return m.set(draft=draft, cursor=cursor, menu=0 if changed else m.menu,
+    draft = m.draft.handle(key)
+    changed = draft.value != m.draft.value
+    return m.set(draft=draft, menu=0 if changed else m.menu,
                  hist_pos=-1 if changed else m.hist_pos)

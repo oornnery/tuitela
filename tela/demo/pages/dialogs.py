@@ -3,8 +3,27 @@
 from __future__ import annotations
 
 from ... import (
-    Button, Cancelled, Click, Closed, Confirmed, Key, Model, Picked, Prompted, Rule, Text, Update, alert, choose, col,
-    confirm, markup, palette, prompt, row, toast,
+    Button,
+    Cancelled,
+    Click,
+    Closed,
+    Confirmed,
+    Key,
+    Model,
+    Picked,
+    Prompted,
+    Rule,
+    Text,
+    Update,
+    alert,
+    choose,
+    col,
+    confirm,
+    markup,
+    palette,
+    prompt,
+    row,
+    toast,
 )
 from ..page import Ctx, Page
 
