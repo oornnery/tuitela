@@ -2,7 +2,7 @@
 
 import pytest
 
-from tela import Field, Input, Key, Paste, Style, TextArea
+from tela import Field, Input, Key, Paste, Style, Text, TextArea, Viewport, col
 from tela.core.keys import KeyParser
 from tela.core.state import HISTORY_LIMIT
 from tela.render.node import render
@@ -238,3 +238,14 @@ def test_textarea_placeholder_cursor_after_gutter():
     buf = render(TextArea("", placeholder="abc", line_numbers=True), 8, 1)
     assert buf.lines()[0] == "1 abc"
     assert buf.styles[2][2] & REVERSE and not buf.styles[3][2] & REVERSE
+
+
+def test_focused_field_places_the_terminal_cursor_and_an_unfocused_one_does_not():
+    buf = render(col(Text("title"), Input(Field("hello"), focused=True)), 20, 3)
+    assert buf.cursor == (5, 1, "bar")  # after the text, on the field's row
+    assert render(Input(Field("hello"), focused=False), 20, 1).cursor is None
+    assert render(Input(Field(""), placeholder="type…", focused=True), 20, 1).cursor == (0, 0, "bar")
+    area = render(TextArea(Field("one\ntwo", multiline=True), focused=True), 20, 4)
+    assert area.cursor == (3, 1, "bar")
+    scrolled = render(Viewport(col(Text("a"), Text("b"), Input(Field("x"), focused=True)), 1), 20, 2)
+    assert scrolled.cursor == (1, 1, "bar")  # follows the field inside a scrolled area

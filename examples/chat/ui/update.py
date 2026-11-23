@@ -18,6 +18,7 @@ from tela import (
     Paste,
     Picked,
     Prompted,
+    Release,
     Scroll,
     SetTheme,
     Text,
@@ -29,6 +30,7 @@ from tela import (
     set_at,
     toast,
 )
+from tela.widgets.terminal import TerminalExited, TerminalOutput
 
 from ..agent.bridge import Ask
 from ..agent.build import resolve_model
@@ -41,6 +43,7 @@ from .commands import (
     cmd_clear,
     cmd_rename,
     cmd_settings,
+    cmd_terminal,
     complete,
     do_clear,
     help_dialog,
@@ -49,11 +52,12 @@ from .commands import (
     on_menu_key,
     run_command,
 )
-from .config import INTRO_FRAMES, INTRO_TICK, MENU_ROWS, TICK
+from .config import INTRO_FRAMES, INTRO_TICK, MENU_ROWS, TERMINAL_KEY, TICK
 from .mentions import attach_files
 from .state import Chat, Entry, IntroTick, Tick
 
 MAX_PROMPTS = 500
+TERMINAL_INPUT = (Key, Paste, Scroll, Click, MouseMove, Release)  # what the open terminal pane may take
 
 update = Update()
 
@@ -318,6 +322,34 @@ def click_menu(m: Chat, msg: Click):
     first = max(0, min(m.menu, len(items) - 1) - MENU_ROWS + 1)  # the dropdown shows a window of the list
     m = m.set(menu=min(first + msg.target[1], len(items) - 1))
     return complete(m) if items[0].file is not None else run_command(m)
+
+
+update.key(TERMINAL_KEY)(cmd_terminal)
+
+
+@update.on(TerminalOutput)
+def terminal_output(m: Chat, msg: TerminalOutput) -> Chat:
+    return m.set(term=m.term.handle(msg)) if m.term is not None and m.term.handles(msg) else m
+
+
+@update.on(TerminalExited)
+def terminal_exited(m: Chat, msg: TerminalExited) -> Chat:
+    """The shell ended (exit, ctrl+d): close the pane and say so."""
+    if m.term is None or not m.term.handles(msg):
+        return m
+    how = msg.error or f"status {msg.status}"
+    return m.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})"))
+
+
+def route(m: Chat, msg):
+    """The App's update. While the terminal pane is open it owns the keyboard, paste and wheel (ctrl+c is
+    the shell's); what it does not take, such as its hide key, goes on to the chat."""
+    if m.term_open and m.term is not None and isinstance(msg, TERMINAL_INPUT):
+        if m.term.handles(msg):
+            return m.set(term=m.term.handle(msg))
+        if isinstance(msg, (Key, Paste)) and getattr(msg, "name", None) != TERMINAL_KEY:
+            return m  # typed while the shell cannot take it: never falls into the prompt behind the pane
+    return update(m, msg)
 
 
 @update.on(MouseMove)

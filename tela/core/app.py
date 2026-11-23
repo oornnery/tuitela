@@ -18,6 +18,7 @@ import asyncio
 import base64
 import inspect
 import os
+import re
 import runpy
 import threading
 import time
@@ -26,7 +27,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ..layout.overlay import Overlay, layers
+from ..layout.overlay import Layers, Overlay, layers
 from ..render.buffer import Buffer, diff
 from ..render.export import to_svg
 from ..render.node import Node, render
@@ -35,7 +36,7 @@ from ..render.style import cell_style, color_mode, default_border, set_border
 from ..render.theme import SetTheme, Theme, current_theme, set_theme
 from ..widgets.lists import Toast, Toasts
 from .effects import Copy, Effect, Every, OpenDialog, Send, ShowToast, pick_theme
-from .keys import Click, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
+from .keys import Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync
 from .selection import MouseSelection, highlight, select_step
 from .terminal import HeadlessTerminal, open_terminal
@@ -43,7 +44,10 @@ from .worker import CancelWork, Work, WorkCancelled, WorkDone, WorkFailed, run_j
 
 
 class Quit(Exception):
-    """Raise inside `update` (or use `quit` as a shortcut action) to end the app."""
+    """Raise inside `update` (or use `quit` as a shortcut action) to end the app.
+
+    `raise Quit(model)` ends it with that model as the final one (e.g. the choice the user just made).
+    """
 
 
 def quit(*_: Any) -> Any:
@@ -103,6 +107,39 @@ class _ToastGone:
 
 Subscriptions = Callable[[Any], Iterable[Every]]
 RELOAD_POLL = 0.5
+CURSOR_SHAPES = {"block": 2, "underline": 4, "bar": 6}  # DECSCUSR, steady
+SHOW_CURSOR, HIDE_CURSOR, RESET_CURSOR_SHAPE = "\x1b[?25h", "\x1b[?25l", "\x1b[0 q"
+KITTY_CLEAR = "\x1b_Ga=d,q=2\x1b\\"  # deletes every kitty image placement
+SUSPEND_KEY = "ctrl+z"
+_CUP = re.compile(r"\x1b\[(\d+);(\d+)H")
+
+
+def _down(n: int) -> str:
+    return f"\x1b[{n}B" if n > 0 else ""
+
+
+def _up(n: int) -> str:
+    return f"\x1b[{n}A" if n > 0 else ""
+
+
+def _cursor_seq(cursor: tuple) -> str:
+    """Move the terminal cursor to `cursor` ((x, y) or (x, y, shape)) and show it."""
+    x, y, *shape = cursor
+    if not shape:
+        return f"\x1b[{y + 1};{x + 1}H{SHOW_CURSOR}"
+    if shape[0] not in CURSOR_SHAPES:
+        raise ValueError(f"cursor shape must be one of {', '.join(CURSOR_SHAPES)} (got {shape[0]!r})")
+    return f"\x1b[{y + 1};{x + 1}H\x1b[{CURSOR_SHAPES[shape[0]]} q{SHOW_CURSOR}"
+
+
+def _height_of(node: Node, w: int) -> int:
+    """Rows `node` needs at width `w`; an Overlay (dialog, toasts) needs its child plus margins and shadow."""
+    if isinstance(node, Overlay):
+        top, right, bottom, left = node.margin
+        return node.child.measure(max(1, w - left - right))[1] + top + bottom + int(node.shadow)
+    if isinstance(node, Layers):
+        return max((_height_of(c, w) for c in node.children if c is not None), default=0)
+    return node.measure(w)[1]
 
 
 class App:
@@ -118,7 +155,7 @@ class App:
         subscriptions: Subscriptions | None = None,
         theme: str | Theme = "tokyo-night",
         border: str | None = None,
-        mouse: bool = True,
+        mouse: bool | None = None,
         hover: bool = False,
         select: bool = False,
         background: bool = True,
@@ -130,6 +167,10 @@ class App:
         record_key: str | None = None,
         alt_screen: bool = True,
         fps: int = 60,
+        inline: bool | int = False,
+        suspend: bool = True,
+        focus_events: bool = False,
+        kitty_keys: bool = True,
     ) -> None:
         self.model = model
         self.update = update
@@ -139,8 +180,17 @@ class App:
         self.theme = set_theme(theme)
         if border is not None:
             set_border(border)  # default for Panel, Modal, dialogs and Box(border=True)
-        self.mouse = mouse
+        if not isinstance(inline, int) or (type(inline) is int and inline < 1):
+            raise ValueError(f"inline: use True (as tall as the view) or a number of rows >= 1 (got {inline!r})")
+        if inline and mouse:
+            raise ValueError("inline mode does not support the mouse: it would take over the terminal's scrolling")
+        # True: drawn below the prompt, in the scrollback, as tall as the view (or `inline` rows); no mouse
+        self.inline = inline
+        self.mouse = not inline if mouse is None else mouse
         self.hover = hover
+        self.suspend = suspend  # ctrl+z stops the app and gives the shell back (POSIX); fg resumes it
+        self.focus_events = focus_events  # FocusIn / FocusOut reach update when the window gains or loses focus
+        self.kitty_keys = kitty_keys  # kitty keyboard protocol where supported: ctrl+i != tab, shift+enter...
         # True: a left drag inside a `selectable` node selects its text and copies it on release
         self.select = select
         self._selection = MouseSelection()
@@ -171,6 +221,11 @@ class App:
         self._waiting: list[asyncio.Future] = []  # pilot markers resolved after the next draw
         self._term: Any = None
         self.copied: str | None = None  # last text sent to the clipboard
+        self._cursor: tuple | None = None  # terminal cursor shown after the last frame (None: hidden)
+        self._shaped = False  # a cursor shape was set: reset it on exit
+        self._overlays: tuple = ()  # raw payloads written after the last frame (kitty images)
+        self._rows = 0  # inline: rows the area takes on screen
+        self._row = 0  # inline: row of the area the terminal cursor is on
 
     def run(self, *, autopilot: Callable[[Pilot], Any] | None = None, headless: bool = False,
             size: tuple[int, int] = (100, 30)) -> Any:
@@ -344,6 +399,10 @@ class App:
         msg = self._target(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Press):
             msg = Key(msg.target.key)  # a shortcut shown on screen was clicked
+        if isinstance(msg, Click) and isinstance(msg.target, Copies):
+            self._effect(Copy(msg.target.text))
+            self.notify(msg.target.label, "success")
+            return True
         if self._dialog is not None and isinstance(msg, (Key, Click, Release, Scroll, MouseMove, Paste)):
             self._dialog, out = self._dialog.handle(msg)
             for o in out:
@@ -353,7 +412,9 @@ class App:
             self.theme = set_theme(msg.theme)
         try:
             result = self.update(self.model, msg)
-        except Quit:
+        except Quit as q:
+            if q.args:
+                self.model = q.args[0]
             return False
         if isinstance(result, tuple) and len(result) == 2 and _is_cmd(result[1]):
             self.model, cmd = result
@@ -454,6 +515,9 @@ class App:
                 Overlay(Toasts(self._toasts), align="right", valign="bottom", margin=2) if self._toasts else None,
                 self._dialog.view() if self._dialog is not None else None,
             )
+        if self.inline:
+            rows = _height_of(node, size[0]) if self.inline is True else self.inline
+            size = (size[0], max(1, min(rows, size[1])))
         buf = render(node, *size, base=base)
         if self._selection.range is not None:
             highlight(buf, self._selection.range)
@@ -472,16 +536,76 @@ class App:
 
     def _draw(self, term, prev: Buffer | None, size: tuple[int, int]) -> Buffer:
         buf = self.frame(size)
+        full = prev is None or (prev.w, prev.h) != (buf.w, buf.h)
         out = diff(prev, buf)
+        if out and self._recorder is not None:
+            self._recorder.write(out)
+        out += self._after_frame(buf, full, bool(out))
+        if self.inline:
+            out = self._inline(out, buf.h, full)
         if out:
             # 2026 = synchronized output: the terminal shows the whole frame at once
             term.write("\x1b[?2026h" + out + "\x1b[?2026l")
-            if self._recorder is not None:
-                self._recorder.write(out)
         self._last = buf
         self._schedule_refresh(buf.refresh)
         self._release_waiting()
         return buf
+
+    def _after_frame(self, buf: Buffer, full: bool, moved: bool) -> str:
+        """Overlays (sent again only when they change or after a full redraw) and the terminal cursor."""
+        out = []
+        overlays = tuple(buf.overlays)
+        if overlays != self._overlays or (full and overlays):
+            if overlays or self._overlays:
+                out.append(KITTY_CLEAR)  # shortcut: overlays are only kitty images today; clear them all
+            out += [f"\x1b[{y + 1};{x + 1}H{payload}" for x, y, payload in overlays]
+            self._overlays = overlays
+        cursor = buf.cursor
+        if cursor is not None and (cursor != self._cursor or moved or out):
+            out.append(_cursor_seq(cursor))
+            self._shaped = self._shaped or len(cursor) > 2
+        elif cursor is None and self._cursor is not None:
+            out.append(HIDE_CURSOR)
+        self._cursor = cursor
+        return "".join(out)
+
+    def _inline(self, out: str, rows: int, full: bool) -> str:
+        """Turn the absolute moves of `out` into moves relative to the inline area, which starts at the
+        line the cursor was on. A full frame clears the old area and makes room for `rows` lines."""
+        pre = ""
+        if full:
+            # back to the first row, clear it and everything below, then create the rows (scrolling if needed)
+            pre = _up(self._row) + "\r\x1b[J" + "\n" * (rows - 1) + _up(rows - 1)
+            self._row, self._rows = 0, rows
+
+        def move(m: re.Match) -> str:
+            row = int(m[1]) - 1
+            step = _down(row - self._row) or _up(self._row - row)
+            self._row = row
+            return f"{step}\x1b[{m[2]}G"
+
+        return pre + _CUP.sub(move, out)
+
+    def _leave_screen(self, term) -> None:
+        """Before the terminal is given back: reset the cursor shape and, inline, leave the last frame in the
+        scrollback with the cursor on the line after it."""
+        out = RESET_CURSOR_SHAPE if self._shaped else ""
+        if self.inline and self._rows:
+            out += _down(self._rows - 1 - self._row) + "\r\n"
+        if out:
+            term.write(out)
+        self._shaped, self._cursor, self._overlays, self._rows, self._row = False, None, (), 0, 0
+
+    def _suspended(self, term, msg: Any) -> bool:
+        """ctrl+z: hand the terminal to the shell until the process is resumed. True when it happened."""
+        if not (self.suspend and isinstance(msg, Key) and msg.name == SUSPEND_KEY):
+            return False
+        if not getattr(term, "can_suspend", False):
+            return False
+        self._leave_screen(term)
+        term.suspend()
+        self._size = term.size()
+        return True
 
     def _schedule_refresh(self, seconds: float | None) -> None:
         """A frame with a clock asks to be redrawn when the time on it changes."""
@@ -506,11 +630,32 @@ class App:
             msgs.append(self._queue.get_nowait())
         return msgs
 
+    def _handle_batch(self, term, msgs: list[Any]) -> tuple[bool, bool]:
+        """Apply the messages. Return (the whole frame must be drawn again, the app keeps running)."""
+        full = False
+        for m in msgs:
+            if isinstance(m, Resize):
+                self._size = (m.width, m.height)
+                if not self.inline:  # inline, the scrollback above stays; the frame redraws in place
+                    term.write("\x1b[2J")
+                    if self._recorder is not None:
+                        self._recorder.write("\x1b[2J")
+                full = True
+            if isinstance(m, SetTheme):
+                full = True
+            if self._suspended(term, m):
+                full = True
+                continue
+            if not self._apply(m):
+                return full, False
+        return full, True
+
     async def _main(self, autopilot: Callable[[Pilot], Any] | None = None,
                     terminal: HeadlessTerminal | None = None) -> None:
         loop = asyncio.get_running_loop()
         parser = KeyParser()
-        with terminal or open_terminal(self.alt_screen, self.mouse, self.hover) as term:
+        features = {"inline": bool(self.inline), "focus": self.focus_events, "kitty_keys": self.kitty_keys}
+        with terminal or open_terminal(self.alt_screen, self.mouse, self.hover, **features) as term:
             self._term = term
             term.attach(
                 loop,
@@ -531,25 +676,33 @@ class App:
                 while True:
                     msgs = await self._next_batch()
                     before = self._screen_state()
-                    for m in msgs:
-                        if isinstance(m, Resize):
-                            size = self._size = (m.width, m.height)
-                            term.write("\x1b[2J")
-                            if self._recorder is not None:
-                                self._recorder.write("\x1b[2J")
-                            prev = None
-                        if isinstance(m, SetTheme):
-                            prev = None
-                        if not self._apply(m):
-                            return
+                    full, running = self._handle_batch(term, msgs)
+                    if not running:
+                        if self.inline:  # the frame left in the scrollback shows the final model
+                            self._draw(term, None if full else prev, self._size)
+                        return
                     self._sync_subscriptions()
                     stale = any(isinstance(m, _Stale) for m in msgs)
-                    if prev is not None and not stale and self._screen_state() == before:
+                    if not full and not stale and self._screen_state() == before:
                         self._release_waiting()  # nothing on screen would change: skip building the frame
                         continue
-                    prev = self._draw(term, prev, size)
+                    prev = self._draw(term, None if full else prev, self._size)
             finally:
                 term.detach()
+                self._leave_screen(term)
                 self._stop_recording()
                 for t in [*self._tasks, *self._subs.values()]:
                     t.cancel()
+
+
+def run_inline(model: Any, update: Callable[[Any, Any], Any], view: Callable[[Any], Node], *,
+               height: bool | int = True, **options: Any) -> Any:
+    """Run a small app right below the prompt, in the scrollback, and return the final model.
+
+    For a prompt, a picker or a progress bar in the middle of a script; the last frame stays on screen.
+    `height`: True takes as many rows as the view needs, a number fixes it. `options` go to `App`.
+
+        choice = run_inline(Pick(), update, view).choice
+    """
+    options.setdefault("background", False)
+    return App(model, update, view, inline=height, **options).run()

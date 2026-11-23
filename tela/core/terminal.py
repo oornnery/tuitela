@@ -27,30 +27,49 @@ OnResize = Callable[[int, int], None]
 _MOUSE_ON = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
 _MOUSE_OFF = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 _HOVER_ON, _HOVER_OFF = "\x1b[?1003h", "\x1b[?1003l"
+FOCUS_ON, FOCUS_OFF = "\x1b[?1004h", "\x1b[?1004l"
+# kitty keyboard protocol, "disambiguate escape codes" level; the flag stacks are per screen,
+# so it is pushed after entering the alternate screen and popped before leaving it
+KITTY_KEYS_ON, KITTY_KEYS_OFF = "\x1b[>1u", "\x1b[<u"
 
 
 class _Base:
-    def __init__(self, alt_screen: bool = True, mouse: bool = False, hover: bool = False) -> None:
+    can_suspend = False  # ctrl+z can stop the process (POSIX job control)
+
+    def __init__(self, alt_screen: bool = True, mouse: bool = False, hover: bool = False, *,
+                 inline: bool = False, focus: bool = False, kitty_keys: bool = False) -> None:
         self.fd_out = sys.stdout.fileno()
-        self.alt_screen = alt_screen
+        self.alt_screen = alt_screen and not inline
         self.mouse = mouse
         self.hover = hover
+        self.inline = inline  # draws below the prompt: no alternate screen, the screen is not cleared
+        self.focus = focus
+        self.kitty_keys = kitty_keys
 
     def _enter_seq(self) -> str:
         seq = "\x1b[?1049h" if self.alt_screen else ""
         seq += "\x1b[?25l\x1b[?2004h"  # hide the cursor; enable bracketed paste
         if self.mouse:
             seq += _MOUSE_ON + (_HOVER_ON if self.hover else "")
-        return seq + "\x1b[2J"
+        if self.focus:
+            seq += FOCUS_ON
+        if self.kitty_keys:
+            seq += KITTY_KEYS_ON
+        return seq if self.inline else seq + "\x1b[2J"
 
     def _exit_seq(self) -> str:
-        seq = ""
+        seq = KITTY_KEYS_OFF if self.kitty_keys else ""
+        if self.focus:
+            seq += FOCUS_OFF
         if self.mouse:
             seq += (_HOVER_OFF if self.hover else "") + _MOUSE_OFF
         seq += "\x1b[?2004l\x1b[0m\x1b[?25h"
         if self.alt_screen:
             seq += "\x1b[?1049l"
         return seq
+
+    def suspend(self) -> None:
+        """Give the terminal back and stop the process until it is resumed (ctrl+z); see `can_suspend`."""
 
     def size(self) -> tuple[int, int]:
         try:
@@ -72,6 +91,8 @@ class _Base:
 class PosixTerminal(_Base):
     """Linux and macOS (termios)."""
 
+    can_suspend = True
+
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.fd_in = sys.stdin.fileno()
@@ -83,8 +104,7 @@ class PosixTerminal(_Base):
             raise RuntimeError("tela needs an interactive terminal (stdin is not a TTY)")
         self._saved = termios.tcgetattr(self.fd_in)
         try:
-            tty.setraw(self.fd_in)
-            os.set_blocking(self.fd_in, False)
+            self._raw()
             self.write(self._enter_seq())
         except BaseException:
             self._restore()  # `with` does not call __exit__ if __enter__ fails
@@ -97,10 +117,24 @@ class PosixTerminal(_Base):
         finally:
             self._restore()
 
+    def _raw(self) -> None:
+        tty.setraw(self.fd_in)
+        os.set_blocking(self.fd_in, False)
+
     def _restore(self) -> None:
         os.set_blocking(self.fd_in, True)
         if self._saved is not None:
             termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self._saved)
+
+    def suspend(self) -> None:
+        """Restore the terminal, stop with SIGTSTP (like ctrl+z in a cooked terminal), then take it back."""
+        try:
+            self.write(self._exit_seq())
+        finally:
+            self._restore()
+        os.kill(os.getpid(), signal.SIGTSTP)  # returns once the shell resumes the process (fg sends SIGCONT)
+        self._raw()
+        self.write(self._enter_seq())
 
     def attach(self, loop: asyncio.AbstractEventLoop, on_data: OnData, on_resize: OnResize) -> None:
         def read() -> None:
@@ -247,9 +281,12 @@ class WindowsTerminal(_Base):
 class HeadlessTerminal:
     """A terminal that is not there: fixed size, output kept in memory. For automation and tests."""
 
+    can_suspend = True
+
     def __init__(self, size: tuple[int, int] = (100, 30)) -> None:
         self._size = size
         self.output: list[str] = []
+        self.suspended = 0  # times ctrl+z suspended the app (nothing stops: the app just redraws)
         self._on_data: OnData | None = None
         self._on_resize: OnResize | None = None
 
@@ -264,6 +301,9 @@ class HeadlessTerminal:
 
     def write(self, s: str) -> None:
         self.output.append(s)
+
+    def suspend(self) -> None:
+        self.suspended += 1
 
     def attach(self, loop: asyncio.AbstractEventLoop, on_data: OnData, on_resize: OnResize) -> None:
         self._on_data, self._on_resize = on_data, on_resize
@@ -282,8 +322,8 @@ class HeadlessTerminal:
             self._on_resize(width, height)
 
 
-def open_terminal(alt_screen: bool = True, mouse: bool = False,
-                  hover: bool = False) -> PosixTerminal | WindowsTerminal:
-    """The terminal driver for this system."""
+def open_terminal(alt_screen: bool = True, mouse: bool = False, hover: bool = False,
+                  **features: bool) -> PosixTerminal | WindowsTerminal:
+    """The terminal driver for this system. `features`: inline, focus, kitty_keys."""
     cls = WindowsTerminal if os.name == "nt" else PosixTerminal
-    return cls(alt_screen, mouse, hover)
+    return cls(alt_screen, mouse, hover, **features)

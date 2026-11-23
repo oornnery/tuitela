@@ -3,6 +3,13 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.0.6] - 2026-11-23
+
+### Added
+- Node editor and the pipeline example; inline mode, suspend, focus events, kitty keyboard and images; the modal
+  (Vim-like) editor and the editor example; an embedded terminal with the terminal and mux examples; copy buttons on
+  code blocks.
+
 ## [0.0.5] - 2026-11-23
 
 ### Added
@@ -37,6 +44,7 @@ change in any minor version.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.0.6]: https://github.com/oornnery/tuitela/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/oornnery/tuitela/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/oornnery/tuitela/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/oornnery/tuitela/compare/v0.0.2...v0.0.3

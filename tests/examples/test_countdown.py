@@ -83,3 +83,13 @@ def test_mouse_buttons_list_and_footer(countdown):
     assert not t.model.current.clock.running
     t.click("custom")
     assert t.dialog is not None
+
+
+def test_clock_face_switches_between_digits_and_arc():
+    module = load()
+    t = Tester(App(module.Timers(), module.update, module.view, subscriptions=module.subscriptions), (110, 34))
+    digits = t.screen()
+    t.press("v")
+    assert t.model.arc and "elapsed" in t.screen() and t.screen() != digits
+    t.click("face")
+    assert not t.model.arc and t.screen() == digits

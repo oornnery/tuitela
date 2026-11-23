@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ... import Click, Key, Model, Panel, Selection, Table, Update
-from ..page import Ctx, Page
+from ..page import Ctx, Page, Searched
 
 COLUMNS = ("language", "year", "paradigm", "typing")
 LANGS = (
@@ -28,6 +28,11 @@ def view(s: State, ctx: Ctx):
 
 
 update = Update()
+
+
+@update.on(Searched)
+def searched(s: State, msg: Searched) -> State:
+    return s.set(row=s.row.resize(sum(msg.matches(*r) for r in LANGS)))
 
 
 @update.key("s", help="sort by next column")

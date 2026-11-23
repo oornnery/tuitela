@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from tela import App, Click, Code, Copies, Update
 from tela.core.keys import Key
 from tela.layout.box import Panel
 from tela.layout.overlay import Modal, layers
@@ -25,6 +26,7 @@ from tela.render.style import (
 )
 from tela.render.syntax import highlight_line
 from tela.render.theme import THEMES, set_theme
+from tela.testing import Tester
 from tela.widgets.lists import Dropdown
 from tela.widgets.markdown import Markdown
 from tela.widgets.pickers import ThemePicker
@@ -275,3 +277,16 @@ def test_floating_boxes_do_not_inherit_the_color_of_what_is_under_them():
     buf = render(layers(under, Modal("plain text", width=24)), 40, 10)
     cells = [buf.styles[i] for i, ch in enumerate(buf.chars) if ch in "plain"]
     assert cells and all(cell[0] == fg and not cell[2] for cell in cells)  # theme foreground, no italic
+
+
+def test_markdown_copy_flag_gives_code_blocks_a_button_that_needs_no_handler():
+    source = "text\n\n```python\nprint('hi')\nx = 1\n```\n"
+    assert "⧉" not in render_to_string(Markdown(source), 40, 8)  # off unless asked for
+    t = Tester(App(0, Update(), lambda m: Markdown(source, copy=True)), (40, 8))
+    target, rect = next((tg, r) for tg, r in t.app._last.regions if isinstance(tg, Copies))
+    assert target.text == "print('hi')\nx = 1" and "⧉" in t.screen()
+    t.send(Click(rect.x + 1, rect.y))
+    assert t.app.copied == "print('hi')\nx = 1" and t.toasts == ["code copied"]
+    code = Tester(App(0, Update(), lambda m: Code("a = 1", copy=True)), (30, 2))
+    spot = next(r for tg, r in code.app._last.regions if isinstance(tg, Copies))
+    assert code.send(Click(spot.x + 1, spot.y)).app.copied == "a = 1"

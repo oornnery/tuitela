@@ -183,3 +183,17 @@ def test_demo_ast_pane_highlights_the_selected_node():
     assert t.model.focus.current == "form"
     t.type("x")
     assert t.model.form.values["name"] == "x"
+
+
+def test_choice_options_are_reachable_with_the_arrow_keys_alone():
+    plan = FormItem("plan", "Plan", "choice", options=("free", "pro", "team"))
+    form = FormState((FormItem("email", "E-mail"), plan, FormItem("terms", "Terms", "check")))
+    form = form.handle(Key("down"))  # onto the choice
+    assert form.current.name == "plan" and form.values["plan"] == "free"
+    form = form.handle(Key("down")).handle(Key("down"))
+    assert form.current.name == "plan" and form.values["plan"] == "team"  # ↓ walks the options first
+    form = form.handle(Key(" "))
+    assert form.values["plan"] == "free"  # space goes to the next one, wrapping
+    assert form.handle(Key("up")).current.name == "email"  # at the first option ↑ leaves the field
+    form = form.handle(Key("down")).handle(Key("down")).handle(Key("down"))
+    assert form.current.name == "terms" and form.values["plan"] == "team"  # at the last option ↓ leaves it

@@ -7,11 +7,9 @@ Accepted PNG: 8 bits, color types 0 (gray), 2 (RGB), 3 (palette, with tRNS), 4 (
 6 (RGBA), not interlaced, all five filters. Anything else (16 bits, 1/2/4 bits, Adam7, bad CRC,
 more than MAX_PIXELS pixels, chunks past the end) raises ValueError with the reason.
 
-Kitty protocol: the cell buffer does not carry raw escape sequences, so
-`Image(protocol="kitty")` draws in half-block for now. `kitty_escape` already builds the APC
-sequence; to use it the core would need a hook: the Buffer keeping "images" (escape + Rect)
-like it keeps `floats`, and the App writing those sequences after the frame diff, with the cursor
-placed on the Rect (and deleting the image with `a=d` when the Rect goes away or changes).
+Kitty graphics protocol: `Image(protocol="kitty")` reserves the cells and registers the picture in
+`buf.overlays`; the App writes it after the frame, only when it changes. `protocol="auto"` uses it on
+terminals that announce it (kitty, WezTerm, Ghostty) and half-block elsewhere.
 """
 
 from __future__ import annotations
@@ -48,6 +46,9 @@ PNG_DEPTH = 8
 PALETTE_ENTRY = 3
 FILTER_COUNT = 5
 KITTY_CHUNK = 4096
+KITTY_CELL_PIXELS = (10, 20)  # pixels sent per cell at most: enough detail, a bounded payload
+KITTY_TERMS = ("xterm-kitty", "xterm-ghostty")
+KITTY_PROGRAMS = ("WezTerm", "ghostty")
 PROTOCOLS = ("auto", "blocks", "kitty")
 RESIZE_METHODS = ("nearest", "box")
 HALVES = 2  # pixels per cell vertically (half-block)
@@ -418,15 +419,23 @@ def _image_cells(bmp: Bitmap, cols: int, rows: int, bg: str, mode: str) -> CellR
     return tuple(out)
 
 
+def kitty_supported() -> bool:
+    """The terminal announces the kitty graphics protocol (kitty, WezTerm, Ghostty)."""
+    env = os.environ
+    return "KITTY_WINDOW_ID" in env or env.get("TERM") in KITTY_TERMS or env.get("TERM_PROGRAM") in KITTY_PROGRAMS
+
+
 class Image(Node):
-    """PNG/PPM image in half-block (two pixels per cell), fitting the space without distortion.
+    """PNG/PPM image fitting the space without distortion: in half-block (two pixels per cell) or, with
+    `protocol="kitty"` ("auto": when the terminal supports it), in real pixels.
 
         Image("photo.png")                    # also accepts bytes or a Bitmap
+        Image("photo.png", protocol="auto")   # pixels on kitty, WezTerm and Ghostty
     """
 
     __slots__ = ("protocol", "source")
 
-    def __init__(self, source: Source, *, protocol: str = "auto", **layout) -> None:
+    def __init__(self, source: Source, *, protocol: str = "blocks", **layout) -> None:
         super().__init__(**layout)
         if protocol not in PROTOCOLS:
             raise ValueError(f"Image: protocol must be one of {', '.join(PROTOCOLS)} (got {protocol!r})")
@@ -447,10 +456,45 @@ class Image(Node):
         if isinstance(bmp, str):
             self._error(bmp).render(buf, rect)
             return
+        if self.protocol == "kitty" or (self.protocol == "auto" and kitty_supported()):
+            self._render_kitty(buf, rect, bmp)
+            return
         cells = _image_cells(bmp, rect.w, rect.h, current_theme().bg, color_mode())
         for r, line in enumerate(cells):
             for c, (ch, cs) in enumerate(line):
                 buf.put(rect.x + c, rect.y + r, ch, cs, rect)
+
+
+    def _render_kitty(self, buf: Buffer, rect: Rect, bmp: Bitmap) -> None:
+        w, h = fit_size(bmp.width, bmp.height, rect.w, rect.h * HALVES)
+        cols, rows = w, min(rect.h, (h + 1) // HALVES)
+        buf.fill(Rect(rect.x, rect.y, cols, rows), " ", cell_style(None, None, 0))  # the picture covers these
+        buf.overlays.append((rect.x, rect.y, kitty_bitmap_escape(bmp, cols, rows)))
+
+
+def _kitty_apc(data: bytes, keys: str) -> str:
+    """APC sequences carrying `data` in base64 chunks (m=1 on all but the last)."""
+    payload = base64.standard_b64encode(data).decode("ascii")
+    pieces = [payload[i : i + KITTY_CHUNK] for i in range(0, len(payload), KITTY_CHUNK)] or [""]
+    out = []
+    for i, piece in enumerate(pieces):
+        more = int(i < len(pieces) - 1)
+        head = f"{keys},m={more}" if i == 0 else f"m={more}"
+        out.append(f"\x1b_G{head};{piece}\x1b\\")
+    return "".join(out)
+
+
+@lru_cache(maxsize=16)
+def kitty_bitmap_escape(bmp: Bitmap, cols: int, rows: int) -> str:
+    """kitty sequence that shows `bmp` in cols x rows cells at the cursor, without moving it (C=1).
+    Sent as zlib-compressed RGBA, downscaled to at most KITTY_CELL_PIXELS per cell."""
+    if cols <= 0 or rows <= 0:
+        raise ValueError(f"kitty_bitmap_escape: cols and rows must be > 0 (got {cols}, {rows})")
+    px_w, px_h = KITTY_CELL_PIXELS
+    w, h = fit_size(bmp.width, bmp.height, cols * px_w, rows * px_h)
+    small = bmp.resize(w, h, method="box" if w < bmp.width else "nearest")
+    keys = f"a=T,f=32,o=z,s={w},v={h},c={cols},r={rows},C=1,q=2"
+    return _kitty_apc(zlib.compress(small.data), keys)
 
 
 def kitty_escape(png_bytes: bytes, cols: int, rows: int) -> str:
@@ -460,14 +504,7 @@ def kitty_escape(png_bytes: bytes, cols: int, rows: int) -> str:
     """
     if cols <= 0 or rows <= 0:
         raise ValueError(f"kitty_escape: cols and rows must be > 0 (got {cols}, {rows})")
-    payload = base64.standard_b64encode(png_bytes).decode("ascii")
-    pieces = [payload[i : i + KITTY_CHUNK] for i in range(0, len(payload), KITTY_CHUNK)] or [""]
-    out = []
-    for i, piece in enumerate(pieces):
-        more = int(i < len(pieces) - 1)
-        keys = f"a=T,f=100,c={cols},r={rows},q=2,m={more}" if i == 0 else f"m={more}"
-        out.append(f"\x1b_G{keys};{piece}\x1b\\")
-    return "".join(out)
+    return _kitty_apc(png_bytes, f"a=T,f=100,c={cols},r={rows},q=2")
 
 
 # ---------------------------------------------------------------- Pixels

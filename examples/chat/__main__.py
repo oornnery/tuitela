@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `chat` 
 from chat.agent.models import fetch_models
 from chat.agent.store import load_prefs, load_prompts, new_session_id
 from chat.ui.state import Chat, Prefs
-from chat.ui.update import subscriptions, update
+from chat.ui.update import route, subscriptions
 from chat.ui.view import view
 from tela import App
 
@@ -26,7 +26,7 @@ def main() -> None:
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
                  prefs=prefs, intro=0)
-    App(model, update, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
+    App(model, route, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
         select=True, theme_key="ctrl+t", border="square").run()
 
 

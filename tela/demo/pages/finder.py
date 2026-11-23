@@ -48,8 +48,9 @@ def chose(s: State, msg):
     return (s.set(opened=path), toast(path, "success", "Opened")) if path is not None else None
 
 
-@update.key("esc", help="clear")
+@update.key("esc", help="clear", when=lambda s: bool(s.files.query.value))
 def clear(s: State) -> State:
+    """esc clears the search; with nothing typed it is left to the gallery (back to the menu)."""
     return s.set(files=s.files.search(""))
 
 

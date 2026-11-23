@@ -1,4 +1,8 @@
-"""Turn terminal input bytes into messages: Key, Click, Release, Scroll, MouseMove and Paste."""
+"""Turn terminal input bytes into messages: Key, Click, Release, Scroll, MouseMove, Paste, FocusIn and FocusOut.
+
+Understands the legacy VT sequences and the kitty keyboard protocol (CSI u, "disambiguate" level), which
+tells apart keys the legacy encoding merges: ctrl+i and tab, shift+enter, ctrl+backspace, ctrl+shift+a.
+"""
 
 from __future__ import annotations
 
@@ -41,6 +45,15 @@ class Press:
 
 
 @dataclass(frozen=True, slots=True)
+class Copies:
+    """Click target that copies `text` to the clipboard: the app does it and shows a toast, with no code
+    in your update. Markdown code blocks use it for their copy button."""
+
+    text: str
+    label: str = "copied"
+
+
+@dataclass(frozen=True, slots=True)
 class Release:
     """Button released (end of a click or a drag). `target` is the `id` of the node drawn there, or None."""
 
@@ -77,7 +90,17 @@ class Paste:
     text: str
 
 
-Event = Union[Key, Click, Release, Scroll, MouseMove, Paste]
+@dataclass(frozen=True, slots=True)
+class FocusIn:
+    """The terminal window gained focus (with `App(focus_events=True)`)."""
+
+
+@dataclass(frozen=True, slots=True)
+class FocusOut:
+    """The terminal window lost focus (with `App(focus_events=True)`): e.g. pause animations."""
+
+
+Event = Union[Key, Click, Release, Scroll, MouseMove, Paste, FocusIn, FocusOut]
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 _BUTTONS = {0: "left", 1: "middle", 2: "right"}
 
@@ -104,23 +127,60 @@ def _mouse(params: str, pressed: bool) -> Event | None:
 _FINAL = {"A": "up", "B": "down", "C": "right", "D": "left", "H": "home", "F": "end",
           "P": "f1", "Q": "f2", "R": "f3", "S": "f4", "Z": "shift+tab"}
 _TILDE = {"1": "home", "2": "insert", "3": "delete", "4": "end", "5": "pgup", "6": "pgdn",
-          "7": "home", "8": "end", "15": "f5", "17": "f6", "18": "f7", "19": "f8",
-          "20": "f9", "21": "f10", "23": "f11", "24": "f12"}
+          "7": "home", "8": "end", "11": "f1", "12": "f2", "13": "f3", "14": "f4", "15": "f5", "17": "f6",
+          "18": "f7", "19": "f8", "20": "f9", "21": "f10", "23": "f11", "24": "f12"}
 
 
-def _modifiers(code: str) -> str:
+SHIFT, ALT, CTRL = 1, 2, 4  # modifier bits (the parameter is 1 + bits; super, caps and num lock are ignored)
+# kitty CSI u key codes with their own name; any other code is the character itself
+_CSI_U = {27: "esc", 13: "enter", 9: "tab", 127: "backspace", 8: "backspace", 57414: "enter"}
+SPACE = 32
+FOCUS = {"I": FocusIn(), "O": FocusOut()}
+MAX_PENDING = 64  # longest escape sequence kept waiting for the rest of it across reads
+
+
+def _bits(code: str) -> int:
     try:
-        m = int(code) - 1
+        return max(0, int(code.split(":")[0]) - 1)
     except ValueError:
-        return ""
-    names = [n for bit, n in ((4, "ctrl"), (2, "alt"), (1, "shift")) if m & bit]
+        return 0
+
+
+def _prefix(m: int) -> str:
+    """'ctrl+alt+shift+' style prefix for the modifier bits, in that order."""
+    names = [n for bit, n in ((CTRL, "ctrl"), (ALT, "alt"), (SHIFT, "shift")) if m & bit]
     return "+".join(names) + "+" if names else ""
 
 
+def _modifiers(code: str) -> str:
+    return _prefix(_bits(code))
+
+
+def _csi_u(params: list[str]) -> str | None:
+    """kitty keyboard protocol: 'code[:alternates];modifiers[:event]u'."""
+    try:
+        code = int(params[0].split(":")[0]) if params and params[0] else 0
+    except ValueError:
+        return None
+    m = _bits(params[1]) if len(params) > 1 else 0
+    base = _CSI_U.get(code) or (chr(code) if 0 < code < 0x110000 else None)
+    if base is None:
+        return None
+    if code == SPACE:
+        base = "space" if m & (CTRL | ALT | SHIFT) else " "
+    if m & SHIFT and not m & CTRL and len(base) == 1 and base.isalpha():
+        base, m = base.upper(), m & ~SHIFT  # alt+shift+a arrives as "alt+A", like the legacy encoding
+    return _prefix(m) + base
+
+
 def _csi(seq: str) -> str | None:
-    """seq without the leading ESC, e.g. '[A', '[1;5C', '[3~', 'OP'."""
+    """seq without the leading ESC, e.g. '[A', '[1;5C', '[3~', 'OP', '[99;5u'."""
     final = seq[-1]
     params = seq[1:-1].split(";") if len(seq) > 2 else []
+    if params and params[0][:1] in "<=>?":  # private replies (e.g. to a protocol query): not keys
+        return None
+    if final == "u":
+        return _csi_u(params)
     if final == "~":
         name = _TILDE.get(params[0]) if params else None
         if name and len(params) > 1:
@@ -148,6 +208,13 @@ def _plain(c: str) -> Key:
     return Key(name)
 
 
+def _incomplete(s: str, i: int) -> bool:
+    """A CSI sequence that started at s[i] but whose final byte did not arrive yet (split across reads)."""
+    if s[i + 1 : i + 2] != "[" or len(s) - i > MAX_PENDING:
+        return False
+    return not any("\x40" <= c <= "\x7e" for c in s[i + 2 :])
+
+
 def _escape(s: str, i: int) -> tuple[Event | None, int]:
     """Read the sequence starting at the ESC in s[i]. Return (event or None, next position)."""
     n = len(s)
@@ -165,6 +232,8 @@ def _escape(s: str, i: int) -> tuple[Event | None, int]:
         return Key("esc"), i + 1
     if s[i + 2 : i + 3] == "<" and s[j] in "Mm":
         return _mouse(s[i + 3 : j], s[j] == "M"), j + 1
+    if nx == "[" and j == i + 2 and s[j] in FOCUS:
+        return FOCUS[s[j]], j + 1
     name = _csi(s[i + 1 : j + 1])
     return (Key(name) if name else None), j + 1
 
@@ -173,12 +242,17 @@ class KeyParser:
     def __init__(self) -> None:
         self._dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._paste: list[str] | None = None  # chunks of a paste that has not finished yet
+        self._pending = ""  # start of an escape sequence whose end comes in the next read
 
     def feed(self, data: bytes) -> list[Event]:
-        s = self._dec.decode(data)
+        s = self._pending + self._dec.decode(data)
+        self._pending = ""
         events: list[Event] = []
         i = 0
         while i < len(s):
+            if self._paste is None and s[i] == "\x1b" and _incomplete(s, i):
+                self._pending = s[i:]
+                break
             event, i = self._step(s, i)
             if event is not None:
                 events.append(event)

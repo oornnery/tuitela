@@ -13,14 +13,22 @@ from .. import (
     Component,
     Confirmed,
     Field,
+    FocusIn,
+    FocusOut,
     Footer,
     Header,
     Input,
     Key,
     Model,
+    MouseMove,
+    Node,
+    Padding,
     Panel,
     Picked,
+    Release,
     Scroll,
+    SplitPane,
+    SplitState,
     Text,
     Update,
     Viewport,
@@ -41,15 +49,17 @@ from .. import (
     set_at,
 )
 from ..core.update import UNHANDLED
-from .page import GROUPS, Ctx, Page, Tick, code_box
+from .page import GROUPS, Ctx, Page, Searched, Tick, code_box
 from .pages import PAGES
 
 TICK = 0.08
 MAX_EVENTS = 14
-SIDEBAR_WIDTH = 22
 SIDEBAR_CONTEXT = 10  # lines kept above the marked item (the largest group has 8 pages)
-NAV_KEYS = (("↑/↓", "section"), ("enter", "open"), ("ctrl+p", "commands"), ("ctrl+t", "theme"), ("?", "help"),
-            ("q", "quit"))
+SIDEBAR_RATIO = 0.18  # share of the width the menu starts with
+FOCUS_KEY = "f6"  # switches between the menu and the page from anywhere
+WHEEL_ROWS = 3  # menu lines per wheel step
+NAV_KEYS = (("↑/↓", "section"), ("enter", "open"), (FOCUS_KEY, "page"), ("ctrl+p", "commands"), ("ctrl+t", "theme"),
+            ("?", "help"), ("q", "quit"))
 ACTIONS = {"change theme": "t", "help": "?", "quit": "q"}
 
 
@@ -61,6 +71,8 @@ class Demo(Model):
     searching: bool = False
     query: Field = Field()
     events: tuple[str, ...] = ()
+    nav_scroll: int | None = None  # sidebar scrolled by the wheel; None: it follows the selected page
+    split: SplitState = SplitState(ratio=SIDEBAR_RATIO, id="shell")  # drag the divider to resize the menu
 
     @property
     def page(self) -> Page:
@@ -79,7 +91,8 @@ class Demo(Model):
         return Ctx(self.frame, self.focus == "page", self.query.value, self.events)
 
     def go(self, section: int, focus: str = "nav") -> Demo:
-        return self.set(section=section % len(PAGES), focus=focus, searching=False, query=self.query.clear())
+        return self.set(section=section % len(PAGES), focus=focus, searching=False, query=self.query.clear(),
+                        nav_scroll=None)
 
 
 shell = Update()
@@ -181,8 +194,33 @@ def search_key(m: Demo, key: Key) -> Demo:
         case "enter" | "down":
             return m.set(searching=False)
         case "esc":
-            return m.set(searching=False, query=m.query.clear())
-    return m.set(query=m.query.handle(key)) if m.query.handles(key) else m
+            return searched(m.set(searching=False, query=m.query.clear()))
+    return searched(m.set(query=m.query.handle(key))) if m.query.handles(key) else m
+
+
+def searched(m: Demo) -> Demo:
+    """Tell the open page the search text changed, so its selection stays on a row that is still shown."""
+    result = pages.dispatch(m, Searched(m.query.value))
+    return m if result is UNHANDLED else result
+
+
+@shell.on((Click, MouseMove, Release), when=lambda m: True)
+def resize_menu(m: Demo, msg):
+    """Dragging the divider between the menu and the page resizes the menu (mouse only: the pages own ctrl+←/→)."""
+    return m.set(split=m.split.handle(msg)) if m.split.handles(msg) else None
+
+
+@shell.key(FOCUS_KEY)
+def switch_focus(m: Demo) -> Demo:
+    """Jump between the menu and the page from anywhere, even when the page keeps esc and the arrows."""
+    return m.set(focus="page" if m.focus == "nav" else "nav", searching=False)
+
+
+@shell.on(Scroll, target=lambda t: t == "sidebar" or (isinstance(t, tuple) and t[:1] == ("nav",)))
+def scroll_nav(m: Demo, msg: Scroll) -> Demo:
+    """The wheel over the menu scrolls it without changing the open page."""
+    start = sidebar_offset(m.section) if m.nav_scroll is None else m.nav_scroll
+    return m.set(nav_scroll=max(0, min(SIDEBAR_ROWS - 1, start + msg.delta * WHEEL_ROWS)))
 
 
 @shell.on(Click, target=("nav", int))
@@ -231,6 +269,8 @@ def update(m: Demo, msg):
             m = record(m, f"Click({x}, {y}, target={t!r})")
         case Scroll(delta=d, target=t):
             m = record(m, f"Scroll(delta={d}, target={t!r})")
+        case FocusIn() | FocusOut():
+            m = record(m, f"{type(msg).__name__}()  (the terminal window gained or lost focus)")
     return shell(m, msg)
 
 
@@ -241,33 +281,46 @@ def record(m: Demo, event: str) -> Demo:
 # ---------------------------------------------------------------- view
 
 
+def sidebar_rows() -> list[int | str | None]:
+    """The lines of the menu, top to bottom: a group title (str), a page index (int) or a blank line (None)."""
+    rows: list[int | str | None] = []
+    for group in GROUPS:
+        if rows:
+            rows.append(None)
+        rows.append(group)
+        rows += [i for i, p in enumerate(PAGES) if p.group == group]
+    return rows
+
+
+SIDEBAR_ROWS = len(sidebar_rows())
+
+
+def sidebar_offset(section: int) -> int:
+    """Where the menu scrolls to follow the selected page, keeping lines above it for the group title."""
+    return max(0, sidebar_rows().index(section) - SIDEBAR_CONTEXT)
+
+
 class Sidebar(Component):
     """Sidebar with the pages grouped by category. Each item is a click target: ("nav", index)."""
 
-    def __init__(self, section: int, focused: bool, **layout) -> None:
+    def __init__(self, section: int, focused: bool, scroll: int | None = None, **layout) -> None:
         super().__init__(**layout)
-        self.section, self.focused = section, focused
+        self.section, self.focused, self.scroll = section, focused, scroll
+
+    def _row(self, item: int | str | None) -> Node:
+        if item is None:
+            return Text("")
+        if isinstance(item, str):
+            return Text(item.upper(), style="$muted")
+        on = item == self.section
+        selected = "bold $bg on $primary" if self.focused else "bold on $surface"
+        label = Text(f" {'›' if on else ' '} {PAGES[item].name}", wrap=False)
+        return Box(label, style=selected if on else None, id=("nav", item))  # the whole row is the target
 
     def build(self):
-        selected = "bold $bg on $primary" if self.focused else "bold on $surface"
-        rows: list = []
-        marked = 0
-        for group in GROUPS:
-            if rows:
-                rows.append(Text(""))
-            rows.append(Text(group.upper(), style="$muted"))
-            for i, p in enumerate(PAGES):
-                if p.group != group:
-                    continue
-                on = i == self.section
-                if on:
-                    marked = len(rows)
-                label = f" {'›' if on else ' '} {p.name}".ljust(SIDEBAR_WIDTH - 4)
-                rows.append(Text(label, style=selected if on else None,
-                                 wrap=False, id=("nav", i)))
-        # the menu scrolls with the selection, keeping enough lines above it for the group title
-        menu = Viewport(col(*rows), max(0, marked - SIDEBAR_CONTEXT), scrollbar=False)
-        return Panel(menu, title="tela", focused=self.focused, width=SIDEBAR_WIDTH)
+        offset = sidebar_offset(self.section) if self.scroll is None else self.scroll
+        menu = Viewport(col(*(self._row(item) for item in sidebar_rows())), offset, id="sidebar")
+        return Panel(menu, title="tela", focused=self.focused)
 
 
 def page_view(m: Demo):
@@ -288,16 +341,18 @@ def footer(m: Demo):
     pairs = m.page.update.bindings(m.state)
     if m.page.searchable:
         pairs.append(("/", "search"))
-    tail = (("esc", "menu"),) if m.typing else (("esc", "menu"), ("ctrl+p", "commands"), ("q", "quit"))
+    menu = (FOCUS_KEY, "menu")  # always works; esc also does when the page has no use for it
+    tail = (menu,) if m.typing else (menu, ("ctrl+p", "commands"), ("q", "quit"))
     return Footer(pairs + list(tail), position)
 
 
 def view(m: Demo):
-    header = Header("tela", "component gallery", right=current_theme().name, spinner_frame=m.frame)
-    body = row(Sidebar(m.section, m.focus == "nav"), page_view(m), gap=2, grow=1)
+    header = Header("tela", "component gallery", right=current_theme().name, spinner_frame=m.frame, clock=True)
+    body = SplitPane(Sidebar(m.section, m.focus == "nav", m.nav_scroll), Padding(page_view(m), (0, 0, 0, 1)),
+                     ratio=m.split.ratio, dragging=m.split.dragging, id="shell", grow=1)
     return Box(col(header, body, footer(m), gap=1), padding=(1, 2))
 
 
 def main() -> None:
     App(Demo(), update, view, subscriptions=subscriptions, hover=True, screenshot_key="f12", theme_key="ctrl+t",
-        border="square", select=True, record_key="f11").run()
+        border="square", select=True, record_key="f11", focus_events=True).run()

@@ -1,6 +1,6 @@
 """tela: a Python TUI with the Elm architecture, themes, components and diff-based rendering."""
 
-from .core.app import App, Quit, Resize, quit, tick
+from .core.app import App, Quit, Resize, quit, run_inline, tick
 from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
 from .core.effects import (
     Cancelled,
@@ -22,9 +22,10 @@ from .core.effects import (
     toast,
 )
 from .core.focus import Focus
-from .core.keys import Click, Key, MouseMove, Paste, Press, Release, Scroll
+from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Press, Release, Scroll
 from .core.pilot import Pilot
 from .core.protocols import Handles
+from .core.pty import TerminalScreen
 from .core.resource import Loaded, Resource, load
 from .core.selection import area_text
 from .core.state import Field, Model, Selection, approach, clamp, insert_at, move, remove_at, set_at
@@ -35,6 +36,7 @@ from .graphics.diagram import Diagram, parse_diagram
 from .graphics.graph import Graph, GraphEdge, GraphNode, layout_graph
 from .graphics.graphview import GraphView
 from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
+from .graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire, to_graph
 from .graphics.plot import Plot
 from .graphics.qrcode import QRCode, qr_matrix
 from .graphics.sequence import Sequence, SequenceView
@@ -89,9 +91,11 @@ from .widgets.lists import (
     flatten_tree,
 )
 from .widgets.markdown import Markdown
+from .widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState
 from .widgets.pickers import ThemePicker, theme_names
 from .widgets.settings import Setting, settings
 from .widgets.suggest import Autocomplete, Suggest
+from .widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
 from .widgets.timers import Countdown, Gauge, Heatmap, Stopwatch, format_duration
 from .widgets.visual import (
     BigText,
@@ -135,17 +139,21 @@ __all__ = [
     "Collapsible",
     "Component",
     "Confirmed",
+    "Copies",
     "Countdown",
     "DateState",
     "Diagram",
     "Diff",
     "Drag",
+    "EditorCommand",
     "Every",
     "Field",
     "Finder",
     "FinderState",
     "Fireworks",
     "Focus",
+    "FocusIn",
+    "FocusOut",
     "Footer",
     "Form",
     "FormField",
@@ -177,11 +185,16 @@ __all__ = [
     "MenuItem",
     "MenuState",
     "Modal",
+    "ModalEditor",
+    "ModalEditorState",
     "Model",
     "MouseMove",
     "MultiSelect",
     "MultiSelectState",
     "Node",
+    "NodeBox",
+    "NodeEditor",
+    "NodeEditorState",
     "Overlay",
     "Padding",
     "Paginator",
@@ -232,6 +245,11 @@ __all__ = [
     "Tabs",
     "Tags",
     "TagsState",
+    "Terminal",
+    "TerminalExited",
+    "TerminalOutput",
+    "TerminalScreen",
+    "TerminalState",
     "Text",
     "TextArea",
     "Theme",
@@ -244,6 +262,7 @@ __all__ = [
     "Tween",
     "Update",
     "Viewport",
+    "Wire",
     "WorkCancelled",
     "WorkDone",
     "WorkFailed",
@@ -311,6 +330,7 @@ __all__ = [
     "render_to_string",
     "reorder",
     "row",
+    "run_inline",
     "safe_link",
     "save_frame",
     "send",
@@ -325,6 +345,7 @@ __all__ = [
     "theme_names",
     "tick",
     "to_ansi",
+    "to_graph",
     "to_svg",
     "to_text",
     "toast",

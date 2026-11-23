@@ -18,7 +18,7 @@ from ... import (
     flatten_tree,
     row,
 )
-from ..page import Ctx, Page
+from ..page import Ctx, Page, Searched
 
 FRUITS = (("Apple", "red", "$error"), ("Banana", "yellow", "$warning"), ("Grape", "purple", "$secondary"),
           ("Lime", "green", "$success"), ("Blueberry", "blue", "$primary"), ("Pear", "green", "$success"),
@@ -61,6 +61,11 @@ def view(s: State, ctx: Ctx):
 
 
 update = Update()
+
+
+@update.on(Searched)
+def searched(s: State, msg: Searched) -> State:
+    return s.set(fruit=s.fruit.resize(sum(msg.matches(f[0], f[1]) for f in FRUITS)))
 
 
 @update.key("tab", help="list/tree")

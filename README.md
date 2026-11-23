@@ -19,9 +19,15 @@ uv run tela                                        # gallery: every feature with
 uv run python examples/counter.py                  # the smallest possible app
 uv run python examples/todo.py                     # todo list
 uv run python examples/pomodoro.py                 # big clock, animation and subscriptions
-uv run python examples/explorer.py                 # file tree, breadcrumbs and a colored preview
-uv run python examples/monitor.py                  # CPU, memory and processes with live charts
-uv run --group chat python examples/chat           # AI chat (needs OPENROUTER_API_KEY)
+uv run python examples/countdown.py                # several timers, digits or an arc, fireworks at the end
+uv run python examples/explorer.py                 # file tree, fuzzy finder, search that opens folders
+uv run python examples/monitor.py                  # CPU per core, memory, disk, network and processes, live
+uv run python examples/editor.py README.md         # modal (Vim-like) editor with buffers and a finder
+uv run python examples/pipeline.py                 # node editor: boxes, ports and wires you drag
+uv run python examples/terminal.py                 # your shell inside a panel (Linux and macOS)
+uv run python examples/mux.py                      # terminal multiplexer: splits, tabs, zoom
+uv run python examples/inline.py                   # prompts and a progress bar in a normal script
+uv run --group chat examples/chat                  # AI chat (needs OPENROUTER_API_KEY)
 uv run --group dev pytest -q                       # tests
 uv run python bench.py                             # cost per frame
 ```
@@ -138,13 +144,14 @@ class Screen(Model):
 
 | Group | Classes |
 |---|---|
-| Layout | `Row`, `Col`, `Box`, `Panel` (`dim=True`), `Grid`, `Center`, `Spacer`, `Rule`, `Stack`, `Viewport`, `Collapsible`, `Layers`, `Overlay`, `Modal` (with shadow), `SplitPane` |
-| Frame | `Header`, `Footer`, `Help`, `Breadcrumbs`, `Toast`, `Toasts`, `Tooltip`, `Menu`, `MenuItem` |
+| Layout | `Row`, `Col`, `Box`, `Panel` (`dim=True`), `Grid`, `Wrap`, `Padding`, `Align`, `Center`, `Spacer`, `Rule`, `Stack`, `Viewport` (scrolls both ways), `Collapsible`, `Layers`, `Overlay` (`slide=`), `Modal` (with shadow), `SplitPane` |
+| Frame | `Header` (`clock=True`), `Clock`, `Footer`, `Help` (shortcuts are clickable), `Breadcrumbs`, `Toast`, `Toasts`, `Tooltip`, `Menu`, `MenuItem` |
 | Text | `Text`, `Markdown` (tables, colored code and links), `Code`, `BigText`, `Shimmer` |
-| Navigation | `ListView`, `Table`, `Tabs`, `ClosableTabs`, `Tree`, `TreeNode`, `JsonView`, `Select`, `Paginator`, `Stepper` |
-| Form | `Input`, `TextArea`, `Autocomplete`, `FormField`, `Checkbox`, `Switch`, `Slider`, `Tags`, `Button`, `RadioGroup`, `MultiSelect`, `KeyValueEditor`, `ThemePicker` |
-| Indicators and charts | `Progress`, `Sparkline`, `BarChart`, `LineChart`, `Spinner`, `Gauge`, `Heatmap`, `Calendar`, `Diff`, `Canvas`, `BrailleCanvas`, `Plot`, `QRCode`, `Image`, `Bitmap`, `Pixels` |
-| State | `Model`, `Field`, `Selection`, `Suggest`, `TagsState`, `DateState`, `Focus`, `Resource`, `Drag`, `SplitState`, `MenuState`, `MultiSelectState`, `KeyValueState`, `KeyValueRow`, `Stopwatch`, `Countdown` |
+| Navigation | `ListView`, `Table`, `Tabs`, `ClosableTabs`, `Tree`, `TreeNode` (`load=`), `JsonView`, `AstView`, `Select`, `Finder`, `Paginator`, `Stepper` |
+| Form | `Input`, `TextArea`, `Autocomplete`, `Form` (declarative), `FormField`, `Checkbox`, `Switch`, `Slider`, `Tags`, `Button`, `RadioGroup`, `MultiSelect`, `KeyValueEditor`, `ThemePicker`, `ModalEditor` |
+| Indicators and charts | `Progress`, `Sparkline`, `BarChart`, `LineChart`, `Spinner`, `Gauge`, `Heatmap`, `Calendar`, `Diff`, `Canvas`, `BrailleCanvas`, `Plot`, `QRCode`, `Image`, `Bitmap`, `Pixels`, `Diagram`, `GraphView`, `SequenceView`, `NodeEditor`, `Terminal` |
+| Effects | `Reveal`, `Rain`, `Snow`, `Fireworks` |
+| State | `Model`, `Field`, `Selection`, `Suggest`, `TagsState`, `DateState`, `Focus`, `Resource`, `Drag`, `SplitState`, `MenuState`, `SelectState`, `FormState`, `FinderState`, `ModalEditorState`, `NodeEditorState`, `TerminalState`, `MultiSelectState`, `KeyValueState`, `KeyValueRow`, `Stopwatch`, `Countdown` |
 | Animation | `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `approach` |
 
 Menu bar and a table from data:
@@ -237,6 +244,20 @@ assert_snapshot(view(m), 60, 12, "tests/snapshots/todo.txt", colors=True)
 
 To rewrite the snapshots, run `TELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest`.
 
+## More
+
+```python
+form: FormState = FormState((FormItem("email", "E-mail", required=True),        # declarative form
+                             FormItem("plan", "Plan", "choice", options=("free", "pro"))), id="signup")
+update.bind("form");  values = m.form.submitted(msg)                            # dict when a valid submit
+
+return m, find(paths, tag="open", preview=lambda p: Code(read(p)))             # fuzzy finder dialog
+Panel(Text(notes), selectable=True)        # with App(select=True): drag to select, copied on release
+Header("app", clock=True)                  # the app redraws when the time changes
+run_inline(Pick(), update, view)           # draw below the prompt, no full screen; returns the final model
+return m, m.term.start()                   # TerminalState: a shell in a widget (Linux and macOS)
+```
+
 ## Development tools
 
 - `App(..., hot_reload=True)` reloads `view` and `update` when the file changes, without losing the model.
@@ -247,7 +268,10 @@ To rewrite the snapshots, run `TELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest
 
 `examples/chat/` is a Claude Code style chat, built with Pydantic AI, Pydantic AI Harness and OpenRouter:
 
-- streaming answers, with the model's thinking collapsed per answer;
+- streaming answers, with the model's thinking collapsed per answer; a header with mode, model and tokens, and a
+  side panel with the context used, cost, files read and tools called;
+- the raw content of any message and a copy button next to each answer; drag to select text;
+- `/compact` summarizes the conversation to free context; `/settings` (f2) turns parts of the screen on and off;
 - `@file` to mention files and `/commands` (`/model` lists every model from the API);
 - harness tools: `FileSystem`, `Shell`, `AskUser` and `CurrentTime`, plus DuckDuckGo search;
 - permissions: `/permissions` picks between `read-only`, `auto` and `full`;

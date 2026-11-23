@@ -12,6 +12,17 @@ GROUPS = ("Basics", "Input", "Data", "Visual", "App")
 
 
 @dataclass(frozen=True)
+class Searched:
+    """The search text (/) changed: a searchable page resizes its selection to the rows that still match."""
+
+    query: str
+
+    def matches(self, *texts: str) -> bool:
+        q = self.query.strip().lower()
+        return not q or any(q in t.lower() for t in texts)
+
+
+@dataclass(frozen=True)
 class Tick:
     """One animation step (the shell sends it to the visible page)."""
 

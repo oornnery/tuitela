@@ -122,7 +122,7 @@ def test_text_no_wrap_ellipsis():
 
 
 def test_panel_title_and_focus():
-    assert render_to_string(Panel("hi", title="T"), 10, 3) == "╭─ T ────╮\n│ hi     │\n╰────────╯"
+    assert render_to_string(Panel("hi", title="T"), 10, 3) == "┌─ T ────┐\n│ hi     │\n└────────┘"
 
 
 def test_grid_and_rule():

@@ -11,69 +11,63 @@ similar widget already exists, extend it with an option instead of creating anot
 
 - **Core:** `Model`, `Update` with decorators (`on`, `key`, `bind`, `mount`, `focus`), effects and dialogs
   (`toast`, `confirm`, `choose`, `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`,
-  `pick_date`, `pick_color`), subscriptions (`every`), `Resource` for async data.
-- **Ready-made state:** `Field` (undo, selection, word moves, search), `Selection`, `Suggest`, `TagsState`,
-  `DateState`, `Focus`, `Drag`.
-- **Widgets:** all of them are classes; `Component` to build your own. Layout, form, navigation,
-  indicators, panes (`SplitPane`, `Tooltip`, `Menu` with submenus and a menu bar), choices, time, graphics (`Canvas`, `Image`,
-  `QRCode`, `Plot`), text diagrams (`Diagram`: flowchart and sequence) and graphs (`Graph`, `GraphView`).
+  `pick_date`, `pick_color`, `settings`, `find`), subscriptions (`every`), `Resource` for async data, workers
+  (`work`, `cancel`) with progress and cancellation.
+- **Ready-made state:** `Field` (undo, selection, word moves, search), `Selection`, `SelectState`, `Suggest`,
+  `TagsState`, `DateState`, `Focus`, `Drag`, `MenuState`, `FormState`, `FinderState`, `ModalEditorState`,
+  `NodeEditorState`.
+- **Widgets:** all of them are classes; `Component` to build your own.
+  - Layout: `Row`, `Col`, `Grid`, `Wrap`, `Padding`, `Align`, `Viewport` (windowed, scrolls both ways), `SplitPane`,
+    `Overlay` (with a slide-in animation), `Modal`.
+  - Forms: `Input`, `TextArea`, `Autocomplete`, `Select`, declarative `Form`, the modal (Vim-like) editor.
+  - Navigation and data: `ListView`, `Table` (records, CSV, alignment, draggable rows), `Tree` (children on demand),
+    `Tabs`, `Menu` (submenus, menu bar), `Finder` (fuzzy, with preview), `AstView`, `Markdown` (with tables).
+  - Graphics: `Canvas`, `Image` (half blocks or the kitty protocol), `QRCode`, `Plot`, `Diagram` (flowchart and
+    sequence, with `loop`/`alt`/`opt` blocks), `GraphView`, the node editor, frame effects (`Reveal`, `Rain`,
+    `Snow`, `Fireworks`).
+  - Frame: `Header` (with a clock), `Footer`/`Help` (every shortcut shown is clickable), `Tooltip`, toasts.
 - **Look:** 13 themes with tested contrast, shadows, fallback to 256/16 colors and `NO_COLOR`, links (OSC 8),
-  configurable default border.
-- **Input:** mouse with release and drag, bracketed paste, file dropped on the terminal, clipboard.
-- **Layout of the code:** `tela/core` (app, update, effects, state, terminal), `tela/render` (buffer, nodes, style, theme),
-  `tela/layout` (`box`, `stack`, `overlay`, `viewport`, `panes`), `tela/widgets`, `tela/graphics`, `tela/demo` (one
-  page per file). Everything public is imported from `tela`. Tests grouped by the same folders.
-- **Automation and background:** workers (`work`, `cancel`) with progress and cancellation; pilot (`App.run(autopilot=...,
-  headless=True)`) for automated flows and pytest; asciicast recording (`record=`, `record_key=`); frame
-  capture as SVG, ANSI or text (`save_frame`).
-- **Tooling:** clean lint and types (`ty`), CI (Linux, macOS, Windows), 86% coverage, package with the demo,
-  `Tester` and snapshots, SVG export, hot reload, bench with two scenarios.
+  configurable default border, syntax highlighting (Python, JS/TS, Rust, Go, C, C++, Java, SQL, YAML, Bash, JSON,
+  TOML).
+- **Input:** mouse with release and drag, text selection inside a block copied on release (`App(select=True)`),
+  bracketed paste, files dropped on the terminal, clipboard, the kitty keyboard protocol, window focus events.
+- **Terminal:** full screen or inline (`App(inline=True)`, `run_inline`), suspend with `ctrl+z`, a hook for the
+  real cursor (`Buffer.cursor`), kitty images.
+- **Performance:** unchanged frames are skipped, text wrapping is cached, a `Viewport` draws only what is
+  visible, `blit` and `put` copy whole rows.
+- **Automation:** the pilot (`App.run(autopilot=..., headless=True)`) for automated flows and pytest, `Tester`,
+  snapshots, asciicast recording (`record=`, `record_key=`), frame capture as SVG, ANSI or text.
+- **Examples:** todo, counter, pomodoro, countdown, explorer (finder, search that opens folders), monitor, pipeline
+  (node editor), editor (modal, several buffers), inline (prompts in a normal script), chat (agent with tools,
+  permissions, sessions, compact).
+- **Tooling:** clean lint and types (`ty`) in CI (Linux, macOS, Windows), package with the demo, hot reload,
+  bench with four scenarios, a fuzz test and an interaction test for every gallery page.
 
-## Next steps, from the simplest and most useful to the most complex
+## Next steps
 
-### 1. Small loose ends
+### 1. Loose ends
 
-- `Diagram`: `loop`/`alt` blocks in sequences, horizontal scrolling for wide graphs.
-
-### 2. Options on widgets that already exist
-
-- `Table`: drag to reorder rows.
-- `Menu`: open the submenu to the left when it does not fit on the right.
+- Text fields still draw their own cursor; make `Input` and `TextArea` use the real one (`Buffer.cursor`) after
+  checking it on real terminals.
+- Selection: word on double click, line on triple click.
 - `pick_file(save=True)`: ←/→ open folders, so the name cursor only moves with home/end; revisit.
-- `Tree`: pluggable children provider (remote folders, data on demand).
-- `Overlay`: animated entry (a sidebar that slides in).
-- `Wrap`: children that wrap into lines; `Padding` and `Align` as `Box` shortcuts.
-- Declarative `Form`: fields, validation and submit on top of `Focus` and `Field`.
-- `pick_color`: edit and generate a palette.
-- `AstView`: syntax tree of Python code, on top of `Tree`.
+- `Autocomplete`: a click on a row assumes the default number of visible rows.
+- Node editor: wires on the same line merge visually; the canvas does not follow the selected box.
+- Modal editor: macros, marks, named registers, block visual, regex search.
+- Diagrams: more than two levels of nested sequence blocks can touch neighbouring notes.
+- Keep the node tree between frames and measure only what changed (tried once: no gain after the text cache).
 
-### 3. Performance
+### 2. Not verified on real hardware
 
-- Do not redraw when the model did not change.
-- Cache `Text` line wrapping by (text, width).
-- `Viewport` draws only the visible window.
-- Keep the tree between frames and measure only what changed.
+- The Windows driver has never run on a real Windows machine.
+- kitty keyboard, kitty images, focus events and suspend/resume were tested against the sequences, not against
+  real terminals.
+- OSC 52 clipboard depends on the terminal allowing it.
 
-### 4. Terminal
+### 3. Decided against, for now
 
-- Real terminal cursor in text fields.
-- Images through the kitty protocol (the sequence is already generated; the hook in the core is missing).
-- Inline mode: `App(inline=True)` draws right below the prompt, in the normal terminal, without the alternate
-  screen and outside the full-screen loop (a form, a progress bar or a picker in the middle of a script); when it
-  ends, what was drawn stays in the terminal history.
-- Suspend with `ctrl+z`, window focus events.
-- kitty keyboard protocol, for real `ctrl+shift+letter`, `ctrl+enter` and `ctrl+backspace`.
-- Run the Windows driver on a real Windows machine.
-
-### 5. Complex items (last)
-
-- fzf-style finder, with preview, built into the explorer example.
-- Visual effects: snow, character rain, fireworks, text that reveals itself.
-- Node editor: draggable boxes and links created by dragging from one port to another.
-- Sample modal editor (normal, insert and visual modes, motions and operators) with a support module.
-- Basic embedded terminal (Linux and macOS only) as an example, with an integration module.
-- Sample multiplexer, on top of the embedded terminal and `SplitPane`.
-- Rust core (buffer, diff, layout) without changing the API.
+- A Rust core (buffer, diff, layout): it would end "pure Python, no dependencies", which is the point of the
+  library. Revisit only if a real app is too slow after the work above.
 
 ## Out of scope
 

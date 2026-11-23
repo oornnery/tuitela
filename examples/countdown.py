@@ -2,8 +2,9 @@
 
     uv run python examples/countdown.py
 
-Shows: Countdown and Stopwatch, an every() subscription that only runs while something moves, BigText and
-Progress in a gradient, a prompt for a custom duration, toasts and the Fireworks effect behind the clock.
+Shows: Countdown and Stopwatch, an every() subscription that only runs while something moves, two clock
+faces (BigText with a Progress in a gradient, or the arc Gauge; v switches), a prompt for a custom duration,
+toasts and the Fireworks effect behind the clock.
 Keyboard and mouse: every button and every key in the footer can be clicked.
 """
 
@@ -19,6 +20,7 @@ from tela import (
     Click,
     Countdown,
     Footer,
+    Gauge,
     Header,
     Key,
     ListView,
@@ -44,6 +46,8 @@ TICK = 0.1  # seconds per step
 CELEBRATE = 50  # steps of fireworks after a timer ends
 PRESETS = (("1 min", 60), ("5 min", 300), ("10 min", 600), ("25 min", 1500))
 COLORS = ("$primary", "$secondary")
+HALF, WARN = 0.5, 0.85  # share of the time gone at which the arc turns yellow, then red
+GAUGE_WIDTH = 30
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,7 @@ class Timers(Model):
     frame: int = 0
     celebrate_until: int = 0  # fireworks play while frame < this
     focus: Stopwatch = Stopwatch()  # time spent with at least one timer running
+    arc: bool = False  # the clock face: big digits with a bar, or the arc gauge
 
     @property
     def current(self) -> Timer | None:
@@ -138,6 +143,11 @@ def preset(m: Timers, key: Key) -> Timers:
     return add(m, name, seconds)
 
 
+@update.key("v", help="digits/arc")
+def switch_face(m: Timers) -> Timers:
+    return m.set(arc=not m.arc)
+
+
 @update.key("n", help="custom")
 def custom(m: Timers):
     return m, prompt("Duration (minutes:seconds)", tag="custom", placeholder="mm:ss")
@@ -153,7 +163,7 @@ def typed(m: Timers, msg: Prompted):
 
 update.key("q", help="quit")(quit)
 
-CLICKS = {"toggle": toggle, "reset": reset, "delete": delete, "custom": custom}
+CLICKS = {"toggle": toggle, "reset": reset, "delete": delete, "custom": custom, "face": switch_face}
 
 
 @update.on(Click, target=lambda t: t in CLICKS)
@@ -180,13 +190,21 @@ def clock(m: Timers):
     t = m.current
     if t is None:
         return center(Text("no timers: press 1-4 or n", style="$muted"))
-    body = col(center(BigText(format_duration(math.ceil(t.clock.remaining)), colors=COLORS)),
-               Progress(t.clock.ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░"),
+    left = format_duration(math.ceil(t.clock.remaining))
+    if m.arc:
+        color = "$error" if t.clock.ratio > WARN else "$warning" if t.clock.ratio > HALF else "$success"
+        face = [center(Gauge(t.clock.ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
+                Text(left, style="bold $primary", align="center")]
+    else:
+        face = [center(BigText(left, colors=COLORS)),
+                Progress(t.clock.ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")]
+    body = col(*face,
                row(Button("Pause" if t.clock.running else "Start", variant="primary", id="toggle"),
-                   Button("Reset", id="reset"), Button("Delete", variant="error", id="delete"), gap=2),
+                   Button("Reset", id="reset"), Button("Delete", variant="error", id="delete"),
+                   Button("Digits" if m.arc else "Arc", id="face"), gap=2),
                gap=1)
     card = center(Panel(body, title=t.name, focused=t.clock.running, style="on $surface", padding=(1, 3),
-                        width=48))
+                        width=56))
     return Fireworks(m.frame, content=card, density=0.8 if m.frame < m.celebrate_until else 0, grow=1)
 
 

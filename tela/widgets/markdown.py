@@ -122,7 +122,7 @@ class _Table(Node):
                 y += 1
 
 
-def _blocks(source: str) -> list[Node]:
+def _blocks(source: str, copy: bool = False) -> list[Node]:
     out: list[Node] = []
     items: set[int] = set()  # list item positions (no blank line between them)
     para: list[str] = []
@@ -145,7 +145,7 @@ def _blocks(source: str) -> list[Node]:
             while i < len(lines) and not lines[i].strip().startswith("```"):
                 code.append(lines[i])
                 i += 1
-            block = Code("\n".join(code), lang, line_numbers=False, style="$fg")
+            block = Code("\n".join(code), lang, line_numbers=False, copy=copy, style="$fg")
             out.append(Box(block, style="on $surface", padding=(0, 1)))
         elif not stripped:
             flush()
@@ -201,21 +201,23 @@ def _space(nodes: list[Node], items: set[int]) -> list[Node]:
 
 
 @lru_cache(maxsize=64)
-def _build(source: str) -> Node:
-    return col(*_blocks(source))
+def _build(source: str, copy: bool = False) -> Node:
+    return col(*_blocks(source, copy))
 
 
 class Markdown(Node):
-    """Renders markdown. For long texts, put it inside a Viewport."""
+    """Renders markdown. For long texts, put it inside a Viewport.
+    `copy=True` gives every code block a copy button (a click copies the code; no handler needed)."""
 
-    __slots__ = ("source",)
+    __slots__ = ("copy", "source")
 
-    def __init__(self, source: str, **layout) -> None:
+    def __init__(self, source: str, *, copy: bool = False, **layout) -> None:
         super().__init__(**layout)
         self.source = source
+        self.copy = copy
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return _build(self.source).measure(max_w)
+        return _build(self.source, self.copy).measure(max_w)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        _build(self.source).render(buf, rect)
+        _build(self.source, self.copy).render(buf, rect)

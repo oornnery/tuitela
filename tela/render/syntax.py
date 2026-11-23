@@ -14,10 +14,14 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
+from ..core.keys import Copies
 from .buffer import Buffer
 from .node import Node, Rect
 from .style import EMPTY, Style, StyleLike, as_style
 from .text import str_width
+
+COPY_ICON = "⧉"
+COPY_ROOM = 3  # columns kept for the copy button: some fonts draw the icon wider than one cell
 
 STYLES = {
     "comment": Style(fg="$muted", italic=True),
@@ -201,14 +205,17 @@ def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width:
 
 
 class Code(Node):
-    """Read-only code block, with highlighting, line numbers and marked lines."""
+    """Read-only code block, with highlighting, line numbers and marked lines.
+    `copy=True` adds a copy button at the top right: a click copies the code (no handler needed)."""
 
-    __slots__ = ("highlight_lines", "language", "line_numbers", "lines", "start")
+    __slots__ = ("copy", "highlight_lines", "language", "line_numbers", "lines", "source", "start")
 
     def __init__(self, source: str, language: str | None = "python", *, line_numbers: bool = True,
-                 highlight_lines: set[int] | frozenset[int] = frozenset(), start: int = 1,
+                 highlight_lines: set[int] | frozenset[int] = frozenset(), start: int = 1, copy: bool = False,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
+        self.source = source.rstrip("\n")
+        self.copy = copy
         self.lines = source.expandtabs(4).rstrip("\n").split("\n")
         self.language = language
         self.line_numbers = line_numbers
@@ -235,3 +242,7 @@ class Code(Node):
                 mark = "▌" if n in self.highlight_lines else " "
                 buf.put(rect.x, y, f"{n:>{gutter - 2}}{mark}", num_style.cell, rect)
             put_spans(buf, rect.x + gutter, y, highlight_line(line, self.language), base, 0, rect.w - gutter, rect)
+        if self.copy and rect.w >= COPY_ROOM * 2 and rect.h > 0:
+            x = rect.x + rect.w - COPY_ROOM
+            buf.put(x, rect.y, COPY_ICON, (self.style | as_style("$muted")).cell, rect)
+            buf.regions.append((Copies(self.source, "code copied"), Rect(x - 1, rect.y, COPY_ROOM + 1, 1)))

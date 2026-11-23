@@ -21,6 +21,9 @@ SELECTED = Style(fg="$bg", bg="$primary")  # selected span
 CURSOR_WIDTH = 1  # cursor columns at the end of the text
 
 
+CURSOR_SHAPE = "bar"  # the terminal cursor drawn over the focused field
+
+
 def _cursor_cell(cell):
     return cell[:2] + (cell[2] | REVERSE,) + cell[3:]  # only swaps the flags: accepts styles with more fields
 
@@ -66,9 +69,17 @@ def _put_cells(buf: Buffer, x: int, y: int, text: str, cells: list, skip: int, c
 
 
 def _put_cursor(buf: Buffer, x: int, y: int, ch: str, clip: Rect) -> None:
-    """Inverts the cursor cell keeping the colors already in it (selection, syntax)."""
+    """Inverts the cursor cell keeping the colors already in it (selection, syntax), and puts the
+    terminal's own cursor there as a bar: it blinks and tells the terminal where input goes (IME, screen
+    readers). The inverted cell stays, so the cursor also shows in screenshots, recordings and tests."""
     if 0 <= x < buf.w and 0 <= y < buf.h:
         buf.put(x, y, ch, _cursor_cell(buf.styles[y * buf.w + x]), clip)
+        _real_cursor(buf, x, y, clip)
+
+
+def _real_cursor(buf: Buffer, x: int, y: int, clip: Rect) -> None:
+    if clip.x <= x < clip.x + clip.w and clip.y <= y < clip.y + clip.h:
+        buf.cursor = (x, y, CURSOR_SHAPE)
 
 
 class Input(Node):
@@ -111,6 +122,7 @@ class Input(Node):
             buf.put(rect.x, rect.y, self.placeholder, ph, rect)
             if self.focused:
                 buf.put(rect.x, rect.y, self.placeholder[:1] or " ", _cursor_cell(ph), rect)
+                _real_cursor(buf, rect.x, rect.y, rect)
             return
         shown = "•" * len(self.value) if self.password else self.value
         offset = _scroll(shown, self.cursor, rect.w)

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 TICK = 0.1
+TERMINAL_KEY = "f3"  # opens and hides the terminal pane; it is never sent to the shell
+TERMINAL_ROWS = 14  # height of the terminal pane, with its border
 INTRO_TICK = 0.04
 INTRO_FRAMES = 40  # frames of the opening animation: pixels appear, then the logo holds
 INTRO_REVEAL = 28  # frames until every pixel is on

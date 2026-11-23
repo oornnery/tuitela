@@ -41,7 +41,7 @@ def shade_cell(cs: CellStyle, amount: float) -> CellStyle:
 
 
 class Buffer:
-    __slots__ = ("areas", "chars", "floats", "h", "refresh", "regions", "styles", "w")
+    __slots__ = ("areas", "chars", "cursor", "floats", "h", "overlays", "refresh", "regions", "styles", "w")
 
     def __init__(self, w: int, h: int, base: CellStyle = DEFAULT) -> None:
         self.w = max(0, w)
@@ -58,6 +58,11 @@ class Buffer:
         self.floats: list[tuple[Any, Rect]] = []
         # seconds until this frame goes stale by itself (a clock sets it); None: only messages change it
         self.refresh: float | None = None
+        # where the terminal cursor shows after the frame: (x, y) or (x, y, shape), shape "block", "bar" or
+        # "underline"; None hides it. A text field sets it while rendering
+        self.cursor: tuple | None = None
+        # raw escape sequences written after the frame with the cursor at (x, y): (x, y, payload), e.g. kitty images
+        self.overlays: list[tuple[int, int, str]] = []
 
     def float(self, node: object, rect: Rect) -> None:
         """Schedule `node` to be drawn in `rect` after the tree (it goes on top)."""
@@ -92,6 +97,14 @@ class Buffer:
         view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
         for node, r in src.floats:  # floats inside a Viewport bubble up to the screen
             self.floats.append((node, Rect(r.x + x, r.y + dy0, r.w, r.h)))
+        if src.cursor is not None:
+            cx, cy = src.cursor[0] + x, src.cursor[1] + dy0
+            if _inside(cx, cy, view):
+                self.cursor = (cx, cy, *src.cursor[2:])
+        for ox, oy, payload in src.overlays:
+            # shortcut: an overlay is kept or dropped by its top-left cell, not clipped; enough for images
+            if _inside(ox + x, oy + dy0, view):
+                self.overlays.append((ox + x, oy + dy0, payload))
         first = len(self.regions)
         kept = [first]  # kept[i]: where src.regions[i] would land (for the areas' indices)
         for target, r in src.regions:
@@ -233,6 +246,10 @@ class Buffer:
             row = self.chars[y * self.w : (y + 1) * self.w]
             out.append("".join(row).rstrip())
         return out
+
+
+def _inside(x: int, y: int, view: Rect) -> bool:
+    return view.x <= x < view.x + view.w and view.y <= y < view.y + view.h
 
 
 def _moved(r: Rect, dx: int, dy: int, view: Rect) -> Rect | None:

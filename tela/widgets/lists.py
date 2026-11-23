@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.drag import DRAGGED, DROP, DROP_BAR, DROP_MARKER, Drag, drop_bar_x, drop_index
-from ..core.keymap import key_from_label
+from ..core.keymap import key_from_label, keys_in_label
 from ..core.keys import Click, Press
 from ..core.state import Model, clamp
 from ..layout.stack import Row, Spacer
@@ -557,8 +557,17 @@ class Help(Node):
             size = str_width(f"{k} {desc}")
             if x + size > rect.x + rect.w:
                 break
-            buf.regions.append((Press(key_from_label(k)), Rect(x, rect.y, size, 1)))
+            buf.regions.append((Press(key_from_label(k)), Rect(x, rect.y, size, 1)))  # the description: first key
+            self._key_targets(buf, k, x, rect.y)
             x += size
+
+    def _key_targets(self, buf: Buffer, label: str, x: int, y: int) -> None:
+        """A hint that shows several keys ("↑/k/↓/j", "←↑↓→") gets one button per key, over the first."""
+        for shown, name in keys_in_label(label):
+            at = label.find(shown, 0)
+            width = str_width(shown)
+            buf.regions.append((Press(name), Rect(x + str_width(label[:at]), y, width, 1)))
+            label = label[:at] + " " * len(shown) + label[at + len(shown):]  # the same text may repeat
 
 
 class Clock(Node):

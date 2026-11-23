@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from tela import App, Key, Loaded, MouseMove, Paste, Rect, Release, Resource, demo
+from tela import App, Click, Help, Key, Loaded, MouseMove, Paste, Press, Rect, Release, Resource, demo, render
 from tela.demo.pages import async_data, timers
 from tela.testing import Tester
 
@@ -208,3 +208,53 @@ def test_form_select_keeps_the_keys_while_open_and_closes_on_outside_click():
     assert not t.model.state.mode.open  # a click outside closes the dropdown
     t.click("mode").click(("mode", 1))
     assert t.model.state.mode.value == "manual"
+
+
+def test_search_keeps_the_selection_on_a_visible_row():
+    t = open_page("Table")
+    t.press("end")
+    last = t.model.state.row.index
+    t.press("/", *"rust")
+    assert t.model.state.row.index == 0 and t.model.state.row.count == 1 and last > 0
+    t.press("esc")
+    assert t.model.state.row.count > 1
+    t = open_page("Lists")
+    t.press("end", "/", *"purple", "enter")
+    assert t.model.state.fruit.count == 2 and t.model.state.fruit.index == 1
+
+
+def test_each_key_of_a_footer_hint_is_its_own_button():
+    buf = render(Help([("↑/k/↓/j", "move"), ("←↑↓→", "day"), ("/", "search")], wrap=False), 60, 1)
+    keys = {(r.x, target.key) for target, r in buf.regions}
+    assert {(0, "up"), (2, "k"), (4, "down"), (6, "j")} <= keys  # one button per key
+    assert {"left", "up", "down", "right", "/"} <= {key for _, key in keys}
+    whole = next(r for target, r in buf.regions if target == Press("up") and r.w > 1)
+    assert whole.w == len("↑/k/↓/j move")  # the description still presses the first key
+
+
+def test_focus_key_and_esc_reach_the_menu_and_the_wheel_scrolls_it():
+    t = open_page("Finder")
+    t.type("app")
+    t.press("esc")
+    assert t.model.focus == "page" and t.model.state.files.query.value == ""  # first esc clears the search
+    t.press("esc")
+    assert t.model.focus == "nav"  # with nothing typed, esc goes back to the menu
+    t.press("f6")
+    assert t.model.focus == "page"
+    t.type("app").press("f6")
+    assert t.model.focus == "nav" and t.model.state.files.query.value == "app"  # f6 works even while typing
+    before = t.screen()
+    t.scroll(1, "sidebar")
+    assert t.model.nav_scroll is not None and t.screen() != before and t.model.page.name == "Finder"
+    t.press("down")
+    assert t.model.nav_scroll is None  # choosing a page makes the menu follow the selection again
+
+
+def test_dragging_the_divider_resizes_the_menu():
+    t = open_page("Text")
+    divider = region(t, ("shell", "divider"))
+    before = t.model.split.ratio
+    t.send(Click(divider.x, divider.y + 3)).send(MouseMove(divider.x + 15, divider.y + 3, "left"))
+    t.send(Release(divider.x + 15, divider.y + 3))
+    assert t.model.split.ratio > before and not t.model.split.dragging
+    assert region(t, ("shell", "divider")).x > divider.x

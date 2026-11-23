@@ -41,7 +41,7 @@ class State(Model):
 
 
 def view(s: State, ctx: Ctx):
-    return Panel(Viewport(Markdown(DOC), s.scroll), title="Markdown inside a Viewport", focused=ctx.focused,
+    return Panel(Viewport(Markdown(DOC, copy=True), s.scroll), title="Markdown inside a Viewport", focused=ctx.focused,
                  grow=1)
 
 
@@ -62,4 +62,5 @@ def wheel(s: State, msg: Scroll) -> State:
 PAGE = Page("Markdown", "Data", "Markdown with colored code, inside a Viewport", view, '''
 Viewport(Markdown(text), offset=m.scroll)       # an offset past the end is clamped
 Markdown("see the [docs](https://example.com)")           # clickable link (OSC 8)
+Markdown(text, copy=True)                       # a copy button on every code block
 ''', State(), update)

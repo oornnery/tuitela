@@ -42,7 +42,7 @@ BORDERS = {
     "ascii": ("+", "+", "+", "+", "-", "|"),
 }
 
-_default_border = "rounded"
+_default_border = "square"
 
 
 def set_border(kind: str) -> None:

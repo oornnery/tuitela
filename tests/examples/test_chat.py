@@ -14,13 +14,13 @@ from chat.ui import commands, mentions
 from chat.ui import view as chat_view
 from chat.ui.config import INTRO_FRAMES
 from chat.ui.state import Chat, Entry, IntroTick, Tick
-from chat.ui.update import subscriptions, update
+from chat.ui.update import route, subscriptions, update
 from chat.ui.view import view
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tela import App, Changed, Key, Picked
+from tela import App, Changed, Key, Picked, TerminalExited
 from tela.testing import Tester, press
 
 
@@ -451,3 +451,22 @@ def test_failed_search_goes_back_to_the_model_and_failed_turns_stay_in_history(m
     assert len(history) == 2 and "Boom: it broke" in history[1].parts[0].content
     m = update(Chat(run=1, busy=True, session="s"), Failed(1, "Boom: it broke", history))[0]
     assert m.history == history and not m.busy and m.entries[-1].role == "error"
+
+
+def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
+    m, start = route(Chat(), Key("f3"))
+    assert m.term_open and m.term is not None and callable(start) and m.term.cwd == str(build.ROOT)
+    t = make_tester()
+    t.app.model = m
+    assert "f3 back to the chat" in t.send(Tick()).screen()
+    typed = route(m, Key("x"))
+    assert typed.draft.value == ""  # keys belong to the pane, not to the prompt behind it
+    hidden = route(m, Key("f3"))
+    assert not hidden.term_open and hidden.term is m.term  # hidden, the shell keeps running
+    assert route(hidden, Key("x")).draft.value == "x"
+    closed = route(m, TerminalExited(m.term.id, 0))
+    assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
+    assert route(Chat(), TerminalExited("other", 0)) == Chat()
+    t = make_tester()
+    t.press(*"/terminal", "enter")
+    assert t.model.term_open

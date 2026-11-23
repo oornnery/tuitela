@@ -108,7 +108,7 @@ def test_overlay_slide_from_the_right_and_from_the_bottom():
     right = lines(drawer(0.5, "right"), 20, 3)
     assert right[1].endswith("│me")
     bottom = lines(drawer(0.5, "center", "bottom"), 20, 3)
-    assert bottom[:2] == ["." * 20] * 2 and "╭────╮" in bottom[2]
+    assert bottom[:2] == ["." * 20] * 2 and "┌────┐" in bottom[2]
 
 
 # ---------------------------------------------------------------- Menu submenus
@@ -121,13 +121,13 @@ def menu_at(align: str) -> list[str]:
 
 def test_submenu_opens_right_when_it_fits():
     out = menu_at("left")
-    assert out[0] == "╭────────────╮╭─────╮"
+    assert out[0] == "┌────────────┐┌─────┐"
     assert out[1] == "│ Export   ▸ ││ PNG │"
 
 
 def test_submenu_opens_left_near_the_right_edge():
     out = menu_at("right")
-    assert out[0] == " " * 9 + "╭─────╮╭────────────╮"
+    assert out[0] == " " * 9 + "┌─────┐┌────────────┐"
     assert out[1] == " " * 9 + "│ PNG ││ Export   ▸ │"
 
 

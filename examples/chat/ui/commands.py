@@ -7,11 +7,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from tela import THEMES, Key, SetTheme, Setting, Text, alert, confirm, palette, pick_theme, prompt, send, settings
+from tela.core.pty import SUPPORTED as PTY_SUPPORTED
+from tela.widgets.terminal import TerminalState
 
 from ..agent.build import resolve_model
-from ..agent.config import EFFORTS, MODES
+from ..agent.config import EFFORTS, MODES, ROOT
 from ..agent.store import list_sessions, new_session_id
 from ..agent.stream import compact
+from .config import TERMINAL_KEY
 from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
 
@@ -27,6 +30,7 @@ SHORTCUTS = (
     ("f2", "open settings (what is shown, permissions, thinking)"),
     ("shift+tab", "switch the permission mode"),
     ("ctrl+b", "show/hide the side panel"),
+    ("f3", "show/hide the terminal pane (your shell; f3 gives the keys back to the chat)"),
     ("ctrl+t", "switch the theme"),
     ("ctrl+l", "clear the conversation"),
     ("?", "open this help"),
@@ -92,6 +96,19 @@ def cmd_compact(m: Chat, _arg: str = ""):
     run = m.run + 1
     return (m.set(busy=True, run=run, started=m.frame, token=None, scroll=0),
             compact(resolve_model(m.model, m.api_key), m.history, run))
+
+
+def cmd_terminal(m: Chat, _arg: str = ""):
+    """/terminal (f3): show or hide a pane with your own shell, in the project folder. The assistant
+    cannot see or type in it; its commands still go through the Shell tool and the permission dialog."""
+    if m.term_open:
+        return m.set(term_open=False)
+    if not PTY_SUPPORTED:
+        return m.add(Entry("error", "the terminal pane needs Linux or macOS"))
+    if m.term is not None and m.term.running:
+        return m.set(term_open=True)
+    term = TerminalState(id="chat-terminal", cwd=str(ROOT), escape=(TERMINAL_KEY,))
+    return m.set(term=term, term_open=True), term.start()
 
 
 def cmd_resume(m: Chat, _arg: str):
@@ -172,6 +189,7 @@ COMMANDS = (
             lambda m: [(v, f"{d}  {_mark(m.mode, v)}") for v, d in MODES]),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             lambda m: [(v, f"{d}  {_mark(m.effort, v)}") for v, d in EFFORTS]),
+    Command("terminal", "show or hide a pane with your shell", cmd_terminal),
     Command("settings", "turn on and off what the screen shows", cmd_settings),
     Command("theme", "switch the theme (with preview)", cmd_theme),
     Command("tokens", "show token usage", cmd_tokens),

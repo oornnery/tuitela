@@ -18,7 +18,8 @@
     App(Signup(), update, lambda m: Form(m.form)).run()
 
 Keys: tab/shift+tab (and ↑/↓ outside a multiline text) move between fields, space toggles a check or switch,
-←/→ change a choice or number, enter on the last field or on the button (or ctrl+s anywhere) submits.
+↑/↓ or ←/→ (and space) change a choice, ←/→ a number, enter on the last field or on the button (or
+ctrl+s anywhere) submits.
 Errors show once a field was left or after a submit attempt; `submitted(msg)` gives the values of a valid submit.
 """
 
@@ -231,6 +232,14 @@ class FormState(Model):
             return self.go(self.focus + (1 if name == "tab" else -1))
         if text is not None and text.handles(Key(name)):
             return self._edit(lambda f: f.handle(Key(name)))
+        if item is not None and item.kind == "choice":
+            # the options are stacked, so ↑/↓ walk them first; at the first or last one they leave the field
+            option, last = self.inputs[self.focus], len(item.options) - 1
+            step = {"up": -1, "down": 1}.get(name, 0)
+            if step and 0 <= option + step <= last:
+                return self._edit(lambda i: i + step)
+            if name == " ":
+                return self._edit(lambda i: (i + 1) % len(item.options))
         if name in NEXT_KEYS or name == "enter":
             return self.go(self.focus + 1)
         if name in PREV_KEYS:

@@ -18,6 +18,21 @@ def key_from_label(label: str) -> str:
     return _NAMES.get(first, first)
 
 
+ARROWS = "←↑↓→"
+
+
+def keys_in_label(label: str) -> list[tuple[str, str]]:
+    """The keys a shortcut label shows, as (shown text, key name): "↑/k" -> [("↑", "up"), ("k", "k")],
+    "←↑↓→" -> one per arrow. Used to make each key of a hint its own button."""
+    if label == "/":
+        return [("/", "/")]
+    out: list[tuple[str, str]] = []
+    for part in label.split("/"):
+        pieces = list(part) if len(part) > 1 and all(ch in ARROWS for ch in part) else [part]
+        out += [(piece, _NAMES.get(piece, piece)) for piece in pieces if piece]
+    return out
+
+
 def key_names(keys: tuple[str, ...]) -> tuple[str, ...]:
     """Replace aliases ("space", "escape", "return") with the name that arrives in `Key`."""
     return tuple(_ALIASES.get(k, k) for k in keys)

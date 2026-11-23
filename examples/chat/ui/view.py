@@ -20,6 +20,7 @@ from tela import (
     row,
     spacer,
 )
+from tela.widgets.terminal import Terminal
 
 from ..agent.config import BRANCH, ROOT
 from .commands import menu_items, menu_query
@@ -33,6 +34,8 @@ from .config import (
     RAW_ICON,
     RESULT,
     SPINNER,
+    TERMINAL_KEY,
+    TERMINAL_ROWS,
     THINK_PREVIEW,
     TICK,
 )
@@ -41,7 +44,8 @@ from .mentions import MENTIONED
 from .state import Chat, Entry
 
 FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "file"),
-               ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+b", "panel"), ("?", "help"), ("pgup/pgdn", "scroll"),
+               ("shift+tab", "mode"), ("f2", "settings"), ("f3", "terminal"), ("ctrl+b", "panel"), ("?", "help"),
+               ("pgup/pgdn", "scroll"),
                ("ctrl+c", "quit"))
 SIDEBAR_WIDTH = 36
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
@@ -150,7 +154,7 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True, 
 
 
 def body(text: str, markdown: bool):
-    return Markdown(text, grow=1) if markdown else Text(text, grow=1)
+    return Markdown(text, copy=True, grow=1) if markdown else Text(text, grow=1)
 
 
 def mode_badge(m: Chat):
@@ -244,8 +248,16 @@ def prompt_field(m: Chat):
     rows = [(i.label, i.help) for i in items]
     width = min(MENU_WIDTH, max((len(a) + len(b) for a, b in rows), default=0) + MENU_PADDING)
     return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
-                        placeholder="ask something…", focused=not m.busy, max_rows=MENU_ROWS,
+                        placeholder="ask something…", focused=not m.busy and not m.term_open, max_rows=MENU_ROWS,
                         dropdown_width=width, id="menu", grow=1)
+
+
+def terminal_pane(m: Chat):
+    """Your shell under the conversation while it is open (f3 hides it and gives the keys back)."""
+    if not m.term_open or m.term is None:
+        return None
+    title = f"{m.term.title or 'terminal'} · {TERMINAL_KEY} back to the chat"
+    return Panel(Terminal(m.term, focused=True), title=title, focused=True, padding=0, height=TERMINAL_ROWS)
 
 
 def spaced(m: Chat, last: int) -> list:
@@ -274,7 +286,7 @@ def view(m: Chat):
         border_style="$border",
         padding=(0, 1),
     )
-    chat = col(*(p for p in (log, status(m), prompt) if p is not None), gap=1, grow=1)
+    chat = col(*(p for p in (log, status(m), terminal_pane(m), prompt) if p is not None), gap=1, grow=1)
     body = row(chat, sidebar(m), gap=1, grow=1) if m.prefs.sidebar else chat
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)

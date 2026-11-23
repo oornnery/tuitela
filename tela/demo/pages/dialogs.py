@@ -5,6 +5,7 @@ from __future__ import annotations
 from ... import (
     Button,
     Cancelled,
+    Changed,
     Click,
     Closed,
     Confirmed,
@@ -13,16 +14,19 @@ from ... import (
     Picked,
     Prompted,
     Rule,
+    Setting,
     Text,
     Update,
     alert,
     choose,
     col,
     confirm,
+    find,
     markup,
     palette,
     prompt,
     row,
+    settings,
     toast,
 )
 from ..page import Ctx, Page
@@ -30,11 +34,15 @@ from ..page import Ctx, Page
 KINDS = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal"), ("c", "confirm", "yes/no question"),
            ("o", "choose", "several options as buttons"), ("p", "prompt", "asks for text"),
-           ("l", "palette", "list with search"), ("n", "toast", "notification"))
+           ("l", "palette", "list with search"), ("s", "settings", "switches and choices, applied live"),
+           ("f", "find", "fuzzy finder with a preview"), ("n", "toast", "notification"))
+FILES = ("src/app.py", "src/models/user.py", "tests/test_app.py", "docs/guide.md", "README.md")
 
 
 class State(Model):
     reply: str = "none yet"
+    wrap: bool = True
+    density: str = "normal"
     toasts: int = 0
 
 
@@ -67,6 +75,13 @@ def run(s: State, key: str):
         case "l":
             return s, palette([("apple", "fruit"), ("carrot", "vegetable"), ("rice", "grain"), ("banana", "fruit")],
                               title="Palette", tag="l")
+        case "s":
+            items = [Setting("wrap", "Wrap long lines", s.wrap, help="a switch: space toggles it"),
+                     Setting("density", "Density", s.density, options=("compact", "normal", "roomy"),
+                             help="a choice: ←/→ change it")]
+            return s, settings(items, title="Settings", tag="s")
+        case "f":
+            return s, find(FILES, tag="f", title="Find a file", preview=lambda path: Text(f"preview of {path}"))
         case "n":
             kind = KINDS[s.toasts % len(KINDS)]
             return s.set(toasts=s.toasts + 1), toast(f"a toast of kind {kind}", kind, kind.capitalize())
@@ -81,6 +96,12 @@ def by_key(s: State, key: Key):
 @update.on(Click, target=("action", str))
 def by_click(s: State, msg: Click):
     return run(s, msg.target[1])
+
+
+@update.on(Changed, tag="s")
+def changed(s: State, msg: Changed) -> State:
+    """Each change in the settings dialog arrives at once, with the dialog still open."""
+    return s.set(**{msg.key: msg.value}, reply=repr(msg))
 
 
 @update.on((Confirmed, Cancelled, Prompted, Picked, Closed))
