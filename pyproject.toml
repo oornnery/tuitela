@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tela"
+version = "0.0.1"
+description = "TUI em Python com arquitetura Elm, estilos encadeáveis e render por diff"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+tela = "tela.demo:main"
+
+[dependency-groups]
+dev = ["pytest"]
+chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
+
+[tool.setuptools]
+packages = ["tela"]

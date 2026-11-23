@@ -1,0 +1,191 @@
+from tela import (
+    Box,
+    Buffer,
+    Key,
+    ListView,
+    Style,
+    Table,
+    Text,
+    col,
+    diff,
+    edit,
+    render,
+    render_to_string,
+    row,
+    spacer,
+)
+from tela.keys import KeyParser
+from tela.node import Rect
+
+text = Text
+from tela.text import str_width, truncate, wrap
+
+
+def test_box_with_border_and_padding():
+    node = Box("oi", border="rounded", padding=(0, 1))
+    assert render_to_string(node, 6, 3) == "╭────╮\n│ oi │\n╰────╯"
+
+
+def test_row_grow_splits_free_space():
+    node = row(text("a"), spacer(), text("b"))
+    assert render_to_string(node, 5, 1) == "a   b"
+
+
+def test_col_gap_and_grow():
+    node = col(text("topo"), col(grow=1), text("base"))
+    assert render_to_string(node, 4, 4).split("\n") == ["topo", "", "", "base"]
+
+
+def test_wrap_and_truncate():
+    assert wrap("um dois tres", 7) == ["um dois", "tres"]
+    assert wrap("abcdefghij", 4) == ["abcd", "efgh", "ij"]
+    assert truncate("abcdef", 4) == "abc…"
+
+
+def test_wide_chars():
+    assert str_width("日本") == 4
+    assert str_width("🚀x") == 3
+    buf = render(text("日本x"), 5, 1)
+    assert buf.lines() == ["日本x"]
+    # sobrescrever metade de um caractere largo não deixa lixo
+    buf.put(1, 0, "Z", (None, None, 0))
+    assert buf.lines() == [" Z本x"]
+
+
+def test_text_align():
+    assert render_to_string(text("ab", align="right"), 5, 1) == "   ab"
+    assert render_to_string(text("ab", align="center"), 6, 1) == "  ab"
+
+
+def test_list_scrolls_to_selection():
+    lv = ListView([f"item {i}" for i in range(10)], selected=7)
+    lines = render_to_string(lv, 12, 3).split("\n")
+    assert lines[-1].startswith("› item 7")
+    assert "item 5" in lines[0]
+
+
+def test_table():
+    t = Table(["a", "bb"], [["1", "x"], ["22", "y"]])
+    out = render_to_string(t, 10, 4).split("\n")
+    assert out[0] == "a   bb"
+    assert out[2] == "1   x"
+
+
+def test_diff_only_writes_changes():
+    a = render(text("hello"), 10, 2)
+    b = render(text("hallo"), 10, 2)
+    out = diff(a, b)
+    assert "a" in out and "hello" not in out and "llo" not in out
+    assert diff(b, b) == ""
+
+
+def test_diff_full_frame_when_size_changes():
+    a = Buffer(5, 1)
+    b = render(text("xy"), 6, 1)
+    assert "xy" in diff(a, b)
+
+
+def test_colors_produce_sgr():
+    b = render(text("x", style=Style(fg="#ff0000", bold=True)), 1, 1)
+    assert "\x1b[0;38;2;255;0;0;1m" in diff(None, b)
+
+
+def test_box_bg_inherited_by_text():
+    b = render(Box(text("x", style="#ffffff"), style="on #000000"), 3, 1)
+    fg, bg, _ = b.styles[0]
+    assert fg == "38;2;255;255;255" and bg == "48;2;0;0;0"
+
+
+def test_key_parser():
+    p = KeyParser()
+    keys = p.feed(b"a\x1b[A\x1b[1;5C\r\x7f\x03\x1b\x1b[Z")
+    assert [k.name for k in keys] == ["a", "up", "ctrl+right", "enter", "backspace", "ctrl+c", "esc", "shift+tab"]
+    # utf-8 dividido entre leituras
+    data = "ç".encode()
+    assert p.feed(data[:1]) == []
+    assert p.feed(data[1:]) == [Key("ç")]
+
+
+def test_key_match():
+    match Key("+"):
+        case Key("+"):
+            ok = True
+        case _:
+            ok = False
+    assert ok
+
+
+def test_edit():
+    v, c = edit("", 0, Key("a"))
+    v, c = edit(v, c, Key("b"))
+    v, c = edit(v, c, Key("left"))
+    v, c = edit(v, c, Key("x"))
+    assert (v, c) == ("axb", 2)
+    assert edit(v, c, Key("backspace")) == ("ab", 1)
+
+
+def test_clip_never_writes_outside_rect():
+    buf = Buffer(6, 1)
+    buf.put(0, 0, "abcdef", (None, None, 0), Rect(1, 0, 3, 1))
+    assert buf.lines() == [" bcd"]
+
+
+def test_nested_layout_snapshot():
+    ui = col(
+        row(text("tela"), spacer(), text("v0")),
+        row(
+            Box("esq", border="square", grow=1),
+            Box("dir", border="square", grow=1),
+            grow=1,
+        ),
+    )
+    assert render_to_string(ui, 12, 4) == (
+        "tela      v0\n"
+        "┌────┐┌────┐\n"
+        "│esq ││dir │\n"
+        "└────┘└────┘"
+    )
+
+
+def _apply(ansi: str, lines: list[str], w: int) -> list[str]:
+    """Mini terminal: aplica 'mover cursor' e texto sobre as linhas (ignora cores)."""
+    import re
+
+    from tela.text import char_width
+
+    grid = [list(line.ljust(w)) for line in lines]
+    for cells in grid:  # cada caractere largo ocupa duas células
+        i = 0
+        while i < len(cells):
+            if char_width(cells[i]) == 2:
+                cells.insert(i + 1, "")
+                i += 1
+            i += 1
+        del cells[w:]
+    x = y = 0
+    for m in re.finditer(r"\x1b\[(\d+);(\d+)H|\x1b\[[0-9;]*m|(.)", ansi):
+        if m.group(1):
+            y, x = int(m.group(1)) - 1, int(m.group(2)) - 1
+        elif m.group(3):
+            ch = m.group(3)
+            grid[y][x] = ch
+            if char_width(ch) == 2:
+                grid[y][x + 1] = ""
+                x += 1
+            x += 1
+    return ["".join(r).rstrip() for r in grid]
+
+
+def test_diff_applied_to_previous_frame_gives_the_new_frame():
+    import random
+
+    rng = random.Random(7)
+    words = ["tela", "日本", "x", "🚀ok", "", "linha longa aqui", "ç"]
+    w, h = 24, 6
+    prev = render(col(*[text(rng.choice(words)) for _ in range(h)]), w, h)
+    for _ in range(40):
+        cur = render(col(*[text(rng.choice(words), style=rng.choice(["bold", "$primary", None]))
+                           for _ in range(h)]), w, h)
+        assert _apply(diff(prev, cur), prev.lines(), w) == cur.lines()
+        prev = cur
+    assert _apply(diff(None, prev), [""] * h, w) == prev.lines()

@@ -1,0 +1,191 @@
+"""Destaque de sintaxe simples, sem dependências, com as cores do tema.
+
+    highlight_line('def ola(): return "oi"', "python")   # [(trecho, Style), ...]
+    Code(fonte, language="python", line_numbers=True, highlight_lines={3})
+
+Funciona linha a linha (regex), então tolera código incompleto enquanto se digita.
+shortcut: strings e comentários de várias linhas (\"\"\"...\"\"\", /* ... */) só ficam coloridos
+na linha em que abrem e fecham; trocar por um lexer com estado se isso incomodar.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+
+from .buffer import Buffer
+from .node import Node, Rect
+from .style import EMPTY, Style, StyleLike, as_style
+from .text import str_width
+
+STYLES = {
+    "comment": Style(fg="$muted", italic=True),
+    "string": Style(fg="$success"),
+    "number": Style(fg="$warning"),
+    "keyword": Style(fg="$secondary", bold=True),
+    "builtin": Style(fg="$warning"),
+    "func": Style(fg="$primary"),
+    "decorator": Style(fg="$warning"),
+    "constant": Style(fg="$warning", bold=True),
+}
+
+
+@dataclass(frozen=True)
+class Language:
+    keywords: frozenset[str]
+    builtins: frozenset[str] = frozenset()
+    constants: frozenset[str] = frozenset()
+    comment: str = "#"
+    decorators: bool = False
+
+
+def _words(s: str) -> frozenset[str]:
+    return frozenset(s.split())
+
+
+_C_LIKE = dict(comment="//")
+LANGUAGES: dict[str, Language] = {
+    "python": Language(
+        _words("and as assert async await break class continue def del elif else except finally for from global "
+               "if import in is lambda match case nonlocal not or pass raise return try while with yield"),
+        _words("print len range str int float bool list dict set tuple type isinstance super open enumerate "
+               "zip map filter sorted min max sum any all repr self cls"),
+        _words("True False None"),
+        decorators=True,
+    ),
+    "javascript": Language(
+        _words("const let var function return if else for while do break continue switch case default new "
+               "class extends import export from async await try catch finally throw typeof instanceof of in "
+               "interface type enum implements yield delete void"),
+        _words("console Math JSON Promise Array Object String Number Boolean Map Set this"),
+        _words("true false null undefined NaN"),
+        decorators=True,
+        **_C_LIKE,
+    ),
+    "rust": Language(
+        _words("fn let mut pub struct enum impl trait for in while loop if else match return use mod crate self "
+               "super as where async await move ref dyn const static unsafe type break continue"),
+        _words("String Vec Option Result Box Some None Ok Err println format vec i32 i64 u8 u32 u64 usize f64 "
+               "bool str Self"),
+        _words("true false"),
+        **_C_LIKE,
+    ),
+    "go": Language(
+        _words("func package import var const type struct interface map chan go defer return if else for range "
+               "switch case default break continue select fallthrough"),
+        _words("string int int64 float64 bool byte rune error make new len cap append panic fmt"),
+        _words("true false nil iota"),
+        **_C_LIKE,
+    ),
+    "bash": Language(
+        _words("if then else elif fi for while do done case esac function in return export local echo cd"),
+        _words("ls cat grep sed awk uv git python"),
+        _words("true false"),
+    ),
+    "json": Language(frozenset(), constants=_words("true false null")),
+    "toml": Language(frozenset(), constants=_words("true false")),
+}
+_ALIASES = {"py": "python", "js": "javascript", "ts": "javascript", "typescript": "javascript", "rs": "rust",
+            "golang": "go", "sh": "bash", "shell": "bash", "zsh": "bash"}
+
+
+def language(name: str | None) -> Language | None:
+    if not name:
+        return None
+    name = name.lower()
+    return LANGUAGES.get(_ALIASES.get(name, name))
+
+
+@lru_cache(maxsize=16)
+def _pattern(lang: Language) -> re.Pattern:
+    comment = re.escape(lang.comment)
+    parts = [
+        rf"(?P<comment>{comment}.*$)",
+        r"(?P<string>\"\"\".*?\"\"\"|'''.*?'''|\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?|`[^`]*`?)",
+        r"(?P<number>\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?)\b)",
+    ]
+    if lang.decorators:
+        parts.append(r"(?P<decorator>@[\w.]+)")
+    parts += [r"(?P<func>\b[A-Za-z_]\w*(?=\s*\())", r"(?P<word>\b[A-Za-z_]\w*\b)"]
+    return re.compile("|".join(parts))
+
+
+@lru_cache(maxsize=4096)
+def highlight_line(line: str, lang_name: str | None) -> tuple[tuple[str, Style], ...]:
+    """Trechos (texto, estilo) de uma linha. Linguagem desconhecida: a linha sem estilo."""
+    lang = language(lang_name)
+    if lang is None or not line:
+        return ((line, EMPTY),) if line else ()
+    out: list[tuple[str, Style]] = []
+    pos = 0
+    for m in _pattern(lang).finditer(line):
+        kind = m.lastgroup
+        text = m.group()
+        if kind == "word":
+            kind = ("keyword" if text in lang.keywords else "builtin" if text in lang.builtins
+                    else "constant" if text in lang.constants else None)
+        elif kind == "func" and text in lang.keywords:
+            kind = "keyword"
+        if kind is None:
+            continue
+        if m.start() > pos:
+            out.append((line[pos : m.start()], EMPTY))
+        out.append((text, STYLES[kind]))
+        pos = m.end()
+    if pos < len(line):
+        out.append((line[pos:], EMPTY))
+    return tuple(out)
+
+
+def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width: int, clip: Rect) -> None:
+    """Desenha trechos pulando `skip` caracteres e parando em `width` colunas."""
+    used = 0
+    for text, st in spans:
+        if skip >= len(text):
+            skip -= len(text)
+            continue
+        text, skip = text[skip:], 0
+        room = width - used
+        if room <= 0:
+            return
+        text = text[:room]
+        buf.put(x + used, y, text, (base | st).cell, clip)
+        used += str_width(text)
+
+
+class Code(Node):
+    """Bloco de código só de leitura, com destaque, números de linha e linhas marcadas."""
+
+    __slots__ = ("highlight_lines", "language", "line_numbers", "lines", "start")
+
+    def __init__(self, source: str, language: str | None = "python", *, line_numbers: bool = True,
+                 highlight_lines: set[int] | frozenset[int] = frozenset(), start: int = 1,
+                 style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        self.lines = source.expandtabs(4).rstrip("\n").split("\n")
+        self.language = language
+        self.line_numbers = line_numbers
+        self.highlight_lines = highlight_lines
+        self.start = start
+
+    def _gutter(self) -> int:
+        return len(str(self.start + len(self.lines) - 1)) + 2 if self.line_numbers else 0
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return max((str_width(line) for line in self.lines), default=0) + self._gutter(), len(self.lines)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        gutter = self._gutter()
+        num_style = as_style("$muted") | self.style
+        for i, line in enumerate(self.lines[: rect.h]):
+            y = rect.y + i
+            n = self.start + i
+            base = self.style
+            if n in self.highlight_lines:
+                base = base | Style(bg="$surface")
+                buf.fill(Rect(rect.x, y, rect.w, 1), " ", base.cell)
+            if gutter:
+                mark = "▌" if n in self.highlight_lines else " "
+                buf.put(rect.x, y, f"{n:>{gutter - 2}}{mark}", num_style.cell, rect)
+            put_spans(buf, rect.x + gutter, y, highlight_line(line, self.language), base, 0, rect.w - gutter, rect)

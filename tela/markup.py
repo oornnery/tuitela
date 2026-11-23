@@ -1,0 +1,51 @@
+"""Markup no estilo do Rich: "[bold $primary]tela[/] · tarefas".
+
+`[estilo]` abre, `[/]` fecha o último aberto, `\\[` escreve um colchete.
+Use só com texto seu: texto vindo do usuário deve ir em `Text(...)`, que não interpreta tags.
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from .node import Text
+from .style import EMPTY, Style, as_style
+
+_TAG = re.compile(r"\\\[|\[(/?)([^\[\]]*)\]")
+
+
+@lru_cache(maxsize=512)
+def parse_markup(source: str) -> tuple[tuple[str, Style], ...]:
+    spans: list[tuple[str, Style]] = []
+    stack: list[Style] = [EMPTY]
+    pos = 0
+    buf: list[str] = []
+
+    def flush() -> None:
+        if buf:
+            spans.append(("".join(buf), stack[-1]))
+            buf.clear()
+
+    for m in _TAG.finditer(source):
+        buf.append(source[pos : m.start()])
+        pos = m.end()
+        if m.group(0) == "\\[":
+            buf.append("[")
+            continue
+        closing, spec = m.group(1), m.group(2).strip()
+        flush()
+        if closing:
+            if len(stack) == 1:
+                raise ValueError(f"markup: [/{spec}] sem tag aberta em {source!r}")
+            stack.pop()
+        else:
+            stack.append(stack[-1] | as_style(spec))
+    buf.append(source[pos:])
+    flush()
+    return tuple((t, st) for t, st in spans if t)
+
+
+def markup(source: str, **kwargs) -> Text:
+    """Text a partir de markup. Aceita os mesmos argumentos de Text (style, align, wrap, grow...)."""
+    return Text(*parse_markup(source), **kwargs)

@@ -1,0 +1,481 @@
+"""Componentes de navegação: ListView, Table, Tabs, Tree, Select, Help e Toasts.
+
+O estado (item selecionado, aba ativa, nós abertos) fica no seu model.
+Com `id=...`, cada item vira alvo de clique: `Click(target=(id, índice))`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from .buffer import Buffer
+from .charts import Spinner
+from .layout import Row, Spacer
+from .node import Component, Node, Rect, Text
+from .style import Style, StyleLike, as_style
+from .text import str_width, truncate
+
+SELECTED = Style(fg="$bg", bg="$primary", bold=True)
+WIDTH_SAMPLE = 500  # linhas medidas para decidir a largura das colunas
+MAX_CELL_WIDTH = 40
+WIDTH_CACHE = 16
+# (id das linhas, quantidade, cabeçalhos) -> ((primeira, última linha), larguras).
+# shortcut: trocar uma linha do meio de uma lista sem mudar o tamanho não refaz a medida;
+# passe uma lista nova (ou tupla) quando os dados mudarem.
+_WIDTHS: dict = {}
+ItemRender = Callable[[Any], "str | Text"]
+
+
+def _as_text(x: Any, render: ItemRender | None) -> Text:
+    v = render(x) if render else x
+    if isinstance(v, Text):
+        return v
+    return Text(v if isinstance(v, str) else str(v), wrap=False)
+
+
+def _scroll(selected: int, height: int) -> int:
+    return max(0, selected - height + 1)
+
+
+class ListView(Node):
+    """Lista com item selecionado; rola sozinha para manter a seleção visível.
+
+        ListView(todos, selected, render=lambda t: Text(t.title, style="strike $muted" if t.done else None))
+    """
+
+    __slots__ = ("focused", "items", "marker", "render_item", "selected", "selected_style")
+
+    def __init__(
+        self,
+        items: Sequence[Any],
+        selected: int = 0,
+        *,
+        render: ItemRender | None = None,
+        style: StyleLike = None,
+        selected_style: StyleLike = SELECTED,
+        marker: str = "›",
+        focused: bool = True,
+        **layout,
+    ) -> None:
+        super().__init__(style, **layout)
+        self.items = items
+        self.selected = selected
+        self.render_item = render
+        self.selected_style = as_style(selected_style)
+        self.marker = marker
+        self.focused = focused
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        pad = str_width(self.marker) + 1
+        widths = (_as_text(i, self.render_item).measure(max_w)[0] for i in self.items)
+        return max(widths, default=0) + pad, len(self.items)
+
+    def render(self, buf: Buffer, rect: Rect) -> None:
+        if rect.w <= 0 or rect.h <= 0:
+            return
+        offset = _scroll(self.selected, rect.h)
+        pad = str_width(self.marker) + 1
+        sel_style = self.selected_style if self.focused else Style(bg="$surface", bold=True)
+        for r, idx in enumerate(range(offset, min(len(self.items), offset + rect.h))):
+            line = Rect(rect.x, rect.y + r, rect.w, 1)
+            if self.id is not None:
+                buf.regions.append(((self.id, idx), line))
+            t = Text(_as_text(self.items[idx], self.render_item), style=self.style, wrap=False)
+            if idx == self.selected:
+                buf.fill(line, " ", sel_style.cell)
+                buf.put(line.x, line.y, self.marker, sel_style.cell, line)
+                t._force = sel_style
+            t.render(buf, Rect(line.x + pad, line.y, max(0, rect.w - pad), 1))
+
+
+class Table(Node):
+    """Tabela com cabeçalho, linha selecionada, listras e indicador de ordenação.
+
+    Ordene as linhas no seu model; `sorted_by=(coluna, decrescente)` só desenha a seta.
+    """
+
+    __slots__ = ("columns", "gap", "header_style", "rows", "selected", "selected_style", "sorted_by", "zebra")
+
+    def __init__(
+        self,
+        columns: Sequence[str],
+        rows: Sequence[Sequence[str]],
+        selected: int | None = None,
+        *,
+        style: StyleLike = None,
+        header_style: StyleLike = "bold $primary",
+        selected_style: StyleLike = SELECTED,
+        gap: int = 2,
+        zebra: bool = False,
+        sorted_by: tuple[int, bool] | None = None,
+        **layout,
+    ) -> None:
+        super().__init__(style, **layout)
+        self.columns = columns
+        self.rows = rows
+        self.selected = selected
+        self.header_style = as_style(header_style)
+        self.selected_style = as_style(selected_style)
+        self.gap = gap
+        self.zebra = zebra
+        self.sorted_by = sorted_by
+
+    def _headers(self) -> list[str]:
+        out = list(self.columns)
+        if self.sorted_by is not None:
+            c, desc = self.sorted_by
+            out[c] = f"{out[c]} {'▼' if desc else '▲'}"
+        return out
+
+    def _widths(self) -> list[int]:
+        """Largura de cada coluna, medida numa amostra das linhas e guardada enquanto os dados não mudam."""
+        rows, headers = self.rows, tuple(self._headers())
+        key = (id(rows), len(rows), headers)
+        ends = (rows[0], rows[-1]) if rows else ()
+        hit = _WIDTHS.get(key)
+        if hit is not None and all(a is b for a, b in zip(hit[0], ends)):
+            return hit[1]
+        widths = [str_width(c) for c in headers]
+        for r in rows[:WIDTH_SAMPLE]:
+            for i, cell in enumerate(r):
+                widths[i] = max(widths[i], min(MAX_CELL_WIDTH, str_width(cell)))
+        if len(_WIDTHS) >= WIDTH_CACHE:
+            _WIDTHS.clear()
+        _WIDTHS[key] = (ends, widths)
+        return widths
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        ws = self._widths()
+        return sum(ws) + self.gap * (len(ws) - 1), len(self.rows) + 2
+
+    def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[str], widths: list[int], cs) -> None:
+        line = Rect(rect.x, y, rect.w, 1)
+        x = rect.x
+        for cell, w in zip(cells, widths):
+            buf.put(x, y, truncate(cell, w), cs, line)
+            x += w + self.gap
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if rect.h < 3:
+            return
+        widths = self._widths()
+        header = self._headers()
+        self._line(buf, rect.y, rect, header, widths, (self.style | self.header_style).cell)
+        if self.id is not None:
+            x = rect.x
+            for i, w in enumerate(widths):
+                buf.regions.append(((self.id, "header", i), Rect(x, rect.y, w, 1)))
+                x += w + self.gap
+        buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | Style(fg="$border")).cell, rect)
+        body_h = rect.h - 2
+        offset = _scroll(self.selected or 0, body_h)
+        base, stripe = self.style.cell, (self.style | Style(bg="$surface")).cell
+        for r, idx in enumerate(range(offset, min(len(self.rows), offset + body_h))):
+            y = rect.y + 2 + r
+            line = Rect(rect.x, y, rect.w, 1)
+            cs = base
+            if idx == self.selected:
+                cs = (self.style | self.selected_style).cell
+            elif self.zebra and idx % 2:
+                cs = stripe
+            if cs is not base:
+                buf.fill(line, " ", cs)
+            if self.id is not None:
+                buf.regions.append(((self.id, idx), line))
+            self._line(buf, y, rect, self.rows[idx], widths, cs)
+
+
+class Tabs(Node):
+    """Abas com sublinhado na ativa. Ocupa 2 linhas."""
+
+    __slots__ = ("active", "labels")
+
+    def __init__(self, labels: Sequence[str], active: int = 0, *, style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        self.labels = labels
+        self.active = active
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return sum(str_width(lbl) + 2 for lbl in self.labels) + len(self.labels) - 1, 2
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        on = (self.style | Style(fg="$primary", bold=True)).cell
+        off = (self.style | Style(fg="$muted")).cell
+        line = (self.style | Style(fg="$border")).cell
+        if rect.h > 1:
+            buf.put(rect.x, rect.y + 1, "─" * rect.w, line, rect)
+        x = rect.x
+        for i, label in enumerate(self.labels):
+            w = str_width(label) + 2
+            active = i == self.active
+            buf.put(x, rect.y, f" {label} ", on if active else off, rect)
+            if rect.h > 1 and active:
+                buf.put(x, rect.y + 1, "━" * w, on, rect)
+            if self.id is not None:
+                buf.regions.append(((self.id, i), Rect(x, rect.y, w, min(2, rect.h))))
+            x += w + 1
+
+
+@dataclass(frozen=True)
+class TreeNode:
+    """Item de árvore. `key` identifica o nó em `expanded` (padrão: o label)."""
+
+    label: str
+    children: tuple[TreeNode, ...] = ()
+    key: Hashable | None = None
+    data: Any = field(default=None, compare=False)
+
+    @property
+    def id(self) -> Hashable:
+        return self.key if self.key is not None else self.label
+
+
+@dataclass(frozen=True, slots=True)
+class TreeRow:
+    node: TreeNode
+    depth: int
+    prefix: str
+
+
+def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozenset()) -> list[TreeRow]:
+    """Linhas visíveis da árvore, na ordem. Use o tamanho para navegar com ↑/↓."""
+    out: list[TreeRow] = []
+
+    def walk(nodes: Sequence[TreeNode], depth: int, guides: str) -> None:
+        for i, n in enumerate(nodes):
+            last = i == len(nodes) - 1
+            branch = "" if depth == 0 else ("└─ " if last else "├─ ")
+            out.append(TreeRow(n, depth, guides + branch))
+            if n.children and n.id in expanded:
+                walk(n.children, depth + 1, guides + ("" if depth == 0 else ("   " if last else "│  ")))
+
+    walk(roots, 0, "")
+    return out
+
+
+class Tree(Node):
+    """Árvore com nós abrindo/fechando. `expanded` é um conjunto de `TreeNode.id`."""
+
+    __slots__ = ("expanded", "focused", "roots", "selected")
+
+    def __init__(self, roots: Sequence[TreeNode], selected: int = 0, expanded: frozenset | set = frozenset(),
+                 *, focused: bool = True, style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        self.roots = roots
+        self.selected = selected
+        self.expanded = expanded
+        self.focused = focused
+
+    def _items(self) -> list[Text]:
+        out = []
+        for r in flatten_tree(self.roots, self.expanded):
+            n = r.node
+            icon = ("▾ " if n.id in self.expanded else "▸ ") if n.children else "  "
+            out.append(Text((r.prefix, "$border"), (icon, "$primary"), n.label, wrap=False))
+        return out
+
+    def _list(self) -> ListView:
+        return ListView(self._items(), self.selected, style=self.style, marker=" ", focused=self.focused, id=self.id)
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return self._list().measure(max_w)
+
+    def render(self, buf: Buffer, rect: Rect) -> None:
+        self._list().render(buf, rect)
+
+
+class Select(Node):
+    """Caixa de seleção. Fechada mostra o valor; aberta (`open=True`) lista as opções num
+    dropdown flutuante, por cima do que estiver abaixo (não empurra o layout)."""
+
+    __slots__ = ("focused", "highlighted", "open", "options", "selected")
+
+    def __init__(self, options: Sequence[str], selected: int = 0, *, open: bool = False, focused: bool = False,
+                 highlighted: int | None = None, style: StyleLike = None, **layout) -> None:
+        super().__init__(style, **layout)
+        self.options = options
+        self.selected = selected
+        self.open = open
+        self.focused = focused
+        self.highlighted = selected if highlighted is None else highlighted
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return max((str_width(o) for o in self.options), default=0) + 4, 1
+
+    def render(self, buf: Buffer, rect: Rect) -> None:
+        if rect.w <= 0 or rect.h <= 0:
+            return
+        head = Rect(rect.x, rect.y, rect.w, 1)
+        if self.id is not None:
+            buf.regions.append((self.id, head))
+        style = self.style | Style(bg="$surface")
+        if self.focused:
+            style = style | Style(fg="$primary", bold=True)
+        buf.fill(head, " ", style.cell)
+        value = self.options[self.selected] if self.options else ""
+        buf.put(rect.x + 1, rect.y, truncate(value, rect.w - 4), style.cell, head)
+        buf.put(rect.x + rect.w - 2, rect.y, "▴" if self.open else "▾", style.cell, head)
+        if self.open and self.options:
+            menu = Dropdown(ListView(self.options, self.highlighted, style=Style(bg="$surface"), id=self.id))
+            buf.float(menu, Rect(rect.x, rect.y + 1, rect.w, len(self.options)))
+
+
+class Dropdown(Node):
+    """Fundo de um menu flutuante: preenche a área e desenha o conteúdo por cima."""
+
+    __slots__ = ("child",)
+
+    def __init__(self, child: Node, style: StyleLike = "$fg on $surface", **layout) -> None:
+        super().__init__(style, **layout)
+        self.child = child
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return self.child.measure(max_w)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        buf.fill(rect, " ", self.style.cell)
+        self.child.render(buf, rect)
+
+
+class Help(Node):
+    """Linha de atalhos: "↑/k sobe · q sai". Aceita um Keymap ou pares (tecla, descrição).
+
+    Com `wrap=False` fica numa linha só e mostra apenas os atalhos que cabem inteiros.
+    """
+
+    __slots__ = ("pairs", "wrap")
+
+    def __init__(self, source, *, style: StyleLike = None, wrap: bool = True, **layout) -> None:
+        super().__init__(style, **layout)
+        if hasattr(source, "bindings"):
+            self.pairs = [(b.label, b.help) for b in source.bindings if b.help]
+        else:
+            self.pairs = list(source)
+        self.wrap = wrap
+
+    def _text(self, max_w: int | None = None) -> Text:
+        parts: list = []
+        used = 0
+        for i, (k, desc) in enumerate(self.pairs):
+            sep = " · " if i else ""
+            size = str_width(f"{sep}{k} {desc}")
+            if max_w is not None and used + size > max_w:
+                break
+            if sep:
+                parts.append((sep, "$border"))
+            parts += [(k, "bold $primary"), (f" {desc}", "$muted")]
+            used += size
+        return Text(*parts, style=self.style, wrap=max_w is None)
+
+    def _fit(self, w: int) -> Text:
+        return self._text(None if self.wrap else w)
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return self._fit(max_w).measure(max_w)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        self._fit(rect.w).render(buf, rect)
+
+
+@dataclass(frozen=True)
+class Toast:
+    message: str
+    kind: str = "info"  # info, success, warning, error
+    title: str | None = None
+    id: int = 0
+
+
+_TOAST_COLORS = {"info": "$primary", "success": "$success", "warning": "$warning", "error": "$error"}
+
+
+class Toasts(Node):
+    """Pilha de notificações. Coloque com `Overlay(Toasts(...), align="right", valign="bottom")`."""
+
+    __slots__ = ("items", "toast_width")
+
+    def __init__(self, items: Sequence[Toast], *, width: int = 40, **layout) -> None:
+        super().__init__(**layout)
+        self.items = items
+        self.toast_width = width
+
+    def _texts(self, w: int) -> list[Text]:
+        out = []
+        for t in self.items:
+            color = _TOAST_COLORS.get(t.kind, "$primary")
+            parts = [(f"{t.title}\n", f"bold {color}")] if t.title else []
+            out.append(Text(*parts, t.message, style=Style(bg="$surface", fg="$fg")))
+        return out
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        w = min(self.toast_width, max_w)
+        hs = [t.measure(w - 3)[1] + 2 for t in self._texts(w)]
+        return w, sum(hs) + max(0, len(hs) - 1)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        y = rect.y
+        for toast, t in zip(self.items, self._texts(rect.w)):
+            h = t.measure(rect.w - 3)[1] + 2
+            area = Rect(rect.x, y, rect.w, min(h, rect.y + rect.h - y))
+            buf.fill(area, " ", Style(bg="$surface").cell)
+            bar = Style(fg=_TOAST_COLORS.get(toast.kind, "$primary"), bg="$surface").cell
+            for yy in range(area.y, area.y + area.h):
+                buf.put(area.x, yy, "▌", bar, area)
+            t.render(buf, area.inset(1, 1, 1, 2))
+            y += h + 1
+
+
+class Header(Component):
+    """Cabeçalho padrão: [spinner] título · subtítulo ............ direita."""
+
+    __slots__ = ("right", "spinner_frame", "subtitle", "title")
+
+    def __init__(self, title: str, subtitle: str | None = None, *, right: Any = None,
+                 spinner_frame: int | None = None, **layout) -> None:
+        super().__init__(**layout)
+        self.title = title
+        self.subtitle = subtitle
+        self.right = right
+        self.spinner_frame = spinner_frame
+
+    def build(self) -> Node:
+        parts: list = []
+        if self.spinner_frame is not None:
+            parts += [Spinner(self.spinner_frame), Text(" ")]
+        parts.append(Text((self.title, "bold $primary"), (f" · {self.subtitle}" if self.subtitle else "", "$muted"),
+                          wrap=False))
+        parts.append(Spacer())
+        if self.right is not None:
+            right = self.right
+            parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))
+        return Row(*parts)
+
+
+class Footer(Component):
+    """Rodapé padrão: atalhos à esquerda (só os que cabem) e informações à direita.
+
+    `keys` pode ser um Update, um Keymap ou pares (tecla, descrição). Com Update, passe `model`
+    para mostrar só os atalhos ativos naquele estado.
+    """
+
+    __slots__ = ("gap", "keys", "model", "right")
+
+    def __init__(self, keys, *right: Any, model: Any = None, gap: int = 2, **layout) -> None:
+        super().__init__(**layout)
+        self.keys = keys
+        self.right = right
+        self.model = model
+        self.gap = gap
+
+    def _pairs(self) -> list[tuple[str, str]]:
+        keys = self.keys
+        if hasattr(keys, "bindings") and callable(keys.bindings):  # Update
+            return keys.bindings(self.model)
+        if hasattr(keys, "bindings"):  # Keymap
+            return [(b.label, b.help) for b in keys.bindings if b.help]
+        return list(keys)
+
+    def build(self) -> Node:
+        extras = [r if isinstance(r, Node) else Text(str(r), style="$muted", wrap=False) for r in self.right if r]
+        return Row(Help(self._pairs(), wrap=False, grow=1), *extras, gap=self.gap)

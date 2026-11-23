@@ -1,0 +1,92 @@
+"""Listas: ListView com render próprio e busca; Tree que abre e fecha."""
+
+from __future__ import annotations
+
+from ... import (
+    Click, Key, ListView, Model, Panel, Selection, Text, Tree, TreeNode, Update, clamp, flatten_tree, row,
+)
+from ..page import Ctx, Page
+
+FRUITS = (("Maçã", "vermelha", "$error"), ("Banana", "amarela", "$warning"), ("Uva", "roxa", "$secondary"),
+          ("Limão", "verde", "$success"), ("Mirtilo", "azul", "$primary"), ("Pera", "verde", "$success"),
+          ("Laranja", "laranja", "$warning"), ("Amora", "roxa", "$secondary"), ("Kiwi", "verde", "$success"))
+FILES = (
+    TreeNode("tela", (TreeNode("app.py"), TreeNode("style.py"), TreeNode("layout.py"),
+                      TreeNode("demo", (TreeNode("app.py"), TreeNode("pages")))),),
+    TreeNode("examples", (TreeNode("todo.py"), TreeNode("chat"), TreeNode("counter.py"))),
+    TreeNode("README.md"),
+)
+
+
+class State(Model):
+    fruit: Selection = Selection(count=len(FRUITS))
+    tree: int = 0
+    expanded: frozenset = frozenset({"tela"})
+    on_list: bool = True
+
+
+def found(ctx: Ctx) -> list:
+    return [f for f in FRUITS if ctx.matches(f[0], f[1])]
+
+
+def fruit_text(f) -> Text:
+    return Text(("● ", f[2]), f[0], (f"  {f[1]}", "$muted"))
+
+
+def view(s: State, ctx: Ctx):
+    fruits = found(ctx)
+    body = (ListView(fruits, min(s.fruit.index, len(fruits) - 1), render=fruit_text,
+                     focused=ctx.focused and s.on_list, id="fruits")
+            if fruits else Text("nada encontrado", style="$muted"))
+    return row(
+        Panel(body, title=f"ListView ({len(fruits)})", focused=ctx.focused and s.on_list, grow=1),
+        Panel(Tree(FILES, s.tree, s.expanded, focused=ctx.focused and not s.on_list, id="tree"), title="Tree",
+              focused=ctx.focused and not s.on_list, grow=1),
+        gap=1,
+        grow=1,
+    )
+
+
+update = Update()
+
+
+@update.key("tab", help="lista/árvore")
+def switch(s: State) -> State:
+    return s.set(on_list=not s.on_list)
+
+
+@update.on(Key, when=lambda s: s.on_list)
+def list_keys(s: State, key: Key):
+    return s.set(fruit=s.fruit.handle(key)) if s.fruit.handles(key) else None
+
+
+@update.on(Key)
+def tree_keys(s: State, key: Key):
+    rows = flatten_tree(FILES, s.expanded)
+    step = {"up": -1, "k": -1, "down": 1, "j": 1}.get(key.name)
+    if step:
+        return s.set(tree=clamp(s.tree + step, 0, len(rows) - 1))
+    if key.name in ("enter", " ", "right", "left"):
+        node = rows[s.tree].node
+        return s.set(expanded=s.expanded ^ {node.id}) if node.children else s
+    return None
+
+
+@update.on(Click, target=("fruits", int))
+def click_fruit(s: State, msg: Click) -> State:
+    return s.set(on_list=True, fruit=s.fruit.to(msg.target[1]))
+
+
+@update.on(Click, target=("tree", int))
+def click_tree(s: State, msg: Click) -> State:
+    i = msg.target[1]
+    node = flatten_tree(FILES, s.expanded)[i].node
+    s = s.set(on_list=False, tree=i)
+    return s.set(expanded=s.expanded ^ {node.id}) if node.children else s
+
+
+PAGE = Page("Listas", "Dados", "ListView com render próprio, busca e Tree", view, '''
+ListView(frutas, m.sel.index, render=lambda f: Text(("● ", f.cor), f.nome), id="frutas")
+m.set(sel=m.sel.handle(key))              # Selection: ↑/↓ j/k home/end pgup/pgdn
+Tree(raizes, selected, expanded={"tela"})
+''', State(), update, searchable=True)
