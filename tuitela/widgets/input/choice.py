@@ -46,8 +46,9 @@ class RadioGroup(Widget):
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         new = self._choice(msg)
-        changed = new is not None and new != self.selected and bool(self.options)
-        return None, ((("change", self.options[new]),) if changed else ())
+        if new is None or new == self.selected or not self.options:
+            return None, ()
+        return None, (("change", self.options[new]),)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return min(max_w, max((str_width(o) + 4 for o in self.options), default=0)), len(self.options)

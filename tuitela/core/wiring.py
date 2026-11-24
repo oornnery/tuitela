@@ -12,7 +12,7 @@ import weakref
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import fields, is_dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from itertools import chain
 from typing import Any
 
@@ -131,12 +131,16 @@ def _places(obj: Any, path: Path) -> Iterator[tuple[Any, Path]]:
                 yield from _places(value, (*path, name))
 
 
+def _forget(key: int, _gone: Any) -> None:
+    _successors.pop(key, None)
+
+
 def _succeed(old: Any, new: Any) -> None:
     if old is new or not isinstance(old, Model):
         return
     key = id(old)
     with suppress(TypeError):  # a model that cannot be weakly referenced (__slots__) has no lineage
-        _successors[key] = (weakref.ref(old, lambda _, key=key: _successors.pop(key, None)), new)
+        _successors[key] = (weakref.ref(old, partial(_forget, key)), new)
 
 
 def _lineage(obj: Any) -> set[int]:

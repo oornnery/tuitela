@@ -304,7 +304,7 @@ def decode_png(data: bytes) -> Bitmap:
 
 def _ppm_fields(data: bytes, count: int, pos: int) -> tuple[list[int], int]:
     """`count` header numbers from `pos`, skipping whitespace and comments (#)."""
-    values = []
+    values: list[int] = []
     while len(values) < count:
         while pos < len(data) and data[pos] in PPM_WHITESPACE:
             pos += 1

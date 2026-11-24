@@ -284,7 +284,7 @@ class Markdown(Component):
     __slots__ = ("copy", "source")
 
     @property
-    def inert(self) -> bool:
+    def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return self.tree().inert
 
     def __init__(self, source: str, *, copy: bool = False, **layout) -> None:

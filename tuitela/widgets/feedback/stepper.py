@@ -45,7 +45,7 @@ class Stepper(Widget):
         return getattr(msg, "name", None) in SIDE_STEPS
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
-        step = SIDE_STEPS.get(getattr(msg, "name", None), 0)
+        step = SIDE_STEPS.get(getattr(msg, "name", ""), 0)
         new = msg.target[1] if isinstance(msg, Click) else clamp(self.current + step, 0, len(self.steps) - 1)
         return None, ((("change", new),) if new != self.current else ())
 

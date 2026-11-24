@@ -40,7 +40,7 @@ class Box(Container):
     __slots__ = ("border", "border_style", "child", "loading", "padding", "title", "title_align", "title_style")
 
     @property
-    def inert(self) -> bool:
+    def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return not self.loading and (self.child is None or self.child.inert)
 
     def __init__(

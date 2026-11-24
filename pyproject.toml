@@ -113,6 +113,11 @@ python-version = "3.10"
 [tool.ty.src]
 include = ["tuitela"]
 
+[tool.mypy]
+files = ["tuitela"]
+python_version = "3.10"
+check_untyped_defs = true
+
 [tool.coverage.run]
 source = ["tuitela"]
 omit = ["tuitela/demo/*"]

@@ -203,8 +203,8 @@ def _path_of(where: Any) -> Callable[[Any], tuple]:
     if not isinstance(where, str) or not where:
         raise ValueError("mount: pass the name of the model field (\"settings\", \"page.form\"), or a function "
                          "of the model that returns the path")
-    found = key_path(where)
-    path = found if isinstance(found, tuple) else (found,)
+    spelled = key_path(where)
+    path = spelled if isinstance(spelled, tuple) else (spelled,)
 
     def fixed(_model: Any) -> tuple:
         return path

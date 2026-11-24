@@ -156,7 +156,7 @@ SHIFT, ALT, CTRL = 1, 2, 4  # modifier bits (the parameter is 1 + bits; super, c
 # kitty CSI u key codes with their own name; any other code is the character itself
 _CSI_U = {27: "esc", 13: "enter", 9: "tab", 127: "backspace", 8: "backspace", 57414: "enter"}
 SPACE = 32
-FOCUS = {"I": FocusIn(), "O": FocusOut()}
+FOCUS: dict[str, FocusIn | FocusOut] = {"I": FocusIn(), "O": FocusOut()}
 MAX_PENDING = 64  # longest escape sequence kept waiting for the rest of it across reads
 ESC_DELAY = 0.05  # seconds the App waits after a read that ended inside a sequence before reading it as is
 

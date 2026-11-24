@@ -15,7 +15,7 @@ from ...core.keys import Click, MouseMove
 from ...core.state import Model, clamp
 from ...core.update import Update
 from ...layout.overlay import BACKDROP, Modal
-from ...render.node import Row, Text
+from ...render.node import Node, Row, Text
 from ...render.style import TOKENS
 from ...render.theme import THEMES, SetTheme, current_theme
 from ..frame.footer import Help
@@ -38,7 +38,7 @@ class ThemePicker(Modal):
         themes = list(THEMES.items())
         # whole page (not a window following the item): hovering does not make the list move
         start = selected // VISIBLE * VISIBLE
-        rows = []
+        rows: list[Node] = []
         for i in range(start, start + min(VISIBLE, len(themes))):
             if i >= len(themes):
                 rows.append(Text(""))  # pads the last page: the window keeps its height

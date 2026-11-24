@@ -23,6 +23,8 @@ jobs:
         run: uvx ruff check --output-format github
       - name: ty
         run: uvx ty@0.0.108 check  # pinned: ty still changes rules between versions
+      - name: mypy
+        run: uvx mypy@2.4.1  # a second type checker: it reads variable reuse and overrides more strictly
       - name: bandit
         run: uvx bandit -c pyproject.toml -r tuitela examples -ll
 

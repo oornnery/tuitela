@@ -105,8 +105,8 @@ class Buffer:
         x0, y0, x1, y1 = self._clip(clip)
         left, right = max(x, x0), min(x + src.w, x1)
         n = right - left
-        for r in range(h if n > 0 else 0):
-            sy, dy = src_y + r, y + r
+        for row in range(h if n > 0 else 0):
+            sy, dy = src_y + row, y + row
             if not (0 <= sy < src.h and y0 <= dy < y1):
                 continue
             si, di = sy * src.w + left - x, dy * self.w + left

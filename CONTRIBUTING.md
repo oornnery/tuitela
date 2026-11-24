@@ -18,6 +18,7 @@ Run all of these before you send a change. They must pass.
 uv run --group dev --group chat pytest -q     # every test, including the chat example
 uvx ruff check                                # lint (rules in [tool.ruff])
 uvx ty@0.0.108 check                          # type checking; the version is pinned, as in CI
+uvx mypy@2.4.1                                # type checking with a second checker (the package only)
 uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
 ```
 
