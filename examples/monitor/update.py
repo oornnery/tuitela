@@ -12,7 +12,6 @@ from monitor.state import BY_CPU, COLUMNS, CPU, INTERVALS, NAME, TICK, Monitor, 
 from tuitela import Field, Update, confirm, focus, focus_back, toast
 
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
-SIGNAL_NAMES = {signal.SIGTERM: "SIGTERM", KILL: "SIGKILL"}
 
 update = Update()
 
@@ -66,27 +65,27 @@ def toggle_tree(m: Monitor) -> Monitor:
 
 @update.key("x", help="end", when="procs")
 def ask_end(m: Monitor):
-    return ask_signal(m, signal.SIGTERM)
+    return ask_signal(m, kill=False)
 
 
 @update.key("X", help="kill", when="procs")
 def ask_kill(m: Monitor):
-    return ask_signal(m, KILL)
+    return ask_signal(m, kill=True)
 
 
-def ask_signal(m: Monitor, sig: int):
+def ask_signal(m: Monitor, *, kill: bool):
+    """`kill` comes from the key, not from the signal: on Windows KILL and SIGTERM are the same number."""
     pid = int(m.procs.current[0])
     proc = m.proc(pid)
     name = proc.name if proc else "?"
-    kill = sig != signal.SIGTERM
     question = (f"Kill {name} (pid {pid})? SIGKILL cannot be caught: unsaved work is lost." if kill
                 else f"End {name} (pid {pid})? It receives SIGTERM.")
+    sig, sig_name = (KILL, "SIGKILL") if kill else (signal.SIGTERM, "SIGTERM")
     return m, confirm(question, title="Kill process" if kill else "End process", yes="Kill" if kill else "End",
-                      danger=True, on_yes=partial(send_signal, pid=pid, sig=sig))
+                      danger=True, on_yes=partial(send_signal, pid=pid, sig=sig, name=sig_name))
 
 
-def send_signal(m: Monitor, *, pid: int, sig: int):
-    name = SIGNAL_NAMES.get(sig, str(sig))
+def send_signal(m: Monitor, *, pid: int, sig: int, name: str):
     try:
         os.kill(pid, sig)
     except OSError as e:
