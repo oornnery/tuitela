@@ -28,6 +28,8 @@ from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState, _d
 
 POSIX = os.name == "posix"
 needs_pty = pytest.mark.skipif(not POSIX, reason="pseudo-terminals are POSIX only")
+posix_widget = pytest.mark.skipif(sys.platform == "win32",
+                                  reason="the Terminal widget is POSIX only: Windows gets a 'not supported' note")
 CLEAN_ENV = {"PATH": "/usr/bin:/bin", "PS1": "$ ", "HOME": "/tmp", "LANG": "C"}
 
 
@@ -308,6 +310,7 @@ def test_a_stopped_terminal_lets_keys_through_to_the_app():
     assert not state.handles(Click(0, 0)) and not state.handles("anything")
 
 
+@posix_widget
 def test_wheel_and_shift_pgup_scroll_back_on_the_primary_screen():
     state, fake = fake_state()
     state.screen.resize(20, 4)
@@ -326,6 +329,7 @@ def test_wheel_and_shift_pgup_scroll_back_on_the_primary_screen():
     assert state.scroll == 0 and fake.written == b"x"
 
 
+@posix_widget
 def test_wheel_sends_arrows_on_the_alternate_screen_and_reports_when_the_child_asks():
     state, fake = fake_state()
     state.screen.feed(b"\x1b[?1049h")
@@ -352,6 +356,7 @@ def test_output_and_exit_change_the_model_so_the_frame_redraws():
     assert done.exited and done.status == 3
 
 
+@posix_widget
 def test_widget_draws_colors_cursor_and_the_requested_size():
     state, _ = fake_state()
     state.screen.feed(b"\x1b[31mred\x1b[0m \x1b[1;44mbold\x1b[0m\r\n> ")
@@ -363,6 +368,7 @@ def test_widget_draws_colors_cursor_and_the_requested_size():
     assert state.session._wanted == (20, 4) and state.session.area is not None
 
 
+@posix_widget
 def test_widget_hides_the_cursor_when_the_child_does():
     state, _ = fake_state()
     state.screen.feed(b"\x1b[?25l")
@@ -400,9 +406,14 @@ async def wait_exit(pilot, timeout: float = 5.0) -> None:
 @needs_pty
 def test_printf_output_shows_on_the_screen_and_the_exit_status_arrives():
     async def script(pilot):
+        await pilot.wait_for("hello world")
+        await pilot.press("enter")
         await wait_exit(pilot)
 
-    term = TerminalState(argv=("printf", r"hello \033[1m%s\033[0m\n", "world"), env=CLEAN_ENV)
+    # the child waits for a line before it exits: macOS throws away what a pty's session leader wrote and nobody
+    # read yet when it exits, so a bare `printf` would race the reader there
+    printf = r'printf "hello \033[1m%s\033[0m\n" world; read line'
+    term = TerminalState(argv=("/bin/sh", "-c", printf), env=CLEAN_ENV)
     final = run_terminal(term, script)
     assert final.term.screen.lines()[0] == "hello world" and final.term.status == 0
     assert final.term.screen.pens[0][6][2] & BOLD
@@ -479,6 +490,7 @@ def page_tester(state: page.State) -> Tester:
     return Tester(App(state, page.PAGE.update, page.PAGE.view), (60, 24))
 
 
+@posix_widget
 def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
     t = page_tester(page.State())
     t.model.term.screen.feed(b"\x1b]0;demo shell\x07hello from the screen")
@@ -489,6 +501,7 @@ def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
     assert t.model.started
 
 
+@posix_widget
 def test_demo_page_offers_a_restart_after_the_shell_ended():
     t = page_tester(page.State(started=True))
     t.send(exited(t.model.term.session, 0))
@@ -524,6 +537,7 @@ def load(name: str):
     return module
 
 
+@posix_widget
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
     t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.view, quit_keys=DEFAULT_ESCAPE,
@@ -546,6 +560,7 @@ def exit_of(t: Tester, id: int) -> None:
     t.send(exited(t.model.term(id).session, 0))
 
 
+@posix_widget
 def test_mux_splits_moves_zooms_tabs_and_closes():
     mux = load("mux")
     first, _ = mux.new_tab(mux.Mux())
@@ -656,6 +671,7 @@ def shell_view(m: Shell):
     return Terminal(m.term, on_exit=ended, on_title=renamed)
 
 
+@posix_widget
 def test_new_style_terminal_updates_itself_and_calls_on_exit_and_on_title():
     t = Tester(App(Shell(term=TerminalState(env=CLEAN_ENV)), shell_view), (40, 6))
     session = t.model.term.session

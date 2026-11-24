@@ -3,6 +3,15 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [Unreleased]
+
+### Fixed
+- Windows: a dropped file quoted with `'...'` is found (the quotes were kept as part of the path).
+- Explorer example: tree keys, search and the finder use `/` on Windows too; sorting by size keeps folders in name
+  order (a folder's own size depends on the file system, so macOS listed them by number of entries).
+- Monitor example: runs on Windows (no load average there) and the kill key asks to kill, not to end, even where
+  SIGKILL does not exist.
+
 ## [0.2.0] - 2026-11-24
 
 A full review round: bugs, a smaller API, and speed as apps grow.

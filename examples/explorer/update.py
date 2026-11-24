@@ -145,7 +145,7 @@ def next_sort(m: Explorer):
 def crumb(m: Explorer, i: int):
     """Clicking a part of the path marks that folder."""
     parts = m.path.relative_to(m.root).parts[:i]
-    return previewed(marked_at(m, str(Path(*parts)) if parts else None))
+    return previewed(marked_at(m, "/".join(parts) or None))  # keys use "/" on every system
 
 
 # ---------------------------------------------------------------- bookmarks and the clipboard

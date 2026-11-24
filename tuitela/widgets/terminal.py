@@ -11,6 +11,8 @@ With the focus, keys (tab too), pastes, the wheel and the mouse go to the child,
 by default), which go to the app's update so it keeps a way out. Output redraws by itself.
 
 POSIX only (Linux, macOS): elsewhere the widget shows a "not supported" message and `start()` does nothing.
+On macOS the kernel discards what the child wrote and nobody read yet when it exits, so the last output of a
+command that ends at once (`printf`, `ls`) can be missing; a shell, or anything that stays, is not affected.
 A basic VT100/xterm subset, enough for a shell, CLI tools and simple full-screen programs; not a full xterm.
 
 Design: the screen (`tuitela.core.pty.TerminalScreen`) is mutable and lives in the immutable `TerminalState` through a

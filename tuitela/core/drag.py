@@ -190,7 +190,14 @@ def _words(text: str) -> list[str]:
         words = shlex.split(text, posix=posix)
     except ValueError:
         words = text.split()
-    return words if posix else [w.strip('"') for w in words]
+    return words if posix else [_unquoted(w) for w in words]
+
+
+def _unquoted(word: str) -> str:
+    """The word without the quotes around it: shlex keeps them when it does not run in POSIX mode."""
+    if len(word) > 1 and word[0] == word[-1] and word[0] in "\"'":
+        return word[1:-1]
+    return word
 
 
 def _as_path(word: str) -> Path | None:

@@ -2,6 +2,7 @@
 
 import re
 import signal
+import sys
 
 import pytest
 
@@ -284,6 +285,7 @@ def test_bad_cursor_shape_is_an_error():
 # ---------------------------------------------------------------- suspend
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="termios, tty and SIGTSTP exist only on POSIX")
 def test_posix_suspend_restores_the_terminal_stops_and_takes_it_back(monkeypatch):
     calls = []
     term = object.__new__(terminal.PosixTerminal)
