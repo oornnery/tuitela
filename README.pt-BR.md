@@ -812,6 +812,13 @@ código.
 
 Rode a partir de um clone do repositório. Todos os prints e animações estão na [galeria](docs/README.md).
 
+**Counter** (`uv run python examples/counter.py`): o primeiro app, lá em cima. `+` e `-` ou os botões mudam o
+valor, que fica vermelho abaixo de zero.
+
+![Counter: as teclas, depois os botões](docs/images/counter-demo.gif)
+
+[Imagem parada](docs/images/counter.svg)
+
 **Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
 mudando de lugar.
 
@@ -819,15 +826,29 @@ mudando de lugar.
 
 [Imagem parada](docs/images/todo.svg)
 
-**Monitor** (`uv run python examples/monitor`): um gráfico por métrica (núcleos, memória, rede, discos) e uma
-tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros sistemas.
+**Pomodoro** (`uv run python examples/pomodoro.py`): ciclos de foco e pausa com `@update.every`, `BigText`, um
+`Progress` com gradiente e um `Slider` para a duração.
 
-![Monitor](docs/images/monitor.svg)
+![Pomodoro: um ciclo de um minuto, do início até a pausa](docs/images/pomodoro-demo.gif)
+
+**Countdown** (`uv run python examples/countdown.py`): vários timers com nome ao mesmo tempo, dígitos grandes ou
+um arco, e fogos quando um termina.
+
+![Countdown: um timer pronto e um personalizado, dígitos e depois o arco, fogos no final](docs/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [pasta]`): uma árvore de arquivos com prévia de imagem, código,
 Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
 
-![Explorer](docs/images/explorer.svg)
+![Explorer: um arquivo de texto, Markdown, uma imagem e código na prévia](docs/images/explorer-demo.gif)
+
+[Imagem parada](docs/images/explorer.svg)
+
+**Monitor** (`uv run python examples/monitor`): um gráfico por métrica (núcleos, memória, rede, discos) e uma
+tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros sistemas.
+
+![Monitor: leituras ao vivo, a árvore de processos e um filtro](docs/images/monitor-demo.gif)
+
+[Imagem parada](docs/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
 busca de arquivos e busca no projeto.
@@ -836,27 +857,40 @@ busca de arquivos e busca no projeto.
 
 [Imagem parada](docs/images/editor.svg)
 
+**Pipeline** (`uv run python examples/pipeline.py`): fluxo de dados no editor de nós. Caixas e fios se movem com
+o mouse ou as teclas, e cada valor é recalculado quando algo muda.
+
+![Pipeline: um número muda, depois uma caixa é adicionada, movida e ligada](docs/images/pipeline-demo.gif)
+
+**Terminal** (`uv run python examples/terminal.py`): seu shell dentro de um painel (Linux e macOS).
+
+![Terminal: alguns comandos em um shell](docs/images/terminal-demo.gif)
+
+**Mux** (`uv run python examples/mux.py`): um multiplexador de terminal com divisões, abas, zoom e digitação em
+todos os painéis de uma vez.
+
+![Mux: uma divisão à direita, outra abaixo, um comando em cada painel e um zoom](docs/images/mux-demo.gif)
+
+**Inline** (`uv run python -m examples.inline [nome]`): UIs pequenas dentro de um script comum: confirmar,
+listas, texto, entrada mascarada, senha, progresso, spinner e tabela. Sem nome, rodam uma depois da outra.
+
+![Inline: uma pergunta, uma escolha e uma barra de progresso dentro de um script comum](docs/images/inline-demo.gif)
+
 **Stress** (`uv run python examples/stress.py`): uma tabela de 100.000 linhas, um log recebendo milhares de
 linhas por segundo, gráficos a 60 fps e um documento Markdown longo, tudo ao mesmo tempo, com o medidor de
 frames.
+
+![Stress: todas as cargas ao mesmo tempo, com o medidor de frames](docs/images/stress-demo.gif)
+
+[Imagem parada](docs/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
 arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
 `OPENROUTER_API_KEY`; as ferramentas de arquivo e de shell ficam dentro da pasta atual.
 
-![Chat: o logo de abertura](docs/images/chat.svg)
+![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 
-Os outros:
-
-```bash
-uv run python examples/counter.py             # o primeiro app, lá em cima
-uv run python examples/pomodoro.py            # @update.every, BigText, Progress com gradiente, Slider
-uv run python examples/countdown.py           # vários timers, dígitos ou arco, fogos no final
-uv run python examples/pipeline.py            # fluxo de dados no editor de nós
-uv run python examples/terminal.py            # seu shell dentro de um painel (Linux e macOS)
-uv run python examples/mux.py                 # um multiplexador de terminal: divisões, abas, zoom
-uv run python -m examples.inline [nome]       # UIs pequenas dentro de um script comum: confirmar, listas, senha
-```
+[Imagem parada](docs/images/chat.svg)
 
 ## O demo
 
