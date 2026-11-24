@@ -1,5 +1,7 @@
 # tuitela
 
+![tuitela](docs/images/banner.svg)
+
 [![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)

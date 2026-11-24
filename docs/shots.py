@@ -47,7 +47,7 @@ try:  # the chat example needs the chat group
 except ImportError:
     chat_view = None
 
-from tuitela import App, demo
+from tuitela import App, Logo, Model, demo
 from tuitela.core.app import _ToastGone
 from tuitela.render.buffer import diff
 from tuitela.render.export import to_svg
@@ -66,6 +66,10 @@ QUICK = 0.4  # a frame in a run of keys
 LONG = 2.5  # a frame worth reading
 MONITOR_SAMPLES = 40  # enough readings for the charts to have a shape
 STRESS_FRAMES = 60  # one second of the stress example's 60 fps tick
+BANNER_SIZE = (100, 14)
+BANNER_SUBTITLE = "terminal UIs in pure Python"
+BANNER_STEP = 2 / 12  # seconds per banner frame: every second frame of the Logo's 12 fps
+BANNER_HOLD = 3.0  # seconds the finished banner stays before the loop starts again
 INTRO_SECONDS = 7.0  # the chat logo is whole at 6.5 s (Logo.finish) and leaves 2 s later
 GB = 1024**3
 
@@ -335,7 +339,31 @@ def chat() -> None:
     save("chat.svg", frame(t.resize(*SIZE)))
 
 
-SHOTS = (demo_pages, demo_reel, counter, todo, todo_reel, monitor, explorer, editor, editor_reel, stress, chat)
+class Banner(Model):
+    pass
+
+
+def banner_view(_m: Banner) -> Logo:
+    return Logo("tuitela", subtitle=BANNER_SUBTITLE, rain=True, grow=1)
+
+
+def banner() -> None:
+    """The README banner: the name drawn pixel by pixel over rain, then the subtitle decodes, as in the chat."""
+    reel = Reel(start(App(Banner(), banner_view), BANNER_SIZE))
+    frames = int(Logo.finish(BANNER_SUBTITLE) / 12 / BANNER_STEP) + 1
+    for _ in range(frames):
+        reel.then(redraw, BANNER_STEP)
+    for _ in range(int(BANNER_HOLD / (2 * BANNER_STEP))):  # the rain keeps falling behind the finished word
+        reel.then(redraw, 2 * BANNER_STEP)
+    reel.save("banner.svg")
+
+
+def redraw(t: Tester) -> Tester:
+    """A new frame at the clock's current time (the Logo animates itself from the clock)."""
+    return t.resize(*BANNER_SIZE)
+
+
+SHOTS = (banner, demo_pages, demo_reel, counter, todo, todo_reel, monitor, explorer, editor, editor_reel, stress, chat)
 
 
 def main() -> None:

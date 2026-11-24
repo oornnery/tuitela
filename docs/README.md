@@ -8,6 +8,10 @@ browser and on GitHub).
 
 ## Animations
 
+**The banner**: the `Logo` widget drawing the name over rain, as the chat example opens.
+
+![Banner](images/banner.svg)
+
 **The demo**: moving through the pages, typing in a form, opening the command finder and a confirm dialog.
 
 ![The demo](images/demo.svg)
