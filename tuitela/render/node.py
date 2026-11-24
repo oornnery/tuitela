@@ -33,6 +33,7 @@ def _percent(value: str) -> float:
 class Node:
     # `_size`: (width, token, height) a Viewport remembers for a child it got again (`lazy`), see `Viewport`
     __slots__ = ("_size", "grow", "height", "id", "max_width", "min_width", "selectable", "style", "width")
+    _size: tuple[int, object, int]
     own_targets = False  # True: the widget registers click targets per item, not the whole area
     # True: it only draws cells (no widget, float, clock or animation), so a column may skip it where it does
     # not show; a container is inert when everything in it is
@@ -560,7 +561,7 @@ class Stack(Container):
     horizontal = False  # Row sets it: one constructor for both, so building a Row or a Col is one call shorter
 
     @property
-    def inert(self) -> bool:
+    def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return all(c.inert for c in self.children)
 
     def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",

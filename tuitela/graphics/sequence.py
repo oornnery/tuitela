@@ -426,8 +426,8 @@ class SequenceView(Pickable):
             buf.put(x0 + w - 1, clip.y + y, "│", cell, clip)
         dividers = ((y, "├┄┤", "else", label) for y, label in frame.dividers)
         lines = [(frame.top, "┌─┐", frame.kind, frame.label), *dividers, (frame.bottom, "└─┘", "", "")]
-        for y, (a, line, b), kind, label in lines:
-            buf.put(x0, clip.y + y, a + line * (w - 2) + b, cell, clip)
+        for y, ends, kind, label in lines:  # ends: left corner, line, right corner
+            buf.put(x0, clip.y + y, ends[0] + ends[1] * (w - 2) + ends[2], cell, clip)
             for i, c in enumerate(centers):
                 if frame.left < c < frame.right:
                     on = (i, y) in active

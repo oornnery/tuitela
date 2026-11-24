@@ -127,7 +127,7 @@ class NodePick(Model):
         return bool(self.ids) and (name in PICK_STEPS or name in PICK_KEYS)
 
     def handle(self, msg: Any) -> NodePick | tuple[NodePick, tuple[tuple[str, Any], ...]]:
-        name = getattr(msg, "name", None)
+        name = getattr(msg, "name", "")
         if not self.ids:
             return self
         if name in PICK_KEYS:

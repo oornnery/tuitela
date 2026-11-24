@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import BarChart, Col, Model, Paginator, Panel, Row, Tabs, Text, Update
+from .... import BarChart, Col, Model, Node, Paginator, Panel, Row, Tabs, Text, Update
 from ...page import Page
 
 LABELS = ("Summary", "Numbers", "Notes")
@@ -30,6 +30,7 @@ def set_note(s: State, note: int) -> State:
 
 
 def view(s: State):
+    body: Node
     if s.tab == 0:
         body = Col(Text("Each tab shows different content.", style="bold"),
                    Text("Use ←/→ on the tabs or click the labels above.", style="$muted"), gap=1)

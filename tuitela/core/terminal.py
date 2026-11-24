@@ -184,7 +184,7 @@ class PosixTerminal(_Base):
 
 def _kernel32():
     """kernel32 with declared types: without `restype`/`argtypes` ctypes truncates 64-bit HANDLEs to `int`."""
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]  # Windows only
     handle, dword = wintypes.HANDLE, wintypes.DWORD
     k.GetStdHandle.restype = handle
     k.GetStdHandle.argtypes = [dword]
@@ -228,7 +228,8 @@ class WindowsTerminal(_Base):
 
     def _set_mode(self, handle, mode: int) -> None:
         if not self._k32.SetConsoleMode(handle, mode):
-            raise RuntimeError(f"SetConsoleMode failed (error {ctypes.get_last_error()}): the console must "
+            code = ctypes.get_last_error()  # type: ignore[attr-defined]  # Windows only
+            raise RuntimeError(f"SetConsoleMode failed (error {code}): the console must "
                                "support VT sequences (Windows 10 1809 or newer)")
 
     def __enter__(self) -> WindowsTerminal:

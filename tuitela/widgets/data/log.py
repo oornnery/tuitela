@@ -82,7 +82,7 @@ class LogState(Model):
     def handle(self, msg: Any) -> LogState:
         if isinstance(msg, Scroll):
             return self.scroll(-msg.delta * WHEEL_LINES)
-        name = getattr(msg, "name", None)
+        name = getattr(msg, "name", "")
         if name == "end":
             return self.scroll(-self.offset)
         if name == "home":

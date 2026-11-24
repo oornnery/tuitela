@@ -409,7 +409,7 @@ class FormField(Component):
         if self.counter is not None:
             used, limit = self.counter
             top.append(Text(f"{used}/{limit}", style="$error" if used > limit else "$muted"))
-        parts = [Row(*top), Box(self.widget, border=True, border_style=color, padding=(0, 1))]
+        parts: list[Node] = [Row(*top), Box(self.widget, border=True, border_style=color, padding=(0, 1))]
         if self.error:
             parts.append(Text(f"✗ {self.error}", style="$error"))
         elif self.hint:

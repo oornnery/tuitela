@@ -63,7 +63,7 @@ class Breadcrumbs(Widget):
         state = self.state
         if isinstance(msg, Click):
             return state.to(msg.target[1]), (("pick", msg.target[1]),)
-        name = getattr(msg, "name", None)
+        name = getattr(msg, "name", "")
         if name in PICK_KEYS:
             return state, (("pick", state.index),)
         if name in CRUMB_ENDS:

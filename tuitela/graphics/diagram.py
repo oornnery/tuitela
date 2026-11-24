@@ -176,7 +176,9 @@ def _block_statement(word: str, rest: str, seq: Sequence) -> Sequence:
 
 
 def _parse_sequence(lines: list[tuple[int, str]]) -> Sequence:
-    seq, names, opened = Sequence(), {}, []  # opened: (line, keyword) of the open blocks
+    seq = Sequence()
+    names: dict[str, str] = {}
+    opened: list[tuple[int, str]] = []  # (line, keyword) of the open blocks
     for n, text in lines:
         word, _, rest = text.partition(" ")
         word = word.lower()

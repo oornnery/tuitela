@@ -166,6 +166,7 @@ class MenuState(Model):
     def _picked(self, ev: Any, tag: Hashable | None = None) -> MenuItem | None:
         """The item chosen by `ev` (enter on the marked item or a click on an item without a submenu), or None.
         `tag` names the click targets."""
+        item: MenuItem | None
         match ev:
             case Key(name=name) if name in PICK_KEYS:
                 item = self.leaf.current
@@ -199,7 +200,7 @@ class MenuState(Model):
     def handles(self, ev: Any, tag: Hashable | None = None) -> bool:
         match ev:
             case Key(name=name):
-                keys = UP_KEYS + DOWN_KEYS + PICK_KEYS + FORWARD_KEYS
+                keys: tuple[str, ...] = UP_KEYS + DOWN_KEYS + PICK_KEYS + FORWARD_KEYS
                 if self.sub is not None or self.horizontal:
                     keys += BACK_KEYS
                 return name in keys or (name == "esc" and self.sub is not None)
@@ -246,6 +247,7 @@ class Menu(Widget):
                  style: StyleLike = None, **layout) -> None:
         self.sub = None
         state = items if isinstance(items, MenuState) else None
+        names: Sequence[ItemLike]
         if isinstance(items, MenuState):
             names, selected, horizontal, self.sub = items.items, items.index, items.horizontal, items.sub
         else:
@@ -381,4 +383,5 @@ def menu(items: Sequence[ItemLike], *, on_pick: Callable | None = None, on_cance
     Calls `on_pick(model, label)` or `on_cancel(model)`."""
     if len(at) != 2 or any(not isinstance(v, int) or v < 0 for v in at):
         raise ValueError(f"menu: at must be (x, y) with integers >= 0 (got {at!r})")
-    return dialog(ContextMenu(MenuState(items=tuple(items)), tuple(at)), _view, on_pick=on_pick, on_cancel=on_cancel)
+    floating = ContextMenu(MenuState(items=tuple(items)), (at[0], at[1]))
+    return dialog(floating, _view, on_pick=on_pick, on_cancel=on_cancel)

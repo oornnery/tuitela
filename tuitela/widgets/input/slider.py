@@ -16,7 +16,7 @@ from ...render.style import Style, StyleLike
 
 def slide(value: float, key, *, minimum: float = 0, maximum: float = 100, step: float = 1) -> float:
     """Applies a key to a Slider value: ←/→ (or h/l) one step, pgup/pgdn ten, home/end the extremes."""
-    name = getattr(key, "name", None)
+    name = getattr(key, "name", "")
     delta = {"left": -step, "h": -step, "right": step, "l": step, "pgdn": -step * 10, "pgup": step * 10}.get(name)
     if delta is not None:
         return min(maximum, max(minimum, value + delta))

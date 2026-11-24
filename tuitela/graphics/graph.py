@@ -365,14 +365,14 @@ def _sizes(graph: Graph, nodes: dict[str, GraphNode], plan: _Plan,
         if isinstance(k, str):
             w, h = _text_size(nodes[k].label, BOX_PAD + 1)  # + 1: the border
             box[k] = _oriented((w, h + 2), horizontal)
-    for k, dummy in plan.labels.items():
-        box[dummy] = _oriented(_text_size(graph.edges[k].label, LABEL_PAD), horizontal)
+    for edge, dummy in plan.labels.items():
+        box[dummy] = _oriented(_text_size(graph.edges[edge].label, LABEL_PAD), horizontal)
     for k, count in _port_counts(plan).items():
         if isinstance(k, str):  # one free cell between neighbouring ports
             box[k] = (max(box[k][0], 2 * count + 1), box[k][1])
     slot = {k: size[0] for k, size in box.items()}
-    for k in plan.loops:
-        node, label = plan.dag[k][0], graph.edges[k].label
+    for edge in plan.loops:
+        node, label = plan.dag[edge][0], graph.edges[edge].label
         extra = SELF_LOOP_SPAN + (1 + _oriented(_text_size(label, LABEL_PAD), horizontal)[0] if label else 0)
         slot[node] = max(slot[node], box[node][0] + extra)
     return box, slot

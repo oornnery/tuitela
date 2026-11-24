@@ -69,7 +69,7 @@ class Tabs(Widget):
             if len(t) == CLOSE_TARGET:
                 return None, (("close", t[2]),)
             return None, ((("change", t[1]),) if t[1] != self.active else ())
-        name = getattr(msg, "name", None)
+        name = getattr(msg, "name", "")
         if name in CLOSE_KEYS:
             return None, (("close", self.active),)
         new = clamp(self.active + SIDE_STEPS.get(name, 0), 0, last)
