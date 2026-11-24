@@ -2,17 +2,17 @@
 
 import pytest
 
-from tela.core.app import App, quit
-from tela.core.focus import Focus
-from tela.core.keys import Click, Key, Paste
-from tela.core.protocols import Handles
-from tela.core.resource import Loaded, Resource, load
-from tela.core.state import Field, Model, Selection
-from tela.core.update import UNHANDLED, Update
-from tela.render.node import Text, render_to_string
-from tela.testing import Tester, press
-from tela.widgets.controls import TagsState
-from tela.widgets.suggest import Suggest
+from tuitela.core.app import App, quit
+from tuitela.core.focus import Focus
+from tuitela.core.keys import Click, Key, Paste
+from tuitela.core.protocols import Handles
+from tuitela.core.resource import Loaded, Resource, load
+from tuitela.core.state import Field, Model, Selection
+from tuitela.core.update import UNHANDLED, Update
+from tuitela.render.node import Text, render_to_string
+from tuitela.testing import Tester, press
+from tuitela.widgets.controls import TagsState
+from tuitela.widgets.suggest import Suggest
 
 # ---------------------------------------------------------------- state protocol
 
@@ -33,8 +33,8 @@ class Form(Model):
 def test_bind_routes_keys_and_paste_to_state_field():
     update = Update()
     update.bind("name")
-    m = press(update, Form(), "h", "i", Paste(" tela"))
-    assert m.name.value == "hi tela"
+    m = press(update, Form(), "h", "i", Paste(" tuitela"))
+    assert m.name.value == "hi tuitela"
 
 
 def test_bind_passes_on_keys_the_state_does_not_handle():
@@ -211,7 +211,7 @@ def test_load_flows_through_update():
 
 def test_paste_reaches_bound_states_without_crashing():
     """Pasting into a field bound with bind: Field/Tags/Suggest get the text; Selection ignores it."""
-    from tela import Paste, Selection, Suggest, TagsState
+    from tuitela import Paste, Selection, Suggest, TagsState
 
     paste = Paste("abc")
     assert Selection(count=3).handles(paste) is False and Selection(count=3).handle(paste) == Selection(count=3)

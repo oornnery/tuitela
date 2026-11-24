@@ -6,9 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from tela import THEMES, Key, SetTheme, Setting, Text, alert, confirm, palette, pick_theme, prompt, send, settings
-from tela.core.pty import SUPPORTED as PTY_SUPPORTED
-from tela.widgets.terminal import TerminalState
+from tuitela import THEMES, Key, SetTheme, Setting, Text, alert, confirm, palette, pick_theme, prompt, send, settings
+from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
+from tuitela.widgets.terminal import TerminalState
 
 from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES, ROOT
@@ -58,7 +58,7 @@ def help_dialog():
 
 
 def ask_exit(m: Chat):
-    return m, confirm("Quit tela chat? The conversation stays saved in /resume.", title="Quit", yes="Quit",
+    return m, confirm("Quit tuitela chat? The conversation stays saved in /resume.", title="Quit", yes="Quit",
                       danger=True, tag="exit", also=("ctrl+c",))
 
 

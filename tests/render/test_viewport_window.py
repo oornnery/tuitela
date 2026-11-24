@@ -2,12 +2,12 @@
 
 import pytest
 
-from tela.layout.box import Panel
-from tela.layout.stack import Col, Row
-from tela.layout.viewport import Viewport
-from tela.render.buffer import Buffer
-from tela.render.geometry import Rect
-from tela.render.node import Node, Text, render, render_to_string
+from tuitela.layout.box import Panel
+from tuitela.layout.stack import Col, Row
+from tuitela.layout.viewport import Viewport
+from tuitela.render.buffer import Buffer
+from tuitela.render.geometry import Rect
+from tuitela.render.node import Node, Text, render, render_to_string
 
 
 class Opaque(Node):

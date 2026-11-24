@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from tela import Model, Text, Update, col, quit
-from tela.core import app as app_module
-from tela.core import terminal
-from tela.core.app import App, Quit, run_inline
-from tela.core.effects import confirm
-from tela.core.keys import FocusIn, FocusOut, Key, KeyParser, Paste
-from tela.graphics.image import Bitmap, Image, kitty_bitmap_escape
-from tela.layout.viewport import Viewport
-from tela.render.buffer import Buffer
-from tela.render.geometry import Rect
-from tela.render.node import Node, render
+from tuitela import Model, Text, Update, col, quit
+from tuitela.core import app as app_module
+from tuitela.core import terminal
+from tuitela.core.app import App, Quit, run_inline
+from tuitela.core.effects import confirm
+from tuitela.core.keys import FocusIn, FocusOut, Key, KeyParser, Paste
+from tuitela.graphics.image import Bitmap, Image, kitty_bitmap_escape
+from tuitela.layout.viewport import Viewport
+from tuitela.render.buffer import Buffer
+from tuitela.render.geometry import Rect
+from tuitela.render.node import Node, render
 
 # ---------------------------------------------------------------- a tiny VT screen to replay the output
 

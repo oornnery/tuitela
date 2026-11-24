@@ -1,4 +1,4 @@
-"""The chat agent: Pydantic AI + Pydantic AI Harness + OpenRouter. Nothing here imports tela.
+"""The chat agent: Pydantic AI + Pydantic AI Harness + OpenRouter. Nothing here imports tuitela.
 
   config   model, folder, instructions, permission modes
   build    builds the Agent with the harness capabilities

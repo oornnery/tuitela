@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from tela import App, Click, Key, KeyValueState, Rect, Scroll, SelectState, Suggest, demo
-from tela.core.keys import Press
-from tela.demo.pages import files, layout_extra, log
-from tela.testing import Tester
+from tuitela import App, Click, Key, KeyValueState, Rect, Scroll, SelectState, Suggest, demo
+from tuitela.core.keys import Press
+from tuitela.demo.pages.app import log
+from tuitela.demo.pages.basics import layout_extra
+from tuitela.demo.pages.data import files
+from tuitela.testing import Tester
 
 SIZE = (120, 36)
 

@@ -6,10 +6,10 @@ import zlib
 
 import pytest
 
-from tela.graphics.canvas import Canvas, half_block
-from tela.graphics.image import MAX_PIXELS, Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
-from tela.graphics.plot import Plot, nice_step, nice_ticks
-from tela.graphics.qrcode import (
+from tuitela.graphics.canvas import Canvas, half_block
+from tuitela.graphics.image import MAX_PIXELS, Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
+from tuitela.graphics.plot import Plot, nice_step, nice_ticks
+from tuitela.graphics.qrcode import (
     EC_BLOCKS,
     LEVELS,
     QRCode,
@@ -20,9 +20,9 @@ from tela.graphics.qrcode import (
     rs_remainder,
     version_bits,
 )
-from tela.render.node import render, render_to_string
-from tela.render.style import Style, cell_style
-from tela.render.theme import current_theme
+from tuitela.render.node import render, render_to_string
+from tuitela.render.style import Style, cell_style
+from tuitela.render.theme import current_theme
 
 # ---------------------------------------------------------------- canvas
 
@@ -629,7 +629,7 @@ def decode_qr(m) -> tuple[str, str, int]:
     return raw.decode("utf-8"), level, mask
 
 
-ROUND_TRIP = ["a", "HELLO WORLD", "https://example.com/tela", "ção ✓ olá mundo — teste", "x" * 60,
+ROUND_TRIP = ["a", "HELLO WORLD", "https://example.com/tuitela", "ção ✓ olá mundo — teste", "x" * 60,
               "0123456789" * 12, "y" * 150, "z" * 210]
 
 
@@ -644,7 +644,7 @@ def test_qr_round_trip_independent_decoder(text, level):
 
 @pytest.mark.parametrize("mask", range(8))
 def test_qr_round_trip_every_mask(mask):
-    for text in ("tela", "p" * 100):
+    for text in ("tuitela", "p" * 100):
         decoded, _, got_mask = decode_qr(qr_matrix(text, level="Q", mask=mask))
         assert (decoded, got_mask) == (text, mask)
 
@@ -659,18 +659,18 @@ def test_qr_capacity_matches_module_count():
 
 
 def test_qrcode_widget_half_blocks_black_on_white():
-    widget = QRCode("tela", quiet_zone=2)
-    size = len(qr_matrix("tela")) + 4
+    widget = QRCode("tuitela", quiet_zone=2)
+    size = len(qr_matrix("tuitela")) + 4
     assert widget.measure(200) == (size, (size + 1) // 2)
     buf = render(widget, size, (size + 1) // 2)
     assert buf.chars[0] == " "
     assert buf.styles[0][:2] == cell_style("#000000", "#ffffff", 0)[:2]
     # the corner of the finder pattern sits on row 1 (modules 2 and 3), column 2
     assert buf.chars[size + 2] == "█"
-    styled = render(QRCode("tela", style=Style(fg="#112233")), size, (size + 1) // 2)
+    styled = render(QRCode("tuitela", style=Style(fg="#112233")), size, (size + 1) // 2)
     assert styled.styles[0][0] == cell_style("#112233", None, 0)[0]
     with pytest.raises(ValueError, match="quiet_zone"):
-        QRCode("tela", quiet_zone=-1)
+        QRCode("tuitela", quiet_zone=-1)
 
 
 # ---------------------------------------------------------------- plot

@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tela"
-version = "0.0.6"
+name = "tuitela"
+version = "0.0.7"
 description = "Python TUI with Elm architecture, chainable styles and diff rendering"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,23 +33,23 @@ dependencies = []
 
 # TODO: fill in when the public repository exists (do not make up a URL).
 # [project.urls]
-# Homepage = "https://<host>/<owner>/tela"
-# Source = "https://<host>/<owner>/tela"
-# Issues = "https://<host>/<owner>/tela/issues"
+# Homepage = "https://<host>/<owner>/tuitela"
+# Source = "https://<host>/<owner>/tuitela"
+# Issues = "https://<host>/<owner>/tuitela/issues"
 
 [project.scripts]
-tela = "tela.demo:main"
+tuitela = "tuitela.demo:main"
 
 [dependency-groups]
 dev = ["pytest", "pytest-cov"]
 chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
 
-# Automatic discovery: without it the wheel loses tela.demo and tela.demo.pages and the `tela` command breaks.
+# Automatic discovery: without it the wheel loses tuitela.demo and tuitela.demo.pages and the `tuitela` command breaks.
 [tool.setuptools.packages.find]
-include = ["tela*"]
+include = ["tuitela*"]
 
 [tool.setuptools.package-data]
-tela = ["py.typed"]
+tuitela = ["py.typed"]
 
 [tool.ruff]
 line-length = 120
@@ -81,17 +81,17 @@ ignore = [
 "tests/examples/test_chat.py" = ["E402"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["tela"]
+known-first-party = ["tuitela"]
 
 [tool.ty.environment]
 python-version = "3.10"
 
 [tool.ty.src]
-include = ["tela"]
+include = ["tuitela"]
 
 [tool.coverage.run]
-source = ["tela"]
-omit = ["tela/demo/*"]
+source = ["tuitela"]
+omit = ["tuitela/demo/*"]
 branch = true
 
 [tool.coverage.report]

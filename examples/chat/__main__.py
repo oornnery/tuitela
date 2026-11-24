@@ -1,8 +1,8 @@
-"""Chat in the style of Claude Code: tela + Pydantic AI + Pydantic AI Harness + OpenRouter.
+"""Chat in the style of Claude Code: tuitela + Pydantic AI + Pydantic AI Harness + OpenRouter.
 
     uv run --group chat examples/chat
 
-Needs OPENROUTER_API_KEY in the environment. Model: TELA_CHAT_MODEL (default in agent/config.py).
+Needs OPENROUTER_API_KEY in the environment. Model: TUITELA_CHAT_MODEL (default in agent/config.py).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from chat.agent.store import load_prefs, load_prompts, new_session_id
 from chat.ui.state import Chat, Prefs
 from chat.ui.update import route, subscriptions
 from chat.ui.view import view
-from tela import App
+from tuitela import App
 
 
 def main() -> None:

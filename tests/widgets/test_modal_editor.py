@@ -2,10 +2,10 @@
 
 import pytest
 
-from tela import App, Click, Key, MouseMove, Paste, Release, Scroll, Update
-from tela.render.node import render_to_string
-from tela.testing import Tester
-from tela.widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState, feed, keys_of
+from tuitela import App, Click, Key, MouseMove, Paste, Release, Scroll, Update
+from tuitela.render.node import render_to_string
+from tuitela.testing import Tester
+from tuitela.widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState, feed, keys_of
 
 TEXT = "hello world foo"
 LINES = "one\ntwo\nthree"
@@ -505,7 +505,7 @@ def test_view_scrolls_to_the_cursor():
 
 
 def test_search_matches_are_highlighted_until_noh():
-    from tela.render.node import render
+    from tuitela.render.node import render
     s = feed(state("foo bar foo"), "/bar<enter>0")
     buf = render(ModalEditor(s, line_numbers=False), 20, 2)
     assert buf.styles[4] != buf.styles[3]
@@ -514,7 +514,7 @@ def test_search_matches_are_highlighted_until_noh():
 
 
 def test_editor_in_an_app_with_bind_click_and_paste():
-    from tela import Model
+    from tuitela import Model
 
     class Notes(Model):
         editor: ModalEditorState = ModalEditorState(id="ed").load("alpha\nbeta")
@@ -541,8 +541,8 @@ def test_editor_in_an_app_with_bind_click_and_paste():
 
 
 def test_demo_page_edits_and_explains_commands():
-    from tela.demo.page import Ctx
-    from tela.demo.pages.modal_editor import PAGE
+    from tuitela.demo.page import Ctx
+    from tuitela.demo.pages.input.modal_editor import PAGE
 
     t = Tester(App(PAGE.state, PAGE.update, lambda s: PAGE.view(s, Ctx(0, True))), (80, 24))
     assert PAGE.typing(PAGE.state)

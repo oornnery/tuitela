@@ -1,8 +1,8 @@
-"""Your shell inside a tela panel: the title comes from the shell (OSC), ctrl+\\ quits, the wheel and
+"""Your shell inside a tuitela panel: the title comes from the shell (OSC), ctrl+\\ quits, the wheel and
 shift+pgup/pgdn scroll back. Quits when the shell exits."""
 
-from tela import App, Footer, Header, Model, Panel, Update, col, quit
-from tela.widgets.terminal import (
+from tuitela import App, Footer, Header, Model, Panel, Update, col, quit
+from tuitela.widgets.terminal import (
     DEFAULT_ESCAPE,
     Terminal,
     TerminalExited,
@@ -33,7 +33,7 @@ def exited(m: Shell, msg: TerminalExited) -> Shell:
 def view(m: Shell):
     keys = [("ctrl+\\", "quit"), ("shift+pgup/pgdn", "scroll back"), ("wheel", "scroll")]
     return col(
-        Header("tela terminal", m.term.title or "shell"),
+        Header("tuitela terminal", m.term.title or "shell"),
         Panel(Terminal(m.term, focused=True), title=m.term.title or "shell", focused=True, padding=0, grow=1),
         Footer(keys),
     )

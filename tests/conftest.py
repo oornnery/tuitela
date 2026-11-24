@@ -1,6 +1,6 @@
 import pytest
 
-from tela.render.style import default_border, set_border, set_color_mode
+from tuitela.render.style import default_border, set_border, set_color_mode
 
 
 @pytest.fixture(autouse=True)

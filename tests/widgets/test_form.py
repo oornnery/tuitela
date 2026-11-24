@@ -2,11 +2,11 @@
 
 import pytest
 
-from tela import App, Click, Key, Model, Paste, Update, render_to_string
-from tela.demo.page import Ctx
-from tela.demo.pages.forms_extra import PAGE
-from tela.testing import Tester
-from tela.widgets.form import Form, FormItem, FormState
+from tuitela import App, Click, Key, Model, Paste, Update, render_to_string
+from tuitela.demo.page import Ctx
+from tuitela.demo.pages.input.forms_extra import PAGE
+from tuitela.testing import Tester
+from tuitela.widgets.form import Form, FormItem, FormState
 
 
 def email_error(value: str) -> str | None:

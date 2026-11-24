@@ -2,9 +2,9 @@
 
 import pytest
 
-from tela import render_to_string
-from tela.graphics.diagram import Diagram, parse_diagram
-from tela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
+from tuitela import render_to_string
+from tuitela.graphics.diagram import Diagram, parse_diagram
+from tuitela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
 
 NESTED = """sequenceDiagram
   Client->>API: login

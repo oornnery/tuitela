@@ -1,6 +1,6 @@
 """Chat history on disk: prompts (for ↑/↓) and saved conversations (for /resume).
 
-Lives in $XDG_STATE_HOME/tela-chat (default ~/.local/state/tela-chat). Everything runs as a cmd
+Lives in $XDG_STATE_HOME/tuitela-chat (default ~/.local/state/tuitela-chat). Everything runs as a cmd
 (in a thread), so the update never does IO.
 """
 
@@ -23,7 +23,7 @@ CHARS_PER_TOKEN = 4  # rough size of a token, to estimate the context of old ses
 
 def state_dir() -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-    return base / "tela-chat"
+    return base / "tuitela-chat"
 
 
 def new_session_id() -> str:

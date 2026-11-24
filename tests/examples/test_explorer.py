@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tela import App, Press
-from tela.testing import Tester
+from tuitela import App, Press
+from tuitela.testing import Tester
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "explorer.py"
 

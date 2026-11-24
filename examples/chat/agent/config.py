@@ -7,7 +7,7 @@ from pathlib import Path
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # the banner would go to stdout and garble the screen
 
-MODEL = os.environ.get("TELA_CHAT_MODEL", "anthropic/claude-haiku-5.5")
+MODEL = os.environ.get("TUITELA_CHAT_MODEL", "anthropic/claude-haiku-5.5")
 MODELS = (
     ("anthropic/claude-haiku-5.5", "fast and cheap"),
     ("anthropic/claude-sonnet-5.5", "balanced"),

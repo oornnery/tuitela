@@ -2,13 +2,13 @@
 
 import pytest
 
-from tela import App, Panel, Text, center, layers, render, render_to_string
-from tela.demo.page import Ctx, Tick
-from tela.demo.pages.effects import PAGE
-from tela.render.buffer import Buffer
-from tela.render.geometry import Rect
-from tela.testing import Tester
-from tela.widgets.fx import Fireworks, Rain, Reveal, Snow, noise, unit
+from tuitela import App, Panel, Text, center, layers, render, render_to_string
+from tuitela.demo.page import Ctx, Tick
+from tuitela.demo.pages.visual.effects import PAGE
+from tuitela.render.buffer import Buffer
+from tuitela.render.geometry import Rect
+from tuitela.testing import Tester
+from tuitela.widgets.fx import Fireworks, Rain, Reveal, Snow, noise, unit
 
 BACKGROUNDS = (Rain, Snow, Fireworks)
 FRAME = 40  # a frame where every effect has something on screen

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from tela import App, Button, Col, Key, Panel, Rect, Text, Viewport, col, row
-from tela.core.keys import Click, MouseMove, Release, Scroll
-from tela.core.selection import area_text
-from tela.demo.page import Ctx
-from tela.demo.pages.selection import PAGE
-from tela.render.node import render
-from tela.testing import Tester
+from tuitela import App, Button, Col, Key, Panel, Rect, Text, Viewport, col, row
+from tuitela.core.keys import Click, MouseMove, Release, Scroll
+from tuitela.core.selection import area_text
+from tuitela.demo.page import Ctx
+from tuitela.demo.pages.app.selection import PAGE
+from tuitela.render.node import render
+from tuitela.testing import Tester
 
 SIZE = (40, 10)
 

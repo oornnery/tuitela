@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tela import (
+from tuitela import (
     App,
     Box,
     Click,
@@ -36,7 +36,7 @@ class Todo(Model):
     done: bool = False
 
 
-INITIAL = (Todo("learn tela"), Todo("build a TODO app", done=True))
+INITIAL = (Todo("learn tuitela"), Todo("build a TODO app", done=True))
 
 
 class Todos(Model):
@@ -159,7 +159,7 @@ def item(t: Todo) -> Text:
 
 def view(m: Todos):
     total = len(m.todos)
-    header = row(markup("[bold $primary]✓ tela[/] [$muted]· tasks"), spacer(),
+    header = row(markup("[bold $primary]✓ tuitela[/] [$muted]· tasks"), spacer(),
                  Text(f"{m.done}/{total} done", style="$muted"))
     body = (ListView(m.todos, m.sel.index, render=item, focused=m.mode == "list", id="todos")
             if m.todos else Text("nothing to do; press a to add", style="$muted"))

@@ -8,9 +8,9 @@ final model, so the script goes on with a plain `print`.
 
 import time
 
-from tela import Button, Model, Progress, Text, Update, WorkDone, WorkProgress, col, markup, row, work
-from tela.core.app import Quit, run_inline
-from tela.widgets.lists import ListView
+from tuitela import Button, Model, Progress, Text, Update, WorkDone, WorkProgress, col, markup, row, work
+from tuitela.core.app import Quit, run_inline
+from tuitela.widgets.lists import ListView
 
 # ---------------------------------------------------------------- confirm
 

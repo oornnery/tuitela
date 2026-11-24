@@ -4,8 +4,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from tela import App
-from tela.testing import Tester
+from tuitela import App
+from tuitela.testing import Tester
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
 

@@ -3,8 +3,8 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
-tela-*.svg
-tela.zip
+tuitela-*.svg
+tuitela-*.cast
 *:Zone.Identifier
 .claude/
 dist/

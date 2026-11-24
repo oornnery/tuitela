@@ -4,9 +4,9 @@ import colorsys
 
 import pytest
 
-from tela import App, Cancelled, Paste, Picked, Text, Update
-from tela.testing import Tester
-from tela.widgets.dialogs import PALETTE_STEPS, adjust_color, color_grid, palette_from, pick_color
+from tuitela import App, Cancelled, Paste, Picked, Text, Update
+from tuitela.testing import Tester
+from tuitela.widgets.dialogs import PALETTE_STEPS, adjust_color, color_grid, palette_from, pick_color
 
 
 def hls(color: str) -> tuple[float, float, float]:

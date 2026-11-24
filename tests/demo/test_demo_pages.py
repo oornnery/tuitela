@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from tela import App, Click, Help, Key, Loaded, MouseMove, Paste, Press, Rect, Release, Resource, demo, render
-from tela.demo.pages import async_data, timers
-from tela.testing import Tester
+from tuitela import App, Click, Help, Key, Loaded, MouseMove, Paste, Press, Rect, Release, Resource, demo, render
+from tuitela.demo.pages.app import async_data
+from tuitela.demo.pages.visual import timers
+from tuitela.testing import Tester
 
 SIZE = (112, 36)
 

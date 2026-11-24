@@ -2,7 +2,7 @@
 
     uv run python examples/editor.py [file]
 
-Keys: the Vim-like keymap of `tela.widgets.modal_editor` (normal, insert, visual, ":" commands), plus
+Keys: the Vim-like keymap of `tuitela.widgets.modal_editor` (normal, insert, visual, ":" commands), plus
 space f or ctrl+p (find a file), gt/gT or :bn/:bp (next/previous buffer), :e path, :w [path], :q, :q!, :wq,
 :help or f1 (this list). Reads and writes run in background jobs; a write goes to a temporary file that
 then replaces the target, so a crash never leaves half a file. Writing over another existing file asks first.
@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tela import (
+from tuitela import (
     App,
     Click,
     Confirmed,
@@ -39,10 +39,10 @@ from tela import (
     toast,
     work,
 )
-from tela.core.effects import Picked
-from tela.core.worker import Work
-from tela.widgets.finder import find
-from tela.widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState, feed
+from tuitela.core.effects import Picked
+from tuitela.core.worker import Work
+from tuitela.widgets.finder import find
+from tuitela.widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState, feed
 
 ROOT = Path.cwd()
 SKIP = {"__pycache__", "node_modules", ".venv", ".git", "dist", "build"}
@@ -273,7 +273,7 @@ def view(m: Editor):
     buf = m.current
     name = (str(buf.path.relative_to(ROOT)) if buf.path.is_relative_to(ROOT) else str(buf.path)) if buf.path \
         else "[new file]"
-    header = row(Text(" tela edit ", style="bold $bg on $primary"), Text(f" {name}", style="bold", wrap=False),
+    header = row(Text(" tuitela edit ", style="bold $bg on $primary"), Text(f" {name}", style="bold", wrap=False),
                  Text(" [modified]" if buf.editor.dirty else "", style="$warning", wrap=False), spacer(),
                  Text(":help for keys ", style="$muted", wrap=False))
     language = LANGUAGES.get(buf.path.suffix) if buf.path else None

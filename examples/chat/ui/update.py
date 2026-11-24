@@ -1,4 +1,4 @@
-"""Chat update: one handler per message, with the tela decorators."""
+"""Chat update: one handler per message, with the tuitela decorators."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import asdict
 
 from pydantic_ai import CancellationToken
 
-from tela import (
+from tuitela import (
     Box,
     Cancelled,
     Changed,
@@ -30,7 +30,7 @@ from tela import (
     set_at,
     toast,
 )
-from tela.widgets.terminal import TerminalExited, TerminalOutput
+from tuitela.widgets.terminal import TerminalExited, TerminalOutput
 
 from ..agent.bridge import Ask
 from ..agent.build import resolve_model

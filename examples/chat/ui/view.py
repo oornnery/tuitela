@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tela import (
+from tuitela import (
     Autocomplete,
     Box,
     Code,
@@ -20,7 +20,7 @@ from tela import (
     row,
     spacer,
 )
-from tela.widgets.terminal import Terminal
+from tuitela.widgets.terminal import Terminal
 
 from ..agent.config import BRANCH, ROOT
 from .commands import menu_items, menu_query
@@ -59,7 +59,7 @@ MENU_PADDING = 6  # margins plus the gap between the label and its description
 
 def welcome(m: Chat):
     return Panel(
-        markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tela chat[/]!"),
+        markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!"),
         Text(""),
         markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help"),
         *([] if m.prefs.header else  # without the header, the state shows here
@@ -94,15 +94,16 @@ def tip(node, text: str, hover) -> Tooltip:
     return Tooltip(node, text, show=hover is not None and hover == node.id)
 
 
-def bullet(color: str, i: int) -> Text:
+def bullet(color: str, i: int):
     """The bullet of a message; clicking it shows the content as received (the "raw" link says so)."""
-    return Text(f"{BULLET} ", style=color, id=("raw", i))
+    return col(Text(f"{BULLET} ", style=color, id=("raw", i)))  # one row tall, like the icons
 
 
 def icon(symbol: str, target, hover, text: str, on: bool = False):
     """A one-character button with a tooltip: muted, highlighted under the mouse or while active."""
     lit = on or hover == target
-    return tip(Text(symbol, style="bold $primary" if lit else "$muted", id=target, wrap=False), text, hover)
+    button = tip(Text(symbol, style="bold $primary" if lit else "$muted", id=target, wrap=False), text, hover)
+    return col(button)  # one row tall: in a row it would stretch, and the whole side of the answer would be the button
 
 
 def raw_icon(e: Entry, i: int, hover):
@@ -169,7 +170,8 @@ def header(m: Chat):
     rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
     right = row(mode_badge(m), rest)
-    return Header(f"{LOGO} tela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None, clock="%H:%M")
+    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None,
+                  clock="%H:%M")
 
 
 def fact(label: str, value: str) -> Text:
@@ -215,7 +217,8 @@ def sidebar(m: Chat):
             tools[e.text] = tools.get(e.text, 0) + 1
     none = Text("none yet", style="$muted")
     env = [fact("folder", ROOT.name), *([fact("branch", BRANCH)] if BRANCH else []), fact("session", m.session or "—")]
-    name = tip(row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted"), id="title"),
+    pencil = Text(f" {PENCIL}", style="bold $primary" if m.hover == "title" else "$muted")  # lit like the icons
+    name = tip(row(Text(m.name, style="bold", wrap=False, grow=1), pencil, id="title"),
                "click to rename the conversation (/rename)", m.hover)
     return Box(col(
         col(name, *env),

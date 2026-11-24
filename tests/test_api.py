@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tela import (
+from tuitela import (
     App,
     BarChart,
     Box,
@@ -52,9 +52,9 @@ from tela import (
     set_at,
     set_theme,
 )
-from tela.core.keys import KeyParser, MouseMove
-from tela.render.style import BOLD, STRIKE
-from tela.testing import assert_snapshot, press
+from tuitela.core.keys import KeyParser, MouseMove
+from tuitela.render.style import BOLD, STRIKE
+from tuitela.testing import assert_snapshot, press
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
@@ -100,8 +100,8 @@ def test_theme_tokens_resolve_and_switch():
 
 
 def test_text_spans_and_markup():
-    t = markup("[bold $primary]tela[/] · [i]hi[/]")
-    assert t.plain == "tela · hi"
+    t = markup("[bold $primary]tuitela[/] · [i]hi[/]")
+    assert t.plain == "tuitela · hi"
     assert [st for _, st in t.spans] == [Style(fg="$primary", bold=True), Style(), Style(italic=True)]
     assert markup(r"\[x] done").plain == "[x] done"
     with pytest.raises(ValueError, match="with no open tag"):
@@ -260,8 +260,8 @@ def test_app_frame_click_target_and_theme():
 
 
 def _demo(page: str | None = None):
-    from tela import demo
-    from tela.testing import Tester
+    from tuitela import demo
+    from tuitela.testing import Tester
 
     t = Tester(App(demo.Demo(), demo.update, demo.view, subscriptions=demo.subscriptions), (112, 36))
     if page:
@@ -330,7 +330,7 @@ def test_demo_dialogs_theme_and_quit():
 
 
 def test_demo_subscriptions_and_animation_follow_the_page():
-    from tela import Every
+    from tuitela import Every
 
     demo, t = _demo("Live log")
     assert len(demo.subscriptions(t.model)) == 2
@@ -356,7 +356,7 @@ def test_demo_fields_validation_and_tabs():
 
 
 def test_custom_component_builds_once_per_instance():
-    from tela import Component
+    from tuitela import Component
 
     calls = []
 
@@ -371,7 +371,7 @@ def test_custom_component_builds_once_per_instance():
 
 
 def test_highlight_line_python_and_unknown_language():
-    from tela.render.syntax import STYLES
+    from tuitela.render.syntax import STYLES
 
     spans = dict(highlight_line('def hello(n=1): return "hi"  # c', "python"))
     assert spans["def"] == STYLES["keyword"] and spans["hello"] == STYLES["func"]
@@ -394,8 +394,8 @@ def test_code_block_and_textarea_with_language():
 
 
 def _counter_app():
-    from tela import Cancelled, Confirmed, Update, confirm, toast
-    from tela.testing import Tester
+    from tuitela import Cancelled, Confirmed, Update, confirm, toast
+    from tuitela.testing import Tester
 
     class C(Model):
         n: int = 0
@@ -450,8 +450,8 @@ def test_confirm_dialog_flow_through_the_app():
 
 
 def test_palette_prompt_and_theme_dialogs():
-    from tela import Picked, Prompted, Update, palette, pick_theme, prompt
-    from tela.testing import Tester
+    from tuitela import Picked, Prompted, Update, palette, pick_theme, prompt
+    from tuitela.testing import Tester
 
     got = []
     update = Update()
@@ -485,7 +485,7 @@ def test_update_when_and_include_and_fallback():
 
 
 def test_subscriptions_and_field_selection():
-    from tela import Every, Field, Selection, every
+    from tuitela import Every, Field, Selection, every
 
     assert every(0.5, "t") == Every(0.5, "t")
     with pytest.raises(ValueError):
@@ -498,7 +498,7 @@ def test_subscriptions_and_field_selection():
 
 
 def test_layout_align_percent_minmax_and_collapsible():
-    from tela import Collapsible
+    from tuitela import Collapsible
 
     assert render_to_string(row(Text("a", width="50%"), Text("b")), 10, 1) == "a    b"
     assert render_to_string(col(Text("end"), align="end"), 6, 1) == "   end"
@@ -510,7 +510,7 @@ def test_layout_align_percent_minmax_and_collapsible():
 
 
 def test_svg_export_and_colored_snapshot(tmp_path):
-    from tela.render.export import to_svg
+    from tuitela.render.export import to_svg
 
     svg = to_svg(render(Text("hi", style="bold $primary"), 4, 1))
     assert svg.startswith("<svg") and ">hi<" in svg and 'font-weight="bold"' in svg
@@ -522,7 +522,7 @@ def test_svg_export_and_colored_snapshot(tmp_path):
 
 
 def test_field_limits_input_prefix_and_formfield():
-    from tela import Field, FormField
+    from tuitela import Field, FormField
 
     f = Field(max_length=3, allowed=r"[0-9]")
     for k in "1a234":
@@ -534,8 +534,8 @@ def test_field_limits_input_prefix_and_formfield():
 
 
 def test_header_footer_and_theme_key():
-    from tela import Footer, Header, Update
-    from tela.testing import Tester
+    from tuitela import Footer, Header, Update
+    from tuitela.testing import Tester
 
     assert render_to_string(Header("app", "sub", right="end"), 20, 1) == "app · sub        end"
     update = Update()
@@ -547,8 +547,8 @@ def test_header_footer_and_theme_key():
 
 
 def test_choose_dialog():
-    from tela import Picked, Update, choose
-    from tela.testing import Tester
+    from tuitela import Picked, Update, choose
+    from tuitela.testing import Tester
 
     got = []
     update = Update()
@@ -564,7 +564,7 @@ def test_choose_dialog():
 
 
 def test_tween_easing_blend_gradient_pulse():
-    from tela import Tween, blend, bounce, ease_out, gradient, pulse
+    from tuitela import Tween, blend, bounce, ease_out, gradient, pulse
 
     t = Tween(0, 100, start=10, frames=20, ease=ease_out)
     assert t.value(10) == 0 and t.value(30) == 100 and t.value(20) > 50 and t.done(30)
@@ -578,8 +578,8 @@ def test_tween_easing_blend_gradient_pulse():
 def test_visual_widgets():
     from datetime import date
 
-    from tela import BigText, Calendar, Diff, LineChart, Paginator
-    from tela.widgets.visual import BrailleCanvas
+    from tuitela import BigText, Calendar, Diff, LineChart, Paginator
+    from tuitela.widgets.visual import BrailleCanvas
 
     c = BrailleCanvas(1, 1)
     c.line(0, 0, 1, 3)
@@ -597,7 +597,7 @@ def test_visual_widgets():
 
 
 def test_default_border_is_configurable():
-    from tela import FormField, default_border, set_border
+    from tuitela import FormField, default_border, set_border
 
     try:
         set_border("square")
@@ -617,7 +617,7 @@ def test_default_border_is_configurable():
 
 
 def test_autocomplete_floats_filters_and_accepts():
-    from tela import Autocomplete, Suggest
+    from tuitela import Autocomplete, Suggest
 
     items = [("Accept", "media"), ("Accept-Charset", "charsets"), ("Authorization", "credentials")]
     s = Suggest()
@@ -646,7 +646,7 @@ def test_select_dropdown_floats_without_pushing_layout():
 
 
 def test_slider_tags_breadcrumbs():
-    from tela import Breadcrumbs, Slider, Tags, TagsState, slide
+    from tuitela import Breadcrumbs, Slider, Tags, TagsState, slide
 
     assert render_to_string(Slider(0.7, minimum=0, maximum=1), 20, 1).endswith(" 0.7")
     assert slide(50, Key("right"), step=5) == 55 and slide(98, Key("right"), step=5) == 100
@@ -663,9 +663,9 @@ def test_slider_tags_breadcrumbs():
 
 
 def test_json_view_shimmer_paste_and_copy():
-    from tela import JsonView, Paste, Shimmer, Update, copy, json_tree
-    from tela.core.keys import KeyParser
-    from tela.testing import Tester
+    from tuitela import JsonView, Paste, Shimmer, Update, copy, json_tree
+    from tuitela.core.keys import KeyParser
+    from tuitela.testing import Tester
 
     data = {"users": [{"id": 1}], "ok": True}
     rows = flatten_tree(json_tree(data), {"$.users", "$.users[0]"})
@@ -682,3 +682,17 @@ def test_json_view_shimmer_paste_and_copy():
     t = Tester(App(0, update, lambda m: Text("x")))
     t.press("c")
     assert t.app.copied == "text"
+
+
+def test_package_loads_names_on_first_use():
+    import subprocess
+    import sys
+
+    code = ("import sys, tuitela; print('asyncio' in sys.modules, 'tuitela.graphics.nodes' in sys.modules); "
+            "from tuitela import Text; print('tuitela.graphics.nodes' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["False", "False", "False"]  # nothing heavy until an app asks for it
+    import tuitela
+
+    missing = [name for name in tuitela.__all__ if getattr(tuitela, name, None) is None]
+    assert missing == [] and sorted(dir(tuitela)) == sorted(tuitela.__all__)

@@ -5,8 +5,8 @@ Every time a wire or a number changes, the values are recomputed in topological 
     uv run python examples/pipeline.py
 """
 
-from tela import App, Model, Panel, Text, Update, col, quit
-from tela.graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
+from tuitela import App, Model, Panel, Text, Update, col, quit
+from tuitela.graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
 OPERATIONS = {

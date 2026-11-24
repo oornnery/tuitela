@@ -3,11 +3,11 @@
 import random
 import time
 
-from tela import App, Cancelled, Click, Key, Model, Picked, Text, Update, render_to_string
-from tela.demo.page import Ctx
-from tela.demo.pages.finder import PAGE
-from tela.testing import Tester
-from tela.widgets.finder import Finder, FinderState, find, fuzzy_match, rank
+from tuitela import App, Cancelled, Click, Key, Model, Picked, Text, Update, render_to_string
+from tuitela.demo.page import Ctx
+from tuitela.demo.pages.data.finder import PAGE
+from tuitela.testing import Tester
+from tuitela.widgets.finder import Finder, FinderState, find, fuzzy_match, rank
 
 PATHS = ("src/app.py", "src/finder.py", "tests/test_finder.py", "README.md", "docs/fonts/index.md")
 MAX_KEYSTROKE_SECONDS = 0.3
@@ -18,7 +18,7 @@ def texts(state: FinderState) -> list[str]:
 
 
 def test_match_needs_letters_in_order_and_returns_positions():
-    assert fuzzy_match("fnd", "tela/widgets/finder.py")[1] == [13, 15, 16]
+    assert fuzzy_match("fnd", "tuitela/widgets/finder.py")[1] == [16, 18, 19]
     assert fuzzy_match("dnf", "finder") is None
     assert fuzzy_match("", "anything") == (0, ())
     assert list(fuzzy_match("FIND", "src/finder.py")[1]) == [4, 5, 6, 7]  # case does not matter
@@ -155,7 +155,7 @@ def test_find_dialog_answers_picked_or_cancelled():
 
 def test_fifty_thousand_paths_filter_fast():
     rnd = random.Random(7)
-    words = ("src", "lib", "tela", "widgets", "core", "render", "layout", "tests", "docs", "examples", "api")
+    words = ("src", "lib", "tuitela", "widgets", "core", "render", "layout", "tests", "docs", "examples", "api")
     paths = tuple("/".join(rnd.choice(words) for _ in range(rnd.randint(1, 5))) + f"/{rnd.choice(words)}{i}.py"
                   for i in range(50_000))
     s = FinderState(paths)
@@ -171,7 +171,7 @@ def test_demo_page_filters_previews_and_opens():
     t = Tester(App(PAGE.state, PAGE.update, lambda s: PAGE.view(s, Ctx(0, True))), (100, 24))
     assert "/1920" in t.screen()
     t.type("wfind").press("enter")
-    assert t.model.opened.startswith("tela/widgets/finder") and "Opened" in t.screen()
+    assert t.model.opened.startswith("tuitela/widgets/finder") and "Opened" in t.screen()
     assert "def finder" in t.screen() or "Notes about" in t.screen()  # the preview of the marked file
     t.press("esc")
     assert t.model.files.query.value == ""

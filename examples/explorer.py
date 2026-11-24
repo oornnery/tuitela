@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from tela import (
+from tuitela import (
     App,
     Breadcrumbs,
     Click,
@@ -43,7 +43,7 @@ from tela import (
     toast,
     work,
 )
-from tela.widgets.finder import find
+from tuitela.widgets.finder import find
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 SKIP = {"__pycache__", "node_modules", ".venv", ".git", "dist", "build"}

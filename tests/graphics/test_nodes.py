@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from tela.core.app import App
-from tela.core.keys import Click, Key, MouseMove, Release
-from tela.core.pilot import find_target
-from tela.core.state import Model
-from tela.core.update import Update
-from tela.demo.page import Ctx
-from tela.demo.pages.nodes import PAGE
-from tela.graphics.graph import layout_graph
-from tela.graphics.nodes import (
+from tuitela.core.app import App
+from tuitela.core.keys import Click, Key, MouseMove, Release
+from tuitela.core.pilot import find_target
+from tuitela.core.state import Model
+from tuitela.core.update import Update
+from tuitela.demo.page import Ctx
+from tuitela.demo.pages.visual.nodes import PAGE
+from tuitela.graphics.graph import layout_graph
+from tuitela.graphics.nodes import (
     NodeBox,
     NodeEditor,
     NodeEditorState,
@@ -25,10 +25,10 @@ from tela.graphics.nodes import (
     to_graph,
     wire_routes,
 )
-from tela.render.buffer import Buffer
-from tela.render.geometry import Rect
-from tela.render.node import render, render_to_string
-from tela.testing import Tester
+from tuitela.render.buffer import Buffer
+from tuitela.render.geometry import Rect
+from tuitela.render.node import render, render_to_string
+from tuitela.testing import Tester
 
 ID = "ed"
 

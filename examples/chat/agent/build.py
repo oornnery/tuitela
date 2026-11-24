@@ -31,7 +31,7 @@ def resolve_model(model: Any, api_key: str | None) -> Any:
     """An OpenRouter name becomes an OpenRouterModel; a ready Model (e.g. TestModel in tests) passes through."""
     if not isinstance(model, str):
         return model
-    return OpenRouterModel(model, provider=OpenRouterProvider(api_key=api_key, app_title="tela chat"))
+    return OpenRouterModel(model, provider=OpenRouterProvider(api_key=api_key, app_title="tuitela chat"))
 
 
 def search_tool() -> Tool:

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from tela import App, Click, Key, Model, MouseMove, Release, Update, clamp
-from tela.core.drag import DROP_MARKER, Drag, reorder
-from tela.render.node import render, render_to_string
-from tela.testing import Tester
-from tela.widgets.lists import Table, Tree, TreeNode, flatten_tree
+from tuitela import App, Click, Key, Model, MouseMove, Release, Update, clamp
+from tuitela.core.drag import DROP_MARKER, Drag, reorder
+from tuitela.render.node import render, render_to_string
+from tuitela.testing import Tester
+from tuitela.widgets.lists import Table, Tree, TreeNode, flatten_tree
 
 # ---------------------------------------------------------------- Tree with load
 

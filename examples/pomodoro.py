@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tela import (
+from tuitela import (
     App,
     BigText,
     Footer,

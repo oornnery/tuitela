@@ -2,8 +2,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from tela import Click, Scroll
-from tela.testing import assert_snapshot, press
+from tuitela import Click, Scroll
+from tuitela.testing import assert_snapshot, press
 
 _spec = importlib.util.spec_from_file_location("todo", Path(__file__).parents[2] / "examples" / "todo.py")
 todo = importlib.util.module_from_spec(_spec)
@@ -55,11 +55,11 @@ def test_view_snapshot():
 
 
 def test_clear_done_asks_confirmation_through_the_app():
-    from tela import App
-    from tela.testing import Tester
+    from tuitela import App
+    from tuitela.testing import Tester
 
     t = Tester(App(Todos(), todo.update, todo.view), (60, 16))
     t.press("c")
     assert "Remove 1 done task(s)?" in t.screen()
     t.press("left", "enter")
-    assert t.model.todos == (Todo("learn tela"),)
+    assert t.model.todos == (Todo("learn tuitela"),)

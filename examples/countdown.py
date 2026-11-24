@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from tela import (
+from tuitela import (
     App,
     BigText,
     Button,
@@ -40,7 +40,7 @@ from tela import (
     row,
     toast,
 )
-from tela.widgets.fx import Fireworks
+from tuitela.widgets.fx import Fireworks
 
 TICK = 0.1  # seconds per step
 CELEBRATE = 50  # steps of fireworks after a timer ends

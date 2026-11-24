@@ -4,8 +4,8 @@ import random
 
 import pytest
 
-from tela import App, Click, Key, MouseMove, Paste, Release, Scroll, demo
-from tela.testing import Tester
+from tuitela import App, Click, Key, MouseMove, Paste, Release, Scroll, demo
+from tuitela.testing import Tester
 
 SIZE = (120, 36)
 STEPS = 80

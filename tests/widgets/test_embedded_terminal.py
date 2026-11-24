@@ -12,18 +12,18 @@ from pathlib import Path
 
 import pytest
 
-from tela.core.app import App
-from tela.core.keys import Click, Key, Paste, Scroll
-from tela.core.pty import DEFAULT_PEN, PtyProcess, TerminalScreen
-from tela.core.state import Model
-from tela.core.update import Update
-from tela.demo.page import Ctx, Tick
-from tela.demo.pages import terminal as page
-from tela.render.node import render, render_to_string
-from tela.render.style import BOLD, ITALIC, REVERSE, STRIKE, UNDERLINE
-from tela.testing import Tester
-from tela.widgets import terminal as widget
-from tela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState, key_bytes
+from tuitela.core.app import App
+from tuitela.core.keys import Click, Key, Paste, Scroll
+from tuitela.core.pty import DEFAULT_PEN, PtyProcess, TerminalScreen
+from tuitela.core.state import Model
+from tuitela.core.update import Update
+from tuitela.demo.page import Ctx, Tick
+from tuitela.demo.pages.app import terminal as page
+from tuitela.render.node import render, render_to_string
+from tuitela.render.style import BOLD, ITALIC, REVERSE, STRIKE, UNDERLINE
+from tuitela.testing import Tester
+from tuitela.widgets import terminal as widget
+from tuitela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState, key_bytes
 
 POSIX = os.name == "posix"
 needs_pty = pytest.mark.skipif(not POSIX, reason="pseudo-terminals are POSIX only")
@@ -574,7 +574,7 @@ async def wait_until(pilot, done, timeout: float = 10.0) -> None:
 
 
 @needs_pty
-def test_mux_sync_and_broadcast_reach_every_shell_of_the_group(monkeypatch):
+def test_mux_sync_types_into_every_pane_of_its_tab_only(monkeypatch):
     mux = load("mux")
     monkeypatch.setattr(mux, "TerminalState", lambda **kw: TerminalState(argv=("/bin/sh",), env=CLEAN_ENV, **kw))
     first, start = mux.new_tab(mux.Mux())
@@ -584,30 +584,24 @@ def test_mux_sync_and_broadcast_reach_every_shell_of_the_group(monkeypatch):
         return "\n".join(model.term(id).screen.lines())
 
     async def script(pilot):
-        await pilot.press("ctrl+b", "|")  # a second shell
-        await pilot.press("ctrl+b", "c")  # and a third, in another tab
-        await pilot.press("ctrl+b", "1")
-        assert pilot.model.group == (0, 1)  # nothing marked: the panes of this tab
+        await pilot.press("ctrl+b", "|")  # a second shell in the first tab
         await pilot.press("ctrl+b", "s")
+        assert pilot.model.group == (0, 1) and "SYNC 2 panes" in pilot.screen()
         await pilot.type("echo sync-$((1+1))")
         await pilot.press("enter")
         for id in (0, 1):
             await wait_until(pilot, lambda id=id: "sync-2" in lines(pilot.model, id))
-        assert "SYNC 2 shells" in pilot.screen() and "sync-2" not in lines(pilot.model, 2)
-        await pilot.press("ctrl+b", "s", "ctrl+b", "a")  # sync off, every shell marked
-        assert pilot.model.group == (0, 1, 2) and not pilot.model.sync
-        await pilot.press("ctrl+b", ":")
-        await pilot.type("echo all-$((2+2))")
+        await pilot.press("ctrl+b", "c")  # a new tab does not inherit the sync
+        assert not pilot.model.sync and pilot.model.synced == (True, False) and pilot.model.group == (2,)
+        await pilot.type("echo solo-$((2+2))")
         await pilot.press("enter")
-        for id in (0, 1, 2):
-            await wait_until(pilot, lambda id=id: "all-4" in lines(pilot.model, id))
-        await pilot.press("ctrl+b", "a", "ctrl+b", "m")  # only the focused pane marked
-        seen["group"] = pilot.model.group
-        await pilot.type("echo one-$((3+3))")
-        await pilot.press("enter")
-        await wait_until(pilot, lambda: "one-6" in lines(pilot.model, pilot.model.focus[0]))
-        seen["others"] = [id for id in (0, 1, 2) if "one-6" in lines(pilot.model, id)]
+        await wait_until(pilot, lambda: "solo-4" in lines(pilot.model, 2))
+        seen["solo"] = [id for id in (0, 1, 2) if "solo-4" in lines(pilot.model, id)]
+        await pilot.press("ctrl+b", "1")
+        assert pilot.model.sync  # back on the first tab, its sync is still on
+        await pilot.press("ctrl+b", "s")
+        assert pilot.model.synced == (False, False)
 
     App(first, mux.update, mux.view, init=start, quit_on_ctrl_c=False, suspend=False).run(
         autopilot=script, headless=True, size=(120, 30))
-    assert len(seen["group"]) == 1 and seen["others"] == list(seen["group"])  # without sync, only the focused shell
+    assert seen["solo"] == [2]

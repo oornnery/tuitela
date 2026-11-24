@@ -20,8 +20,8 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tela import App, Changed, Key, Picked, TerminalExited
-from tela.testing import Tester, press
+from tuitela import App, Changed, Key, Picked, TerminalExited
+from tuitela.testing import Tester, press
 
 
 @pytest.fixture(autouse=True)
@@ -163,7 +163,7 @@ def test_help_theme_clear_and_exit_dialogs():
     t.press("ctrl+l", "left", "enter")
     assert t.model.entries == ()
     t.press("ctrl+c")
-    assert "Quit tela chat?" in t.screen()
+    assert "Quit tuitela chat?" in t.screen()
     t.press("ctrl+c")
     assert not t.running
 
@@ -265,7 +265,7 @@ def test_agent_package_never_imports_tela():
     folder = Path(__file__).parents[2] / "examples" / "chat" / "agent"
     for path in folder.glob("*.py"):
         code = path.read_text()
-        assert "from tela" not in code and "import tela" not in code and "from ..ui" not in code, path.name
+        assert "from tuitela" not in code and "import tuitela" not in code and "from ..ui" not in code, path.name
 
 
 def test_settings_hide_parts_change_mode_and_are_saved():

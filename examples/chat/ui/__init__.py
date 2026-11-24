@@ -1,4 +1,4 @@
-"""The chat interface, built with tela. Talks to the agent only through the messages of `agent`.
+"""The chat interface, built with tuitela. Talks to the agent only through the messages of `agent`.
 
   config    timings, sizes and symbols
   state     Chat and Entry (the model)

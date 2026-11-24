@@ -2,19 +2,17 @@
 
 ctrl+b, then:  | split right   - split below   arrows / h j k l move   x close   z zoom
                c new tab       1-9 go to tab   d / q quit             ctrl+b sends ctrl+b
-               s sync typing   : one command   m mark pane            a mark all / none
+               s sync: what you type goes to every pane of this tab
 Click a pane to focus it. A pane whose shell exits closes itself; the last one ends the app.
 
-Several shells at once: the group is the marked panes (m, a), or every pane of the tab when none is
-marked. `s` turns sync on: what you type goes to the whole group. `:` asks for one command and runs it
-in every shell of the group.
+Sync belongs to the tab where it was turned on: other tabs, and tabs opened later, are not affected.
 """
 
 from __future__ import annotations
 
 from typing import Any, Union
 
-from tela import (
+from tuitela import (
     App,
     Cancelled,
     Click,
@@ -23,23 +21,20 @@ from tela import (
     Model,
     Panel,
     Paste,
-    Prompted,
     Scroll,
     Tabs,
     Text,
     Update,
     col,
     confirm,
-    prompt,
     row,
 )
-from tela.layout.panes import SplitPane
-from tela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
+from tuitela.layout.panes import SplitPane
+from tuitela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
 
 PREFIX = "ctrl+b"
 Layout = Union[int, tuple]  # a terminal id, or (vertical, first, second)
-COMMANDS = "| - split · ←↑↓→ move · x close · z zoom · c tab · s sync · : command · m mark · a all · d quit"
-MARK = "●"  # in the title of a marked pane
+COMMANDS = "| - split · ←↑↓→ move · x close · z zoom · c new tab · 1-9 tab · s sync · d quit"
 DIRECTIONS = {"left": (-1, 0), "h": (-1, 0), "right": (1, 0), "l": (1, 0),
               "up": (0, -1), "k": (0, -1), "down": (0, 1), "j": (0, 1)}
 
@@ -51,8 +46,7 @@ class Mux(Model):
     tab: int = 0
     zoom: bool = False
     prefix: bool = False  # ctrl+b was pressed: the next key is a command
-    sync: bool = False  # typing goes to the whole group, not only the focused pane
-    marked: frozenset[int] = frozenset()  # panes picked for the group; empty: every pane of the tab
+    synced: tuple[bool, ...] = ()  # per tab: typing goes to every pane of that tab
     next_id: int = 0
 
     def term(self, id: int) -> TerminalState:
@@ -63,10 +57,15 @@ class Mux(Model):
         return self.term(self.focus[self.tab])
 
     @property
+    def sync(self) -> bool:
+        return bool(self.tabs) and self.synced[self.tab]
+
+    @property
     def group(self) -> tuple[int, ...]:
-        """The shells that receive a synced key or a broadcast command."""
-        marked = tuple(t.id for t in self.terms if t.id in self.marked)
-        return marked or (tuple(leaves(self.tabs[self.tab])) if self.tabs else ())
+        """The shells that receive what you type: every pane of the tab with sync on, else the focused one."""
+        if not self.tabs:
+            return ()
+        return tuple(leaves(self.tabs[self.tab])) if self.sync else (self.focus[self.tab],)
 
     def put(self, term: TerminalState) -> Mux:
         return self.set(terms=tuple(term if t.id == term.id else t for t in self.terms))
@@ -106,7 +105,7 @@ def remove(tree: Layout, target: int) -> Layout | None:
 
 def new_tab(m: Mux):
     m, cmd, id = m.new_term()
-    m = m.set(tabs=(*m.tabs, id), focus=(*m.focus, id), tab=len(m.tabs), zoom=False)
+    m = m.set(tabs=(*m.tabs, id), focus=(*m.focus, id), synced=(*m.synced, False), tab=len(m.tabs), zoom=False)
     return m, cmd
 
 
@@ -124,23 +123,24 @@ def ask_quit(m: Mux):
 
 def last_closed(m: Mux):
     """The last shell ended (exit or ctrl+d): do not vanish; offer to quit or to open a fresh shell."""
-    empty = m.set(terms=(), tabs=(), focus=(), tab=0, zoom=False, sync=False, marked=frozenset())
+    empty = m.set(terms=(), tabs=(), focus=(), synced=(), tab=0, zoom=False)
     return empty, confirm("The last shell ended. Quit the multiplexer?", title="Quit", yes="Quit", no="New shell",
                           tag="last")
 
 
 def close_term(m: Mux, id: int):
     """Drop terminal `id` from its tab (and the tab when it empties); quit after the last one."""
-    tabs, focus = [], []
-    for tree, focused in zip(m.tabs, m.focus, strict=True):
+    tabs, focus, synced = [], [], []
+    for tree, focused, sync in zip(m.tabs, m.focus, m.synced, strict=True):
         rest = remove(tree, id)
         if rest is not None:
             tabs.append(rest)
             focus.append(focused if focused in leaves(rest) else leaves(rest)[0])
+            synced.append(sync)
     if not tabs:
         return last_closed(m)
     terms = tuple(t for t in m.terms if t.id != id)
-    m = m.set(marked=m.marked - {id})
+    m = m.set(synced=tuple(synced))
     return m.set(terms=terms, tabs=tuple(tabs), focus=tuple(focus), tab=min(m.tab, len(tabs) - 1), zoom=False)
 
 
@@ -185,15 +185,7 @@ def command(m: Mux, key: str):
     if key.isdigit() and 1 <= int(key) <= len(m.tabs):
         return m.set(tab=int(key) - 1, zoom=False)
     if key == "s":
-        return m.set(sync=not m.sync)
-    if key == "m":
-        return m.set(marked=m.marked ^ {m.focus[m.tab]})
-    if key == "a":
-        everyone = frozenset(t.id for t in m.terms)
-        return m.set(marked=frozenset() if m.marked == everyone else everyone)
-    if key == ":":
-        return m, prompt(f"Command for {len(m.group)} shells", title="Run everywhere", placeholder="e.g. git status",
-                         tag="broadcast")
+        return m.set(synced=m.synced[: m.tab] + (not m.sync,) + m.synced[m.tab + 1 :])
     if key in ("d", "q"):
         return m, ask_quit(m)
     if key == PREFIX:
@@ -251,21 +243,10 @@ def fresh_shell(m: Mux):
     return new_tab(m)
 
 
-@update.on(Prompted, tag="broadcast")
-def broadcast(m: Mux, msg: Prompted) -> Mux:
-    """Run one command in every shell of the group: the text, then enter."""
-    if msg.value.strip():
-        for id in m.group:
-            m.term(id).send(msg.value.encode() + b"\r")
-    return m
-
-
 @update.on((Key, Paste))
 def typed(m: Mux, msg):
-    """Keys go to the focused shell, or to the whole group while sync is on."""
-    if not m.tabs:
-        return m
-    for id in (m.group if m.sync else (m.focus[m.tab],)):
+    """Keys go to the focused shell, or to every pane of the tab while its sync is on."""
+    for id in m.group:
         term = m.term(id)
         if term.handles(msg):
             m = m.put(term.handle(msg))
@@ -277,7 +258,7 @@ def typed(m: Mux, msg):
 
 def pane(m: Mux, id: int, **layout):
     term, focused = m.term(id), id == m.focus[m.tab]
-    title = f"{MARK} " * (id in m.marked) + (term.title or f"shell {id}")
+    title = term.title or f"shell {id}"
     synced = m.sync and id in m.group  # this shell gets what you type: its border says so
     return Panel(Terminal(term, focused=focused or synced), title=title, focused=focused, padding=0,
                  border_style="$warning" if synced else None, id=("pane", id), **layout)
@@ -295,17 +276,15 @@ def status(m: Mux):
     else:
         mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix"
     zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else Text("")
-    group = f"{len(m.group)} shells" if m.tabs else ""
-    sync = Text(f" SYNC {group} ", style="bold $bg on $warning") if m.sync else Text("")
-    marks = Text(f" {MARK} {len(m.marked)} marked ", style="$warning") if m.marked and not m.sync else Text("")
-    return row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), marks, sync, zoom)
+    sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else Text("")
+    return row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), sync, zoom)
 
 
 def view(m: Mux):
     if not m.tabs:
         return col(Text("no shells", style="$muted", grow=1), status(m))
     body = pane(m, m.focus[m.tab], grow=1) if m.zoom else panes(m, m.tabs[m.tab], grow=1)
-    labels = [f"{i + 1}:{m.term(f).title or 'shell'}"[:20] for i, f in enumerate(m.focus)]
+    labels = [f"{i + 1}:{m.term(f).title or 'shell'}"[:20] + " ⇄" * m.synced[i] for i, f in enumerate(m.focus)]
     return col(Tabs(labels, m.tab), body, status(m))
 
 

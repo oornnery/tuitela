@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tela import (
+from tuitela import (
     App,
     Autocomplete,
     Cancelled,
@@ -25,10 +25,10 @@ from tela import (
     render_to_string,
     settings,
 )
-from tela.layout.menu import Menu, MenuItem, MenuState, menu
-from tela.layout.panes import SplitPane, SplitState, Tooltip
-from tela.testing import Tester
-from tela.widgets.choices import (
+from tuitela.layout.menu import Menu, MenuItem, MenuState, menu
+from tuitela.layout.panes import SplitPane, SplitState, Tooltip
+from tuitela.testing import Tester
+from tuitela.widgets.choices import (
     ClosableTabs,
     KeyValueEditor,
     KeyValueState,
@@ -37,8 +37,8 @@ from tela.widgets.choices import (
     RadioGroup,
     Stepper,
 )
-from tela.widgets.dialogs import pick_color, pick_date, pick_file
-from tela.widgets.timers import Countdown, Gauge, Heatmap, Stopwatch, format_duration
+from tuitela.widgets.dialogs import pick_color, pick_date, pick_file
+from tuitela.widgets.timers import Countdown, Gauge, Heatmap, Stopwatch, format_duration
 
 
 def keys(*names):
@@ -362,7 +362,7 @@ def test_pick_file_save_names_the_file_and_confirms_overwrite(tmp_path: Path):
     assert "Save file" in t.screen() and "new.txt" in t.screen()
     t.press("enter")
     assert got[-1] == Picked("save", tmp_path / "new.txt") and not (tmp_path / "new.txt").exists()
-    t.press("o", "right", "enter")  # → opens docs: it becomes the destination
+    t.press("o", "tab", "right", "enter")  # tab focuses the folders, → opens docs: it becomes the destination
     assert got[-1] == Picked("save", tmp_path / "docs" / "new.txt")
     t.press("o").click(("file-item", 1))  # clicking a file copies its name
     t.press("enter")

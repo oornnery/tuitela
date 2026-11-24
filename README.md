@@ -1,4 +1,4 @@
-# tela
+# tuitela
 
 A pure-Python TUI framework (3.10+, no dependencies) with the Elm architecture: an immutable model, an `update`
 that receives messages and a `view` that returns the widget tree.
@@ -15,7 +15,7 @@ Runs on Linux, macOS and Windows 10+.
 ## Run
 
 ```bash
-uv run tela                                        # gallery: every feature with a live example and its code
+uv run tuitela                                        # gallery: every feature with a live example and its code
 uv run python examples/counter.py                  # the smallest possible app
 uv run python examples/todo.py                     # todo list
 uv run python examples/pomodoro.py                 # big clock, animation and subscriptions
@@ -35,7 +35,7 @@ uv run python bench.py                             # cost per frame
 ## Example
 
 ```python
-from tela import App, Confirmed, Footer, Model, Panel, Update, center, col, confirm, markup, quit, toast
+from tuitela import App, Confirmed, Footer, Model, Panel, Update, center, col, confirm, markup, quit, toast
 
 
 class Counter(Model):
@@ -233,7 +233,7 @@ arrive as `Paste`; `dropped_paths(msg.text)` returns the paths.
 ## Tests
 
 ```python
-from tela.testing import Tester, assert_snapshot, press
+from tuitela.testing import Tester, assert_snapshot, press
 
 m = press(update, Model(), "a", *"milk", "enter")            # just the update
 t = Tester(App(Model(), update, view))                       # the whole App: dialogs, toasts, send
@@ -242,7 +242,7 @@ t.click("save"); assert "saved" in t.toasts[-1]
 assert_snapshot(view(m), 60, 12, "tests/snapshots/todo.txt", colors=True)
 ```
 
-To rewrite the snapshots, run `TELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest`.
+To rewrite the snapshots, run `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest`.
 
 ## More
 
@@ -261,7 +261,7 @@ return m, m.term.start()                   # TerminalState: a shell in a widget 
 ## Development tools
 
 - `App(..., hot_reload=True)` reloads `view` and `update` when the file changes, without losing the model.
-- `App(..., screenshot_key="f12")` saves an SVG of the screen; `tela.render.export.to_svg(buffer)` does the same directly.
+- `App(..., screenshot_key="f12")` saves an SVG of the screen; `tuitela.render.export.to_svg(buffer)` does the same directly.
 - `uv run python bench.py` measures the cost per frame (`--json` to compare).
 
 ## Example chat
@@ -275,6 +275,6 @@ return m, m.term.start()                   # TerminalState: a shell in a widget 
 - `@file` to mention files and `/commands` (`/model` lists every model from the API);
 - harness tools: `FileSystem`, `Shell`, `AskUser` and `CurrentTime`, plus DuckDuckGo search;
 - permissions: `/permissions` picks between `read-only`, `auto` and `full`;
-- history: `↑`/`↓` brings back earlier prompts, and `/resume` resumes conversations saved in `~/.local/state/tela-chat`.
+- history: `↑`/`↓` brings back earlier prompts, and `/resume` resumes conversations saved in `~/.local/state/tuitela-chat`.
 
-`agent/` does not import tela, and `ui/` talks to the agent only through messages.
+`agent/` does not import tuitela, and `ui/` talks to the agent only through messages.

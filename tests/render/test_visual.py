@@ -4,16 +4,17 @@ from datetime import date
 
 import pytest
 
-from tela import App, Click, Code, Copies, Update
-from tela.core.keys import Key
-from tela.layout.box import Panel
-from tela.layout.overlay import Modal, layers
-from tela.render.anim import blend
-from tela.render.buffer import Buffer, diff
-from tela.render.export import to_svg
-from tela.render.geometry import Rect
-from tela.render.node import Text, render, render_to_string
-from tela.render.style import (
+from tuitela import App, Click, Code, Copies, MouseMove, Update
+from tuitela.core.keys import Key
+from tuitela.layout.box import Panel
+from tuitela.layout.overlay import Modal, layers
+from tuitela.render.anim import blend
+from tuitela.render.buffer import Buffer, diff
+from tuitela.render.export import to_svg
+from tuitela.render.geometry import Rect
+from tuitela.render.node import Text, render, render_to_string
+from tuitela.render.style import (
+    BOLD,
     DIM,
     Style,
     cell_link,
@@ -24,13 +25,13 @@ from tela.render.style import (
     safe_link,
     set_color_mode,
 )
-from tela.render.syntax import highlight_line
-from tela.render.theme import THEMES, set_theme
-from tela.testing import Tester
-from tela.widgets.lists import Dropdown
-from tela.widgets.markdown import Markdown
-from tela.widgets.pickers import ThemePicker
-from tela.widgets.visual import Calendar, DateState
+from tuitela.render.syntax import highlight_line
+from tuitela.render.theme import THEMES, set_theme
+from tuitela.testing import Tester
+from tuitela.widgets.lists import Dropdown
+from tuitela.widgets.markdown import Markdown
+from tuitela.widgets.pickers import ThemePicker
+from tuitela.widgets.visual import Calendar, DateState
 
 BG = "#646464"  # 100, 100, 100
 
@@ -126,15 +127,15 @@ def test_theme_contrast_is_readable(name):
     ({"NO_COLOR": "1", "COLORTERM": "truecolor"}, True, "none"),
     ({"NO_COLOR": "", "TERM": "xterm"}, True, "16"),
     ({"TERM": "xterm"}, False, "truecolor"),
-    ({"TELA_COLOR": "256", "NO_COLOR": "1"}, True, "256"),
+    ({"TUITELA_COLOR": "256", "NO_COLOR": "1"}, True, "256"),
 ])
 def test_detect_color_mode(env, tty, mode):
     assert detect_color_mode(env, tty) == mode
 
 
 def test_detect_rejects_unknown_override():
-    with pytest.raises(ValueError, match="TELA_COLOR"):
-        detect_color_mode({"TELA_COLOR": "lots"}, True)
+    with pytest.raises(ValueError, match="TUITELA_COLOR"):
+        detect_color_mode({"TUITELA_COLOR": "lots"}, True)
     with pytest.raises(ValueError, match="color mode"):
         set_color_mode("lots")
 
@@ -290,3 +291,23 @@ def test_markdown_copy_flag_gives_code_blocks_a_button_that_needs_no_handler():
     code = Tester(App(0, Update(), lambda m: Code("a = 1", copy=True)), (30, 2))
     spot = next(r for tg, r in code.app._last.regions if isinstance(tg, Copies))
     assert code.send(Click(spot.x + 1, spot.y)).app.copied == "a = 1"
+
+
+def test_copy_button_shows_its_tooltip_under_the_pointer():
+    t = Tester(App(0, Update(), lambda m: Code("a = 1", copy=True), hover=True), (30, 3))
+    spot = next(r for tg, r in t.app._last.regions if isinstance(tg, Copies))
+    assert "click to copy" not in t.screen()
+    t.send(MouseMove(spot.x + 1, spot.y))
+    assert "click to copy" in t.screen().split("\n")[1]  # on the row below the pointer
+    t.send(MouseMove(0, 2))
+    assert "click to copy" not in t.screen()
+
+
+def test_hovered_copy_button_lights_up_like_the_other_icons():
+    t = Tester(App(0, Update(), lambda m: Code("a = 1", copy=True), hover=True), (30, 3))
+    spot = next(r for tg, r in t.app._last.regions if isinstance(tg, Copies))
+    i = spot.y * 30 + spot.x + 1
+    before = t.app._last.styles[i]
+    t.send(MouseMove(spot.x + 1, spot.y))
+    lit = t.app._last.styles[i]
+    assert lit != before and lit[0] == cell_style("$primary", None, 0)[0] and lit[2] & BOLD

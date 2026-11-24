@@ -1,4 +1,4 @@
-# tela roadmap
+# tuitela roadmap
 
 The library's goal: good-looking, simple to use and fast. The API draws on Textual, the performance on Ratatui, the
 look on Bubble Tea and Lip Gloss; `terma`, OpenTUI and the widgets on the awesome-textualize list serve as a
@@ -45,29 +45,51 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Next steps
 
-### 1. Loose ends
+### 1. Simpler API (decided: A + B, the core stays Elm)
 
-- Text fields still draw their own cursor; make `Input` and `TextArea` use the real one (`Buffer.cursor`) after
-  checking it on real terminals.
-- Selection: word on double click, line on triple click.
-- `pick_file(save=True)`: ←/→ open folders, so the name cursor only moves with home/end; revisit.
-- `Autocomplete`: a click on a row assumes the default number of visible rows.
-- Node editor: wires on the same line merge visually; the canvas does not follow the selected box.
-- Modal editor: macros, marks, named registers, block visual, regex search.
-- Diagrams: more than two levels of nested sequence blocks can touch neighbouring notes.
-- Keep the node tree between frames and measure only what changed (tried once: no gain after the text cache).
+- **A, automatic wiring:** every widget state in the model (Field, SelectState, FormState, FinderState, MenuState,
+  TerminalState, ModalEditorState, NodeEditorState...) gets keys, clicks and paste when it has the focus, with no
+  `update.bind`. Tab order comes from the order widgets appear in the view; a click focuses. No `Focus`, no manual
+  ids, no `update.focus`. An open dropdown keeps the keys until it closes; a click outside closes it.
+- **B, callbacks on the widget:** `Input(m.draft, on_submit=add)`, `Button("Save", on_click=save)`,
+  `List(..., on_select=...)`, `Select(..., on_change=...)`, `Form(..., on_submit=...)`, `Finder(..., on_pick=...)`,
+  `Menu(..., on_pick=...)`; a callback is `(model) -> model` or `(model, value) -> model`, and may return
+  `(model, cmd)`. `picked(msg)`, `submitted(msg)` and `.change` go away.
+- One name per widget where it makes sense; functional screens: `push(model, view, on_close=...)` / `pop(value)`;
+  `Footer()` with no arguments; `tuitela/widgets` in subfolders, one widget per file; every example and demo
+  page migrated, the old API removed; `examples/todo.py` in 60 to 80 lines.
 
-### 2. Not verified on real hardware
+### 2. After the new API
 
-- The Windows driver has never run on a real Windows machine.
-- kitty keyboard, kitty images, focus events and suspend/resume were tested against the sequences, not against
-  real terminals.
-- OSC 52 clipboard depends on the terminal allowing it.
+- Widgets: `Log`, `DirectoryTree`, masked input, cell editing in `Table`, a loading indicator over an area.
+- The gallery covers everything the library offers, flags and options included.
 
-### 3. Decided against, for now
+### 3. Performance, after the new API (measure each item with bench.py and the import time; keep only what wins)
 
-- A Rust core (buffer, diff, layout): it would end "pure Python, no dependencies", which is the point of the
-  library. Revisit only if a real app is too slow after the work above.
+- `lazy(fn, *args)` in the view: rebuild and redraw a part only when its args change (identity), reusing its cells.
+- Scroll with the terminal: when a `Viewport` scrolls N lines, use the scroll region (DECSTBM + CSI S/T) and write
+  only the new lines; fall back to the normal repaint when it does not apply.
+- Cap at about 30 frames per second while many messages arrive in a row (chat stream, embedded terminal output),
+  without delaying the answer to keys.
+- Styles as numbers: an index into a style table instead of a tuple per cell; byte-for-byte identical output.
+- Optional mypyc build of the hot modules (buffer, diff, text), with the pure-Python fallback; still no required
+  dependencies.
+- Built-in meter: `TUITELA_PROFILE=1` shows the time of each frame (view, layout, drawing, diff) and the bytes
+  written.
+
+### 4. Loose ends
+
+- Modal editor: macros, marks, named registers, block visual.
+
+### 5. Final cleanup
+
+- Review the whole codebase for repeated code, dead code, legacy from the old API and things in the wrong place
+  (e.g. `BigText` still has its own copy of the small pixel font from `tuitela/render/font.py`).
+
+### 6. Not verified on real hardware
+
+- kitty keyboard, kitty images, focus events, suspend/resume and the OSC 52 clipboard were tested against the
+  escape sequences, not on real terminals. Windows: later.
 
 ## Out of scope
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from tela import Field, Model
+from tuitela import Field, Model
 
 from ..agent.config import MODEL, MODELS
 from .config import INTRO_FRAMES

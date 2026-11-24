@@ -1,4 +1,4 @@
-from tela import App, Model, Panel, Update, center, col, markup, quit
+from tuitela import App, Model, Panel, Update, center, col, markup, quit
 
 
 class Counter(Model):

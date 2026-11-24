@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from tuitela import Logo
+
 TICK = 0.1
 TERMINAL_KEY = "f3"  # opens and hides the terminal pane; it is never sent to the shell
 TERMINAL_ROWS = 14  # height of the terminal pane, with its border
 INTRO_TICK = 0.04
-INTRO_FRAMES = 40  # frames of the opening animation: pixels appear, then the logo holds
-INTRO_REVEAL = 28  # frames until every pixel is on
+INTRO_SUBTITLE = "chat · your terminal assistant"
+INTRO_HOLD = 50  # frames (2 s) the finished logo stays, so the subtitle can be read
+INTRO_FRAMES = Logo.finish(INTRO_SUBTITLE) + INTRO_HOLD  # the whole opening animation
 MENU_ROWS = 8
 THINK_PREVIEW = 3  # lines of thinking shown while the model thinks
 

@@ -1,10 +1,10 @@
 
-  ✓ tela · tasks                                  1/2 done
+  ✓ tuitela · tasks                               1/2 done
 
   ━━━━━━━━━━━━━━━━━━━━━━━━━━─────────────────────────  50%
 
   ┌─ Tasks ──────────────────────────────────────────────┐
-  │ › ○ learn tela                                       │
+  │ › ○ learn tuitela                                    │
   │   ✓ build a TODO app                                 │
   │                                                      │
   │                                                      │

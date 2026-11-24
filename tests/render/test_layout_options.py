@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from tela import App, Click, Model, Text, Update, layers
-from tela.demo.page import Ctx, Tick
-from tela.demo.pages.layout_extra import PAGE, SLIDE_FRAMES
-from tela.layout.box import Box, Padding
-from tela.layout.menu import Menu, MenuState
-from tela.layout.overlay import Overlay
-from tela.layout.stack import Align, Center, Wrap, wrap
-from tela.render.node import render, render_to_string
-from tela.testing import Tester
+from tuitela import App, Click, Model, Text, Update, layers
+from tuitela.demo.page import Ctx, Tick
+from tuitela.demo.pages.basics.layout_extra import PAGE, SLIDE_FRAMES
+from tuitela.layout.box import Box, Padding
+from tuitela.layout.menu import Menu, MenuState
+from tuitela.layout.overlay import Overlay
+from tuitela.layout.stack import Align, Center, Wrap, wrap
+from tuitela.render.node import render, render_to_string
+from tuitela.testing import Tester
 
 CHIP = "[ab]"
 

@@ -2,12 +2,12 @@
 
 import pytest
 
-from tela import Field, Input, Key, Paste, Style, Text, TextArea, Viewport, col
-from tela.core.keys import KeyParser
-from tela.core.state import HISTORY_LIMIT
-from tela.render.node import render
-from tela.render.style import REVERSE
-from tela.widgets.forms import SELECTED
+from tuitela import Field, Input, Key, Paste, Style, Text, TextArea, Viewport, col
+from tuitela.core.keys import KeyParser
+from tuitela.core.state import HISTORY_LIMIT
+from tuitela.render.node import render
+from tuitela.render.style import REVERSE
+from tuitela.widgets.forms import SELECTED
 
 
 def keys(field: Field, *names: str) -> Field:

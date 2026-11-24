@@ -2,22 +2,22 @@
 
 import pytest
 
-from tela.core.app import App
-from tela.core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
-from tela.core.effects import Cancelled, Picked
-from tela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scroll
-from tela.core.state import Model
-from tela.core.update import Update
-from tela.layout.box import Box
-from tela.layout.overlay import layers
-from tela.layout.panes import SplitPane, SplitState
-from tela.layout.stack import Row
-from tela.render.node import Text, render
-from tela.render.style import DIM
-from tela.testing import Tester
-from tela.widgets.choices import ClosableTabs
-from tela.widgets.dialogs import pick_file
-from tela.widgets.lists import ListView, Tabs
+from tuitela.core.app import App
+from tuitela.core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
+from tuitela.core.effects import Cancelled, Picked
+from tuitela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scroll
+from tuitela.core.state import Model
+from tuitela.core.update import Update
+from tuitela.layout.box import Box
+from tuitela.layout.overlay import layers
+from tuitela.layout.panes import SplitPane, SplitState
+from tuitela.layout.stack import Row
+from tuitela.render.node import Text, render
+from tuitela.render.style import DIM
+from tuitela.testing import Tester
+from tuitela.widgets.choices import ClosableTabs
+from tuitela.widgets.dialogs import pick_file
+from tuitela.widgets.lists import ListView, Tabs
 
 # ---------------------------------------------------------------- parser
 

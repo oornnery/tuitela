@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tela.core import terminal
+from tuitela.core import terminal
 
 SOURCE = Path(terminal.__file__)
 POSIX_MODULES = {"termios", "tty"}

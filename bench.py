@@ -20,7 +20,7 @@ import argparse
 import json
 import time
 
-from tela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, Viewport, col, diff, render, row, spacer
+from tuitela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, Viewport, col, diff, render, row, spacer
 
 W, H, FRAMES = 160, 50, 300
 ROWS = [
@@ -32,7 +32,7 @@ FORM_FIELDS = 24
 FORM_COLUMNS = 3
 FORM_TOGGLES = 12
 LOREM = (
-    "tela draws the whole node tree on every message and sends only the cells that changed to the terminal. "
+    "tuitela draws the whole node tree on every message and sends only the cells that changed to the terminal. "
     "This paragraph exists to measure Text line wrapping at a width that is not a multiple of the text. "
 )
 
@@ -45,7 +45,7 @@ LOG_MESSAGES = 550  # each message takes ~4 lines with its gap: about 2000 lines
 
 def view(sel: int):
     return col(
-        row(Text("tela bench", style="bold $primary"), spacer(), Text(f"row {sel}")),
+        row(Text("tuitela bench", style="bold $primary"), spacer(), Text(f"row {sel}")),
         Panel(Table(["route", "ip", "load", "status"], ROWS, selected=sel, zebra=True), title="routes", grow=1),
         Text("footer", style="$muted"),
     )
@@ -133,7 +133,7 @@ def print_result(r: dict) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="tela cost per frame.")
+    parser = argparse.ArgumentParser(description="tuitela cost per frame.")
     parser.add_argument("--json", action="store_true", help="print both scenarios as JSON")
     args = parser.parse_args()
     table = measure(view, W, H, FRAMES)

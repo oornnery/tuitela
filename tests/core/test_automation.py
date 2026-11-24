@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from tela import (
+from tuitela import (
     App,
     Click,
     Footer,
@@ -25,7 +25,7 @@ from tela import (
     quit,
     work,
 )
-from tela.testing import Tester
+from tuitela.testing import Tester
 
 
 class Jobs(Model):

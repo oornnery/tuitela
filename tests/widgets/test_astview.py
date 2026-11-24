@@ -4,9 +4,9 @@ import ast
 
 import pytest
 
-from tela import App, Click, Code, Model, Update, clamp, flatten_tree, render_to_string, row
-from tela.testing import Tester
-from tela.widgets.astview import AstView, ast_span, ast_tree
+from tuitela import App, Click, Code, Model, Update, clamp, flatten_tree, render_to_string, row
+from tuitela.testing import Tester
+from tuitela.widgets.astview import AstView, ast_span, ast_tree
 
 SOURCE = """import os
 

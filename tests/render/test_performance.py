@@ -4,14 +4,14 @@ import random
 
 import pytest
 
-from tela import App, Model, Text, Update, col, confirm, quit, toast
-from tela.core.app import Resize
-from tela.render.buffer import Buffer
-from tela.render.geometry import Rect
-from tela.render.node import TEXT_LAYOUT_CACHE, _text_layout, render_to_string
-from tela.render.style import color_mode, default_border, set_border, set_color_mode
-from tela.render.text import wrap_ranges
-from tela.render.theme import SetTheme, current_theme, set_theme
+from tuitela import App, Model, Text, Update, col, confirm, quit, toast
+from tuitela.core.app import Resize
+from tuitela.render.buffer import Buffer
+from tuitela.render.geometry import Rect
+from tuitela.render.node import TEXT_LAYOUT_CACHE, _text_layout, render_to_string
+from tuitela.render.style import color_mode, default_border, set_border, set_color_mode
+from tuitela.render.text import wrap_ranges
+from tuitela.render.theme import SetTheme, current_theme, set_theme
 
 
 class Counter(Model):
@@ -142,7 +142,7 @@ def test_pilot_sync_resolves_without_a_frame():
     run(frames, script)
 
 
-TEXT = "tela wraps this paragraph by words and keeps the line breaks between frames " * 3
+TEXT = "tuitela wraps this paragraph by words and keeps the line breaks between frames " * 3
 
 
 def test_text_layout_cache_is_bounded_and_reused():

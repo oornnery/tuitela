@@ -4,8 +4,8 @@ from itertools import pairwise
 
 import pytest
 
-from tela.graphics.diagram import Diagram, parse_diagram
-from tela.graphics.graph import (
+from tuitela.graphics.diagram import Diagram, parse_diagram
+from tuitela.graphics.graph import (
     DIRECTIONS,
     EDGE_KINDS,
     SHAPES,
@@ -17,10 +17,10 @@ from tela.graphics.graph import (
     back_edges,
     layout_graph,
 )
-from tela.graphics.graphview import GraphView
-from tela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
-from tela.render.node import render, render_to_string
-from tela.render.style import Style
+from tuitela.graphics.graphview import GraphView
+from tuitela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
+from tuitela.render.node import render, render_to_string
+from tuitela.render.style import Style
 
 ARROW_HEADS = "▲▶▼◀"
 
