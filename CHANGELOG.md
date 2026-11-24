@@ -3,6 +3,19 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.1.1] - 2026-11-24
+
+### Added
+- `examples/stress.py` and `FrameMeter`; the `run(argv)` effect to hand the terminal to a program; soft wrap in
+  `TextArea` and the modal editor; a blinking cursor (the terminal's own cursor where possible).
+- Monitor with a chart per metric (arcs, stacked memory bar, per-core bars, network lines) and a process tree.
+- Explorer with image, code, Markdown and hex previews, file actions inside the root, bookmarks and `$EDITOR`.
+- Editor with buffers, a file tree, fuzzy open, project search and an overview bar; nine inline examples.
+
+### Fixed
+- Wheel bursts merged into one step; keys read together reach widgets with their current values; the clock no longer
+  skips seconds.
+
 ## [0.1.0] - 2026-11-24
 
 The new API: the model stays immutable and the widgets wire themselves.
@@ -68,6 +81,7 @@ The new API: the model stays immutable and the widgets wire themselves.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.1.1]: https://github.com/oornnery/tuitela/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/oornnery/tuitela/compare/v0.0.7...v0.1.0
 [0.0.7]: https://github.com/oornnery/tuitela/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/oornnery/tuitela/compare/v0.0.5...v0.0.6

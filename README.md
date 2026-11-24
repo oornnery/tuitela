@@ -23,7 +23,7 @@ Inside the clone, `uv run` works with no install step.
 `examples/counter.py`:
 
 ```python
-"""Counter: the smallest tuitela app. + and - (or the buttons) change the value; q quits."""
+"""Counter: the smallest tuitela app. + and - (or the buttons) change the value; ctrl+t themes; q quits."""
 
 from tuitela import App, Button, Footer, Model, Panel, center, col, markup, row
 
@@ -247,6 +247,7 @@ def arrived(m: Notes, data: Resource) -> Notes:
 | `settings([Setting(...)])` | `on_change(m, change)` on each change, `on_close(m)` |
 | `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `load(fn)` | `on_done(m, resource)`: a `Resource` that is ready or failed |
+| `run(argv)` (hands the terminal to a program: an editor, a pager) | `on_done(m, returncode)` (None headless) |
 
 Other effects: `toast(message, kind, title)`, `copy(text)` (clipboard over OSC 52), `focus(path)`, `blur()`,
 `push(...)`, `pop(value)`, `send(msg)` and `cancel(name)` for a running job.
@@ -335,7 +336,9 @@ def view(m: Clock):
     return col(Text(f"{m.seconds}s"), status, Footer())
 ```
 
-`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` and `Timer` work this way. A custom
+`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` and `Timer` work this way. The text
+cursor of a focused field blinks: the App uses the terminal's own cursor (a blinking bar; a block in the modal
+editor's normal mode) and draws a blinking cell only where it can't (headless). A custom
 widget uses `frame_now(buf, fps)` from `tuitela.render.anim`. `Tween`, `ease_*`, `pulse`, `blend` and `gradient`
 help with values and colors.
 
@@ -416,7 +419,11 @@ when missing. Rewrite snapshots with `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group 
 
 - Flood cap: when a worker or a process sends thousands of messages a second, frames are drawn at most 30 times a
   second. Input and clocks still draw at once.
+- Wheel bursts are merged into one step (3 lines per notch), and plain text outside a `Viewport`'s window is
+  neither laid out nor drawn.
 - `TUITELA_PROFILE=1` prints per-frame times by phase (view, render, diff, write) when the app ends.
+  `App(meter=True)` keeps the same meter without the report; `FrameMeter()` shows it live (frame time, fps,
+  messages/s, bytes) — see `examples/stress.py`.
 - Import time: `import tuitela` loads almost nothing; each name loads its module on first use. Graphics, the
   terminal widget and the editor load only when an app uses them.
 - `uv run python bench.py` measures the cost per frame (`--json` for machine output).
@@ -428,7 +435,7 @@ The demo (`uv run tuitela`) shows each of these live, with its code.
 **Input**
 
 - `Input`: single-line field over a `Field`; `password=`, `mask=`, `prefix=`/`suffix=`.
-- `TextArea`: multi-line text over `Field(multiline=True)`.
+- `TextArea`: multi-line text over `Field(multiline=True)`; `wrap=True` soft-wraps long lines.
 - `Button`: `on_click`, `value=`, `variant=` (primary, success, warning, error).
 - `Checkbox`, `Switch`: a bool and `on_change`.
 - `Slider`: a number with a knob; arrows, pgup/pgdn, home/end.
@@ -454,7 +461,7 @@ The demo (`uv run tuitela`) shows each of these live, with its code.
 
 **Feedback**
 
-- `Progress`: progress bar, with an optional gradient.
+- `Progress`: progress bar, with an optional gradient or stacked parts (`stack=((0.2, "$warning"),)`).
 - `Spinner`: spins by itself.
 - `Gauge`: half-arc gauge in braille.
 - `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`: small charts.
@@ -486,7 +493,7 @@ The demo (`uv run tuitela`) shows each of these live, with its code.
 
 **Editor**
 
-- `ModalEditor`: Vim-like editor over a `ModalEditorState`; `on_command` gets `:` commands.
+- `ModalEditor`: Vim-like editor over a `ModalEditorState`; `on_command` gets `:` commands; `wrap=True` soft-wraps long lines, `relative=True` numbers lines relative to the cursor.
 
 **Layout**
 
@@ -520,13 +527,14 @@ uv run python examples/counter.py             # the smallest app
 uv run python examples/todo.py                # list, text field, confirm, focus moves
 uv run python examples/pomodoro.py            # @update.every timer, BigText, gradient Progress, Slider
 uv run python examples/countdown.py           # several timers, digits or an arc, fireworks at the end
-uv run python examples/explorer.py [folder]   # file tree, search, fuzzy finder, preview
-uv run python examples/monitor.py             # CPU, memory, disk, network and processes, live
-uv run python examples/editor.py [file]       # modal (Vim-like) editor with buffers and a finder
+uv run python examples/explorer [folder]      # file tree, image/code/Markdown/hex preview, file actions, $EDITOR
+uv run python examples/monitor                # a chart per metric: cores, memory, network, disks; process tree
+uv run python -m examples.editor [file]       # modal editor: buffers, file tree, finder, project search
 uv run python examples/pipeline.py            # dataflow on the node editor
-uv run python examples/terminal.py            # your shell inside a panel (Linux and macOS)
-uv run python examples/mux.py                 # terminal multiplexer: splits, tabs, zoom
-uv run python examples/inline.py              # small UIs inside a plain script, below the prompt
+uv run python examples/terminal.py            # your shell inside a panel (Linux and macOS); f12 themes
+uv run python examples/mux.py                 # terminal multiplexer: splits, tabs, zoom; ctrl+b t themes
+uv run python -m examples.inline [name]       # small UIs inside a plain script: confirm, lists, masks, password, progress
+uv run python examples/stress.py              # every load at once: 100k rows, 20k log lines/s, 60 fps charts
 uv run --group chat python -m examples.chat   # AI chat (needs OPENROUTER_API_KEY)
 uv run tuitela                                # the demo: every feature, live, with its code
 ```

@@ -1,13 +1,14 @@
 """Dataflow toy on the node editor: numbers flow through operations into results.
 
 Every time a wire or a number changes, the values are recomputed in topological order and shown in each box.
+Drag boxes and wires with the mouse; ctrl+t switches the theme.
 
     uv run python examples/pipeline.py
 """
 
 import operator
 
-from tuitela import App, Footer, Model, Panel, Text, Update, col
+from tuitela import App, Footer, Header, Model, Panel, Update, col
 from tuitela.graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
@@ -110,6 +111,7 @@ def change_number(m: Pipeline, key):
     return refresh(m.set(numbers=numbers, status=f"{selected} = {dict(numbers)[selected]}"))
 
 
+
 def changed(m: Pipeline, change: Edit) -> Pipeline:
     """A wire or a box changed (already applied to `m.editor`): forget removed boxes and recompute."""
     if change.kind == "moved":
@@ -122,9 +124,10 @@ def changed(m: Pipeline, change: Edit) -> Pipeline:
 
 
 def view(m: Pipeline):
+    counts = f"{len(m.editor.boxes)} boxes · {len(m.editor.wires)} wires"
     return col(
-        Panel(NodeEditor(m.editor, on_change=changed, grow=1), title="pipeline", grow=1),
-        Text(m.status, style="$primary"),
+        Header("pipeline", m.status, right=counts),
+        Panel(NodeEditor(m.editor, on_change=changed, grow=1), title="dataflow", grow=1),
         Footer(),
     )
 

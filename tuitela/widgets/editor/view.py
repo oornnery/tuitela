@@ -1,27 +1,31 @@
 """`ModalEditor`: draws a `ModalEditorState` (line numbers, the text, search matches and a status line).
 
     ModalEditor(m.editor, on_command=run, language="python", relative=True)    # run(m, EditorCommand)
+    ModalEditor(m.editor, wrap=m.wrap)                                          # soft-wrap long lines
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable
+from itertools import accumulate
 from typing import Any
 
 from ...core.state import clamp
 from ...layout.stack import row
 from ...render.buffer import Buffer
+from ...render.geometry import first_shown
 from ...render.node import UNSET, Node, Rect, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
-from ..input.field import Input, TextArea, scroll_start
+from ..input.field import Input, TextArea, scroll_start, wrap_rows, wrap_starts
 from .modal import HERE, ModalEditorState
 from .motions import COMMAND, INSERT, NORMAL, VISUAL, VISUAL_BLOCK, VISUAL_LINE, nth_line
 
 MODE_COLORS = {NORMAL: "$primary", INSERT: "$success", VISUAL: "$warning", VISUAL_LINE: "$warning",
                VISUAL_BLOCK: "$warning", COMMAND: "$secondary"}
 MATCH = Style(fg="$bg", bg="$warning")
+Row = tuple[int, int, int, int]  # (line in the shown part, first column, end column, x of the line's column 0)
 
 
 class ModalEditor(Widget):
@@ -32,28 +36,40 @@ class ModalEditor(Widget):
 
     Keys, pastes, clicks and the wheel go to it while it has the focus (tab indents in insert mode); the ex
     commands the state does not handle itself (`:w`, `:q`, `:e path`...) call `on_command`. Each text row is a
-    click target `(id, line, x of column 0)`; the state turns a click into a cursor move. The cursor is a block
-    in every mode (a terminal cell cannot draw a bar); the colored mode tells them apart.
+    click target `(id, line, x of column 0)`; the state turns a click into a cursor move. In a real terminal the
+    cursor is the terminal's own, blinking: a bar in insert mode, a block in the others; drawn (headless, tests) it
+    is an inverted cell in every mode and the colored mode tells them apart.
+
+    `wrap=True` soft-wraps long lines at the last space that fits (as `TextArea(wrap=True)`), with no number on
+    a line's next rows and no sideways scrolling; motions stay by line (j/k move a whole line, as Vim's default).
+    Once drawn, `shown` is the range of lines on screen: (first, last + 1).
     """
 
-    __slots__ = ("language", "line_numbers", "relative", "status")
+    __slots__ = ("language", "line_numbers", "relative", "shown", "size", "status", "wrap")
     own_targets = True
     default_focus = True
 
     def __init__(self, state: ModalEditorState, *, on_command: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, language: str | None = None, line_numbers: bool = True,
-                 relative: bool = False, status: bool = True, focused: bool | None = None,
+                 relative: bool = False, status: bool = True, wrap: bool = False, focused: bool | None = None,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, state=state, focused=focused, key=key, value=value, on={"command": on_command},
                          **layout)
         self.language, self.line_numbers = language, line_numbers
-        self.relative, self.status = relative, status
+        self.relative, self.status, self.wrap = relative, status, wrap
+        self.shown: tuple[int, int] = (0, 0)
+        self.size: tuple[int, int] | None = None  # text columns and rows of the last frame
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         new = self.state.handle(msg)
+        if self.wrap and self.size is not None:  # the state scrolls by line: keep its top where the frame put it
+            line, col = new.position
+            top = wrap_top(new.text.split("\n"), new.top, line, col, *self.size)
+            new = new if top == new.top else new.set(top=top)
         return new, ((("command", new.request),) if new.request is not None else ())
 
     def _measure(self, max_w: int) -> tuple[int, int]:
+        # shortcut: wrapped rows are not counted (costly on big files); fine for an editor that grows to fill
         return max_w, self.state.text.count("\n") + 1 + (1 if self.status else 0)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
@@ -66,63 +82,84 @@ class ModalEditor(Widget):
         s = self.state
         lines = s.text.split("\n")
         here, col = s.position
-        top = max(0, clamp(s.top, here - rect.h + 1, here))
-        shown = lines[top : top + rect.h]
         gutter = len(str(len(lines))) + 1 if self.line_numbers else 0
-        if gutter:
-            self._numbers(buf, rect, top, len(shown), gutter)
+        area = Rect(rect.x + gutter, rect.y, max(0, rect.w - gutter), rect.h)
+        self.size = (max(1, area.w), area.h)
+        top = (wrap_top(lines, s.top, here, col, *self.size) if self.wrap
+               else max(0, clamp(s.top, here - rect.h + 1, here)))
+        shown = lines[top : top + rect.h]
         offset = nth_line(s.text, top)
         chunk = "\n".join(shown)
         span = s.visual_span()
         sel = (max(0, span[0] - offset), min(len(chunk), span[1] - offset)) if span else None
-        area = Rect(rect.x + gutter, rect.y, max(0, rect.w - gutter), rect.h)
-        text = TextArea(chunk, focused=self.focused and s.mode != COMMAND, language=self.language, style=self.style)
+        text = TextArea(chunk, focused=self.focused and s.mode != COMMAND, language=self.language, wrap=self.wrap,
+                        style=self.style)
         text.cursor, text.selection = s.cursor - offset, sel if sel and sel[0] < sel[1] else None  # the visual span
         text.render(buf, area)
+        if text.focused and s.mode != INSERT and buf.cursor is not None:
+            buf.cursor = (buf.cursor[0], buf.cursor[1], "block")  # a bar in insert mode, a block otherwise
+        rows = self._rows(shown, here - top, col, area)
+        self.shown = (top + rows[0][0], top + rows[-1][0] + 1)
+        if gutter:
+            self._numbers(buf, rect, top, rows, gutter)
         if area.w <= 0:
             return
-        line = lines[here]
-        x0 = area.x - str_width(line[: scroll_start(line, col, area.w)])
         if s.highlight and s.search:
-            self._matches(buf, area, shown, top, x0)
+            self._matches(buf, area, shown, top, rows)
         if s.mode == VISUAL_BLOCK:
-            self._block(buf, area, shown, top, x0)
-        for r in range(len(shown)):
-            buf.regions.append(((HERE, top + r, x0), Rect(rect.x, rect.y + r, rect.w, 1)))
+            self._block(buf, area, shown, top, rows)
+        for y, (i, a, b, x0) in enumerate(rows, rect.y):
+            last = b if b == len(shown[i]) else b - 1  # a click past a wrapped row stays on that row
+            buf.regions.append(((HERE, top + i, x0, a, last), Rect(rect.x, y, rect.w, 1)))
 
-    def _numbers(self, buf: Buffer, rect: Rect, top: int, count: int, gutter: int) -> None:
+    def _rows(self, shown: list[str], line: int, col: int, area: Rect) -> list[Row]:
+        """The rows on screen: (index in `shown`, first column, end column, x of the line's column 0)."""
+        if not self.wrap:
+            cur = shown[line]
+            x0 = area.x - str_width(cur[: scroll_start(cur, col, area.w)])
+            return [(i, 0, len(text), x0) for i, text in enumerate(shown)]
+        rows = wrap_rows(shown, max(1, area.w))
+        here = max(r for r, (i, a, _) in enumerate(rows) if i == line and a <= col)
+        first = first_shown(here, area.h)  # as the TextArea scrolls a line taller than the view
+        return [(i, a, b, area.x - str_width(shown[i][:a])) for i, a, b in rows[first : first + area.h]]
+
+    def _numbers(self, buf: Buffer, rect: Rect, top: int, rows: list[Row], gutter: int) -> None:
         here = self.state.position[0]
         muted = (self.style | Style(fg="$muted")).cell
         bright = (self.style | Style(fg="$fg", bold=True)).cell
-        for r in range(count):
+        for y, (r, a, _, _) in enumerate(rows, rect.y):
+            if a:
+                continue  # a wrapped line's next rows have no number
             i = top + r
             label = str(abs(i - here)) if self.relative and i != here else str(i + 1)
-            buf.put(rect.x, rect.y + r, label.rjust(gutter - 1), bright if i == here else muted, rect)
+            buf.put(rect.x, y, label.rjust(gutter - 1), bright if i == here else muted, rect)
 
-    def _matches(self, buf: Buffer, area: Rect, shown: list[str], top: int, x0: int) -> None:
-        s, cell = self.state, (self.style | MATCH).cell
-        offset = nth_line(s.text, top)
-        for r, line in enumerate(shown):
+    def _matches(self, buf: Buffer, area: Rect, shown: list[str], top: int, rows: list[Row]) -> None:
+        s, cell, size = self.state, (self.style | MATCH).cell, len(self.state.search)
+        offsets = list(accumulate((len(line) + 1 for line in shown), initial=nth_line(s.text, top)))
+        for y, (i, a, b, x0) in enumerate(rows, area.y):
+            line = shown[i]
             start = line.find(s.search)
-            while start >= 0:
-                at = offset + start
-                if not at <= s.cursor < at + len(s.search):  # the cursor cell keeps its inverted look
-                    buf.put(x0 + str_width(line[:start]), area.y + r, s.search, cell, area)
-                start = line.find(s.search, start + len(s.search))
-            offset += len(line) + 1
+            while 0 <= start < b:
+                at, lo, hi = offsets[i] + start, max(start, a), min(start + size, b)
+                if lo < hi and not at <= s.cursor < at + size:  # the cursor cell keeps its inverted look
+                    buf.put(x0 + str_width(line[:lo]), y, line[lo:hi], cell, area)
+                start = line.find(s.search, start + size)
 
-    def _block(self, buf: Buffer, area: Rect, shown: list[str], top: int, x0: int) -> None:
+    def _block(self, buf: Buffer, area: Rect, shown: list[str], top: int, rows: list[Row]) -> None:
         """Paint the visual block (TextArea only draws spans); the cursor cell keeps its own look."""
         s, cell = self.state, (self.style | SELECTED_TEXT).cell
         first, last, left, end = s.block() or (0, -1, 0, None)
         here = s.position
-        for r, line in enumerate(shown):
-            if not first <= top + r <= last:
+        for y, (i, a, b, x0) in enumerate(rows, area.y):
+            if not first <= top + i <= last:
                 continue
-            x = x0 + str_width(line[:left])
-            for j in range(left, len(line) if end is None else min(end, len(line))):
-                if (top + r, j) != here:
-                    buf.put(x, area.y + r, line[j], cell, area)
+            line = shown[i]
+            lo = max(left, a)
+            x = x0 + str_width(line[:lo])
+            for j in range(lo, b if end is None else min(end, b)):
+                if (top + i, j) != here:
+                    buf.put(x, y, line[j], cell, area)
                 x += char_width(line[j])
 
     def _status_line(self) -> Node:
@@ -138,3 +175,16 @@ class ModalEditor(Widget):
         right = Text(f" {recording}{pending}  {'[+] ' if s.dirty else ''}{line + 1}:{col + 1} ", style="$muted",
                      wrap=False)
         return row(badge, middle, right, style=self.style)
+
+
+def wrap_top(lines: list[str], top: int, line: int, col: int, width: int, height: int) -> int:
+    """The first line shown while wrapping at `width`: `top` moved as little as possible so the cursor's row fits
+    in `height` rows, starting with a whole line as Vim does (a line taller than the view scrolls inside it)."""
+    top = max(0, clamp(top, line - height + 1, line))
+    counts = [len(wrap_starts(text, width)) for text in lines[top:line]]
+    used = sum(counts) + sum(1 for a in wrap_starts(lines[line], width)[1:] if a <= col) + 1
+    for n in counts:
+        if used <= height:
+            break
+        used, top = used - n, top + 1
+    return top

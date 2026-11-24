@@ -62,7 +62,21 @@ similar widget already exists, extend it with an option instead of creating anot
 - The chat footer and a few click targets (icons, rows) still use explicit key pairs and `id=` click targets.
 - `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
-### 3. Windows
+### 3. Recorded tours (autopilot + recording)
+
+What works today: `App.run(autopilot=script, headless=True)` with a `Pilot` that types, presses, pastes, clicks,
+hovers, drags, scrolls, waits for text and saves screenshots (SVG, ANSI, text), while `record="tour.cast"` writes an
+asciicast of the whole run. What is missing to make a tour you can publish:
+
+- Pacing: a script runs as fast as the app answers, so the recording is instant. Add a human pace (a delay per typed
+  character, a pause after each step) that only applies while recording.
+- A visible pointer: clicks, hovers and drags leave no trace in the recording; draw a pointer and a click ripple.
+- Key captions: show the keys pressed in a corner (optional), so a viewer can follow along.
+- Export: GIF or video from the asciicast (through an external tool when present, never a required dependency).
+- A tour file: the steps as plain data (type, press, click "target", wait for "text", screenshot "name") that a
+  command runs, e.g. `uv run tuitela tour docs/tours/todo.toml`, so docs can be regenerated.
+
+### 4. Windows
 
 - The terminal driver and the embedded terminal on Windows.
 

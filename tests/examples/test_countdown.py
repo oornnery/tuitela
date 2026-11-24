@@ -23,7 +23,7 @@ def load():
 @pytest.fixture
 def countdown():
     c = load()
-    return c, Tester(App(c.Timers(), c.update, c.view), (110, 32))
+    return c, Tester(App(c.Timers(), c.update, c.view, quit_on_ctrl_c=False), (110, 32))
 
 
 def names(t: Tester) -> list[str]:
@@ -93,3 +93,14 @@ def test_clock_face_switches_between_digits_and_arc():
     assert t.model.arc and "elapsed" in t.screen() and t.screen() != digits
     t.click("face")
     assert not t.model.arc and "elapsed" not in t.screen() and digits.count("█") == t.screen().count("█")
+
+
+def test_quit_asks_while_a_timer_runs_and_the_theme_key_shows(countdown):
+    _c, t = countdown
+    assert "ctrl+t theme" in t.screen()
+    t.click(Press("ctrl+t"))
+    assert t.dialog is not None
+    t.press("esc", " ", "ctrl+c")
+    assert t.running and "A timer is running" in t.screen()
+    t.press("esc", " ", "q")
+    assert not t.running

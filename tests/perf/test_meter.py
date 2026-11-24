@@ -2,6 +2,8 @@
 
 from tuitela import App, Model, Text, Update
 from tuitela.render.meter import PHASES, Meter, profiling
+from tuitela.testing import Tester
+from tuitela.widgets.feedback.meter import FrameMeter
 
 
 class Count(Model):
@@ -56,3 +58,33 @@ def test_meter_report_counts_frames_and_messages():
         meter.frame(messages)
     assert meter.report().splitlines()[0] == "tuitela profile: 2 frames, 4 messages"
     assert Meter().report() == "tuitela profile: 0 frames, 0 messages\n"
+
+
+def test_meter_recent_counts_the_last_second():
+    meter = Meter()
+    for messages in (2, 4):
+        meter.start()
+        meter.lap("render")
+        meter.frame(messages, 1000)
+    stats = meter.recent(1.0)
+    assert stats.fps == 2 and stats.messages_per_s == 6 and stats.bytes_per_s == 2000
+    assert stats.frame_ms >= 0 and stats.frame_ms_max >= stats.frame_ms
+    assert Meter().recent().fps == 0
+
+
+def test_a_frame_meter_shows_the_app_meter_without_printing_a_report(monkeypatch, capsys):
+    monkeypatch.delenv("TUITELA_PROFILE", raising=False)
+    seen = []
+
+    async def script(pilot):
+        await pilot.press("+", "+")
+        seen.append(pilot.screen())
+
+    App(Count(), Update(), meter_view, meter=True).run(autopilot=script, headless=True, size=(70, 1))
+    assert "fps" in seen[0] and "msg/s" in seen[0] and "kB/s" in seen[0]
+    assert capsys.readouterr().err == ""
+    assert "App(meter=True)" in Tester(App(Count(), Update(), meter_view), (70, 1)).screen()
+
+
+def meter_view(_m: Count):
+    return FrameMeter()

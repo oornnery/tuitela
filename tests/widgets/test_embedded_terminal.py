@@ -526,12 +526,16 @@ def load(name: str):
 
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
-    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.update, ex.view, quit_key=None), (60, 14))
+    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.update, ex.view, quit_key=None, theme_key=ex.THEME_KEY),
+               (80, 14))
     session = t.model.term.session
     session.screen.feed(b"\x1b]2;vim notes.txt\x07")
     t.send(output(session))
     assert t.focus == ("term",) and "vim notes.txt" in t.screen() and "ctrl+\\" in t.screen()
-    assert "scroll back" in t.screen()  # the terminal's own keys in the footer
+    assert "scroll back" in t.screen() and "f12 theme" in t.screen()  # the terminal's own keys in the footer
+    t.press("ctrl+\\")
+    assert t.running and "The shell will be closed" in t.screen()
+    t.press("esc")
     t.send(exited(session, 0))
     assert not t.running and t.model.term.exited
 
@@ -564,6 +568,13 @@ def test_mux_splits_moves_zooms_tabs_and_closes():
     assert t.model.tab == 1 and len(t.model.tabs) == 2 and "2:" in t.screen()
     t.press("ctrl+b", "1")
     assert t.model.tab == 0
+    t.send(Click(t.screen().split("\n")[0].index("2:") + 1, 0))  # a click on the second tab
+    assert t.model.tab == 1 and t.focus == ("terms", 3)
+    t.send(Click(1, 0))
+    assert t.model.tab == 0 and t.focus == ("terms", 1)
+    t.press("ctrl+b", "t")
+    assert t.dialog is not None and not t.model.prefix
+    t.press("esc")
     t.click(("pane", 2))
     assert t.model.focus == (2, 3) and t.focus == ("terms", 2)
     t.press("ctrl+b", "s")

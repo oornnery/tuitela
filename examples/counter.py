@@ -1,4 +1,4 @@
-"""Counter: the smallest tuitela app. + and - (or the buttons) change the value; q quits."""
+"""Counter: the smallest tuitela app. + and - (or the buttons) change the value; ctrl+t themes; q quits."""
 
 from tuitela import App, Button, Footer, Model, Panel, center, col, markup, row
 

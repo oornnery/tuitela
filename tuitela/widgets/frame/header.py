@@ -15,6 +15,12 @@ from ..feedback.spinner import Spinner
 CLOCK_SECONDS, CLOCK_MINUTES = 1.0, 60.0  # how often a clock needs a new frame
 
 
+def now_text(format: str) -> str:
+    """The time now. `time.strftime(format)` alone reads the kernel's coarse clock, which can still show the
+    second before for a few milliseconds after it turns: a clock redrawn right then would skip a second."""
+    return time.strftime(format, time.localtime(time.time()))
+
+
 class Clock(Node):
     """The current time, redrawn by the app as it changes: `Clock()` or `Clock("%H:%M")`."""
 
@@ -25,10 +31,10 @@ class Clock(Node):
         self.format = format
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return min(max_w, str_width(time.strftime(self.format))), 1
+        return min(max_w, str_width(now_text(self.format))), 1
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        buf.put(rect.x, rect.y, time.strftime(self.format), self.style.cell, rect)
+        buf.put(rect.x, rect.y, now_text(self.format), self.style.cell, rect)
         step = CLOCK_SECONDS if "%S" in self.format else CLOCK_MINUTES
         buf.refresh = step if buf.refresh is None else min(buf.refresh, step)
 

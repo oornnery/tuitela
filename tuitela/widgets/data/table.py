@@ -486,7 +486,8 @@ class Table(Widget):
             cell = Rect(x, y, min(w, max(0, rect.x + rect.w - x)), 1)
             buf.regions.append(((tag, idx, c), cell))
             if c == state.column and state.editing is not None:
-                Input(state.editing, focused=True).render(buf, cell)
+                room = Rect(x, y, min(w + self.gap, max(0, rect.x + rect.w - x)), 1)  # the gap holds the cursor
+                Input(state.editing, focused=True).render(buf, room)
             elif c == state.column and self.focused:
                 buf.recolor(cell, _underlined)
             x += w + self.gap

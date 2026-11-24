@@ -169,7 +169,7 @@ def show_help(m: Demo):
 
 @menu.key("q")
 def ask_quit(m: Demo):
-    return m, confirm("Quit the gallery?", title="Quit", yes="Quit", danger=True, on_yes=quit, also=("ctrl+c",))
+    return m, confirm("Quit the gallery?", title="Quit", yes="Quit", danger=True, on_yes=quit, also=("ctrl+c", "q"))
 
 
 @menu.key("/")
@@ -351,7 +351,8 @@ def page_view(m: Demo):
 def view(m: Demo):
     header = Header("tuitela", "component gallery", right=current_theme().name, busy=True, clock=True)
     sidebar = Panel(Sidebar(m.section, on_change=Demo.go, on_open=enter_page, on_key=menu_key), title="tuitela")
-    body = SplitPane(sidebar, Padding(page_view(m), (0, 0, 0, 1)), ratio=SIDEBAR_RATIO, key="shell", grow=1)
+    body = SplitPane(Padding(sidebar, (0, 1, 0, 0)), Padding(page_view(m), (0, 0, 0, 1)),
+                     ratio=SIDEBAR_RATIO, key="shell", grow=1)
     return Box(col(header, body, Footer(None, f"{m.section + 1}/{len(PAGES)}"), gap=1), padding=(1, 2))
 
 

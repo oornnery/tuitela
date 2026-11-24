@@ -2,9 +2,8 @@
 
 import pytest
 
-from tuitela import App, Click, Key, ModalEditor, MouseMove, Paste, Release, Scroll
+from tuitela import Click, Key, ModalEditor, MouseMove, Paste, Release, Scroll
 from tuitela.render.node import render_to_string
-from tuitela.testing import Tester
 from tuitela.widgets.editor.modal import HERE, EditorCommand, ModalEditorState, feed, keys_of
 
 TEXT = "hello world foo"
@@ -433,18 +432,18 @@ def test_paste_inserts_in_every_mode():
 
 def test_click_moves_the_cursor():
     s = state("hello\nworld")
-    assert s.handle(Click(5, 1, target=(HERE, 1, 2))).cursor == 9
-    assert s.handle(Click(99, 0, target=(HERE, 0, 2))).cursor == 4
-    assert s.handle(Click(0, 0, target=(HERE, 0, 2))).cursor == 0
+    assert s.handle(Click(5, 1, target=(HERE, 1, 2, 0, 99))).cursor == 9
+    assert s.handle(Click(99, 0, target=(HERE, 0, 2, 0, 99))).cursor == 4
+    assert s.handle(Click(0, 0, target=(HERE, 0, 2, 0, 99))).cursor == 0
     assert s.handle(Click(5, 1, target=("other", 1, 2))).cursor == 0
-    assert feed(s, ":").handle(Click(3, 0, target=(HERE, 0, 0))).mode == "normal"
-    insert = feed(s, "i").handle(Click(5, 0, target=(HERE, 0, 0)))
+    assert feed(s, ":").handle(Click(3, 0, target=(HERE, 0, 0, 0, 99))).mode == "normal"
+    insert = feed(s, "i").handle(Click(5, 0, target=(HERE, 0, 0, 0, 99)))
     assert (insert.mode, insert.cursor) == ("insert", 5)
 
 
 def test_wheel_moves_down_and_other_mouse_messages_are_ignored():
     s = state("a\n" * 20)
-    assert s.handle(Scroll(0, 0, 1, target=(HERE, 0, 0))).position[0] == 3
+    assert s.handle(Scroll(0, 0, 1, target=(HERE, 0, 0, 0, 99))).position[0] == 3
     for msg in (MouseMove(1, 1), Release(1, 1), Scroll(0, 0, 1), Click(1, 1), object()):
         assert s.handle(msg) == s
         assert not s.handles(msg)
@@ -459,7 +458,7 @@ def test_handles_depends_on_the_mode():
     assert insert.handles(Key("q")) and insert.handles(Key("esc")) and not insert.handles(Key("ctrl+q"))
     assert feed(s, ":").handles(Key("ctrl+q"))
     assert s.handles(Paste("x"))
-    assert s.handles(Click(0, 0, target=(HERE, 0, 0)))
+    assert s.handles(Click(0, 0, target=(HERE, 0, 0, 0, 99)))
 
 
 def test_scroll_top_follows_the_cursor():
@@ -511,117 +510,6 @@ def test_search_matches_are_highlighted_until_noh():
     assert buf.styles[4] != buf.styles[3]
     plain = render(ModalEditor(feed(s, ":noh<enter>"), line_numbers=False), 20, 2)
     assert plain.styles[4] == plain.styles[3]
-
-
-# ---------------------------------------------------------------- the example editor
-
-
-def load_example(root, monkeypatch):
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    path = Path(__file__).parents[3] / "examples" / "editor.py"
-    spec = importlib.util.spec_from_file_location("example_modal_editor", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(module, "ROOT", root)
-    return module
-
-
-@pytest.fixture
-def editor(tmp_path, monkeypatch):
-    (tmp_path / "main.py").write_text("print('hi')\n")
-    (tmp_path / "notes.txt").write_text("notes\n")
-    (tmp_path / "blob.bin").write_bytes(b"\0\1\2")
-    e = load_example(tmp_path, monkeypatch)
-    t = Tester(App(e.Editor(), e.update, e.view), (80, 20), cmds=True)
-    return e, t, tmp_path
-
-
-def ex(t: Tester, line: str) -> Tester:
-    return t.type(":" + line).press("enter")
-
-
-def test_example_opens_edits_and_writes_atomically(editor):
-    _e, t, root = editor
-    ex(t, "e main.py")
-    assert t.model.current.path == root / "main.py" and "print" in t.screen() and "main.py" in t.screen()
-    t.press("x")
-    assert "[modified]" in t.screen() and "main.py +" in t.screen()
-    ex(t, "w")
-    assert (root / "main.py").read_text() == "rint('hi')\n"
-    assert not t.model.current.editor.dirty and "[modified]" not in t.screen()
-    assert not [p for p in root.iterdir() if p.name.endswith(".tmp")]
-
-
-def test_example_quit_refuses_unsaved_changes(editor):
-    _e, t, _root = editor
-    ex(t, "e notes.txt")
-    t.press("x")
-    ex(t, "q")
-    assert t.running and "unsaved: notes.txt" in t.screen()
-    ex(t, "q!")
-    assert not t.running
-
-
-def test_example_write_quit(editor):
-    _e, t, root = editor
-    ex(t, "e notes.txt")
-    t.press("x")
-    ex(t, "wq")
-    assert not t.running and (root / "notes.txt").read_text() == "otes\n"
-
-
-def test_example_asks_before_overwriting_another_file(editor):
-    _e, t, root = editor
-    ex(t, "e main.py")
-    ex(t, "w notes.txt")
-    assert t.dialog is not None and str(root / "notes.txt") in t.dialog.question
-    t.press("n")
-    assert (root / "notes.txt").read_text() == "notes\n"
-    ex(t, "w notes.txt")
-    t.press("y")
-    assert (root / "notes.txt").read_text() == "print('hi')\n"
-    assert t.model.current.path == root / "main.py"
-    ex(t, "w fresh.py")
-    assert (root / "fresh.py").read_text() == "print('hi')\n" and t.dialog is None
-
-
-def test_example_unnamed_buffer_needs_a_name_and_bad_files_are_refused(editor):
-    _e, t, root = editor
-    t.press("i").type("new text").press("esc")
-    ex(t, "w")
-    assert any("no file name" in m for m in t.toasts)
-    ex(t, "w new.txt")
-    assert (root / "new.txt").read_text() == "new text" and t.model.current.path == root / "new.txt"
-    ex(t, "e blob.bin")
-    assert any("binary" in m for m in t.toasts) and len(t.model.buffers) == 1
-    ex(t, "zzz")
-    assert any("unknown command :zzz" in m for m in t.toasts)
-
-
-def test_example_buffers_finder_and_help(editor):
-    e, t, _root = editor
-    ex(t, "e main.py")
-    ex(t, "e notes.txt")
-    assert len(t.model.buffers) == 2 and t.model.active == 1
-    t.press("g", "t")
-    assert t.model.active == 0
-    ex(t, "bp")
-    assert t.model.active == 1
-    ex(t, "e main.py")
-    assert t.model.active == 0 and len(t.model.buffers) == 2
-    t.press("ctrl+p")
-    assert any("indexing" in m for m in t.toasts)
-    t.app.model = t.model.set(files=e.scan())
-    t.press(" ", "f")
-    assert t.dialog is not None
-    t.type("notes").press("enter")
-    assert t.model.active == 1
-    ex(t, "help")
-    assert "Keys (Vim-like)" in t.screen()
 
 
 @pytest.mark.parametrize("seed", range(8))

@@ -46,6 +46,10 @@ class Box(Node):
 
     __slots__ = ("border", "border_style", "child", "loading", "padding", "title", "title_align", "title_style")
 
+    @property
+    def inert(self) -> bool:
+        return not self.loading and (self.child is None or self.child.inert)
+
     def __init__(
         self,
         *children: Child,
@@ -298,6 +302,7 @@ class Collapsible(Widget):
 class Rule(Node):
     """Horizontal line, with an optional title."""
 
+    inert = True
     __slots__ = ("char", "title")
 
     def __init__(self, title: str | None = None, *, style: StyleLike = "$border", char: str = "─", **layout) -> None:

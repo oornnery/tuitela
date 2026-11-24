@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import codecs
 import os
+import subprocess
 import sys
 import threading
 from collections.abc import Callable
@@ -24,6 +25,7 @@ else:
 OnData = Callable[[bytes], None]
 OnResize = Callable[[int, int], None]
 
+NOT_FOUND = 127  # return code of a program that could not start (as in a shell)
 _MOUSE_ON = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
 _MOUSE_OFF = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 _HOVER_ON, _HOVER_OFF = "\x1b[?1003h", "\x1b[?1003l"
@@ -70,6 +72,28 @@ class _Base:
 
     def suspend(self) -> None:
         """Give the terminal back and stop the process until it is resumed (ctrl+z); see `can_suspend`."""
+
+    def run_program(self, argv: tuple[str, ...]) -> int:
+        """Give the terminal back, run `argv` in the foreground until it ends, take the terminal again. The
+        return code; 127 when the program was not found. Blocks the event loop: nothing reads the keys meanwhile.
+        shortcut: on Windows the input thread keeps reading while the program runs; stop it if that steals keys."""
+        try:
+            self.write(self._exit_seq())
+        finally:
+            self._restore()
+        try:
+            return subprocess.run(argv, check=False).returncode
+        except OSError:
+            return NOT_FOUND
+        finally:
+            self._take_back()
+
+    def _restore(self) -> None:
+        """Give the terminal its saved modes back."""
+
+    def _take_back(self) -> None:
+        """Raw mode and the app's screen again, after `run_program`."""
+        self.write(self._enter_seq())
 
     def size(self) -> tuple[int, int]:
         try:
@@ -125,6 +149,10 @@ class PosixTerminal(_Base):
         os.set_blocking(self.fd_in, True)
         if self._saved is not None:
             termios.tcsetattr(self.fd_in, termios.TCSADRAIN, self._saved)
+
+    def _take_back(self) -> None:
+        self._raw()
+        self.write(self._enter_seq())
 
     def suspend(self) -> None:
         """Restore the terminal, stop with SIGTSTP (like ctrl+z in a cooked terminal), then take it back."""
@@ -287,6 +315,7 @@ class HeadlessTerminal:
         self._size = size
         self.output: list[str] = []
         self.suspended = 0  # times ctrl+z suspended the app (nothing stops: the app just redraws)
+        self.programs: list[tuple[str, ...]] = []  # programs `run` asked for (none runs)
         self._on_data: OnData | None = None
         self._on_resize: OnResize | None = None
 
@@ -304,6 +333,11 @@ class HeadlessTerminal:
 
     def suspend(self) -> None:
         self.suspended += 1
+
+    def run_program(self, argv: tuple[str, ...]) -> int | None:
+        """Nothing runs headless: the program's `on_done` gets None."""
+        self.programs.append(argv)
+        return None
 
     def attach(self, loop: asyncio.AbstractEventLoop, on_data: OnData, on_resize: OnResize) -> None:
         self._on_data, self._on_resize = on_data, on_resize

@@ -74,15 +74,15 @@ def _put_cells(buf: Buffer, x: int, y: int, text: str, cells: list, skip: int, c
 
 
 def _put_cursor(buf: Buffer, x: int, y: int, ch: str, clip: Rect) -> None:
-    """Inverts the cursor cell keeping the colors already in it (selection, syntax), and puts the
-    terminal's own cursor there as a bar: it blinks and tells the terminal where input goes (IME, screen
-    readers). The inverted cell stays, so the cursor also shows in screenshots, recordings and tests."""
-    if 0 <= x < buf.w and 0 <= y < buf.h:
+    """The focused field's cursor. In a real terminal the App shows the terminal's own cursor there (a blinking
+    bar): the terminal blinks it at no cost and knows where input goes (IME, screen readers). Elsewhere (no App,
+    headless, the Tester) the cell is drawn inverted, keeping the colors already in it (selection, syntax), and
+    blinks with the App's clock; so the cursor also shows in screenshots, recordings and tests."""
+    if not (0 <= x < buf.w and 0 <= y < buf.h):
+        return
+    ctx = buf.ctx
+    if ctx is None or (not ctx.real_cursor and ctx.cursor_on):
         buf.put(x, y, ch, _cursor_cell(buf.styles[y * buf.w + x]), clip)
-        _real_cursor(buf, x, y, clip)
-
-
-def _real_cursor(buf: Buffer, x: int, y: int, clip: Rect) -> None:
     if clip.contains(x, y):
         buf.cursor = (x, y, CURSOR_SHAPE)
 
@@ -186,8 +186,7 @@ class Input(_FieldWidget):
             ph = (self.style | PLACEHOLDER).cell
             buf.put(rect.x, rect.y, self.placeholder, ph, rect)
             if self.focused:
-                buf.put(rect.x, rect.y, self.placeholder[:1] or " ", _cursor_cell(ph), rect)
-                _real_cursor(buf, rect.x, rect.y, rect)
+                _put_cursor(buf, rect.x, rect.y, self.placeholder[:1] or " ", rect)
             return
         shown = "•" * len(self.text) if self.password else self.text
         offset = scroll_start(shown, self.cursor, rect.w)
@@ -207,21 +206,32 @@ class TextArea(_FieldWidget):
     `line_numbers=True` shows line numbers; `language="python"` highlights the syntax
     (see `tuitela.syntax`). Together they make a simple code editor. Each edit calls `on_change(model, text)`,
     esc `on_cancel(model)`; a multiline field keeps tab (it indents).
+
+    `wrap=True` soft-wraps long lines at the last space that fits (the text keeps its lines; ↑/↓ still move by
+    line); False (default) scrolls sideways to keep the cursor visible.
     """
 
-    __slots__ = ("language", "line_numbers")
+    __slots__ = ("language", "line_numbers", "wrap")
 
     def __init__(self, field: str | Field, *, placeholder: str = "", focused: bool | None = None,
-                 line_numbers: bool = False, language: str | None = None, on_change: Callback = None,
-                 on_cancel: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 style: StyleLike = None, **layout) -> None:
+                 line_numbers: bool = False, language: str | None = None, wrap: bool = False,
+                 on_change: Callback = None, on_cancel: Callback = None, value: Any = UNSET,
+                 key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
         on = {"change": on_change, "cancel": on_cancel}
         super().__init__(field, placeholder, focused, on, value, key, style, layout)
         self.line_numbers = line_numbers
         self.language = language
+        self.wrap = wrap
+
+    def _gutter(self, lines: int) -> int:
+        return len(str(lines)) + 1 if self.line_numbers else 0
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max_w, max(1, self.text.count("\n") + 1)
+        lines = self.text.split("\n")
+        if not self.wrap:
+            return max_w, len(lines)
+        width = max(1, max_w - self._gutter(len(lines)))
+        return max_w, sum(len(wrap_starts(line, width)) for line in lines)
 
     def _line(self, line: str, start: int, last: bool) -> tuple[str, list]:
         """Text and per-character style of a line that starts at `start` in the whole text."""
@@ -241,10 +251,13 @@ class TextArea(_FieldWidget):
         starts = list(accumulate((len(line) + 1 for line in lines[:-1]), initial=0))
         cur_line = self.text.count("\n", 0, self.cursor)
         cur_text, cur_col = lines[cur_line], self.cursor - starts[cur_line]
-        gutter = len(str(len(lines))) + 1 if self.line_numbers else 0
+        gutter = self._gutter(len(lines))
         if not self.text and self.placeholder:
             buf.put(rect.x + gutter, rect.y, self.placeholder, (self.style | PLACEHOLDER).cell, rect)
         width = max(1, rect.w - gutter)
+        if self.wrap:
+            self._render_wrapped(buf, rect, lines, starts, cur_line, cur_col, gutter)
+            return
         top = first_shown(cur_line, rect.h)
         skip = str_width(cur_text[: scroll_start(cur_text, cur_col, width)])
         num = (self.style | Style(fg="$muted")).cell
@@ -260,3 +273,51 @@ class TextArea(_FieldWidget):
                 ch = self.placeholder[0]
             x = rect.x + gutter + str_width(cur_text[:cur_col]) - skip
             _put_cursor(buf, x, rect.y + cur_line - top, ch, rect)
+
+    def _render_wrapped(self, buf: Buffer, rect: Rect, lines: list[str], starts: list[int], cur_line: int,
+                        cur_col: int, gutter: int) -> None:
+        """Each line as rows of at most the width; the line number on its first row."""
+        width = max(1, rect.w - gutter)
+        rows = wrap_rows(lines, width)
+        here = max(r for r, (i, a, _) in enumerate(rows) if i == cur_line and a <= cur_col)
+        top = first_shown(here, rect.h)
+        num = (self.style | Style(fg="$muted")).cell
+        for y, (i, a, b) in enumerate(rows[top : top + rect.h], start=rect.y):
+            if gutter and a == 0:
+                buf.put(rect.x, y, str(i + 1).rjust(gutter - 1), num, rect)
+            text, cells = self._line(lines[i], starts[i], i == len(lines) - 1)
+            end = len(text) if b == len(lines[i]) else b  # the last row keeps a selected line break
+            _put_cells(buf, rect.x + gutter, y, text[a:end], cells[a:end], 0, Rect(rect.x + gutter, y, width, 1))
+        if self.focused:
+            _, a, _ = rows[here]
+            line = lines[cur_line]
+            ch = line[cur_col] if cur_col < len(line) else (self.placeholder[:1] if not self.text else "") or " "
+            x = rect.x + gutter + str_width(line[a:cur_col])
+            _put_cursor(buf, x, rect.y + here - top, ch, rect)
+
+
+def wrap_starts(line: str, width: int) -> list[int]:
+    """Where each row of `line` soft-wrapped to `width` columns starts: after the last space that fits, else
+    at the character that does not fit. One column stays free for the cursor at the end of a row."""
+    room = max(1, width - CURSOR_WIDTH)
+    starts, used, space = [0], 0, -1
+    for i, ch in enumerate(line):
+        w = char_width(ch)
+        if used + w > room and i > starts[-1]:
+            cut = space + 1 if space >= starts[-1] else i
+            starts.append(cut)
+            used = str_width(line[cut:i])
+            space = -1
+        used += w
+        if ch == " ":
+            space = i
+    return starts
+
+
+def wrap_rows(lines: list[str], width: int) -> list[tuple[int, int, int]]:
+    """The rows of `lines` soft-wrapped to `width` columns: (line index, first column, end column)."""
+    return [(i, a, b) for i, line in enumerate(lines) for a, b in _spans(wrap_starts(line, width), len(line))]
+
+
+def _spans(starts: list[int], length: int) -> list[tuple[int, int]]:
+    return list(zip(starts, [*starts[1:], length], strict=True))

@@ -1,0 +1,347 @@
+"""What the editor does: open, save (one or all), close, quit, search the project, jump and undo.
+
+Every function here is a callback `(model, ...) -> model | (model, cmd)`; the keys live in `keys.py`.
+"""
+
+from __future__ import annotations
+
+from functools import partial
+from pathlib import Path
+
+from tuitela import (
+    Code,
+    Help,
+    ListState,
+    Text,
+    TreeNode,
+    TreeState,
+    alert,
+    choose,
+    confirm,
+    focus,
+    prompt,
+    quit,
+    toast,
+    work,
+)
+from tuitela.core.worker import Work
+from tuitela.widgets.data.finder import find
+from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
+
+from .files import grep, head, language_of, read, scan, write, write_all
+from .model import Buffer, Editor, Hit, mapped
+
+SAVE_AND_QUIT, QUIT_ANYWAY = "Save all and quit", "Quit without saving"
+UNDO_LIMIT = 50  # undo steps the history dialog lists
+KEYS = (("i a I A o O", "insert"), ("esc", "back to normal"), ("h j k l w b e ge W B E 0 ^ $", "move"),
+        ("gg G H M L { } % f t ; ,", "jump"), ("d c y g~ + motion", "operators (dd cc yy)"),
+        ("iw aw i\" i( i{", "objects"), ("x r J gJ ~ p P >> <<", "edit"), ("u ctrl+r .", "undo, redo, repeat"),
+        ("v V ctrl+v (I A)", "visual, line, block"), ("\"a y d p, \"A, \"0 \"1 \"_, :reg", "registers"),
+        ("ma 'a `a '' ``, :marks", "marks"), ("qa q @a @@", "macros"), ("/ ? n N *", "search the file"),
+        ("space f, ctrl+p", "find a file"), ("ctrl+f, :grep text", "search the project"),
+        ("ctrl+g, :42", "go to line"), ("ctrl+b", "file tree"), ("gt gT :bn :bp, click a tab", "buffers"),
+        (":bd, click ×", "close a buffer"), (":e :w :wa :q :q! :wq, ctrl+s", "files (ctrl+s saves all)"),
+        (":s/a/b/g :%s :noh", "replace"), ("f2, :set rnu", "relative numbers"),
+        ("f5, :set wrap / nowrap", "wrap long lines"), ("f3", "undo history"),
+        ("ctrl+t", "theme"))
+
+
+def editor_focus(m: Editor):
+    return focus(m.focus_path)
+
+
+# ---------------------------------------------------------------- opening
+
+
+def start(root: Path, name: str | None = None) -> tuple[Editor, list]:
+    """The first model and the startup jobs: index the project, focus the editor, open `name` if given."""
+    model = Editor(root=root)
+    init: list = [work(partial(scan, root), name="scan", on_done=scanned), editor_focus(model)]
+    if name:
+        init.append(reading((root / name).resolve()))
+    return model, init
+
+
+def scanned(m: Editor, files: tuple[str, ...]) -> Editor:
+    return m.set(files=files)
+
+
+def open_file(m: Editor, name: str, line: int = 0):
+    """Open `name` (relative to the project, or absolute), or switch to it when it is open; then go to `line`."""
+    path = (m.root / name).resolve()
+    known = m.index_of(path)
+    if known is None:
+        return m, reading(path, line)
+    switched = m.set(active=known)
+    return go_to(switched, line) if line else (switched, editor_focus(switched))
+
+
+def reading(path: Path, line: int = 0) -> Work:
+    return work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line),
+                on_error=partial(failed, "read"))
+
+
+def opened(line: int, m: Editor, result: tuple[Path, str]):
+    path, text = result
+    editor = mapped(ModalEditorState(rows=m.rows)).load(text)
+    fresh = Buffer(editor.set(message=f'"{path.name}" {text.count(chr(10)) + 1}L'), path)
+    first = m.current
+    if first.path is None and not first.editor.dirty and not first.editor.text:  # the empty start buffer
+        m = m.with_current(fresh)
+    else:
+        m = m.set(buffers=(*m.buffers, fresh), active=len(m.buffers))
+    return go_to(m, line) if line else (m, editor_focus(m))
+
+
+def go_to(m: Editor, line: int):
+    """Move the current buffer's cursor to `line` (1-based) and give the editor the focus."""
+    return m.with_editor(feed(m.current.editor, f"{max(1, line)}G")), editor_focus(m)
+
+
+def ask_line(m: Editor):
+    return m, prompt("Go to line", placeholder=f"1-{m.current.editor.text.count(chr(10)) + 1}", on_submit=typed_line)
+
+
+def typed_line(m: Editor, text: str):
+    if not text.strip().isdigit():
+        return m, toast(f"not a line number: {text}", "warning")
+    return go_to(m, int(text))
+
+
+def switch_to(m: Editor, index: int):
+    m = m.set(active=index)
+    return m, editor_focus(m)
+
+
+def step(m: Editor, delta: int):
+    return switch_to(m, (m.active + delta) % len(m.buffers))
+
+
+def find_file(m: Editor):
+    if not m.files:
+        return m, toast("still indexing the project…")
+    items = [(name, str(m.root / name)) for name in m.files]
+    return m, find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}")
+
+
+def preview(value: str):
+    path = Path(value)
+    text = head(path)
+    return Code(text, language=language_of(path)) if text else Text("(no preview)", style="$muted")
+
+
+def show_help(m: Editor):
+    return m, alert(Help(KEYS), title="Keys (Vim-like)", width=76)
+
+
+# ---------------------------------------------------------------- closing
+
+
+def close_buffer(m: Editor, index: int):
+    """Close a buffer; one with unsaved changes asks first."""
+    if m.buffers[index].editor.dirty:
+        name = m.buffers[index].name
+        return m.set(closing=index), confirm(f"{name} has unsaved changes. Close it anyway?", title="Close",
+                                             yes="Close", danger=True, on_yes=drop_closing)
+    return drop(m, index)
+
+
+def drop_closing(m: Editor):
+    return drop(m.set(closing=-1), m.closing)
+
+
+def drop(m: Editor, index: int):
+    rest = m.buffers[:index] + m.buffers[index + 1 :]
+    if not rest:
+        rest = (Buffer(mapped(ModalEditorState(rows=m.rows))),)
+    active = min(m.active - (index < m.active), len(rest) - 1)
+    return switch_to(m.set(buffers=rest), active)
+
+
+# ---------------------------------------------------------------- saving
+
+
+def save(m: Editor, target: str, *, force: bool = False):
+    """`:w [path]`: only the buffer's own file or a path the user typed; another existing file needs a yes."""
+    buf = m.current
+    path = (m.root / target).resolve() if target else buf.path
+    if path is None:
+        return m, toast("no file name: use :w <path>", "warning")
+    if path != buf.path and path.exists() and not force:
+        return m.set(overwrite=str(path)), confirm(f"Overwrite {path}?", title="File exists", danger=True,
+                                                     on_yes=overwrite)
+    if path.is_dir():
+        return m, toast(f"{path} is a folder", "error")
+    return m, work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
+                   on_error=partial(failed, "write"))
+
+
+def overwrite(m: Editor):
+    return save(m.set(overwrite=""), m.overwrite, force=True)
+
+
+def save_all(m: Editor):
+    """Write every modified buffer that has a file; unnamed ones are left (and said)."""
+    named = tuple((b.path, b.editor.text) for b in m.dirty if b.path is not None)
+    unnamed = len(m.dirty) - len(named)
+    if not named:
+        note = "unnamed buffers need :w <path>" if unnamed else "nothing to save"
+        return m.set(quit_after_write=False), toast(note, "warning" if unnamed else "info")
+    return m, work(partial(write_all, named), name="write all", on_done=all_written,
+                   on_error=partial(failed, "write"))
+
+
+def mark_written(m: Editor, path: Path, text: str) -> Editor:
+    """The buffer of that file (or the unnamed current one) is clean, unless it changed during the write."""
+    i = m.index_of(path)
+    i = m.active if i is None else i
+    buf = m.buffers[i]
+    if buf.path not in (None, path):  # a copy written elsewhere leaves the buffer as it was
+        return m
+    editor = buf.editor.set(dirty=buf.editor.dirty and buf.editor.text != text, message=f'"{path.name}" written')
+    return m.with_buffer(i, buf.set(path=path, editor=editor))
+
+
+def written(m: Editor, result: tuple[Path, str]):
+    path, text = result
+    m = mark_written(m, path, text)
+    if m.quit_after_write:
+        return leave(m.set(quit_after_write=False), False)
+    return m, toast(f"written {m.shown(path)}", "success")
+
+
+def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
+    for path, text in results:
+        m = mark_written(m, path, text)
+    if m.quit_after_write:
+        return leave(m.set(quit_after_write=False), False)
+    return m, toast(f"{len(results)} file{'s' * (len(results) != 1)} written", "success")
+
+
+def failed(action: str, m: Editor, error: str):
+    return m.set(quit_after_write=False), toast(error, "error", f"could not {action}")
+
+
+# ---------------------------------------------------------------- quitting
+
+
+def leave(m: Editor, force: bool = False):
+    """Quit; with unsaved changes, ask whether to save them first."""
+    if not m.dirty or force:
+        quit()
+    names = ", ".join(b.name for b in m.dirty)
+    return m, choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
+                     on_pick=quit_choice)
+
+
+def quit_choice(m: Editor, choice: str):
+    if choice == QUIT_ANYWAY:
+        quit()
+    if choice == SAVE_AND_QUIT:
+        return save_all(m.set(quit_after_write=True))
+    return m
+
+
+# ---------------------------------------------------------------- project search
+
+
+def ask_search(m: Editor):
+    if not m.files:
+        return m, toast("still indexing the project…")
+    return m, prompt("Search the project", value=m.query, placeholder="text to find", on_submit=search)
+
+
+def search(m: Editor, pattern: str):
+    if not pattern.strip():
+        return m
+    return m.set(query=pattern), work(partial(grep, m.root, m.files, pattern), name="grep", on_done=found)
+
+
+def found(m: Editor, hits: tuple[Hit, ...]):
+    if not hits:
+        return m.set(results=False).fitted(), toast(f"no match for {m.query!r}", "warning")
+    m = m.set(hits=ListState(hits), results=True).fitted()
+    return m, focus("hits")
+
+
+def jump(m: Editor, hit: Hit):
+    return open_file(m, hit.file, hit.line)
+
+
+def toggle_results(m: Editor):
+    m = m.set(results=not m.results).fitted()
+    return m, focus("hits") if m.results else editor_focus(m)
+
+
+# ---------------------------------------------------------------- file tree
+
+
+def toggle_tree(m: Editor):
+    if m.tree is not None:
+        m = m.set(tree=None)
+        return m, editor_focus(m)
+    return m.set(tree=TreeState.files(m.root)), focus("tree")
+
+
+def picked(m: Editor, node: TreeNode):
+    return open_file(m, str(node.data))
+
+
+# ---------------------------------------------------------------- undo history
+
+
+def undo_steps(m: Editor) -> list[tuple[str, int]]:
+    """(label, steps back) of each undo step, newest first, labeled by the first line it changes."""
+    editor = m.current.editor
+    lines = editor.text.split("\n")
+    steps = []
+    for n, (text, _cursor) in enumerate(reversed(editor.buffer.undo_stack[-UNDO_LIMIT:]), start=1):
+        old = text.split("\n")
+        at = next((i for i, (a, b) in enumerate(zip(old, lines, strict=False)) if a != b), min(len(old), len(lines)))
+        sample = (old[at] if at < len(old) else "").strip()[:40]
+        steps.append((f"{n} back · {len(old)} lines · line {at + 1}: {sample}", n))
+    return steps
+
+
+def show_history(m: Editor):
+    steps = undo_steps(m)
+    if not steps:
+        return m, toast("nothing to undo")
+    return m, find(steps, on_pick=undo_to, title=f"Undo history of {m.current.name}")
+
+
+def undo_to(m: Editor, steps: int):
+    return m.with_editor(feed(m.current.editor, "u" * steps)), editor_focus(m)
+
+
+# ---------------------------------------------------------------- ex commands
+
+
+def run(m: Editor, cmd: EditorCommand):
+    match cmd.name:
+        case "w":
+            return save(m, cmd.args)
+        case "wa":
+            return save_all(m)
+        case "wq":
+            saved, effect = save(m, cmd.args)
+            return (saved.set(quit_after_write=True), effect) if isinstance(effect, Work) else (saved, effect)
+        case "q" | "qa":
+            return leave(m, cmd.bang)
+        case "e" | "edit" if cmd.args:
+            return open_file(m, cmd.args)
+        case "bn" | "bp":
+            return step(m, 1 if cmd.name == "bn" else -1)
+        case "bd":
+            return close_buffer(m, m.active)
+        case "grep" if cmd.args:
+            return search(m, cmd.args)
+        case "find":
+            return find_file(m)
+        case "help" | "h":
+            return show_help(m)
+        case "set" if cmd.args in ("rnu", "relativenumber", "nornu", "norelativenumber"):
+            return m.set(relative=not cmd.args.startswith("no"))
+        case "set" if cmd.args in ("wrap", "nowrap"):
+            return m.set(wrap=cmd.args == "wrap")
+    return m, toast(f"unknown command :{cmd.name}", "warning")

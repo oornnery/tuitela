@@ -74,7 +74,7 @@ def open_screen(s: State):
 def view(s: State, ctx: Ctx):
     return col(
         markup(f"[$muted]name:[/] [bold]{s.name}"),
-        Button("Rename… (r)", variant="primary", on_click=open_screen),
+        row(Button("Rename… (r)", variant="primary", on_click=open_screen)),
         Text("answers: " + (", ".join(s.answers) or "none yet"), style="$muted"),
         Text("the screen above gets the keys and the focus; esc or Cancel pops it with None", style="$muted"),
         gap=1,

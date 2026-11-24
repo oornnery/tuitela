@@ -2,8 +2,9 @@
 
 ctrl+b, then:  | split right   - split below   arrows / h j k l move   x close   z zoom
                c new tab       1-9 go to tab   d / q quit             ctrl+b sends ctrl+b
-               s sync: what you type goes to every pane of this tab
-Click a pane to focus it. A pane whose shell exits closes itself; the last one ends the app.
+               s sync: what you type goes to every pane of this tab   t theme
+Click a pane to focus it, a tab to switch to it. A pane whose shell exits closes itself; the last one asks
+whether to quit. Quitting with shells running asks first.
 
 Sync belongs to the tab where it was turned on: other tabs, and tabs opened later, are not affected.
 """
@@ -12,13 +13,13 @@ from __future__ import annotations
 
 from typing import Any, Union
 
-from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, blur, col, confirm, focus, row
+from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, blur, col, confirm, focus, pick_theme, row
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
 PREFIX = "ctrl+b"
 Layout = Union[int, tuple]  # a terminal id, or (vertical, first, second)
-COMMANDS = "| - split · ←↑↓→ move · x close · z zoom · c new tab · 1-9 tab · s sync · d quit"
+COMMANDS = "| - split · ←↑↓→ move · x close · z zoom · c new tab · 1-9 tab · s sync · t theme · d quit"
 DIRECTIONS = {"left": (-1, 0), "h": (-1, 0), "right": (1, 0), "l": (1, 0),
               "up": (0, -1), "k": (0, -1), "down": (0, 1), "j": (0, 1)}
 
@@ -180,6 +181,8 @@ def command(m: Mux, key: str):
         return m.set(synced=m.synced[: m.tab] + (not m.sync,) + m.synced[m.tab + 1 :])
     if key in ("d", "q"):
         return m, ask_quit(m)
+    if key == "t":
+        return m, pick_theme()
     if key == PREFIX:
         m.focused.send(b"\x02")
     return m
@@ -225,6 +228,10 @@ def click(m: Mux, msg: Click):
     return settled(m.with_focus(msg.target[1]))
 
 
+def go_tab(m: Mux, index: int):
+    return settled(m.set(tab=index, zoom=False))
+
+
 @update.on((Key, Paste), when="sync")
 def typed(m: Mux, msg):
     """With sync on, keys go to every pane of the tab."""
@@ -236,6 +243,14 @@ def typed(m: Mux, msg):
 
 
 # ---------------------------------------------------------------- view
+
+
+class TabBar(Tabs):
+    """The tabs take clicks but never the focus: the keys stay with the shells."""
+
+    __slots__ = ()
+    focusable = False
+
 
 
 def pane(m: Mux, id: int, **layout):
@@ -256,7 +271,7 @@ def status(m: Mux):
     if m.prefix:
         mode, hint = Text(" PREFIX ", style="bold $bg on $warning"), COMMANDS
     else:
-        mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix"
+        mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix, then | - split · t theme · d quit"
     zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else Text("")
     sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else Text("")
     return row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), sync, zoom)
@@ -267,7 +282,7 @@ def view(m: Mux):
         return col(Text("no shells", style="$muted", grow=1), status(m))
     body = pane(m, m.focus[m.tab], grow=1) if m.zoom else panes(m, m.tabs[m.tab], grow=1)
     labels = [f"{i + 1}:{m.term(f).title or 'shell'}"[:20] + " ⇄" * m.synced[i] for i, f in enumerate(m.focus)]
-    return col(Tabs(labels, m.tab), body, status(m))
+    return col(TabBar(labels, m.tab, on_change=go_tab), body, status(m))
 
 
 if __name__ == "__main__":

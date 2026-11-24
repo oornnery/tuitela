@@ -73,5 +73,5 @@ def test_a_reused_viewport_still_scrolls():
     app = App(Form(), Update(), lambda m: lazy(scrolled, m.title))
     t = Tester(app, size=(30, 4))
     assert "profile line 0" in t.screen()
-    t.scroll(5)
-    assert "profile line 0" not in t.screen() and "profile line 5" in t.screen()
+    t.scroll(2)
+    assert "profile line 0" not in t.screen() and "profile line 6" in t.screen()

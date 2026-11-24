@@ -76,6 +76,7 @@ def _align(mark: str) -> str:
 class _Table(Node):
     """Markdown table: cells with inline styles, wrapping when the table does not fit."""
 
+    inert = True
     __slots__ = ("columns", "rows")
 
     def __init__(self, header: list[str], aligns: list[str], rows: list[list[str]]) -> None:
@@ -210,6 +211,10 @@ class Markdown(Node):
     `copy=True` gives every code block a copy button (a click copies the code; no handler needed)."""
 
     __slots__ = ("copy", "source")
+
+    @property
+    def inert(self) -> bool:
+        return _build(self.source, self.copy).inert
 
     def __init__(self, source: str, *, copy: bool = False, **layout) -> None:
         super().__init__(**layout)

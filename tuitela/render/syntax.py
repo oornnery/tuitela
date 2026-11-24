@@ -208,6 +208,7 @@ class Code(Node):
     """Read-only code block, with highlighting, line numbers and marked lines.
     `copy=True` adds a copy button at the top right: a click copies the code (no handler needed)."""
 
+    inert = True
     __slots__ = ("copy", "highlight_lines", "language", "line_numbers", "lines", "source", "start")
 
     def __init__(self, source: str, language: str | None = "python", *, line_numbers: bool = True,

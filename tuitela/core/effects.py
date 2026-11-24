@@ -131,6 +131,24 @@ def toast(message: str, kind: str = "info", title: str | None = None, seconds: f
     return ShowToast(message, kind, title, seconds)
 
 
+@dataclass(frozen=True)
+class RunProgram(Effect):
+    argv: tuple[str, ...]
+    on_done: Callable | None = None  # (model, returncode)
+
+
+def run(argv: Sequence[str], *, on_done: Callable | None = None) -> RunProgram:
+    """Effect: hand the terminal to a program (an editor, a pager, a shell) until it ends, then take it back and
+    draw again. `argv` is the command as a list (no shell). `on_done(model, returncode)` runs after it; the code
+    is 127 when the program was not found, and None when nothing ran (headless, the Tester).
+
+        return m, run([os.environ.get("EDITOR", "vi"), str(path)], on_done=edited)
+    """
+    if isinstance(argv, str) or not argv:
+        raise ValueError("run: argv must be a non-empty list of strings, e.g. ['vim', 'notes.txt']")
+    return RunProgram(tuple(str(a) for a in argv), on_done)
+
+
 # ---------------------------------------------------------------- dialog callbacks
 
 

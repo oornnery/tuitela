@@ -406,7 +406,7 @@ def test_app_with_keys_and_no_update():
         """add one"""
         return bump(m)
 
-    t = Tester(App(Flags(), lambda m: col(Text(str(m.n)), Footer()), keys={"+": inc}), (30, 3))
+    t = Tester(App(Flags(), lambda m: col(Text(str(m.n)), Footer()), keys={"+": inc}), (40, 3))
     t.press("+", "+")
     assert t.model.n == 2 and "+ add one" in t.screen() and "q quit" in t.screen()
 
@@ -416,7 +416,7 @@ def test_footer_shows_the_active_shortcuts_and_the_focused_widget_keys():
     update.key("e", help="edit", when="editing")(bump)
     update.key("n", help="new")(bump)
     t = Tester(App(Flags(), update, lambda m: col(List(("a", "b")), Footer())), (60, 4))
-    assert "n new · ↑/↓ move · enter select · q quit" in t.screen() and "edit" not in t.screen()
+    assert "n new · ctrl+t theme · ↑/↓ move · enter select · q quit" in t.screen() and "edit" not in t.screen()
 
 
 # ---------------------------------------------------------------- effects with callbacks
@@ -620,8 +620,8 @@ def test_a_viewport_scrolls_by_itself_and_follows_the_focus():
     assert first_column(t) == "345"
     t.send(Scroll(1, 1, -5))
     assert first_column(t) == "012"
-    t.send(Scroll(1, 1, 50)).send(Scroll(1, 1, -1))  # clamped at the end: one line up shows at once
-    assert first_column(t) == "678"
+    t.send(Scroll(1, 1, 50)).send(Scroll(1, 1, -1))  # clamped at the end: one notch up (WHEEL_LINES) shows at once
+    assert first_column(t) == "456"
 
 
 def test_a_no_op_key_draws_no_frame():

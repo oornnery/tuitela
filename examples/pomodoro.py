@@ -3,12 +3,29 @@
     uv run python examples/pomodoro.py
 
 Shows: a timer that only runs while the clock is on (`@update.every`), BigText, Progress with a gradient,
-a Slider to set the length and a toast at the end of each cycle.
+a Slider to set the length, a toast at the end of each cycle and a question before quitting a running clock.
 """
 
 from __future__ import annotations
 
-from tuitela import App, BigText, Footer, Header, Model, Panel, Progress, Slider, Text, Update, center, col, row, toast
+from tuitela import (
+    App,
+    BigText,
+    Footer,
+    Header,
+    Model,
+    Panel,
+    Progress,
+    Slider,
+    Text,
+    Update,
+    center,
+    col,
+    confirm,
+    quit,
+    row,
+    toast,
+)
 
 MIN_MINUTES, MAX_MINUTES = 1, 60
 PAUSE_MINUTES = 5
@@ -53,6 +70,18 @@ def reset(m: Pomodoro) -> Pomodoro:
     return m.set(left=m.total, running=False)
 
 
+
+@update.key("q", help="quit")
+def leave(m: Pomodoro):
+    if not m.running:
+        quit()
+    return m, confirm("The clock is running. Quit anyway?", title="Quit", yes="Quit", danger=True, on_yes=quit,
+                      also=("q", "ctrl+c"))
+
+
+update.key("ctrl+c")(leave)
+
+
 def set_length(m: Pomodoro, minutes: float) -> Pomodoro:
     return m.set(minutes=minutes, left=int(minutes * 60)) if m.idle else m
 
@@ -80,4 +109,4 @@ def view(m: Pomodoro):
 
 
 if __name__ == "__main__":
-    App(Pomodoro(), update, view, border="square").run()
+    App(Pomodoro(), update, view, border="square", quit_on_ctrl_c=False).run()

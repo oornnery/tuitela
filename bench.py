@@ -14,6 +14,9 @@ line per frame.
 
 Scenario 5: scenario 4 with each message built by `lazy(log_message, i, key=i)`: messages are built once.
 
+Scenario 7 (wheel): a headless App, bursts of 5 wheel notches read together (a fast flick) over an auto
+Viewport of ~3000 lines and over the table: frames built per burst and the time from the bytes to the frame.
+
 Scenario 6 (flood): a headless App showing the table while a task sends thousands of messages a second
 (a worker or a PTY); keys are pressed during the flood. Frames drawn per second and the time from a key
 to the frame that shows it.
@@ -205,6 +208,56 @@ def measure_flood() -> dict:
     }
 
 
+WHEEL_BURST = 5  # notches read in one go
+WHEEL_BURSTS = 40
+WHEEL_LINES_SHOWN = 3000
+WHEEL_DOWN, WHEEL_UP = b"\x1b[<65;20;20M", b"\x1b[<64;20;20M"
+WHEEL_TEXT = tuple(Text(f"line {i} " + LOREM[: i % 90]) for i in range(WHEEL_LINES_SHOWN))
+
+
+class Wheel(Model):
+    table: TableState = TableState(COLUMNS, ROWS)
+
+
+def wheel_viewport(_m: Wheel):
+    return Viewport(col(*WHEEL_TEXT))
+
+
+def wheel_table(m: Wheel):
+    return Table(m.table)
+
+
+def measure_wheel(view_fn) -> dict:
+    """Feed bursts of wheel notches; frames built per burst, ms from the bytes to the frame, bytes per burst."""
+    app = App(Wheel(), view_fn)
+    built = []
+    frame = app.frame
+
+    def counted(size):
+        built.append(size)
+        return frame(size)
+
+    app.frame = counted
+    took: list[float] = []
+    written = [0]
+
+    async def script(pilot) -> None:
+        await pilot.pause()
+        built.clear()
+        term = pilot.app._term
+        for b in range(WHEEL_BURSTS):
+            n = len(term.output)
+            t = time.perf_counter()
+            term.feed((WHEEL_DOWN if (b // 10) % 2 == 0 else WHEEL_UP) * WHEEL_BURST)
+            await pilot.pause()
+            took.append(time.perf_counter() - t)
+            written[0] += sum(len(s.encode()) for s in term.output[n:])
+
+    app.run(autopilot=script, headless=True, size=(W, H))
+    return {"built_per_burst": len(built) / WHEEL_BURSTS, "ms_per_burst": sum(took) / WHEEL_BURSTS * 1000,
+            "bytes_per_burst": written[0] / WHEEL_BURSTS}
+
+
 def measure(build, width: int, height: int, frames: int) -> dict:
     """Runs `frames` frames and returns the average times (the first, full one is left out)."""
     prev = None
@@ -252,11 +305,12 @@ def main() -> None:
     log = measure(log_view, LOG_W, LOG_H, FRAMES)
     lazy_log = measure(lazy_log_view, LOG_W, LOG_H, FRAMES)
     flood = measure_flood()
+    wheel = {"viewport": measure_wheel(wheel_viewport), "table": measure_wheel(wheel_table)}
     if args.json:
         results = {"table": {**table, "rows": len(ROWS)}, "form": {**form, "fields": FORM_FIELDS},
                    "text": {**text, "paragraphs": PARAGRAPHS}, "viewport": {**log, "messages": LOG_MESSAGES},
                    "viewport_lazy": {**lazy_log, "messages": LOG_MESSAGES},
-                   "flood": flood}
+                   "flood": flood, "wheel": wheel}
         print(json.dumps(results, indent=2))
         return
     print(f"screen {W}x{H}, {len(ROWS)} rows, {table['frames']} frames")
@@ -272,6 +326,10 @@ def main() -> None:
     print(f"flood {W}x{H}, {flood['messages_per_s']:.0f} messages/s, {FLOOD_KEYS} keys")
     print(f"  frames drawn:       {flood['fps']:6.1f} /s")
     print(f"  key to screen:      {flood['key_ms_mean']:6.2f} ms mean, {flood['key_ms_max']:.2f} ms max")
+    for name, r in wheel.items():
+        print(f"wheel {W}x{H}, bursts of {WHEEL_BURST} notches over the {name}")
+        print(f"  frames built:       {r['built_per_burst']:6.2f} /burst")
+        print(f"  bytes to screen:    {r['ms_per_burst']:6.2f} ms/burst, {r['bytes_per_burst']:.0f} bytes/burst")
 
 
 if __name__ == "__main__":

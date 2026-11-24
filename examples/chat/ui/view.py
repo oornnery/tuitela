@@ -44,10 +44,9 @@ from .intro import intro_view
 from .mentions import MENTIONED
 from .state import Chat, Entry
 
-FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "file"),
-               ("shift+tab", "mode"), ("f2", "settings"), ("f3", "terminal"), ("ctrl+b", "panel"), ("?", "help"),
-               ("pgup/pgdn", "scroll"),
-               ("ctrl+c", "quit"))
+FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "file"), ("?", "help"),
+               ("ctrl+t", "theme"), ("ctrl+c", "quit"), ("shift+tab", "mode"), ("f2", "settings"),
+               ("f3", "terminal"), ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))
 SIDEBAR_WIDTH = 36
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
@@ -171,7 +170,7 @@ def header(m: Chat):
     rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
     right = row(mode_badge(m), rest)
-    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock="%H:%M")
+    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock=True)
 
 
 def fact(label: str, value: str) -> Text:

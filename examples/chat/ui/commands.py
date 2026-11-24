@@ -84,8 +84,9 @@ def edited(m: Chat, text: str):
 
 
 def ask_exit(m: Chat):
-    return m, confirm("Quit tuitela chat? The conversation stays saved in /resume.", title="Quit", yes="Quit",
-                      danger=True, on_yes=quit, also=("ctrl+c",))
+    answering = " The answer being written is lost." if m.busy else ""
+    return m, confirm(f"Quit tuitela chat?{answering} The conversation stays saved in /resume.", title="Quit",
+                      yes="Quit", danger=True, on_yes=quit, also=("ctrl+c",))
 
 
 def cmd_clear(m: Chat, _arg: str):

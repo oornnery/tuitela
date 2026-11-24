@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Hashable
 from typing import Any
 
-from ..core.keys import Scroll
+from ..core.keys import WHEEL_LINES, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.node import Child, Rect, Widget, as_node
@@ -30,7 +30,7 @@ class ScrollState(Model):
 
     def handle(self, msg: Any) -> ScrollState:
         if isinstance(msg, Scroll):
-            return self.set(offset=max(0, self.offset + msg.delta))
+            return self.set(offset=max(0, self.offset + msg.delta * WHEEL_LINES))
         name = getattr(msg, "name", None)
         if name in ("pgup", "pgdn"):
             return self.set(offset=max(0, self.offset + (PAGE if name == "pgdn" else -PAGE)))

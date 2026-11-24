@@ -6,7 +6,7 @@ from collections.abc import Hashable
 
 from ..render.anim import Tween
 from ..render.buffer import Buffer
-from ..render.node import Child, Node, Rect, as_node
+from ..render.node import Child, Node, Rect, as_node, hide_cursor
 from ..render.style import Style
 from .box import Panel, box_values
 from .stack import place
@@ -81,6 +81,7 @@ class Overlay(Node):
         at = self._slid(rect, place(area, w, h, self.align, self.valign), slide)
         if self.shadow:
             buf.shadow(at)
+        hide_cursor(buf, rect if self.backdrop else at)
         inside = rect.x <= at.x and rect.y <= at.y and at.x + at.w <= rect.x + rect.w \
             and at.y + at.h <= rect.y + rect.h
         if inside:

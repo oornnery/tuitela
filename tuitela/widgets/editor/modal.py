@@ -31,7 +31,7 @@ from typing import Any
 
 from ...core.keys import WHEEL_LINES, Click, Key, Paste, Scroll
 from ...core.state import TAB, Field, Model, clamp, line_bounds
-from ...render.text import char_width
+from ...render.text import char_width, str_width
 from . import registers as regs
 from .motions import (
     COMMAND,
@@ -82,7 +82,7 @@ NEVER_FAIL = frozenset({"0", "^", "$", "home", "end", "g", "G", "H", "M", "L", "
 ESCAPES = ("esc", "ctrl+[")
 END_COLUMN = 1 << 30  # "$" keeps the cursor at the end of every line it moves to
 DEFAULT_ROWS = 20  # visible rows assumed for scrolling and ctrl+d/ctrl+u until the app sets `rows`
-HERE: Any = object()  # the click tag of the text rows of a ModalEditor
+HERE: Any = object()  # click tag of a ModalEditor text row: (HERE, line, x of column 0, first column, last column)
 _EX = re.compile(r"([A-Za-z]+)(!?)\s*(.*)")
 _SUBSTITUTE = re.compile(r"(%?)s/((?:\\/|[^/])*)/((?:\\/|[^/])*)/?(g?)")
 
@@ -271,7 +271,7 @@ class ModalEditorState(Model):
     # ------------------------------------------------------------ dispatch
 
     def _ours(self, target: Any) -> bool:
-        return isinstance(target, tuple) and len(target) == 3 and target[0] is HERE
+        return isinstance(target, tuple) and len(target) == 5 and target[0] is HERE
 
     def _key(self, name: str) -> ModalEditorState:
         if self.mode == INSERT:
@@ -405,11 +405,11 @@ class ModalEditorState(Model):
         return out._collapse(depth)
 
     def _click(self, msg: Click) -> ModalEditorState:
-        _, line, x0 = msg.target
+        _, line, x0, first, last = msg.target
         t = self.text
         start = nth_line(t, line)
-        end = line_bounds(t, start)[1]
-        i, used = start, 0
+        end = min(line_bounds(t, start)[1], start + last)
+        i, used = start + first, str_width(t[start : start + first])
         while i < end and used + char_width(t[i]) <= msg.x - x0:
             used += char_width(t[i])
             i += 1

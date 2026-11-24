@@ -26,7 +26,7 @@ def editor_app() -> Tester:
 
 def row_of(t: Tester, line: int):
     return next(rect for target, rect in t.app._last.regions
-                if isinstance(target, tuple) and len(target) == 3 and target[0] is HERE and target[1] == line)
+                if isinstance(target, tuple) and len(target) == 5 and target[0] is HERE and target[1] == line)
 
 
 def test_keys_edit_with_no_bind_and_ex_commands_call_on_command():

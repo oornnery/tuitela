@@ -17,6 +17,10 @@ class Stack(Node):
 
     __slots__ = ("align", "children", "gap", "horizontal")
 
+    @property
+    def inert(self) -> bool:
+        return all(c.inert for c in self.children)
+
     def __init__(self, children, horizontal: bool, gap: int = 0, style: StyleLike = None, *,
                  align: str = "stretch", **layout) -> None:
         super().__init__(style, **layout)
@@ -93,7 +97,8 @@ class Stack(Node):
             if pos >= end:
                 break
             n = min(size, end - pos)
-            if n > 0:  # an empty child takes no room, but the ones after it are still drawn
+            off_buffer = not self.horizontal and (pos >= buf.h or pos + n <= 0)  # a long column in a Viewport
+            if n > 0 and not (off_buffer and c.inert):  # an empty child takes no room, the ones after it still draw
                 c.render(buf, self._cross(c, rect, pos, n))
             pos += size + self.gap
 
@@ -133,6 +138,7 @@ class Col(Stack):
 
 
 class Spacer(Node):
+    inert = True
     __slots__ = ()
 
     def __init__(self, grow: int = 1) -> None:

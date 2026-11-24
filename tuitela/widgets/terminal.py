@@ -352,11 +352,13 @@ class TerminalState(Model):
     def _wheel(self, msg: Scroll) -> TerminalState:
         screen, area = self.screen, self.session.area
         if self.running and screen.mouse and area is not None:
-            self.send(_mouse_bytes(screen, 64 + (msg.delta > 0), msg.x - area.x, msg.y - area.y, True))
+            # a burst of wheel events arrives summed (App): the program gets each one
+            self.send(_mouse_bytes(screen, 64 + (msg.delta > 0), msg.x - area.x, msg.y - area.y, True) * abs(msg.delta))
             return self
         if screen.alt:  # full-screen programs without mouse support scroll with the arrows
             if self.running:
-                self.send((key_bytes("down" if msg.delta > 0 else "up", screen.app_cursor) or b"") * WHEEL_LINES)
+                self.send((key_bytes("down" if msg.delta > 0 else "up", screen.app_cursor) or b"")
+                          * WHEEL_LINES * abs(msg.delta))
             return self
         return self._scrolled(-msg.delta * WHEEL_LINES)
 

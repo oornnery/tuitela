@@ -48,6 +48,7 @@ from .effects import (
     OpenDialog,
     Pop,
     Push,
+    RunProgram,
     Send,
     ShowToast,
     pick_theme,
@@ -130,7 +131,11 @@ class _Popped:
 
 # messages whose changes are drawn at once even in a flood: input, a resize, a clock, a pilot waiting for the frame
 _URGENT = (Key, Click, Release, Scroll, MouseMove, Paste, Resize, _Stale, Sync)
-CURSOR_SHAPES = {"block": 2, "underline": 4, "bar": 6}  # DECSCUSR, steady
+CLOCK_SLACK = 0.005  # seconds: a timer can fire a little early; the clock must show the new second
+_ROUTED = (Key, Paste, Click, Release, Scroll, MouseMove)  # messages the widgets get
+CURSOR_SHAPES = {"block": 1, "underline": 3, "bar": 5}  # DECSCUSR, blinking: the terminal blinks it
+CURSOR_BLINK = 0.5  # seconds a drawn cursor stays on, then off (headless); a key shows it again
+BLINK_SLACK = 0.01  # the blink timer fires this late, so the frame lands past the change
 SHOW_CURSOR, HIDE_CURSOR, RESET_CURSOR_SHAPE = "\x1b[?25h", "\x1b[?25l", "\x1b[0 q"
 KITTY_CLEAR = "\x1b_Ga=d,q=2\x1b\\"  # deletes every kitty image placement
 SUSPEND_KEY = "ctrl+z"
@@ -155,6 +160,21 @@ def _cursor_seq(cursor: tuple) -> str:
     if shape[0] not in CURSOR_SHAPES:
         raise ValueError(f"cursor shape must be one of {', '.join(CURSOR_SHAPES)} (got {shape[0]!r})")
     return f"\x1b[{y + 1};{x + 1}H\x1b[{CURSOR_SHAPES[shape[0]]} q{SHOW_CURSOR}"
+
+
+def _summed_wheel(msgs: list[Any]) -> list[Any]:
+    """Wheel events in a row over the same cell become one with the deltas summed: a burst of the wheel (a fast
+    flick, a touchpad) scrolls in one step and is drawn once, instead of building a frame per event."""
+    out: list[Any] = []
+    for m in msgs:
+        last = out[-1] if out else None
+        if isinstance(m, Scroll) and isinstance(last, Scroll) and (m.x, m.y) == (last.x, last.y):
+            out[-1] = replace(last, delta=last.delta + m.delta)
+            if not out[-1].delta:  # up and down cancelled out
+                out.pop()
+        else:
+            out.append(m)
+    return out
 
 
 def _height_of(node: Node, w: int) -> int:
@@ -206,6 +226,7 @@ class App(Router, Dev):
         suspend: bool = True,
         focus_events: bool = False,
         kitty_keys: bool = True,
+        meter: bool = False,
     ) -> None:
         if view is not None and keys is not None:
             raise ValueError("App: keys= is for App(model, view, keys=...); with an update, use update.key(...)")
@@ -251,6 +272,7 @@ class App(Router, Dev):
         self._tasks: set[asyncio.Task] = set()
         self._subs: dict[Timer, asyncio.Task] = {}  # the running `@update.every` timers
         self._last: Buffer | None = None
+        self._drawn: Any = None  # the model the last frame was drawn from
         self._dialog: Any = None
         self._toasts: tuple[Toast, ...] = ()
         self._toast_seq = 0
@@ -265,10 +287,14 @@ class App(Router, Dev):
         self.copied: str | None = None  # last text sent to the clipboard
         self._cursor: tuple | None = None  # terminal cursor shown after the last frame (None: hidden)
         self._shaped = False  # a cursor shape was set: reset it on exit
+        self._real_cursor = False  # a real terminal shows its own (blinking) cursor: fields draw none
+        self._typed = 0.0  # clock of the last key, paste or click: a drawn cursor blinks from it
+        self._blink: asyncio.TimerHandle | None = None  # next half-blink of a drawn cursor
         self._overlays: tuple = ()  # raw payloads written after the last frame (kitty images)
         self._rows = 0  # inline: rows the area takes on screen
         self._row = 0  # inline: row of the area the terminal cursor is on
-        self._meter: Meter | None = Meter() if profiling() else None  # TUITELA_PROFILE=1: per-frame times
+        # TUITELA_PROFILE=1 (a summary on exit) or meter=True (a `FrameMeter` on screen): per-frame times
+        self._meter: Meter | None = Meter() if meter or profiling() else None
         self._handled = 0  # messages handled since the last frame drawn (for the meter)
 
     def run(self, *, autopilot: Callable[[Pilot], Any] | None = None, headless: bool = False,
@@ -284,7 +310,7 @@ class App(Router, Dev):
         try:
             asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
         finally:
-            if self._meter is not None:
+            if self._meter is not None and profiling():
                 sys.stderr.write(self._meter.report())
         return self.base_model()
 
@@ -359,11 +385,25 @@ class App(Router, Dev):
             case CancelWork(name=name):
                 if name in self._workers:
                     self._workers[name][0].cancel()
+            case RunProgram():
+                self._run_program(eff)
             case Copy(text=text):
                 self.copied = text
                 if self._term is not None:
                     payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
                     self._term.write(f"\x1b]52;c;{payload}\x07")
+
+    def _run_program(self, eff: RunProgram) -> None:
+        """Hand the terminal to a program until it ends, then draw the whole frame again and report its code
+        (None when nothing ran: the Tester or a headless run)."""
+        code = None
+        term = None if self._sync else self._term
+        if term is not None:
+            self._leave_screen(term)
+            code = term.run_program(eff.argv)
+            if code is not None:  # the screen was given away: draw it whole
+                self._queue.put_nowait(Resize(*term.size()))
+        self._queue_all(callback(eff.on_done, code))
 
     def _start_work(self, job: Work) -> None:
         if self._sync:
@@ -439,6 +479,8 @@ class App(Router, Dev):
             raise msg.error
         if isinstance(msg, Stop):
             return False
+        if isinstance(msg, (Key, Paste, Click)):
+            self._typed = time.monotonic()  # the cursor shows again at once
         if isinstance(msg, _Stale):
             return True
         if isinstance(msg, Sync):
@@ -472,6 +514,9 @@ class App(Router, Dev):
             self._tip = None
         if isinstance(msg, Click) and isinstance(msg.target, Press):
             msg = Key(msg.target.key)  # a shortcut shown on screen was clicked
+            if self._dialog is None and self.theme_key and msg.name == self.theme_key:
+                self._effect(pick_theme())
+                return True
             if self._dialog is None:
                 return self._press(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Copies):
@@ -485,6 +530,9 @@ class App(Router, Dev):
             return True
         if isinstance(msg, SetTheme):
             self.theme = set_theme(msg.theme)
+        if self._last is not None and self.model is not self._drawn and isinstance(msg, _ROUTED):
+            # messages read together (a burst of keys): widgets drawn with the old model hold old values
+            self._last = self.frame((self._last.w, self._last.h))
         routed = self._route(msg)
         if routed is not None:
             return routed
@@ -521,6 +569,7 @@ class App(Router, Dev):
     def frame(self, size: tuple[int, int]) -> Buffer:
         """Draw the current model (with screens below, dialog and toasts) into a buffer, without a terminal."""
         now = time.monotonic()
+        self._drawn = self.model
         buf = self._frame(size, now)
         calls = buf.ctx.calls
         if self._settle_focus(buf):  # first frame, or the focused widget went away: draw with the new focus
@@ -549,7 +598,11 @@ class App(Router, Dev):
             size = (size[0], max(1, min(rows, size[1])))
         if meter is not None:
             meter.lap("view")
-        buf = render(node, *size, base=base, ctx=self._context(now))
+        ctx = self._context(now)
+        ctx.real_cursor = self._real_cursor
+        ctx.meter = self._meter
+        ctx.cursor_on = self._sync or int((now - self._typed) / CURSOR_BLINK) % 2 == 0  # the Tester: always on
+        buf = render(node, *size, base=base, ctx=ctx)
         if self._tip is not None:
             _draw_tip(buf, *self._tip)
         if self._selection.range is not None:
@@ -574,9 +627,9 @@ class App(Router, Dev):
         full = prev is None or (prev.w, prev.h) != (buf.w, buf.h)
         # inline, the frame's rows are relative to the prompt: a scroll region would land elsewhere
         out = diff(prev, buf) if self.inline else scroll_diff(prev, buf)
-        if out and self._recorder is not None:
-            self._recorder.write(out)
         out += self._after_frame(buf, full, bool(out))
+        if out and self._recorder is not None:  # with the cursor: a real terminal draws no cursor cell
+            self._recorder.write(out)
         if self.inline:
             out = self._inline(out, buf.h, full)
         meter = self._meter
@@ -587,10 +640,11 @@ class App(Router, Dev):
             term.write("\x1b[?2026h" + out + "\x1b[?2026l")
         if meter is not None:
             meter.lap("write")
-            meter.frame(self._handled)
+            meter.frame(self._handled, len(out.encode()) if out else 0)
         self._handled = 0
         self._last = buf
         self._schedule_refresh(buf.refresh)
+        self._schedule_blink(buf.cursor is not None)
         self._release_waiting()
         return buf
 
@@ -656,8 +710,17 @@ class App(Router, Dev):
             self._refresh.cancel()
             self._refresh = None
         if seconds:
-            delay = seconds - time.time() % seconds  # land on the next second (or minute)
+            delay = seconds - time.time() % seconds + CLOCK_SLACK  # just after the next second (or minute)
             self._refresh = asyncio.get_running_loop().call_later(delay, self._queue.put_nowait, _Stale())
+
+    def _schedule_blink(self, cursor: bool) -> None:
+        """A drawn cursor (no real terminal) is drawn again when it turns on or off."""
+        if self._blink is not None:
+            self._blink.cancel()
+            self._blink = None
+        if cursor and not self._real_cursor:
+            delay = CURSOR_BLINK - (time.monotonic() - self._typed) % CURSOR_BLINK + BLINK_SLACK
+            self._blink = asyncio.get_running_loop().call_later(delay, self._queue.put_nowait, _Stale())
 
     async def _autopilot(self, script: Callable[[Pilot], Any]) -> None:
         pilot = Pilot(self)
@@ -684,7 +747,7 @@ class App(Router, Dev):
         """Apply the messages. Return (the whole frame must be drawn again, the app keeps running)."""
         full = False
         self._handled += len(msgs)
-        for m in msgs:
+        for m in _summed_wheel(msgs):
             if isinstance(m, Resize):
                 self._size = (m.width, m.height)
                 if not self.inline:  # inline, the scrollback above stays; the frame redraws in place
@@ -738,6 +801,8 @@ class App(Router, Dev):
         features = {"inline": bool(self.inline), "focus": self.focus_events, "kitty_keys": self.kitty_keys}
         with terminal or open_terminal(self.alt_screen, self.mouse, self.hover, **features) as term:
             self._term = term
+            self._real_cursor = terminal is None  # a real terminal blinks its own cursor
+            self._typed = time.monotonic()
             term.attach(
                 loop,
                 lambda data: self._queue_all(parser.feed(data)),

@@ -1,0 +1,35 @@
+"""Pick a row of a small table: ↑/↓ and enter or a click on a row; a click on a header sorts."""
+
+from tuitela import Footer, Model, Quit, Table, TableState, Update, col, markup, run_inline
+
+REGIONS = TableState(("region", "city", "latency"),
+                     (("us-east", "Virginia", "12 ms"), ("eu-west", "Dublin", "84 ms"),
+                      ("sa-east", "São Paulo", "131 ms"), ("ap-south", "Mumbai", "190 ms")))
+
+
+class Pick(Model):
+    rows: TableState = REGIONS
+    chosen: tuple | None = None
+
+
+update = Update()
+
+
+def pick(m: Pick, chosen: tuple) -> Pick:
+    raise Quit(m.set(chosen=chosen))
+
+
+@update.key("esc", help="cancel")
+def cancel(m: Pick) -> Pick:
+    raise Quit(m)
+
+
+def view(m: Pick):
+    if m.chosen is not None:
+        return markup(f"[bold]?[/] Region [$primary]{m.chosen[0]}[/] [$muted]({m.chosen[1]})[/]")
+    return col(markup("[bold $primary]?[/] Deploy to which region?"), Table(m.rows, on_select=pick), Footer())
+
+
+def demo() -> None:
+    chosen = run_inline(Pick(), update, view).chosen
+    print(f"deploying to {chosen[0]}" if chosen else "cancelled")

@@ -111,6 +111,7 @@ class Router:
     update: Callable
     view: Callable
     quit_key: str | None
+    theme_key: str | None
     confirm_quit: bool
     _last: Buffer | None
 
@@ -355,6 +356,10 @@ class Router:
         """What `Footer()` shows: the active shortcuts, the focused widget's keys and the default quit key."""
         bindings = getattr(self.update, "bindings", None)
         pairs = list(bindings(self.model)) if callable(bindings) else []
+        if self.theme_key and callable(bindings):  # the App's own theme key, after the app's shortcuts
+            label = key_label((self.theme_key,))
+            if all(k != label for k, _ in pairs):
+                pairs.append((label, "theme"))
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
             entry = self._focused()

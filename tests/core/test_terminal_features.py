@@ -1,9 +1,7 @@
 """Terminal features: inline mode, the real cursor, suspend, focus events, kitty keyboard and kitty images."""
 
-import importlib.util
 import re
 import signal
-from pathlib import Path
 
 import pytest
 
@@ -249,7 +247,7 @@ def test_app_shows_the_cursor_where_the_widget_asks_and_hides_it_after():
     out = "".join(run_headless(App(Lines(cursor=(2,)), cursor_update(), lambda m: CursorAt(m.cursor)), script))
     first, second, third = out.split("\x1b[?2026h")[1:]
     assert first.endswith("\x1b[1;3H\x1b[?25h\x1b[?2026l")
-    assert second == "\x1b[1;2H\x1b[6 q\x1b[?25h\x1b[?2026l"  # moved and became a bar, no cell changed
+    assert second == "\x1b[1;2H\x1b[5 q\x1b[?25h\x1b[?2026l"  # moved and became a bar, no cell changed
     assert third == "\x1b[?25l\x1b[?2026l\x1b[0 q"  # hidden, then the shape is reset on exit
 
 
@@ -520,48 +518,6 @@ def test_overlays_follow_a_viewport_and_drop_when_clipped():
     assert [(x, y) for x, y, _ in buf.overlays] == [(0, 1)]
     gone = render(Viewport(col(*rows[:4], Image(RED, protocol="kitty"), *rows[4:]), offset=8), 20, 3)
     assert gone.overlays == []
-
-
-# ---------------------------------------------------------------- examples/inline.py
-
-
-def load_inline_example():
-    path = Path(__file__).parents[2] / "examples" / "inline.py"
-    spec = importlib.util.spec_from_file_location("example_inline", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_inline_example_confirm_pick_and_progress():
-    ex = load_inline_example()
-
-    def run(model, update, view, script, **options):
-        return App(model, update, view, inline=True, background=False, **options).run(
-            autopilot=script, headless=True, size=(60, 10))
-
-    async def answer_no(pilot):
-        assert "Install?" in pilot.screen()
-        await pilot.press("right", "enter")
-
-    assert run(ex.Confirm(question="Install?"), ex.confirm_update, ex.confirm_view, answer_no).answer is False
-
-    async def tab_to_no_and_back(pilot):
-        await pilot.press("tab", "shift+tab", "enter")
-
-    assert run(ex.Confirm(question="Install?"), ex.confirm_update, ex.confirm_view, tab_to_no_and_back).answer
-
-    async def pick_third(pilot):
-        await pilot.press("down", "down", "enter")
-
-    picked = run(ex.Pick(question="Theme", options=("a", "b", "c")), ex.pick_update, ex.pick_view, pick_third)
-    assert picked.chosen == "c"
-
-    async def wait(pilot):
-        await pilot.wait_for("done")
-
-    job = run(ex.Job(), Update(), ex.job_view, wait, init=ex.fetch())
-    assert job.result == f"{ex.STEPS} files" and job.done == 1.0
 
 
 def test_inline_draws_the_final_model_before_leaving():

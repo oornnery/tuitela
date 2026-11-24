@@ -1,0 +1,71 @@
+"""The explorer's screen: the tree on the left; on the right the path, a line of file info and the preview."""
+
+from __future__ import annotations
+
+from explorer.files import SORTS, human, info, is_folder
+from explorer.preview import DRAWN, preview
+from explorer.state import Explorer
+from explorer.update import clear_search, crumb, end_search, searched
+from tuitela import Breadcrumbs, Footer, Input, Node, Panel, Text, Tree, Viewport, col, row
+
+TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel
+TREE_SHARE = 3  # the tree takes a third of the width, within those bounds
+
+
+def search_bar(m: Explorer) -> list[Node]:
+    if not (m.searching or m.query.value):
+        return []
+    note = " indexing…" if m.files is None else ""
+    return [row(Text("/ ", style="$primary"),
+                Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
+                      on_submit=end_search, on_cancel=clear_search, grow=1))]
+
+
+def size_text(m: Explorer, kind: str, size: int) -> tuple[str, str]:
+    if kind != "folder":
+        return human(size), "bold"
+    key = m.key or "."
+    if m.sizing == key:
+        return "measuring…", "$warning"
+    measured = m.size_of(key)
+    return (human(measured), "bold") if measured is not None else ("S measures", "$muted")
+
+
+def info_line(m: Explorer) -> Node:
+    found = info(m.path)
+    if found is None:
+        return Text("gone from the disk", style="$error")
+    size, size_style = size_text(m, found.kind, found.size)
+    parts = [(found.kind, "$primary"), ("  ", ""), (size, size_style), ("  ", ""), (found.mode, "$muted"),
+             ("  ", ""), (found.modified, "$muted")]
+    if found.target:
+        parts += [("  → ", "$border"), (found.target, "$secondary")]
+    if m.key in m.bookmarks:
+        parts += [("  ★ bookmarked", "$warning")]
+    return Text(*parts, wrap=False)
+
+
+def tree_title(m: Explorer) -> str:
+    flags = [f"by {SORTS[m.sort]}"] + (["hidden shown"] if m.hidden else [])
+    return f"files · {' · '.join(flags)}"
+
+
+def shown(m: Explorer) -> Node:
+    """Images fill the panel as they are (a scrolled image cannot carry real pixels); the rest scrolls."""
+    node = preview(m.root, m.path, m.hidden)
+    if m.path.suffix.lower() in DRAWN and not is_folder(m.path):
+        return col(node, grow=1)
+    return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
+
+
+def view(m: Explorer) -> Node:
+    path = m.path
+    tree = Tree(m.tree, id="files") if len(m.tree) else Text("nothing found", style="$muted")
+    crumbs = Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
+    width = min(TREE_MAX, max(TREE_MIN, m.width // TREE_SHARE))
+    return col(
+        row(Panel(col(*search_bar(m), tree), title=tree_title(m), width=width),
+            Panel(col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name, grow=1), gap=1, grow=1),
+        Footer(),
+        gap=1,
+    )

@@ -4,8 +4,8 @@
 
 Shows: TimerState on the App's clock, an `@update.every` that only runs while a timer moves, two clock faces
 (BigText digits with a Progress in a gradient, or the arc Gauge; v switches), a prompt for a custom duration,
-toasts and the Fireworks effect behind the clock.
-Keyboard and mouse: every button and every key in the footer can be clicked.
+toasts and the Fireworks effect behind the clock. Quitting while a timer runs asks first.
+Keyboard and mouse: every button and every key in the footer can be clicked; ctrl+t switches the theme.
 """
 
 from __future__ import annotations
@@ -31,9 +31,11 @@ from tuitela import (
     Update,
     center,
     col,
+    confirm,
     focus,
     format_duration,
     prompt,
+    quit,
     row,
     toast,
 )
@@ -149,6 +151,18 @@ def custom(m: Timers):
     return m, prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
 
 
+
+@update.key("q", help="quit")
+def leave(m: Timers):
+    if not m.running:
+        quit()
+    return m, confirm("A timer is running. Quit anyway?", title="Quit", yes="Quit", danger=True, on_yes=quit,
+                      also=("q", "ctrl+c"))
+
+
+update.key("ctrl+c")(leave)
+
+
 def label(t: Alarm) -> Text:
     icon = "▶" if t.clock.running else "✓" if t.clock.finished() else "‖"
     return Text((f"{icon} ", "$primary"), t.name.ljust(10), (format_duration(math.ceil(t.clock.left())), "$muted"))
@@ -191,4 +205,4 @@ def view(m: Timers):
 
 
 if __name__ == "__main__":
-    App(Timers(), update, view, border="square").run()
+    App(Timers(), update, view, border="square", quit_on_ctrl_c=False).run()

@@ -25,6 +25,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
         pop,
         prompt,
         push,
+        run,
         send,
         toast,
     )
@@ -57,6 +58,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.export import save_frame, to_ansi, to_svg, to_text
     from .render.geometry import Rect
     from .render.markup import markup
+    from .render.meter import MeterStats
     from .render.node import Component, Node, Text, Widget, lazy, render, render_to_string
     from .render.record import Recorder
     from .render.style import Style, cell_link, color_mode, default_border, safe_link, set_border, set_color_mode
@@ -86,6 +88,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.feedback.diff import Diff
     from .widgets.feedback.gauge import Gauge
     from .widgets.feedback.heatmap import Heatmap
+    from .widgets.feedback.meter import FrameMeter
     from .widgets.feedback.paginator import Paginator
     from .widgets.feedback.progress import Progress
     from .widgets.feedback.spinner import Spinner, spinner
@@ -112,6 +115,9 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # name -> module that defines it. `import tuitela` loads nothing heavy; `from tuitela import App` loads only
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
+    "run": "core.effects",
+    "MeterStats": "render.meter",
+    "FrameMeter": "widgets.feedback.meter",
     "lazy": "render.node",
     "Scope": "layout.scope",
     "CollapsibleState": "layout.box",
@@ -397,6 +403,7 @@ __all__ = [
     "FormField",
     "FormItem",
     "FormState",
+    "FrameMeter",
     "Gauge",
     "Graph",
     "GraphEdge",
@@ -425,6 +432,7 @@ __all__ = [
     "Menu",
     "MenuItem",
     "MenuState",
+    "MeterStats",
     "Modal",
     "ModalEditor",
     "ModalEditorState",
@@ -572,6 +580,7 @@ __all__ = [
     "render_to_string",
     "reorder",
     "row",
+    "run",
     "run_inline",
     "safe_link",
     "save_frame",

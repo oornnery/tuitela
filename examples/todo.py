@@ -36,11 +36,7 @@ def toggle(m: Todos, todo: Todo) -> Todos:
 
 
 def remove_done(m: Todos) -> Todos:
-    return m.set(todos=m.todos.keep(pending))
-
-
-def pending(t: Todo) -> bool:
-    return not t.done
+    return m.set(todos=m.todos.with_items(tuple(t for t in m.todos.items if not t.done)))
 
 
 update = Update()  # app shortcuts; the focused widget gets each key first
@@ -54,6 +50,7 @@ def rename(m: Todos):
 @update.key("c", help="clear done", when="done")
 def clear_done(m: Todos):
     return m, confirm(f"Remove {m.done} done task(s)?", yes="Remove", danger=True, on_yes=remove_done)
+
 
 
 def item(t: Todo) -> Text:

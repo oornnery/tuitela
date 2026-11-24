@@ -168,8 +168,9 @@ def test_help_theme_clear_and_exit_dialogs():
     assert t.app.theme.name == "tokyo-night"
     t.press("ctrl+l", "left", "enter")
     assert t.model.entries == ()
+    assert "ctrl+t theme" in t.screen()
     t.press("ctrl+c")
-    assert "Quit tuitela chat?" in t.screen()
+    assert "Quit tuitela chat?" in t.screen() and "being written" not in t.screen()
     t.press("ctrl+c")
     assert not t.running
 
@@ -185,6 +186,8 @@ def test_ctrl_c_and_esc_interrupt_while_busy():
     update(Chat(busy=True, token=token), Key("ctrl+c"))
     update(Chat(busy=True, token=token), Key("esc"))
     assert token.cancelled == 2
+    _m, dialog = commands.cmd_exit(Chat(busy=True, token=token))  # /exit while answering says what is lost
+    assert "The answer being written is lost" in dialog.dialog.question
 
 
 def test_each_thinking_opens_on_its_own():

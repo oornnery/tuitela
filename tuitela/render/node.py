@@ -32,6 +32,9 @@ def _percent(value: str) -> float:
 class Node:
     __slots__ = ("grow", "height", "id", "max_width", "min_width", "selectable", "style", "width")
     own_targets = False  # True: the widget registers click targets per item, not the whole area
+    # True: it only draws cells (no widget, float, clock or animation), so a column may skip it where it does
+    # not show; a container is inert when everything in it is
+    inert = False
 
     def __init__(
         self,
@@ -158,7 +161,8 @@ class RenderContext:
     while drawing (`calls`: a timer that ran out, an animation that ended), which the App runs after the frame,
     and where the mouse pointer is (`pointer`: (x, y) or None, for widgets that react to hovering, like `Tooltip`)."""
 
-    __slots__ = ("calls", "count", "focus", "focused", "frame", "hints", "now", "paths", "pointer", "scope", "views")
+    __slots__ = ("calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now", "paths",
+                 "pointer", "real_cursor", "scope", "views")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
@@ -176,6 +180,9 @@ class RenderContext:
         self.frame: int = self.views.get(FRAME_COUNT, 0) + 1  # frames drawn with these views: tells an animation
         self.views[FRAME_COUNT] = self.frame  # whether it was drawn in the frame before (else it starts over)
         self.scope: tuple = ()  # path of the sub-model the widgets drawn now belong to (set by `Scope`)
+        self.real_cursor = False  # the App shows the terminal's own cursor at `buf.cursor`: fields draw none
+        self.cursor_on = True  # a drawn cursor is in its visible half of the blink
+        self.meter: Any = None  # the App's frame meter (`App(meter=True)`), read by `FrameMeter`
 
     def key_of(self, key: Hashable) -> Hashable:
         """The focus key of a widget's `key=`: a path, relative to the scope being drawn."""
@@ -311,6 +318,7 @@ class Text(Node):
         Text("x", Text("y", style="italic"))     # Text inside Text becomes a span
     """
 
+    inert = True
     __slots__ = ("_ends", "_force", "align", "plain", "spans", "wrap")
 
     def __init__(
@@ -453,10 +461,18 @@ def render(node: Node, w: int, h: int, base: CellStyle | None = None, ctx: Rende
         node.render(buf, Rect(0, 0, w, h))
         while buf.floats:  # a float may register another; draw until empty
             floating, rect = buf.floats.pop(0)
-            floating.render(buf, place_float(rect, w, h))
+            area = place_float(rect, w, h)
+            hide_cursor(buf, area)
+            floating.render(buf, area)
     finally:
         RenderContext.active = outer
     return buf
+
+
+def hide_cursor(buf: Buffer, area: Rect) -> None:
+    """Something is drawn over `area`: the terminal cursor below it (a field's) must not show through."""
+    if buf.cursor is not None and area.contains(buf.cursor[0], buf.cursor[1]):
+        buf.cursor = None
 
 
 def place_float(rect: Rect, w: int, h: int) -> Rect:

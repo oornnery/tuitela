@@ -1,0 +1,99 @@
+"""Disk work of the editor: list the project, read, write atomically and search. These run in background jobs."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+from tuitela.render.syntax import LANGUAGES, language
+
+from .model import Hit
+
+SKIP = {"__pycache__", "node_modules", ".venv", ".git", "dist", "build"}
+MAX_FILES = 20_000  # files the finder indexes
+MAX_BYTES = 5_000_000  # larger files are not opened
+MAX_HITS = 500  # the project search stops here
+PREVIEW_BYTES = 4_000  # what the finder's preview reads of a file
+
+
+def scan(root: Path) -> tuple[str, ...]:
+    """The project's files, relative to `root`, without hidden folders and build output."""
+    found: list[str] = []
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP)
+        found += [os.path.relpath(os.path.join(folder, n), root) for n in sorted(names) if not n.startswith(".")]
+        if len(found) >= MAX_FILES:
+            break
+    return tuple(found[:MAX_FILES])
+
+
+def read(path: Path) -> tuple[Path, str]:
+    """The text of a UTF-8 file; refuses binary, huge or undecodable files with a clear error."""
+    if path.exists() and path.stat().st_size > MAX_BYTES:
+        raise ValueError(f"{path.name} is larger than {MAX_BYTES // 1_000_000} MB")
+    data = path.read_bytes() if path.exists() else b""
+    if b"\0" in data:
+        raise ValueError(f"{path.name} looks like a binary file")
+    return path, data.decode("utf-8")
+
+
+def head(path: Path) -> str:
+    """The first bytes of a file as text, for a preview ("" when it cannot be read)."""
+    try:
+        with path.open("rb") as f:
+            data = f.read(PREVIEW_BYTES)
+    except OSError:
+        return ""
+    return "" if b"\0" in data else data.decode("utf-8", "replace")
+
+
+def write(path: Path, text: str) -> tuple[Path, str]:
+    """Atomic write: a temporary file in the same folder, flushed to disk, then renamed over the target."""
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as out:
+            out.write(text)
+            out.flush()
+            os.fsync(out.fileno())
+        if path.exists():
+            os.chmod(temp, path.stat().st_mode & 0o7777)
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise
+    return path, text
+
+
+def write_all(items: tuple[tuple[Path, str], ...]) -> tuple[tuple[Path, str], ...]:
+    """Several atomic writes, one after the other (the first failure stops the rest)."""
+    return tuple(write(path, text) for path, text in items)
+
+
+def grep(root: Path, files: tuple[str, ...], pattern: str) -> tuple[Hit, ...]:
+    """Lines of the project's text files that contain `pattern` (case-insensitive when it is all lowercase)."""
+    hits: list[Hit] = []
+    fold = pattern.islower()
+    wanted = pattern.lower() if fold else pattern
+    for name in files:
+        path = root / name
+        try:
+            if path.stat().st_size > MAX_BYTES:
+                continue
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\0" in data:
+            continue
+        for i, line in enumerate(data.decode("utf-8", "replace").split("\n")):
+            if wanted in (line.lower() if fold else line):
+                hits.append(Hit(name, i + 1, line.strip()))
+                if len(hits) >= MAX_HITS:
+                    return tuple(hits)
+    return tuple(hits)
+
+
+def language_of(path: Path | None) -> str | None:
+    """The highlighter's language for a file name ("main.py" -> "python"), or None."""
+    found = language(path.suffix.lstrip(".")) if path is not None and path.suffix else None
+    return next((name for name, lang in LANGUAGES.items() if lang is found), None) if found else None

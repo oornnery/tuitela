@@ -12,7 +12,7 @@ from collections.abc import Collection, Hashable
 from dataclasses import dataclass
 from typing import Any
 
-from ...core.keys import Click, Scroll
+from ...core.keys import WHEEL_LINES, Click, Scroll
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
 from ...render.node import Rect, Text, Widget
@@ -80,7 +80,7 @@ class LogState(Model):
 
     def handle(self, msg: Any) -> LogState:
         if isinstance(msg, Scroll):
-            return self.scroll(-msg.delta)
+            return self.scroll(-msg.delta * WHEEL_LINES)
         name = getattr(msg, "name", None)
         if name == "end":
             return self.scroll(-self.offset)

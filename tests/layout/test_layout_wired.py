@@ -115,8 +115,8 @@ def test_an_auto_viewport_writes_only_the_visible_lines_but_registers_every_widg
     t.resize(10, 4)
     assert Counted.drawn == ["0", "1", "2", "3"]  # one frame: four lines written
     assert len(t.app._last.widgets) == 51  # the Viewport and its 50 widgets: tab reaches them all
-    t.send(Scroll(1, 1, 10))
-    assert t.screen().split()[0] == "10"
+    t.send(Scroll(1, 1, 4))
+    assert t.screen().split()[0] == "12"  # 3 lines a notch
 
 
 def fields_view(m: Page):

@@ -249,3 +249,18 @@ def test_focused_field_places_the_terminal_cursor_and_an_unfocused_one_does_not(
     assert area.cursor == (3, 1, "bar")
     scrolled = render(Viewport(col(Text("a"), Text("b"), Input(Field("x"), focused=True)), 1), 20, 2)
     assert scrolled.cursor == (1, 1, "bar")  # follows the field inside a scrolled area
+
+
+def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor():
+    from tuitela.widgets.input.field import wrap_starts
+
+    assert wrap_starts("hello world this is long", 10) == [0, 6, 12, 20]
+    assert wrap_starts("abcdefghijk", 6) == [0, 5, 10] and wrap_starts("", 5) == [0]
+    text = "hello world this is long\nend"
+    area = TextArea(Field(text, multiline=True), wrap=True, line_numbers=True, focused=True)
+    assert area.measure(12) == (12, 5)
+    lines = render(area, 12, 5).lines()
+    assert [ln.rstrip() for ln in lines] == ["1 hello", "  world", "  this is", "  long", "2 end"]
+    at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True, focused=True), 10, 2)
+    assert at_end.lines()[1].startswith("long") and at_end.cursor[:2] == (4, 1)  # scrolled to the cursor's row
+    assert render(TextArea(Field(text, multiline=True), focused=True), 10, 2).lines()[0] == "hello worl"

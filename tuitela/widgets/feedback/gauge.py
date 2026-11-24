@@ -61,8 +61,8 @@ class Gauge(Node):
         for r, line in enumerate(back.rows_text()):
             filled = full.cells[r] if full else [0] * cols
             for c, ch in enumerate(line):
-                if filled[c]:
-                    buf.put(rect.x + c, rect.y + r, chr(0x2800 + filled[c]), on, rect)
+                if filled[c]:  # the cell's other arc dots too: a cell where the fill ends would show a hole
+                    buf.put(rect.x + c, rect.y + r, chr(0x2800 + (filled[c] | back.cells[r][c])), on, rect)
                 elif ch != "⠀":
                     buf.put(rect.x + c, rect.y + r, ch, empty, rect)
         text = f"{self.label} {self.ratio:.0%}".strip()
