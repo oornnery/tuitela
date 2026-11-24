@@ -808,21 +808,42 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 Run them from a clone of the repository. Every screenshot and animation is in the [gallery](docs/README.md).
 
+**Counter** (`uv run python examples/counter.py`): the first app above. `+` and `-` or the buttons change the value,
+which turns red below zero.
+
+![Counter: the keys, then the buttons](docs/images/counter-demo.gif)
+
+[Still image](docs/images/counter.svg)
+
 **Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
 
 ![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.gif)
 
 [Still image](docs/images/todo.svg)
 
-**Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
-table or tree, read from `/proc` on Linux and simulated elsewhere.
+**Pomodoro** (`uv run python examples/pomodoro.py`): focus and break cycles with `@update.every`, `BigText`, a
+gradient `Progress` and a `Slider` for the length.
 
-![Monitor](docs/images/monitor.svg)
+![Pomodoro: a one-minute cycle, from the start to the break](docs/images/pomodoro-demo.gif)
+
+**Countdown** (`uv run python examples/countdown.py`): several named timers at once, big digits or an arc, and
+fireworks when one ends.
+
+![Countdown: a preset and a custom timer, digits then the arc, fireworks at the end](docs/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [folder]`): a file tree with image, code, Markdown and hex
 previews, bookmarks, sizes and guarded file actions.
 
-![Explorer](docs/images/explorer.svg)
+![Explorer: a text file, Markdown, an image and code in the preview](docs/images/explorer-demo.gif)
+
+[Still image](docs/images/explorer.svg)
+
+**Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
+table or tree, read from `/proc` on Linux and simulated elsewhere.
+
+![Monitor: live readings, the process tree and a filter](docs/images/monitor-demo.gif)
+
+[Still image](docs/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
 project search.
@@ -831,26 +852,39 @@ project search.
 
 [Still image](docs/images/editor.svg)
 
+**Pipeline** (`uv run python examples/pipeline.py`): dataflow on the node editor. Boxes and wires move with the
+mouse or the keys, and every value is recomputed when something changes.
+
+![Pipeline: a number changes, then a box is added, moved and wired](docs/images/pipeline-demo.gif)
+
+**Terminal** (`uv run python examples/terminal.py`): your shell inside a panel (Linux and macOS).
+
+![Terminal: a few commands in a shell](docs/images/terminal-demo.gif)
+
+**Mux** (`uv run python examples/mux.py`): a terminal multiplexer with splits, tabs, zoom and typing into every
+pane at once.
+
+![Mux: a split to the right, one below, a command in each pane and a zoom](docs/images/mux-demo.gif)
+
+**Inline** (`uv run python -m examples.inline [name]`): small UIs inside a plain script: confirm, lists, text,
+masked input, password, progress, spinner and table. Without a name they run one after the other.
+
+![Inline: a question, a choice and a progress bar inside a plain script](docs/images/inline-demo.gif)
+
 **Stress** (`uv run python examples/stress.py`): a 100,000-row table, a log fed thousands of lines a second,
 charts at 60 fps and a long Markdown document, all at once, with the frame meter.
+
+![Stress: every load at once, with the frame meter](docs/images/stress-demo.gif)
+
+[Still image](docs/images/stress.svg)
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
 `@`, runs `/commands` and asks before writing files or running commands. It needs `OPENROUTER_API_KEY`; the
 file and shell tools stay inside the current folder.
 
-![Chat: the opening logo](docs/images/chat.svg)
+![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
 
-The others:
-
-```bash
-uv run python examples/counter.py             # the first app above
-uv run python examples/pomodoro.py            # @update.every, BigText, a gradient Progress, Slider
-uv run python examples/countdown.py           # several timers, digits or an arc, fireworks at the end
-uv run python examples/pipeline.py            # dataflow on the node editor
-uv run python examples/terminal.py            # your shell inside a panel (Linux and macOS)
-uv run python examples/mux.py                 # a terminal multiplexer: splits, tabs, zoom
-uv run python -m examples.inline [name]       # small UIs inside a plain script: confirm, lists, password
-```
+[Still image](docs/images/chat.svg)
 
 ## The demo
 
