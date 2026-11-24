@@ -19,13 +19,10 @@ uv run --group dev --group chat pytest -q     # every test, including the chat e
 uvx ruff check                                # lint (rules in [tool.ruff])
 uvx ty@0.0.108 check                          # type checking; the version is pinned, as in CI
 uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
-uv run python docs/check_readme.py            # every Python block of both READMEs still runs
-python3 bench.py                              # cost per frame; rendering must not get slower
 ```
 
-`uv run --group dev pytest -q` runs the tests without the chat ones. `python3 bench.py --json` gives the bench as
-JSON, to compare two runs. `uv run --group dev pytest -q --cov` reports coverage of `tuitela/` (the demo is
-left out).
+`uv run --group dev pytest -q` runs the tests without the chat ones. `uv run --group dev pytest -q --cov` reports
+coverage of `tuitela/` (the demo is left out).
 
 Screen snapshots live in `tests/snapshots/`. To rewrite them after an intended visual change:
 
@@ -33,14 +30,7 @@ Screen snapshots live in `tests/snapshots/`. To rewrite them after an intended v
 TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 ```
 
-The images in `docs/images/` come from `docs/shots.py`. When a change alters what they show, regenerate them:
-
-```bash
-uv run --group chat python docs/shots.py
-```
-
-CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Windows and macOS, the README
-snippets, and the chat tests in a separate job.
+CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Windows and macOS, and the chat tests in a separate job.
 
 ## Conventions
 

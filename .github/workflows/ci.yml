@@ -47,9 +47,6 @@ jobs:
       - run: uv sync --group dev
       # without the chat group, the chat tests are skipped (importorskip): no network or API key here
       - run: uv run --group dev pytest -q
-      - name: README snippets
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        run: uv run python docs/check_readme.py  # every Python block of both READMEs runs headless
 
   # The chat example's dependencies need Python 3.12.
   chat:

@@ -10,3 +10,4 @@ tuitela-*.cast
 dist/
 .coverage
 build/
+scripts/
