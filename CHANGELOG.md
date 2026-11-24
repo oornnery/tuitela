@@ -9,6 +9,7 @@ change in any minor version.
 - A view (and a `Component.build`) can be a generator: what it yields is a column, `None` left out. Inside it,
   `with Row(...):`, `Col`, `Box`, `Panel`, `Grid`, `Wrap`, `Layers`, `Align`/`Center`, `Viewport`, `Modal` and `Dock`
   (the body) take the nodes yielded in their block. Anywhere a node goes, a generator is a column.
+- Python 3.14 and 3.15 are tested in CI and listed in the package metadata.
 
 ### Changed (breaking)
 - Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`

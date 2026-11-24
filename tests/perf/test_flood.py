@@ -66,7 +66,8 @@ def test_a_flood_is_drawn_at_most_flood_fps_times_a_second():
     model = app.run(autopilot=script, headless=True, size=(40, 3))
     assert model.lines > FLOOD_SECONDS * 1000  # the flood ran
     assert all(keys_seen) and keys_seen
-    assert len(frames) <= FLOOD_SECONDS * FLOOD_FPS + len(keys_seen) + SLACK
+    seconds = frames[-1] - frames[0]  # the real run: a slow machine takes longer than FLOOD_SECONDS
+    assert len(frames) <= seconds * FLOOD_FPS + len(keys_seen) + SLACK
 
 
 def test_a_single_message_is_drawn_at_once():
