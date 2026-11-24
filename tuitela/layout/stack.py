@@ -1,9 +1,10 @@
-"""Rows, columns, grid and spacers."""
+"""Rows, columns, placement (Align), wrapping and spacers."""
 
 from __future__ import annotations
 
+from ..render.anim import Tween
 from ..render.buffer import Buffer
-from ..render.node import Child, Node, Rect, as_node
+from ..render.node import Child, Node, Rect, as_node, hide_cursor
 from ..render.style import StyleLike
 
 CROSS = ("stretch", "start", "center", "end")
@@ -13,6 +14,7 @@ class Stack(Node):
     """Row or column. Children with grow share the remaining space.
 
     `align` positions the children on the cross axis: "stretch" (fill it all, default), "start", "center" or "end".
+    A None child is left out: `col(header if m.header else None, body)`.
     """
 
     __slots__ = ("align", "children", "gap", "horizontal")
@@ -26,7 +28,7 @@ class Stack(Node):
         super().__init__(style, **layout)
         if align not in CROSS:
             raise ValueError(f"align: {', '.join(CROSS)}")
-        self.children = [as_node(c) for c in children]
+        self.children = [as_node(c) for c in children if c is not None]
         self.horizontal = horizontal
         self.gap = gap
         self.align = align
@@ -122,7 +124,7 @@ class Row(Stack):
 
     __slots__ = ()
 
-    def __init__(self, *children: Child, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
                  **layout) -> None:
         super().__init__(children, True, gap, style, align=align, **layout)
 
@@ -132,7 +134,7 @@ class Col(Stack):
 
     __slots__ = ()
 
-    def __init__(self, *children: Child, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
                  **layout) -> None:
         super().__init__(children, False, gap, style, align=align, **layout)
 
@@ -145,45 +147,100 @@ class Spacer(Node):
         super().__init__(grow=grow)
 
 
-H_ALIGN = ("left", "center", "right")
-V_ALIGN = ("top", "center", "bottom")
+H_ALIGN = ("left", "center", "middle", "right")
+V_ALIGN = ("top", "center", "middle", "bottom")
+MIDDLE = ("center", "middle")  # both words mean the middle, on either axis
+
+
+def box_values(v) -> tuple[int, int, int, int]:
+    """1, 2 or 4 values, like CSS padding: (top, right, bottom, left)."""
+    if isinstance(v, int):
+        return v, v, v, v
+    if len(v) == 2:
+        return (v[0], v[1], v[0], v[1])
+    if len(v) == 4:
+        return tuple(v)  # type: ignore[return-value]
+    raise ValueError("padding: use 1, 2 or 4 values (like in CSS)")
 
 
 def place(area: Rect, w: int, h: int, align: str, valign: str) -> Rect:
-    """Rect of size (w, h), clamped to `area` and positioned in it: left/center/right, top/center/bottom
-    ("middle" is accepted as center)."""
+    """Rect of size (w, h), clamped to `area` and positioned in it: left/center/right, top/middle/bottom."""
     w, h = min(w, area.w), min(h, area.h)
 
     def offset(free: int, how: str) -> int:
-        return 0 if how in ("left", "top") else free // 2 if how in ("center", "middle") else free
+        return 0 if how in ("left", "top") else free // 2 if how in MIDDLE else free
 
     return Rect(area.x + offset(area.w - w, align), area.y + offset(area.h - h, valign), w, h)
 
 
 class Align(Node):
-    """Position the child in the area: `align` left/center/right, `valign` top/center/bottom.
+    """Place the child in the area, at its own size: `align` left/center/right, `valign` top/middle/bottom
+    ("center" and "middle" both mean the middle). Inside `layers`, it floats above what is drawn before it.
 
-        Align(status, "right")                 # right edge, at the top
-        Align(button, "center", "bottom")
+        Align(status, "right")                                   # right edge, at the top
+        Align(button, "center", "bottom", margin=1)
+        layers(view, Align(menu, "left", slide=m.slide, shadow=True))       # m.slide: a Tween
+
+    `margin` keeps it away from the edges (1, 2 or 4 values, like padding); `backdrop=True` darkens the area around
+    it; `shadow=True` draws a shadow. `slide` (0.0 to 1.0, or a `Tween` started with `.started()`, which then moves
+    by itself) slides the child in from the edge it is anchored to: left/right by `align`, else top/bottom by
+    `valign` (from the bottom when in the middle). At 0 it is fully outside the area, at 1 in place.
     """
 
-    __slots__ = ("align", "child", "valign")
+    __slots__ = ("align", "backdrop", "child", "margin", "shadow", "slide", "valign")
 
-    def __init__(self, child: Child, align: str = "left", valign: str = "top", style: StyleLike = None,
+    def __init__(self, child: Child, align: str = "left", valign: str = "top", *, margin=0, backdrop: bool = False,
+                 shadow: bool = False, slide: float | Tween | None = None, style: StyleLike = None,
                  **layout) -> None:
         super().__init__(style, **layout)
         if align not in H_ALIGN or valign not in V_ALIGN:
-            raise ValueError(f"align: {', '.join(H_ALIGN)}; valign: {', '.join(V_ALIGN)}")
+            raise ValueError("align: left, center, right; valign: top, middle, bottom")
         self.child = as_node(child)
         self.align = align
         self.valign = valign
+        self.margin = box_values(margin)
+        self.backdrop = backdrop
+        self.shadow = shadow
+        self.slide = slide
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return self.child.measure(max_w)
+        top, right, bottom, left = self.margin
+        w, h = self.child.measure(max(0, max_w - left - right))
+        return w + left + right, h + top + bottom + int(self.shadow)
+
+    def _slid(self, rect: Rect, at: Rect, slide: float | None) -> Rect:
+        """`at` moved toward its edge of `rect` by the part of the slide still missing."""
+        hidden = 1.0 - (1.0 if slide is None else min(1.0, max(0.0, slide)))
+        if not hidden:
+            return at
+        if self.align == "left":
+            return Rect(at.x - round(hidden * (at.x + at.w - rect.x)), at.y, at.w, at.h)
+        if self.align == "right":
+            return Rect(at.x + round(hidden * (rect.x + rect.w - at.x)), at.y, at.w, at.h)
+        if self.valign == "top":
+            return Rect(at.x, at.y - round(hidden * (at.y + at.h - rect.y)), at.w, at.h)
+        return Rect(at.x, at.y + round(hidden * (rect.y + rect.h - at.y)), at.w, at.h)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        w, h = self.child.measure(rect.w)
-        self.child.render(buf, place(rect, w, h, self.align, self.valign))
+        if self.backdrop:
+            buf.shade(rect)
+        opening = isinstance(self.slide, Tween) and self.slide.end > 0.0
+        slide = self.slide.at(buf) if isinstance(self.slide, Tween) else self.slide
+        if slide is not None and slide <= 0.0 and not opening:  # drawn while it opens: its widgets take the focus
+            return
+        area = rect.inset(*self.margin)
+        w, h = self.child.measure(area.w)
+        at = self._slid(rect, place(area, w, h, self.align, self.valign), slide)
+        if self.shadow:
+            buf.shadow(at)
+        hide_cursor(buf, rect if self.backdrop else at)
+        if rect.x <= at.x and rect.y <= at.y and at.x + at.w <= rect.x + rect.w and at.y + at.h <= rect.y + rect.h:
+            self.child.render(buf, at)
+            return
+        # partly outside the area: draw it whole off screen and copy the visible part (regions are clipped too)
+        tmp = buf.sub(at.w, at.h)
+        self.child.render(tmp, Rect(0, 0, at.w, at.h))
+        buf.blit(tmp, at.x, at.y, 0, at.h, rect)
 
 
 class Center(Align):
@@ -192,7 +249,7 @@ class Center(Align):
     __slots__ = ()
 
     def __init__(self, child: Child, style: StyleLike = None, **layout) -> None:
-        super().__init__(child, "center", "center", style, **layout)
+        super().__init__(child, "center", "middle", style=style, **layout)
 
 
 class Wrap(Node):
@@ -246,57 +303,6 @@ class Wrap(Node):
                 c.render(buf, Rect(x, y, w, min(h, bottom - y)))
                 x += w + self.gap
             y += max(h for _, _, h in ln) + self.line_gap
-
-
-class Grid(Node):
-    """Grid of equal columns. With height to spare (grow/height), the rows stretch evenly.
-
-        Grid(a, b, c, d, columns=2, gap=1)
-    """
-
-    __slots__ = ("children", "col_gap", "columns", "row_gap")
-
-    def __init__(self, *children: Child, columns: int = 2, gap: int | tuple[int, int] = 1,
-                 style: StyleLike = None, **layout) -> None:
-        super().__init__(style, **layout)
-        if columns < 1:
-            raise ValueError("columns must be >= 1")
-        self.children = [as_node(c) for c in children]
-        self.columns = columns
-        self.row_gap, self.col_gap = (gap, gap) if isinstance(gap, int) else gap
-
-    def _cell_w(self, w: int) -> int:
-        return max(0, (w - self.col_gap * (self.columns - 1)) // self.columns)
-
-    def _rows(self) -> list[list[Node]]:
-        c = self.columns
-        return [self.children[i : i + c] for i in range(0, len(self.children), c)]
-
-    def _heights(self, w: int) -> list[int]:
-        cw = self._cell_w(w)
-        return [max(n.measure(cw)[1] for n in r) for r in self._rows()]
-
-    def _measure(self, max_w: int) -> tuple[int, int]:
-        hs = self._heights(max_w)
-        return max_w, sum(hs) + self.row_gap * max(0, len(hs) - 1)
-
-    def _render(self, buf: Buffer, rect: Rect) -> None:
-        if self.style.bg is not None:
-            buf.fill(rect, " ", self.style.cell)
-        hs = self._heights(rect.w)
-        if not hs:
-            return
-        extra = rect.h - sum(hs) - self.row_gap * (len(hs) - 1)
-        if extra > 0:
-            hs = [h + extra // len(hs) + (1 if i < extra % len(hs) else 0) for i, h in enumerate(hs)]
-        cw = self._cell_w(rect.w)
-        y = rect.y
-        for r, h in zip(self._rows(), hs, strict=True):
-            x = rect.x
-            for n in r:
-                n.render(buf, Rect(x, y, cw, min(h, rect.y + rect.h - y)))
-                x += cw + self.col_gap
-            y += h + self.row_gap
 
 
 # lowercase aliases to build the view with less noise

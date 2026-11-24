@@ -15,14 +15,18 @@ from tuitela import (
     SetTheme,
     Setting,
     Text,
+    Viewport,
     alert,
+    col,
     confirm,
+    find,
     focus,
-    palette,
     pick_theme,
     prompt,
     quit,
+    row,
     send,
+    set_at,
     settings,
 )
 from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
@@ -65,14 +69,14 @@ class Command:
 
 
 def _rows(title: str, pairs) -> list:
-    width = max(len(k) for k, _ in pairs) + 3
-    return [Text(title, style="bold"), *(Text((f"  {k}".ljust(width + 2), "bold $primary"), (d, "$muted"))
-                                         for k, d in pairs)]
+    width = max(len(k) for k, _ in pairs) + 5  # a long description wraps under itself, not under the key
+    return [Text(title, style="bold"),
+            *(row(Text(f"  {k}", style="bold $primary", width=width), Text(d, style="$muted")) for k, d in pairs)]
 
 
 def help_dialog():
-    return alert(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""),
-                 *_rows("Shortcuts", SHORTCUTS), title="Help", width=72)
+    body = col(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""), *_rows("Shortcuts", SHORTCUTS))
+    return alert(Viewport(body, grow=1), title="Help", width=72)  # a short terminal scrolls it with the wheel
 
 
 def edited(m: Chat, text: str):
@@ -83,10 +87,10 @@ def edited(m: Chat, text: str):
     return m.set(menu=0, hist_pos=-1)
 
 
-def ask_exit(m: Chat):
+def exit_question(m: Chat) -> str:
+    """`App(confirm_quit=...)`: ctrl+c and /exit ask first."""
     answering = " The answer being written is lost." if m.busy else ""
-    return m, confirm(f"Quit tuitela chat?{answering} The conversation stays saved in /resume.", title="Quit",
-                      yes="Quit", danger=True, on_yes=quit, also=("ctrl+c",))
+    return f"Quit tuitela chat?{answering} The conversation stays saved in /resume."
 
 
 def cmd_clear(m: Chat, _arg: str):
@@ -110,7 +114,7 @@ MAX_TITLE = 60
 def cmd_rename(m: Chat, arg: str = ""):
     """/rename name: name the conversation. Without a name, open a field to type one."""
     if not arg:
-        return m, prompt("Conversation name", title="Rename", value=m.name, on_submit=renamed)
+        return m, prompt("Conversation name", title="Rename", text=m.name, on_submit=renamed)
     return m.set(title=arg.strip()[:MAX_TITLE])
 
 
@@ -161,7 +165,7 @@ def cmd_resume(m: Chat, _arg: str):
     sessions = list_sessions()  # reads only the conversations folder; fast enough for the update
     if not sessions:
         return m.add(Entry("info", "no saved conversations yet"))
-    return m, palette(sessions, title="Resume conversation", on_pick=resume)
+    return m, find([(name, name, title) for name, title in sessions], title="Resume conversation", on_pick=resume)
 
 
 def resume(m: Chat, session: str):
@@ -210,6 +214,23 @@ def setting_changed(m: Chat, change: Change):
     return m.set(prefs=prefs), save_prefs(asdict(prefs))
 
 
+def toggle_entry(m: Chat, i: int) -> Chat:
+    """Open or close a thinking entry (a click on its header, ctrl+o for the latest)."""
+    e = m.entries[i]
+    return m.set(entries=set_at(m.entries, i, e.set(open=not e.open)))
+
+
+def toggle_raw(m: Chat, i: int) -> Chat:
+    """Show an answer as received, or formatted again (a click on its bullet or ≡, ctrl+r for the latest)."""
+    e = m.entries[i]
+    return m.set(entries=set_at(m.entries, i, e.set(raw=not e.raw)))
+
+
+def toggle_section(m: Chat, name: str) -> Chat:
+    """Open or collapse a side panel section (a click on its title)."""
+    return m.set(closed=m.closed ^ {name})
+
+
 def next_mode(m: Chat) -> Chat:
     """shift+tab: move to the next permission mode."""
     names = tuple(dict(MODES))
@@ -235,7 +256,7 @@ def cmd_help(m: Chat, _arg: str = ""):
 
 
 def cmd_exit(m: Chat, _arg: str = ""):
-    return ask_exit(m)
+    return m, quit
 
 
 def _mark(current: str, value: str) -> str:
@@ -317,7 +338,7 @@ def menu_query(m: Chat) -> str:
 
 def pick_option(m: Chat, cmd: Command):
     """Dialog with the options of a command (/model, /permissions, /thinking): type to filter, enter picks."""
-    return palette(cmd.options(m), title=f"/{cmd.name}", on_pick=cmd.run)
+    return find([(v, v, about) for v, about in cmd.options(m)], title=f"/{cmd.name}", on_pick=cmd.run)
 
 
 def run_command(m: Chat):

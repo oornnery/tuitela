@@ -168,8 +168,9 @@ def read_temps() -> tuple[tuple[str, float], ...]:
             label = safe(Path(str(entry).replace("_input", "_label")).read_text, name).strip()
             found.append((label, int(entry.read_text()) / MILLI))
     if not found:
-        for zone in sorted((SYS / "class" / "thermal").glob("thermal_zone*")):
-            found.append((safe((zone / "type").read_text, zone.name).strip(), int((zone / "temp").read_text()) / MILLI))
+        zones = sorted((SYS / "class" / "thermal").glob("thermal_zone*"))
+        found.extend((safe((z / "type").read_text, z.name).strip(), int((z / "temp").read_text()) / MILLI)
+                     for z in zones)
     return tuple(found[:MAX_TEMPS])
 
 

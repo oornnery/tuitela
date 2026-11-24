@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Autocomplete, FormField, Model, Suggest, Text, col
-from ...page import Ctx, Page
+from ...page import Page
 
 HEADERS = (
     ("Accept", "media types the client accepts"), ("Accept-Charset", "accepted character sets"),
@@ -26,7 +26,7 @@ def picked(s: State, text: str) -> State:
     return s.set(picked=text)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         FormField("HTTP header (prefix)", Autocomplete(s.header, HEADERS, placeholder="type Acc…", on_pick=picked),
                   hint="↑/↓ choose · tab or enter accept · esc close"),

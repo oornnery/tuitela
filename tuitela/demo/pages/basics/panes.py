@@ -1,9 +1,10 @@
-"""Panes: menu bar with submenus, draggable SplitPane, Tooltip and context menu."""
+"""Panes: menu bar with submenus, draggable SplitPane, Tooltip, a Clickable with a tip and context menu."""
 
 from __future__ import annotations
 
 from .... import (
     Button,
+    Clickable,
     List,
     Menu,
     MenuState,
@@ -20,7 +21,7 @@ from .... import (
     menu,
     row,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 FRUITS = ("apple", "banana", "grape", "pear", "mango", "kiwi")
 ACTIONS = (("Open", "enter"), ("Rename", "f2"), ("Export", ["PNG", "SVG"]), None, ("Copy", "ctrl+c"),
@@ -51,6 +52,10 @@ def cancelled(s: State) -> State:
     return s.set(picked="(cancelled)")
 
 
+def cleared(s: State) -> State:
+    return s.set(picked="—")
+
+
 update = Update()
 
 
@@ -70,7 +75,7 @@ def pointer(s: State, msg: MouseMove) -> State:
     return s.set(pointer=(msg.x, msg.y + 1))
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     left = Panel(List(FRUITS), title="fruits", grow=1)
     right = Panel(Text("drag the │ bar with the mouse", style="$muted"),
                   Text("or use ctrl+← and ctrl+→ with the focus inside", style="$muted"), Text(""),
@@ -79,16 +84,18 @@ def view(s: State, ctx: Ctx):
         Menu(s.bar, on_pick=picked, style="on $surface"),
         SplitPane(left, right, s.split, height=8),
         row(Tooltip(Button("Actions", variant="primary", on_click=open_menu), TIP),
-            Text(f"  picked from the menu: {s.picked}", style="$muted")),
+            Text(f"  picked from the menu: {s.picked} ", style="$muted"),
+            Clickable(Text("✕", style="$muted"), on_click=cleared, tip="click to clear the pick", key="clear")),
         Text("b or click: menu bar (arrows, enter, esc) · m or the button: context menu", style="$muted"),
         gap=1,
     )
 
 
-PAGE = Page("Panes", "Basics", "menu bar, SplitPane, Tooltip and context menu", view, '''
+PAGE = Page("Panes", "Basics", "menu bar, SplitPane, Tooltip, Clickable and context menu", view, '''
 bar: MenuState = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True)
 Menu(m.bar, on_pick=run)          # run(m, label)
 SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
 Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
+Clickable(Text("✕"), on_click=cleared, tip="clear")   # never takes the focus
 return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], on_pick=run, at=(x, y))
 ''', State(), update)

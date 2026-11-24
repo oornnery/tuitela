@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from .... import THEMES, Button, Text, Update, col, color_mode, current_theme, pick_theme, row
 from ....render.style import TOKENS
-from ...page import Ctx, Page
+from ...page import Page
 
 NAME_WIDTH = 18
 
 
-def view(_state, ctx: Ctx):
+def view(_state):
     active = current_theme().name
     rows = [row(Text(name, style="bold" if name == active else "$muted", wrap=False, width=NAME_WIDTH),
                 *[Text("   ", style=f"on {getattr(theme, t)}", wrap=False) for t in TOKENS])

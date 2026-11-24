@@ -1,22 +1,49 @@
 # tuitela
 
-A terminal UI library for Python 3.10+, pure Python, with no dependencies. It follows the Elm architecture: an
-immutable model, an `update` that handles messages and a `view` that returns the widget tree.
+[![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Why: a TUI where the state is one immutable value, widgets need no glue code, and the screen redraws only the
-cells that changed. Themes, mouse, dialogs, background jobs and a test driver come built in.
+English · [Português (Brasil)](README.pt-BR.md)
 
-Runs on Linux, macOS and Windows 10+.
+Terminal UIs in pure Python. Your app is one immutable model, an `update` that turns messages into a new
+model, and a `view` that draws the model as a tree of widgets. Python 3.10+, no dependencies, Linux, macOS and
+Windows 10+.
+
+![The demo: moving through the pages and opening a dialog](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo.svg)
+
+## The idea
+
+- **The state is one value.** A `Model` is a frozen dataclass. `.set(...)` returns a changed copy; nothing
+  changes in place, so every frame is drawn from a value you can print, compare and test.
+- **`update` and `view` are plain functions.** A key, a click, a timer or a finished job becomes a message;
+  `update` returns the next model (and maybe an effect, like opening a dialog); `view` draws it.
+- **Widgets wire themselves.** `Input(m.draft)` receives its state straight from the model. The App finds where
+  that state lives, sends it the keys and writes the new state back. There is no binding code.
+- **One way to do each thing.** A callback is a named function. A per-item action passes `value=`. A condition
+  is a field or property name. A dialog is an effect that calls you back.
+
+It is good at the things a terminal app needs every day: forms, lists and tables that stay fast with 100,000
+rows, dialogs that stack, background jobs that report progress, mouse and themes out of the box, and a test
+driver that runs the whole app without a terminal. Only the cells that changed reach the terminal.
 
 ## Install
 
-tuitela is not on PyPI yet. Install it from a clone of this repository:
-
 ```bash
-uv sync               # or: pip install .
+pip install tuitela
+# or
+uv add tuitela
 ```
 
-Inside the clone, `uv run` works with no install step.
+From source:
+
+```bash
+git clone https://github.com/oornnery/tuitela
+cd tuitela
+uv sync              # or: pip install .
+uv run tuitela       # the demo
+```
 
 ## A first app
 
@@ -50,89 +77,217 @@ def view(m: Counter):
 
 
 if __name__ == "__main__":
-    final = App(Counter(), view, keys={"+": inc, "-": dec}).run()
+    final = App(Counter(), {"+": inc, "-": dec}, view).run()
     print(f"ended at {final.count}")
 ```
 
+![The counter](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/counter.svg)
+
 `+` and `-` call `inc` and `dec`. Tab moves between the two buttons; enter, space or a click presses one.
-`Footer()` lists the keys; each label is the first line of the function's docstring. `q` quits and `ctrl+t`
-opens the theme picker. `run()` returns the final model.
+`Footer()` lists the keys, and each label is the first line of the function's docstring. `q` quits, `ctrl+t`
+opens the theme picker, and `run()` returns the final model.
 
-`examples/todo.py` is the next step: a list, a text field, a confirm dialog and focus moves.
+## How it works
 
-## The model
+### The loop
 
-The state is one immutable `Model`. A subclass becomes a frozen dataclass. `.set(...)` returns a changed copy.
+Everything that happens becomes a message. `update` turns the message and the current model into the next
+model. `view` draws that model; the App compares the new frame with the last one and writes only the cells that
+changed.
+
+```mermaid
+flowchart LR
+    events["key, click, paste, resize,<br/>timer, job result"] -->|message| update
+    update -->|next model| model[("model")]
+    update -.->|"effect: dialog, job, toast, focus"| app["App"]
+    app -.->|"callback with the answer"| update
+    model --> view
+    view -->|widget tree| diff["render + diff"]
+    diff -->|changed cells| terminal
+```
+
+### Where a key goes
+
+A key goes to the first place that takes it.
+
+```mermaid
+flowchart TD
+    key["key"] --> appkeys{"an App key?<br/>(ctrl+t)"}
+    appkeys -->|yes| picker["theme picker"]
+    appkeys -->|no| screen["the screen on top<br/>(a dialog is a screen)"]
+    screen --> widget{"focused widget<br/>takes it?"}
+    widget -->|yes| callback["widget state changes,<br/>its callback runs"]
+    widget -->|no| tab{"tab or shift+tab?"}
+    tab -->|yes| focus["focus moves"]
+    tab -->|no| update{"update: an active<br/>@update.key or handler?"}
+    update -->|yes| handler["your function"]
+    update -->|no| quit["q or ctrl+c quit;<br/>esc closes a dialog"]
+```
+
+An open dropdown takes every key until it closes. A paste goes to the focused widget; the wheel goes to the
+widget under the pointer.
+
+### The modules
+
+Your code imports names from `tuitela`. Each name loads its module on first use, so `import tuitela` is cheap.
+
+```mermaid
+flowchart TB
+    app["your app: from tuitela import ..."] --> api["tuitela (the public API)"]
+    api --> core["core<br/>App, Model, Update, effects,<br/>workers, keys, focus routing, pilot"]
+    api --> render["render<br/>Node, Text, Style, themes,<br/>buffer and diff, markup, animation, SVG"]
+    api --> layout["layout<br/>row, col, Grid, Dock, Fit, Box, Panel,<br/>Viewport, SplitPane, Modal, Scope"]
+    api --> widgets["widgets<br/>input, data, feedback, frame,<br/>dialogs, effects, editor, terminal"]
+    api --> graphics["graphics<br/>Canvas, Plot, Image, QRCode,<br/>diagrams, node editor"]
+```
+
+## Concepts
+
+The snippets below run in order: a later one can use what an earlier one defined. `docs/check_readme.py` runs
+all of them headless.
+
+### Model and `.set`
 
 ```python
-class Todo(Model):
+from tuitela import Field, ListState, Model
+
+
+class Task(Model):
     title: str
     done: bool = False
 
 
-class Todos(Model):
-    todos: ListState = ListState((Todo("learn tuitela"), Todo("write a todo app", done=True)))
+class Tasks(Model):
+    tasks: ListState = ListState((Task("learn tuitela"), Task("write an app", done=True)))
     draft: Field = Field()
-    editing: bool = False
 
     @property
     def done(self) -> int:
-        return sum(t.done for t in self.todos.items)
+        return sum(t.done for t in self.tasks.items)
+
+
+before = Tasks()
+after = before.set(draft=Field("buy milk"))
+assert before.draft.value == "" and after.draft.value == "buy milk"  # `before` did not change
+assert after.done == 1
 ```
 
-Use tuples, not lists. Widget states (`Field`, `ListState`, `SelectState`...) are immutable models too.
+Use tuples, never lists. Widget states (`Field`, `ListState`, `TableState`, `SelectState`...) are models too.
+`set_at`, `insert_at`, `remove_at`, `move` and `clamp` help with tuples.
 
-An app has a model, a view and either `keys=` or an `update`:
+### `update`, keys and handlers
+
+An App takes a model, an update and a view. The update can be an `Update`, a dict of shortcuts, or nothing
+when the widgets' callbacks do all the work:
 
 ```python
-App(Counter(), view, keys={"+": inc, "-": dec}).run()   # small app: a dict of shortcuts
-App(Todos(), update, view).run()                          # the usual form: an Update
+from tuitela import App, Footer, Input, Model, Panel, Resize, Text, Update, col, toast
+
+
+class Note(Model):
+    text: Field = Field()
+    saved: str = ""
+    width: int = 0
+
+    @property
+    def dirty(self) -> bool:
+        return self.text.value != self.saved
+
+
+notes = Update()
+
+
+@notes.key("ctrl+s", help="save", when="dirty")
+def save(m: Note):
+    return m.set(saved=m.text.value), toast("saved", "success")
+
+
+@notes.on(Resize)
+def resized(m: Note, msg: Resize) -> Note:
+    return m.set(width=msg.width)
+
+
+def note_view(m: Note):
+    title = "note *" if m.dirty else "note"
+    return col(Panel(Input(m.text, placeholder="write something"), title=title), Text(f"{m.width} columns"),
+               Footer())
+
+
+App(Note(), notes, note_view).run()
+App(Counter(), {"+": inc, "-": dec}, view).run()  # a dict of shortcuts
 ```
 
-`Update` builds the update function with decorators:
+- `@update.key(*keys, help=..., when=..., unless=...)` is a shortcut. `help` is its label in `Footer()`; keys
+  that share a `help` show as one entry (`+/- zoom`).
+- `@update.on(MsgType, attr=pattern, when=..., unless=...)` takes any message. `@update.on(Click, target="reset")`
+  runs when the node drawn with `id="reset"` is clicked.
+- `@update.every(seconds, when=...)` is a timer (see [Timers](#timers)).
+- `update.fallback(fn)` gets what nothing else took.
+- `when=` and `unless=` name a field or property of the model. A complex condition becomes a named
+  `@property`. A shortcut that is not active also leaves the footer.
+
+A handler takes `(model)` or `(model, msg)` and returns the next model or `(model, cmd)`. The first handler
+that matches wins; one that returns `None` passes the message on. A cmd is an effect, a plain function (runs in
+a thread), an async function, an async generator (each `yield` becomes a message) or a list of these.
+
+### `view` and layout
+
+`view(model)` returns a tree of nodes. Layout is a few containers:
 
 ```python
-update = Update()
+from tuitela import Box, Dock, Fit, Grid, Header, Panel, Text, Viewport, col, row, span
 
 
-@update.key("ctrl+s", help="save", when="ready")
-def save_key(m: Signup):
-    return save(m, m.name.value)
+def cards():
+    return Grid(span(Panel("over two columns", title="span"), cols=2), Panel("a"), Panel("b"), Panel("c"),
+                Panel("d"), columns="1fr 1fr 16")
+
+
+def lines():
+    return Viewport(col(*(Text(f"line {i}") for i in range(200))), grow=1)  # scrolls with the wheel
+
+
+def layout_view(m: Note):
+    narrow = col(cards(), lines(), grow=1)
+    wide = row(Box(cards(), padding=(1, 2), width="40%"), lines(), gap=1, grow=1)
+    return Dock(Fit({0: narrow, 100: wide}), top=Header("layout", "a demo"), bottom=Footer())
+
+
+App(Note(), layout_view).run()
 ```
 
-- `@update.key(*keys, help=..., when=..., unless=...)`: a shortcut. `help` is the footer label.
-- `@update.on(MsgType, attr=pattern, when=..., unless=...)`: any message. Patterns match by type, tuple, function
-  or equality: `@update.on(Click, target="reset")` runs when the node drawn with `id="reset"` is clicked.
-- `@update.every(seconds, when=...)`: a timer (see below).
-- `update.mount("field", sub_update)`: send messages to a sub-model with its own `Update`.
-- `update.include(other)`: add the handlers of another `Update`.
-- `update.fallback(fn)`: handler for anything nothing else took.
+- `row(...)` and `col(...)` place children side by side or stacked; `grow=` shares the free space, `width=`
+  takes cells or a percentage, `gap=` spaces them. A `None` child is left out: `col(header if m.header else
+  None, body)`.
+- `Grid(columns="20 1fr 2fr")` sizes columns by count, width and share; `Grid(*cards, min_cell=24)` fits as many
+  columns as it can; `span(child, cols=2)` spans cells.
+- `Dock(body, top=, bottom=, left=, right=)` gives the edges their own size and the body the rest.
+- `Fit({0: narrow, 80: medium, 120: wide})` draws the child for the width it gets.
+- `Box` adds a border, padding and a title; `Panel` is a box whose border lights up when the focus is inside.
+- `Viewport` scrolls its child and follows the focused widget.
+- `center`, `Align`, `spacer`, `wrap`, `layers`, `SplitPane`, `Collapsible` and `Tooltip` cover the rest.
 
-A handler takes `(model)` or `(model, msg)`. It returns the new model, or `(model, cmd)`. The first handler that
-matches wins; one that returns `None` passes the message on.
+### Widgets: state, callbacks and `value=`
 
-`when=` and `unless=` take a field or property name of the model (truthy means active). A complex condition is a
-named `@property` on the model. Shortcuts that are not active also leave the footer.
-
-A cmd is an effect (below), a plain function (runs in a thread), an async function, an async generator (each
-`yield` becomes a message) or a list of these.
-
-## Widgets, state and callbacks
-
-A widget receives its state object straight from the model: `Input(m.draft)`, `List(m.todos)`,
-`Select(m.mode)`. The App finds where that object lives in the model by identity, routes keys and clicks to it
-and writes the new state back. There is no binding code. Each state object must appear once in the model; the
-same object at two paths raises a `ValueError`.
-
-Events go to named callbacks on the widget: `on_submit`, `on_click`, `on_change`, `on_select`, `on_pick`...
-A callback is `(model)` or `(model, value)`, chosen by its arity, and returns the model or `(model, cmd)`.
+A widget receives its state from the model: `Input(m.draft)`, `List(m.tasks)`, `Select(m.mode)`. Events go to
+named callbacks on the widget (`on_submit`, `on_click`, `on_change`, `on_select`, `on_pick`...). A callback is
+`(model)` or `(model, value)`, chosen by its arity, and returns the model or `(model, cmd)`.
 
 ```python
+from tuitela import Button, Checkbox, Input, Panel, Text, col, row, toast
+
+
+class Signup(Model):
+    name: Field = Field()
+    agree: bool = False
+    saved: tuple[str, ...] = ()
+
+
 def set_agree(m: Signup, agree: bool) -> Signup:
     return m.set(agree=agree)
 
 
-def save(m: Signup, name: str):
+def add(m: Signup, name: str):
     if not name.strip():
         return m
     return m.set(saved=(*m.saved, name.strip()), name=Field()), toast("saved", "success")
@@ -146,99 +301,157 @@ def saved_row(i: int, name: str):
     return row(Text(name, grow=1), Button("Remove", on_click=remove, value=i))
 
 
-def view(m: Signup):
+def signup_view(m: Signup):
     return col(
-        Panel(Input(m.name, placeholder="your name", on_submit=save), title="name"),
+        Panel(Input(m.name, placeholder="your name", on_submit=add), title="name"),
         Checkbox(m.agree, "I accept the terms", on_change=set_agree),
         *(saved_row(i, name) for i, name in enumerate(m.saved)),
         Footer(),
     )
+
+
+App(Signup(), signup_view).run()
 ```
 
-Rules:
+- Each state object appears once in the model; the App finds it by identity.
+- Plain values (`bool`, `int`, `float`, `str`) cannot be found by identity, so their widgets take the value and
+  an `on_change` callback: `Checkbox`, `Switch`, `Slider`, `RadioGroup`, `Tabs`, `Paginator`.
+- `value=` replaces the event's value: `Button("Remove", on_click=remove, value=i)` calls `remove(m, i)`. This
+  is how per-item actions work without lambdas.
+- `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
+- `List`, `Table` and `Tree` also take a plain sequence; the App then keeps the marked row. Use `ListState`,
+  `TableState` or `TreeState` when the model needs the index.
 
-- Plain values (`bool`, `int`, `float`, `str`) cannot be found by identity. Their widgets take the value and an
-  `on_change` callback: `Checkbox`, `Switch`, `Slider`, `RadioGroup`, `Tabs`, `Paginator`.
-- `value=` is passed to the callback instead of the event's value. `Button("Remove", on_click=remove, value=i)`
-  calls `remove(m, i)`. This is how per-item actions work without lambdas.
-- Use named functions, not lambdas.
-- `List`, `Table` and `Tree` also take a plain sequence. The App then keeps the marked row and the scroll as view
-  state. Use `ListState`, `TableState` or `TreeState` when the app needs the index in its model.
+### Focus
 
-## Focus
-
-Focus lives in the App, not in your model.
-
-- The first widget drawn starts with the focus.
-- Tab and shift+tab move through the focusable widgets in the order they are drawn. A click focuses the widget
-  under the pointer.
-- `focus("draft")` is an effect: it focuses the widget whose state is at that field path. Nested paths use dots:
-  `focus("page.form")`. `blur()` clears the focus.
-- A `Panel` lights its border when the focused widget is inside it.
-- If the focused widget disappears, the focus moves to the nearest one.
-
-A key goes, in order, to: an open dialog or pushed screen; the focused widget, if its state takes the key; tab
-and shift+tab; the app's `update`. An open dropdown takes every key until it closes. Paste goes to the focused
-widget; the wheel goes to the widget under the pointer.
-
-## Dialogs and effects
-
-Return effects as the cmd. Dialogs call your callbacks with the answer.
+Focus lives in the App, not in your model. The first widget drawn starts with it; tab and shift+tab follow the
+order of the view; a click focuses the widget under the pointer; `focusable=False` keeps a widget out of the
+tab order. From code, `focus("path")` focuses the widget whose state is at that field path, and `focus_back()`
+returns to where the focus was:
 
 ```python
-@update.key("r", help="rename")
-def ask_name(m: Notes):
-    return m, prompt("New title?", value=m.title, on_submit=rename)
+from tuitela import List, focus, focus_back
 
 
-@update.key("d", help="delete")
-def ask_wipe(m: Notes):
-    return m, confirm("Delete everything?", yes="Delete", danger=True, on_yes=wipe)
+class Search(Model):
+    items: ListState = ListState(("apple", "banana", "cherry"))
+    query: Field = Field()
+    searching: bool = False
 
 
-@update.key("p", help="commands")
-def commands(m: Notes):
-    return m, palette(["save", "export"], on_pick=run)
+search = Update()
 
 
-@update.key("s", help="settings")
-def options(m: Notes):
-    return m, settings([Setting("wrap", "Wrap lines", m.wrap)], on_change=changed)
+@search.key("/", help="search", unless="searching")
+def start_search(m: Search):
+    return m.set(searching=True), focus("query")
 
 
-@update.key("w", help="count")
-def count(m: Notes):
-    return m, work(count_words, on_done=counted, on_error=failed, name="count")
+def stop_search(m: Search):
+    return m.set(searching=False), focus_back()
 
 
-@update.key("l", help="load")
-def fetch_data(m: Notes):
-    return m, load(fetch, on_done=arrived)
+def search_view(m: Search):
+    field = Input(m.query, placeholder="search", on_submit=stop_search, on_cancel=stop_search) if m.searching else None
+    shown = tuple(i for i in m.items.items if m.query.value in i)
+    return col(field, List(shown), Footer())
+
+
+App(Search(), search, search_view).run()
 ```
 
-with callbacks such as:
+A `Panel` lights its border when the focused widget is inside it. If the focused widget disappears, the focus
+moves to the nearest one.
+
+### Dialogs and effects
+
+An effect is returned as the cmd. Dialogs call your callbacks with the answer. Each one is a modal screen made
+of real widgets, so the mouse, the wheel and paste work in it, and dialogs stack.
 
 ```python
-def rename(m: Notes, title: str) -> Notes:
+from functools import partial
+
+from tuitela import Change, Setting, confirm, find, prompt, remove_at, settings, work
+
+
+class Doc(Model):
+    title: str = "untitled"
+    lines: tuple[str, ...] = ("one", "two", "three")
+    wrap: bool = False
+    words: int = 0
+
+
+def rename(m: Doc, title: str) -> Doc:
     return m.set(title=title)
 
 
-def changed(m: Notes, change: Change) -> Notes:
+def delete_line(m: Doc, *, line: int) -> Doc:
+    return m.set(lines=remove_at(m.lines, line))
+
+
+def changed(m: Doc, change: Change) -> Doc:
     return m.set(**{change.key: change.value})
 
 
-def arrived(m: Notes, data: Resource) -> Notes:
-    return m.set(data=data)
+def counted(m: Doc, words: int) -> Doc:
+    return m.set(words=words)
+
+
+def count_words(text: str) -> int:
+    return len(text.split())
+
+
+def picked(m: Doc, command: str):
+    return m, toast(f"picked {command}")
+
+
+doc = Update()
+
+
+@doc.key("r", help="rename")
+def ask_title(m: Doc):
+    return m, prompt("New title?", text=m.title, on_submit=rename)
+
+
+@doc.key("x", help="delete line")
+def ask_delete(m: Doc):
+    return m, confirm("Delete the first line?", yes="Delete", danger=True, on_yes=partial(delete_line, line=0))
+
+
+@doc.key("p", help="commands")
+def commands(m: Doc):
+    return m, find([("Save", "save", "ctrl+s"), ("Export", "export", "")], title="Commands", on_pick=picked)
+
+
+@doc.key("s", help="settings")
+def options(m: Doc):
+    return m, settings([Setting("wrap", "Wrap lines", m.wrap)], on_change=changed)
+
+
+@doc.key("w", help="count")
+def count(m: Doc):
+    return m, work(partial(count_words, " ".join(m.lines)), on_done=counted, name="count")
+
+
+def doc_view(m: Doc):
+    return col(Text(f"{m.title}: {len(m.lines)} lines, {m.words} words"), *(Text(line) for line in m.lines),
+               Footer())
+
+
+App(Doc(), doc, doc_view).run()
 ```
+
+When a callback needs more than the model and the answer, give it with `functools.partial`, as keyword
+arguments after the model: `on_yes=partial(delete_line, line=0)` calls `delete_line(m, line=0)`. Do not park
+that context in the model while the dialog is open.
 
 | Effect | Callbacks |
 |---|---|
 | `confirm(question, yes=, no=, danger=)` | `on_yes(m)`, `on_no(m)` |
-| `prompt(question, value=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
+| `prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
 | `choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
 | `alert(*body, title=)` | `on_close(m)` |
-| `palette(items)` | `on_pick(m, label)`, `on_cancel(m)` |
-| `find(items, preview=)` | `on_pick(m, value)`, `on_cancel(m)` |
+| `find(items, preview=)`: items are `str`, `(text, value)` or `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
 | `menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
 | `pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
 | `pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
@@ -246,149 +459,213 @@ def arrived(m: Notes, data: Resource) -> Notes:
 | `pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
 | `settings([Setting(...)])` | `on_change(m, change)` on each change, `on_close(m)` |
 | `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
-| `load(fn)` | `on_done(m, resource)`: a `Resource` that is ready or failed |
-| `run(argv)` (hands the terminal to a program: an editor, a pager) | `on_done(m, returncode)` (None headless) |
+| `run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
 
-Other effects: `toast(message, kind, title)`, `copy(text)` (clipboard over OSC 52), `focus(path)`, `blur()`,
-`push(...)`, `pop(value)`, `send(msg)` and `cancel(name)` for a running job.
+Other effects: `toast(message, kind, title)`, `copy(text)` (clipboard over OSC 52), `focus(path)`,
+`focus_back()`, `push(...)`, `pop(value)`, `send(msg)` and `cancel(name)` for a running job.
 
-`work` runs a function or generator in a thread, or an async function or async generator on the event loop. Each
-`yield` calls `on_progress`. A new job with a running job's name replaces it, unless `exclusive=False`.
-`load` runs a function in a thread and wraps the result, or the error, in a `Resource`.
+`work` runs a function or a generator in a thread, or an async function or async generator on the event loop.
+Each `yield` calls `on_progress`. A new job with a running job's name replaces it. A job with no `on_error`
+shows its error in a toast, so a failure is never silent.
 
-## Timers
+### Screens and your own dialogs
+
+`push(model, view, update=None, on_close=fn)` opens a screen with its own model, view and update. `pop(value)`
+closes it and calls `on_close(parent_model, value)`. With `modal=True` the screen is a dialog: esc, ctrl+c or a
+click outside the `Modal` closes it with `pop()`. The built-in dialogs are written this way.
 
 ```python
-@update.every(1, when="running")
-def second(m: Clock) -> Clock:
-    return m.set(seconds=m.seconds + 1)
+from tuitela import Modal, pop, push
+
+
+class Rename(Model):
+    name: Field
+
+
+def submitted(r: Rename, text: str):
+    return r, pop(text)
+
+
+def rename_view(r: Rename):
+    return Modal(Text("New name:"), Input(r.name, on_submit=submitted), title="Rename", width=40)
+
+
+def renamed(m: Doc, text: str | None) -> Doc:
+    return m if text is None else m.set(title=text)
+
+
+@doc.key("f2", help="rename")
+def open_rename(m: Doc):
+    return m, push(Rename(Field(m.title)), rename_view, on_close=renamed, modal=True)
 ```
 
-The App starts the timer when `when=` turns true and stops it when it turns false. No message class is needed.
-
-## Sub-models: `mount` and `Scope`
-
-`update.mount` sends messages to a sub-model with its own `Update`:
+### Timers
 
 ```python
-player_update = Update()
+class Stopwatch(Model):
+    seconds: int = 0
+    running: bool = True
 
 
-@player_update.key("+", help="louder", unless="muted")
+ticks = Update()
+
+
+@ticks.every(1, when="running")
+def second(m: Stopwatch) -> Stopwatch:
+    return m.set(seconds=m.seconds + 1)
+
+
+@ticks.key("p", help="pause")
+def pause(m: Stopwatch) -> Stopwatch:
+    return m.set(running=not m.running)
+
+
+def clock_view(m: Stopwatch):
+    return col(Text(f"{m.seconds}s"), Footer())
+
+
+App(Stopwatch(), ticks, clock_view).run()
+```
+
+The App starts the timer when `when=` turns true and stops it when it turns false. No message class and no
+thread are needed.
+
+### Sub-models: `mount` and `Scope`
+
+A large app splits into parts that each have a model, an update and a view. `update.mount(path, sub_update)`
+sends messages to the sub-model at `path`: its shortcuts (also in the footer), timers and callbacks work on
+it. `Scope(child, path)` makes the widgets drawn inside it work on that sub-model.
+
+```python
+class Player(Model):
+    volume: int = 5
+    muted: bool = False
+
+
+class Page(Model):
+    draft: Field = Field()
+    sent: tuple[str, ...] = ()
+
+
+class Main(Model):
+    player: Player = Player()
+    left: Page = Page()
+    right: Page = Page()
+
+
+player = Update()
+
+
+@player.key("+", help="louder", unless="muted")
 def louder(p: Player) -> Player:
     return p.set(volume=p.volume + 1)
 
 
-update = Update()
-update.mount("player", player_update, unless="busy")  # keys reach m.player through player_update
-```
+main = Update()
+main.mount("player", player)  # `+` reaches m.player through `player`
 
-`Scope(child, path)` makes the callbacks of the widgets inside it work on the sub-model at `path`. Their results
-are written back at that path. `focus(...)` inside a scope is relative to it.
 
-```python
-def send(p: Page, text: str):  # works on a Page, not on Main
+def send_text(p: Page, text: str):  # works on a Page, not on Main
     return p.set(sent=(*p.sent, text), draft=Field()), focus("draft")
 
 
 def page_view(p: Page):
-    return col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send))
+    return col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send_text))
 
 
-def view(m: Main):
-    return col(Scope(page_view(m.left), "left"), Scope(page_view(m.right), "right"), Text(m.answer))
+def main_view(m: Main):
+    pages = row(Scope(page_view(m.left), "left", grow=1), Scope(page_view(m.right), "right", grow=1), gap=2)
+    return col(Text(f"volume {m.player.volume}"), pages, Footer())
+
+
+App(Main(), main, main_view).run()
 ```
 
-The path is a field name, a dotted path (`"pages.1"`) or a tuple (`("pages", 1)`).
+The path is a field name, a dotted path (`"pages.1"`) or a tuple (`("pages", 1)`). It can also be a property of
+the model, so the open page of a gallery can be mounted: `update.mount(Shell.path, Shell.page_update)`.
+`update.mount(other)` adds another `Update` on the same model, to split a big update by screen.
 
-## Screens
+### Animation
 
-`push(model, view, update=None, on_close=fn)` opens a screen above the current one, with its own model, view and
-optional update. `pop(value)` closes it and calls `on_close(parent_model, value)`. Screens stack. Each screen
-keeps its own focus.
+Animated widgets read the App's clock and ask for their next frame. Your model needs no frame counter and no
+tick message.
 
 ```python
-def answered(m: Ask, text: str):
-    return m, pop(text)
+from tuitela import Node, Spinner, frame_now
 
 
-def ask_view(m: Ask):
-    return col(Text("Your answer:"), Input(m.reply, on_submit=answered))
+class Blink(Node):
+    """A dot that blinks twice a second, with no code in update."""
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return 1, 1
+
+    def _render(self, buf, rect) -> None:
+        dot = "●" if frame_now(buf, 2) % 2 == 0 else " "
+        buf.put(rect.x, rect.y, dot, self.style.cell, rect)
 
 
-def closed(m: Main, value: str) -> Main:
-    return m.set(answer=value)
+def busy_view(m: Stopwatch):
+    return row(Spinner(), Text(" working "), Blink(style="$warning"))
 
 
-@update.key("f2", help="ask")
-def ask(m: Main):
-    return m, push(Ask(), ask_view, on_close=closed)
+App(Stopwatch(), busy_view).run()
 ```
 
-## Animation
+`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` and `Timer` work this way.
+`Tween`, `ease_in`, `ease_out`, `pulse`, `blend` and `gradient` help with values and colors.
 
-Animated widgets ask for their next frame on their own and read the App's clock. Your model needs no frame
-counter and no tick message.
-
-```python
-def view(m: Clock):
-    status = row(Spinner(), Text(" running")) if m.running else Text("stopped")
-    return col(Text(f"{m.seconds}s"), status, Footer())
-```
-
-`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` and `Timer` work this way. The text
-cursor of a focused field blinks: the App uses the terminal's own cursor (a blinking bar; a block in the modal
-editor's normal mode) and draws a blinking cell only where it can't (headless). A custom
-widget uses `frame_now(buf, fps)` from `tuitela.render.anim`. `Tween`, `ease_*`, `pulse`, `blend` and `gradient`
-help with values and colors.
-
-## Themes
+### Themes
 
 Colors are theme tokens: `$primary`, `$secondary`, `$success`, `$warning`, `$error`, `$fg`, `$muted`, `$bg`,
-`$surface`, `$border`. Styles are strings (`"bold $primary on $surface"`) or `Style(...)` objects.
+`$surface` and `$border`. A style is a string (`"bold $primary on $surface"`) or a `Style`.
 
 ```python
-App(model, update, view, theme="nord")      # initial theme by name
-Theme("mine", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#808080", border="#303030",
-      primary="#ff8800", secondary="#00aaff", success="#00c060", warning="#e0b000", error="#e04040")
-Text(("docs", Style(link="https://example.com")))   # clickable link (OSC 8)
+from tuitela import Style, Theme
+
+
+ember = Theme("ember", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#808080", border="#303030",
+              primary="#ff8800", secondary="#00aaff", success="#00c060", warning="#e0b000", error="#e04040")
+
+
+def themed_view(m: Stopwatch):
+    link = Text(("docs", Style(link="https://github.com/oornnery/tuitela")))  # a clickable link (OSC 8)
+    return col(Text("ember", style="bold $primary"), link)
+
+
+App(Stopwatch(), themed_view, theme=ember).run()
+App(Stopwatch(), themed_view, theme="nord").run()
 ```
 
-`ctrl+t` opens the theme picker with a live preview. `pick_theme()` does the same from code, `set_theme(name)`
-switches directly. The color mode (truecolor, 256, 16, none) is detected; `set_color_mode` forces one. Links
-pass only for `http`, `https` and `mailto`.
+There are 13 built-in themes: `tokyo-night` (the default), `catppuccin-mocha`, `catppuccin-latte`, `dracula`,
+`everforest`, `gruvbox`, `kanagawa`, `light`, `nord`, `one-dark`, `rose-pine`, `solarized-dark` and
+`solarized-light`. `ctrl+t` opens the theme picker with a live preview; `pick_theme()` does the same from code
+and `set_theme(name)` switches at once. The color mode (truecolor, 256, 16, none) is detected and `NO_COLOR` is
+respected.
 
-## App defaults
+### Testing
 
-- `ctrl+t` opens the theme picker. Turn it off with `theme_key=None`.
-- `q` quits when the focused widget does not take the key and no dialog is open. Turn it off with
-  `quit_key=None`.
-- `confirm_quit=True` asks before quitting, for `q` and ctrl+c.
-- `Footer()` with no arguments shows the shortcuts active now, plus the keys of the focused widget. Every
-  shortcut in it is clickable.
-
-Other options: `border=` (default `"square"`; also `"rounded"`, `"double"`, `"heavy"`, `"ascii"`), `mouse=`, `hover=True` (mouse moves without a button), `select=True` (drag to
-select text in `selectable` nodes), `init=cmd`, `hot_reload=True`, `screenshot_key="f12"`, `record="demo.cast"`,
-`record_key="f11"`, `inline=True` (draw below the prompt; see `run_inline`).
-
-## Testing
-
-`tuitela.testing.Tester` drives the whole App without a terminal: focus, widgets, dialogs, toasts.
+`tuitela.testing.Tester` drives the whole App without a terminal: focus, widgets, dialogs and toasts.
 
 ```python
-from tuitela import App
 from tuitela.testing import Tester, assert_snapshot
 
-t = Tester(App(Todos(), update, view), (60, 16))
-t.click("draft").type("buy milk").press("enter")      # click a widget by the field path of its state
-assert len(t.model.todos) == 3 and "task added" in t.toasts[-1]
-assert_snapshot(t.app, 60, 16, "tests/snapshots/todo.txt")
+t = Tester(App(Signup(), signup_view), (60, 12))
+t.click("name").type("Ada").press("enter")  # click a widget by the field path of its state
+assert t.model.saved == ("Ada",) and "saved" in t.toasts
+t.press("tab", "tab", "enter")  # the Remove button
+assert t.model.saved == ()
+assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize`, `send(msg)`.
-- `t.model`, `t.screen()`, `t.focus`, `t.dialog`, `t.toasts`, `t.running`.
-- `t.tick()` fires each active `@update.every` timer once. Timers do not run on their own in the Tester.
-- `Tester(app, cmds=True)` runs thread cmds, `work` and `load` inline, to the end.
+- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` and `send(msg)` drive it;
+  `batch(*msgs)` applies messages read together, as one terminal read.
+- `t.model`, `t.dialog` (the open dialog's model), `t.screen()`, `t.focus` and `t.toasts` read it.
+- `t.tick()` fires each active `@update.every` timer once; timers do not run on their own.
+- `Tester(app, cmds=True)` runs thread cmds, `work` and the App's `init` inline, to the end.
+
+`assert_snapshot(node_or_app, width, height, path)` compares the frame with a file. A missing file fails; write
+or rewrite snapshots with `TUITELA_UPDATE_SNAPSHOTS=1`.
 
 The pilot drives the real event loop, headless or in a terminal:
 
@@ -398,165 +675,215 @@ async def script(pilot):
     await pilot.press("+")
     await pilot.wait_for("value: 2")
 
-final = App(Counter(), view, keys={"+": inc}).run(autopilot=script, headless=True)
+
+final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
+assert final.count == 2
 ```
 
-`assert_snapshot(node_or_app, width, height, path, colors=False)` compares the frame with a file and creates it
-when missing. Rewrite snapshots with `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q`.
+### Performance
 
-## Performance
+Only the cells that changed are written, inside one synchronized update. When a band of rows scrolls, the
+terminal moves it and only the new rows are sent. A flood of messages from a worker is drawn at most 30 times a
+second, while keys still draw at once.
 
-- Diff rendering: only the cells that changed are written, with synchronized output.
-- When a full-width band of rows moves (a scrolled `Viewport`), the terminal scrolls it with a scroll region and
-  only the new rows are sent.
-- `lazy(fn, *args, key=...)` reuses the subtree built last time while `args` stay equal. Use it for the items of a
-  long view:
+For long lists, `each(items, fn, *shared)` builds one subtree per item and reuses it while the item (and
+`shared`) stay equal; `lazy(fn, *args)` does the same for one expensive part of a view:
 
-  ```python
-  def log_view(m: Log):
-      return Viewport(col(*(lazy(message_view, line, key=i) for i, line in enumerate(m.lines))), grow=1)
-  ```
+```python
+from tuitela import each, lazy
 
-- Flood cap: when a worker or a process sends thousands of messages a second, frames are drawn at most 30 times a
-  second. Input and clocks still draw at once.
-- Wheel bursts are merged into one step (3 lines per notch), and plain text outside a `Viewport`'s window is
-  neither laid out nor drawn.
-- `TUITELA_PROFILE=1` prints per-frame times by phase (view, render, diff, write) when the app ends.
-  `App(meter=True)` keeps the same meter without the report; `FrameMeter()` shows it live (frame time, fps,
-  messages/s, bytes) — see `examples/stress.py`.
-- Import time: `import tuitela` loads almost nothing; each name loads its module on first use. Graphics, the
-  terminal widget and the editor load only when an app uses them.
-- `uv run python bench.py` measures the cost per frame (`--json` for machine output).
 
-## Widget catalog
+class Feed(Model):
+    lines: tuple[str, ...] = tuple(f"message {i}" for i in range(10_000))
+    compact: bool = False
 
-The demo (`uv run tuitela`) shows each of these live, with its code.
 
-**Input**
+def line_view(line: str, compact: bool):
+    return Text(line if compact else f"· {line}")
 
-- `Input`: single-line field over a `Field`; `password=`, `mask=`, `prefix=`/`suffix=`.
-- `TextArea`: multi-line text over `Field(multiline=True)`; `wrap=True` soft-wraps long lines.
-- `Button`: `on_click`, `value=`, `variant=` (primary, success, warning, error).
-- `Checkbox`, `Switch`: a bool and `on_change`.
-- `Slider`: a number with a knob; arrows, pgup/pgdn, home/end.
-- `Select`: dropdown over a `SelectState`.
-- `Autocomplete`: text field with suggestions over a `Suggest`, given its items.
-- `RadioGroup`: exclusive options.
-- `MultiSelect`: list with checkboxes over a `MultiSelectState`.
-- `Tags`: chips plus a field over a `TagsState`.
-- `Calendar`: month grid over a `DateState`.
-- `Form`: declarative form over a `FormState` of `FormItem`s, with validation.
-- `KeyValueEditor`: editable key-value rows over a `KeyValueState`.
 
-**Data**
+def summary(count: int):
+    return Text(f"{count:,} messages", style="$muted")
 
-- `List`: a list with a marked item; `ListState` or a plain sequence.
-- `Table`: header, sort, stripes, editable cells; `TableState` or rows.
-- `Tree`: expandable nodes, loaded on demand (`TreeNode(load=...)`, `file_roots`).
-- `Tabs`, `ClosableTabs`: tab bars.
-- `Finder`: fuzzy finder with preview over a `FinderState`.
-- `JsonView`, `AstView`: trees of a JSON value and of Python source.
-- `Log`: the last lines of a `LogState`, colored by level.
-- `Markdown`: tables, colored code and links.
 
-**Feedback**
+def feed_view(m: Feed):
+    return col(lazy(summary, len(m.lines)), Viewport(col(*each(m.lines, line_view, m.compact)), grow=1))
 
-- `Progress`: progress bar, with an optional gradient or stacked parts (`stack=((0.2, "$warning"),)`).
-- `Spinner`: spins by itself.
-- `Gauge`: half-arc gauge in braille.
-- `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`: small charts.
-- `Heatmap`: GitHub-style contribution grid.
-- `BigText`: big block digits and letters; `Shimmer`: text with a moving glow.
-- `Diff`: line diff of two texts.
-- `Paginator`, `Stepper`: page dots and step headers.
-- `Timer`: countdown or stopwatch over a `TimerState`, on the App's clock.
-- `Toast`, `Toasts`: notifications (usually through `toast(...)`).
 
-**Frame**
+App(Feed(), feed_view).run()
+```
 
-- `Header`: title, subtitle, right side, spinner and clock.
-- `Clock`: the current time, redrawn as it changes.
-- `Footer`, `Help`: the active shortcuts, clickable.
-- `Breadcrumbs`: clickable path.
+`List`, `Table`, `Tree` and `Log` draw only the visible rows; the modal editor and `TextArea` read only the lines
+on screen; Markdown is parsed by block and cached; a `Viewport` draws only its window. A built node never
+changes, which is what makes these caches safe.
 
-**Dialogs**
+To see where the time goes, run any app with `TUITELA_PROFILE=1`: it prints per-frame times by phase (view,
+render, diff, write) when the app ends. `App(meter=True)` with a `FrameMeter()` in the view shows the same
+numbers live, and `uv run python bench.py` measures the cost per frame.
 
-- `confirm`, `prompt`, `choose`, `alert`, `palette`, `find`, `menu`: see the table above.
-- `pick_file`, `pick_date`, `pick_color`, `pick_theme`, `settings`: pickers and settings.
-- `ThemePicker`: the theme list with palettes.
+![The stress example: every load at once with the frame meter](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/stress.svg)
 
-**Effects**
+## Catalog
 
-- `Reveal`: typewriter or decoding text.
-- `Logo`: big pixel letters that appear by themselves.
-- `Rain`, `Snow`, `Fireworks`: ambient animations.
+Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget live, with its code.
 
-**Editor**
+**App and model**
 
-- `ModalEditor`: Vim-like editor over a `ModalEditorState`; `on_command` gets `:` commands; `wrap=True` soft-wraps long lines, `relative=True` numbers lines relative to the cursor.
+- `App`: runs a model, an update and a view; `run()` returns the final model. `run_inline`: a small app below
+  the prompt.
+- `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
+  and undo.
+- `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
+- `Quit`, `quit`: end the app (`quit` asks first with `confirm_quit`). `Resize`: the terminal size.
+- Messages: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `Copies`,
+  `SetTheme`.
+- Tuple helpers: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`, `approach`.
+- Drag and drop: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`, `reorder`.
+
+**Effects and dialogs**
+
+- `toast`, `Toast`, `Toasts`; `copy`; `focus`, `focus_back`; `send`; `push`, `pop`; `run`.
+- `work`, `cancel`: background jobs.
+- `confirm`, `prompt`, `choose`, `alert`, `find`, `menu`: questions and pickers.
+- `pick_file`, `pick_date`, `pick_color`, `pick_theme`, `settings` with `Setting` and `Change`; `ThemePicker`.
 
 **Layout**
 
-- `row`, `col`, `Grid`, `Wrap`, `Stack`: arrange children; `grow=` shares free space.
-- `Box`, `Panel`, `Padding`, `Rule`: borders, titles and spacing.
-- `Align`, `Center`, `Spacer`: placement.
-- `Viewport`: scrolls by itself and follows the focused widget.
-- `Collapsible`: section that opens and closes.
-- `SplitPane`: two panes with a draggable divider.
-- `Tooltip`: a box under a child while the pointer is over it.
-- `Layers`, `Overlay`, `Modal`: draw on top of other nodes.
-- `Menu`: menu bar or list with submenus over a `MenuState`.
-- `Scope`: a part of the view that works on a sub-model.
+- `row`, `col`, `Stack`: side by side or stacked. `wrap`: breaks onto new lines. `Grid`, `span`: cells.
+- `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `center`, `spacer`: placement.
+- `Box`, `Panel`, `Rule`: borders, titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitState`: two panes.
+- `Collapsible`, `CollapsibleState`; `Tooltip`; `layers`, `Modal`: drawing on top.
+- `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
+
+**Input**
+
+- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
+- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider` (`slide`), `RadioGroup`.
+- `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
+- `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation.
+- `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: editable key-value rows.
+- `ModalEditor`, `ModalEditorState`, `EditorCommand`: a Vim-like editor.
+
+**Data**
+
+- `List`, `ListState` (`multi=True` for checkboxes); `Table`, `TableState` (sort, edit, drag rows).
+- `Tree`, `TreeNode`, `TreeState`, with `file_roots`, `json_tree` and `ast_tree`.
+- `Tabs`; `Finder`, `FinderState`, `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code`.
+
+**Feedback**
+
+- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`, `Heatmap`.
+- `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
+- `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
+
+**Frame**
+
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+
+**Effects**
+
+- `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`.
 
 **Graphics**
 
-- `Canvas`, `Plot`: free drawing and charts with axes.
-- `Image`, `Bitmap`, `Pixels`: PNG/PPM images and pixel art.
-- `QRCode`: QR codes in half-blocks.
-- `Diagram`, `GraphView`, `SequenceView`: flow and sequence diagrams from text.
-- `NodeEditor`: boxes, ports and wires you drag.
+- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`, `decode_png`, `decode_ppm`; `QRCode`.
+- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
+- `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
 **Terminal**
 
-- `Terminal`: a shell or any program inside a widget, over a `TerminalState` (Linux and macOS).
+- `Terminal`, `TerminalState`: a shell or any program inside a widget (Linux and macOS).
+
+**Drawing and styles**
+
+- `Node`, `Widget`, `Component`: bases for your own widgets. `Text`, `markup`: styled text.
+- `each`, `lazy`: cached subtrees. `render`, `render_to_string`, `save_frame`, `area_text`, `Buffer`, `Rect`.
+- `Style`, `color_mode`, `set_color_mode`, `default_border`, `set_border`.
+- `Theme`, `THEMES`, `current_theme`, `set_theme`.
+- `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `frame_now`.
+- `Pilot`: drives a running App (see [Testing](#testing)).
 
 ## Examples
 
+Run them from a clone of the repository.
+
+**Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
+
+![Todo: adding a task, checking it and clearing the done ones](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/todo-demo.svg)
+
+**Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
+table or tree, read from `/proc` on Linux and simulated elsewhere.
+
+![Monitor](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/monitor.svg)
+
+**Explorer** (`uv run python examples/explorer [folder]`): a file tree with image, code, Markdown and hex
+previews, bookmarks, sizes and guarded file actions.
+
+![Explorer](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/explorer.svg)
+
+**Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
+project search.
+
+![Editor: a change, the file tree and a substitution](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/editor-demo.svg)
+
+**Stress** (`uv run python examples/stress.py`): a 100,000-row table, a log fed thousands of lines a second,
+charts at 60 fps and a long Markdown document, all at once, with the frame meter.
+
+**Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
+`@`, runs `/commands` and asks before writing files or running commands. It needs `OPENROUTER_API_KEY`; the
+file and shell tools stay inside the current folder.
+
+![Chat: the opening logo](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/chat.svg)
+
+The others:
+
 ```bash
-uv run python examples/counter.py             # the smallest app
-uv run python examples/todo.py                # list, text field, confirm, focus moves
-uv run python examples/pomodoro.py            # @update.every timer, BigText, gradient Progress, Slider
+uv run python examples/counter.py             # the first app above
+uv run python examples/pomodoro.py            # @update.every, BigText, a gradient Progress, Slider
 uv run python examples/countdown.py           # several timers, digits or an arc, fireworks at the end
-uv run python examples/explorer [folder]      # file tree, image/code/Markdown/hex preview, file actions, $EDITOR
-uv run python examples/monitor                # a chart per metric: cores, memory, network, disks; process tree
-uv run python -m examples.editor [file]       # modal editor: buffers, file tree, finder, project search
 uv run python examples/pipeline.py            # dataflow on the node editor
-uv run python examples/terminal.py            # your shell inside a panel (Linux and macOS); f12 themes
-uv run python examples/mux.py                 # terminal multiplexer: splits, tabs, zoom; ctrl+b t themes
-uv run python -m examples.inline [name]       # small UIs inside a plain script: confirm, lists, masks, password, progress
-uv run python examples/stress.py              # every load at once: 100k rows, 20k log lines/s, 60 fps charts
-uv run --group chat python -m examples.chat   # AI chat (needs OPENROUTER_API_KEY)
-uv run tuitela                                # the demo: every feature, live, with its code
+uv run python examples/terminal.py            # your shell inside a panel (Linux and macOS)
+uv run python examples/mux.py                 # a terminal multiplexer: splits, tabs, zoom
+uv run python -m examples.inline [name]       # small UIs inside a plain script: confirm, lists, password
 ```
 
-## The chat example
+The images in this README come from `docs/shots.py`, which runs these apps headless and saves their frames.
 
-`examples/chat/` is a chat in the style of Claude Code, built with Pydantic AI, Pydantic AI Harness and
-OpenRouter. It streams answers, shows the model's thinking, mentions files with `@`, runs `/commands`, compacts
-the context and resumes saved sessions. `agent/` does not import tuitela; `ui/` talks to the agent only through
-messages.
+## The demo
 
-Security notes:
+`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 49 pages: every widget and its
+options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctrl+t` changes the theme and
+`f12` saves an SVG of the screen.
 
-- The API key comes only from the `OPENROUTER_API_KEY` environment variable.
-- The file and shell tools work only inside the project folder (the current directory).
-- Secrets are never attached with `@`: `.env`, `*.pem`, `*.key`, `secrets*` and SSH keys are refused, as are
-  files outside the project.
-- Links open only for `http`, `https` and `mailto`.
-- Shell commands and file writes go through the permission dialog. The default mode is `read-only`, which asks
-  before every write and command; `/permissions` switches to `auto` or `full`.
-- The terminal pane (f3) is your own shell. The assistant cannot see it or type in it.
+| | |
+|---|---|
+| ![Text and styles](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-text.svg) | ![Layout](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-layout.svg) |
+| ![Form](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-form.svg) | ![Table](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-table.svg) |
+| ![Charts](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-charts.svg) | ![Graphics](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-graphics.svg) |
+| ![Dashboard](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dashboard.svg) | ![A confirm dialog over a page](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dialog.svg) |
+
+## Status
+
+tuitela is young: version 0.0.x, and the API can still change. What exists: the Elm core, automatic wiring
+and focus, every widget in the catalog, dialogs, workers, themes, mouse and selection, inline apps, the test
+driver, snapshots and the examples above. What is missing or limited:
+
+- scroll regions, the kitty keyboard and images, focus events, suspend and the OSC 52 clipboard were tested in
+  tmux and against a VT emulator, not yet in kitty, WezTerm, iTerm2 or GNOME Terminal;
+- the Windows console driver needs testing on real Windows terminals, and the embedded `Terminal` runs only on
+  Linux and macOS;
+- typing in a huge file copies its text on each key, and one huge line with `wrap=True` is wrapped on every
+  frame;
+- recorded tours (an autopilot run at a human pace, with a visible pointer, exported as a GIF or video) are
+  planned.
+
+[ROADMAP.md](ROADMAP.md) has the full list.
 
 ## Contributing
 
-See `CONTRIBUTING.md`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the checks and the conventions. AI coding agents start
+at [AGENTS.md](AGENTS.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tuitela import App, Button, Panel, Text
 from tuitela.core import app as app_module
+from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release
 from tuitela.testing import Tester
 
@@ -13,7 +14,7 @@ TEXT = "alpha, beta  gamma\nsecond line"
 
 def make(view, log=None) -> Tester:
     def update(m, msg):
-        if log is not None:
+        if log is not None and not isinstance(msg, Resize):  # the size at start: not part of these tests
             log.append(msg)
         return m
 

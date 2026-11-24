@@ -4,7 +4,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from tuitela import App, Press
+from tuitela import App
+from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -20,7 +21,7 @@ def load(name: str):
 
 def test_pomodoro_counts_down_and_switches_to_break():
     p = load("pomodoro")
-    t = Tester(App(p.Pomodoro(), p.update, p.view, quit_on_ctrl_c=False), (80, 24))
+    t = Tester(App(p.Pomodoro(), p.update, p.view, confirm_quit=p.quit_question), (80, 24))
     assert "█" in t.screen() and p.update.timers(t.model) == []  # big clock on screen, stopped: no timer
     t.press("left", " ")  # the focused Slider takes ←; space is the app's shortcut
     assert t.model.minutes == 24 and t.model.running and len(p.update.timers(t.model)) == 1
@@ -43,7 +44,7 @@ def test_pomodoro_counts_down_and_switches_to_break():
 
 def test_counter_keys_buttons_and_footer():
     c = load("counter")
-    t = Tester(App(c.Counter(), c.view, keys={"+": c.inc, "-": c.dec}), (60, 12))
+    t = Tester(App(c.Counter(), {"+": c.inc, "-": c.dec}, c.view), (60, 12))
     t.press("+", "+", "-")
     assert t.model.count == 1 and "+ add" in t.screen() and "- subtract" in t.screen()
     assert "ctrl+t theme" in t.screen()

@@ -1,6 +1,6 @@
-"""AstView: the syntax tree of Python source (standard `ast` module) on top of `Tree`.
+"""`ast_tree`: the syntax tree of Python source (standard `ast` module) as tree nodes, for `Tree`.
 
-    AstView(m.source, on_select=show_lines)                 # in the view; invalid source shows the error
+    Tree(ast_tree(m.source), on_select=show_lines)          # in the view; raises SyntaxError on invalid source
 
     def show_lines(m, node):                                # node.data: (start_line, end_line)
         return m.set(span=node.data)
@@ -11,12 +11,10 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Hashable
 from functools import lru_cache
-from typing import Any
 
-from ...render.node import UNSET, Component, Node, Text
-from .tree import Tree, TreeNode
+from ...render.node import Text
+from .tree import TreeNode
 
 AST_CACHE = 32
 VALUE_WIDTH = 24  # longest constant shown before it is cut with …
@@ -60,37 +58,3 @@ def ast_tree(source: str) -> tuple[TreeNode, ...]:
     """
     module = ast.parse(source)
     return _node(module, ()).children
-
-
-
-class AstView(Component):
-    """Syntax tree of Python source: node type, key attributes (name, id, value, op...) and line numbers.
-
-        AstView(source, on_select=show_lines)        # the App keeps the mark and the open nodes
-
-    `on_select(model, node)` gets the chosen `TreeNode` (`node.data` is its (start_line, end_line));
-    `on_toggle(model, node)` as in `Tree`. A syntax error shows in `$error`.
-    """
-
-    __slots__ = ("options", "source")
-
-    def __init__(self, source: str, *, on_select: Callable | None = None, on_toggle: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
-        tree_id = layout.pop("id", None)
-        super().__init__(**layout)
-        if not isinstance(source, str):
-            raise TypeError(f"AstView: expected a text, got {type(source).__name__}")
-        self.source = source
-        self.options: dict[str, Any] = {"on_select": on_select, "on_toggle": on_toggle, "value": value, "key": key,
-                        "focused": focused, "id": tree_id}
-
-    def build(self) -> Node:
-        try:
-            roots = ast_tree(self.source)
-        except SyntaxError as e:
-            return Text(f"line {e.lineno}: {e.msg}", style="$error")
-        except ValueError as e:  # null bytes on Python 3.10
-            return Text(str(e), style="$error")
-        if not roots:
-            return Text("empty module", style="$muted")
-        return Tree(roots, **self.options)

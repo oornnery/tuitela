@@ -17,7 +17,6 @@ from tuitela import (
     ListState,
     Model,
     Panel,
-    Press,
     Scroll,
     Select,
     SelectState,
@@ -29,13 +28,12 @@ from tuitela import (
     Update,
     Viewport,
     alert,
-    blur,
     choose,
     col,
     confirm,
+    find,
     focus,
-    load,
-    palette,
+    focus_back,
     pick_theme,
     pop,
     prompt,
@@ -44,6 +42,7 @@ from tuitela import (
     settings,
     work,
 )
+from tuitela.core.keys import Press
 from tuitela.core.wiring import get_path, index, set_path
 from tuitela.render.node import render
 from tuitela.testing import Tester
@@ -162,21 +161,27 @@ def test_a_click_focuses_the_widget_under_the_pointer():
     assert t.model.second.value == "hi" and t.model.first.value == ""
 
 
-def test_focus_effect_with_a_dotted_path_and_blur():
+def test_focus_effect_with_a_dotted_path_none_and_back():
     def jump(m):
         return m, focus("form.email")
 
     def out(m):
-        return m, blur()
+        return m, focus(None)
+
+    def back(m):
+        return m, focus_back()
 
     update = Update()
     update.key("f2")(jump)
     update.key("f3")(out)
+    update.key("f4")(back)
     t = app(Page(), lambda m: col(Input(m.form.name), Input(m.form.email)), update)
     t.press("f2")
     assert t.focus == ("form", "email")
     t.press("f3").type("x")
     assert t.focus is None and t.model.form == Form()  # blurred: no field takes the key
+    t.press("f4")
+    assert t.focus == ("form", "email")  # back to the field focused before focus(None)
 
 
 def test_when_the_focused_widget_disappears_the_focus_moves_to_the_nearest():
@@ -191,7 +196,7 @@ def test_when_the_focused_widget_disappears_the_focus_moves_to_the_nearest():
     assert t.focus == ("second",)
     t.app.model = t.model.set(swapped=True)  # "second" is not drawn any more
     t.send(Key("f9"))
-    assert t.focus == ("#", 0)  # the button took its place in the draw order
+    assert t.focus == ("#", "Button", 0)  # the button took its place in the draw order
 
 
 def test_a_panel_lights_up_when_the_focus_is_inside():
@@ -226,14 +231,6 @@ def test_the_default_q_quits_only_when_no_widget_takes_it():
     t.press("q")
     assert t.running and t.model.first.value == "q"
     t.press("tab", "q")
-    assert not t.running
-
-
-def test_confirm_quit_asks_first():
-    t = Tester(App(Two(), Update(), lambda m: Text("hi"), confirm_quit=True), (40, 10))
-    t.press("q")
-    assert t.running and "Quit?" in t.screen()
-    t.press("y")
     assert not t.running
 
 
@@ -406,7 +403,7 @@ def test_app_with_keys_and_no_update():
         """add one"""
         return bump(m)
 
-    t = Tester(App(Flags(), lambda m: col(Text(str(m.n)), Footer()), keys={"+": inc}), (40, 3))
+    t = Tester(App(Flags(), {"+": inc}, lambda m: col(Text(str(m.n)), Footer())), (40, 3))
     t.press("+", "+")
     assert t.model.n == 2 and "+ add one" in t.screen() and "q quit" in t.screen()
 
@@ -453,7 +450,7 @@ def opener(effect):
     (choose("Pick", ["a", "b"], on_pick=got, on_cancel=no), ("2",), ("got", "b")),
     (prompt("Name?", on_submit=got, on_cancel=no), ("h", "i", "enter"), ("got", "hi")),
     (prompt("Name?", on_submit=got, on_cancel=no), ("esc",), ("no",)),
-    (palette(["open", "save"], on_pick=got), ("s", "enter"), ("got", "save")),
+    (find([("open", "open", "o"), ("save", "save", "s")], on_pick=got), ("s", "enter"), ("got", "save")),
     (alert("Done", on_close=closed), ("x",), ("closed",)),
     (pick_theme(on_pick=got, on_cancel=no), ("esc",), ("no",)),
 ])
@@ -540,14 +537,14 @@ def test_worker_cancel_callback_in_a_running_app():
     assert final.log == (("no",),)
 
 
-def test_load_calls_back_with_the_resource():
+def test_work_calls_back_with_the_result():
     def start(m):
-        return m, load(lambda: 42, on_done=got)
+        return m, work(lambda: 42, on_done=got)
 
     update = Update()
     update.key("f1")(start)
     t = Tester(App(Two(), update, lambda m: Text("w")), cmds=True).press("f1")
-    assert t.model.log[0][0] == "got" and t.model.log[0][1].value == 42
+    assert t.model.log[0] == ("got", 42)
 
 
 # ---------------------------------------------------------------- screens

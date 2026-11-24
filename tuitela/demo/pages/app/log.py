@@ -4,7 +4,7 @@ the end."""
 from __future__ import annotations
 
 from .... import Log, LogState, Model, Panel, Update
-from ...page import Ctx, Page
+from ...page import Page
 
 EVERY = 0.4
 MAX_LINES = 500
@@ -38,7 +38,7 @@ def clear(s: State) -> State:
     return s.set(log=s.log.clear())
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return Panel(Log(s.log, timestamps=True, grow=1), title=f"{len(s.log)} lines · {'paused' if s.paused else 'live'}",
                  grow=1)
 

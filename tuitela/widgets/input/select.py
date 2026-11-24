@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable
 from typing import Any
 
-from ...core.keys import PICK_KEYS, Click
+from ...core.keys import PICK_KEYS, Click, row_step
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Node, Rect, Widget
@@ -37,6 +37,11 @@ class SelectState(Model):
     open: bool = False
     highlighted: int = 0
 
+    def __post_init__(self) -> None:  # the options may shrink under the index (a reload with fewer of them)
+        last = max(0, len(self.options) - 1)
+        object.__setattr__(self, "index", clamp(self.index, 0, last))
+        object.__setattr__(self, "highlighted", clamp(self.highlighted, 0, last))
+
     @property
     def value(self) -> Any:
         return self.options[self.index] if self.options else None
@@ -62,8 +67,8 @@ class SelectState(Model):
             return self.set(index=self.highlighted, open=False)
         if name in SELECT_CLOSE_KEYS:
             return self.set(open=False)
-        steps = {"up": -1, "k": -1, "down": 1, "j": 1, "home": -len(self.options), "end": len(self.options)}
-        return self.set(highlighted=clamp(self.highlighted + steps.get(name, 0), 0, max(0, len(self.options) - 1)))
+        step = row_step(msg, self.highlighted, len(self.options))
+        return self if step is None else self.set(highlighted=step)
 
 
 class Select(Widget):
@@ -77,9 +82,9 @@ class Select(Widget):
 
     own_targets = True
 
-    def __init__(self, state: SelectState, *, focused: bool | None = None, on_change: Callable | None = None,
+    def __init__(self, state: SelectState, *, on_change: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"change": on_change},
+        super().__init__(style, state=state, key=key, value=value, on={"change": on_change},
                          **layout)
 
     def handles(self, msg: Any) -> bool:

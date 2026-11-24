@@ -81,6 +81,19 @@ class Scroll:
     target: Any = None
 
 
+def row_step(msg: Any, index: int, count: int) -> int | None:
+    """The marked row after a list key (↑/↓, k/j, pgup/pgdn, home/end) or the wheel, kept among `count` rows;
+    None when `msg` moves nothing. Lists, tables, trees, radio groups and dropdowns share it."""
+    if isinstance(msg, Scroll):
+        new = index + msg.delta
+    else:
+        name = getattr(msg, "name", None)
+        if name not in ROW_STEPS and name not in ("home", "end"):
+            return None
+        new = 0 if name == "home" else count - 1 if name == "end" else index + ROW_STEPS[name]
+    return max(0, min(new, count - 1))
+
+
 @dataclass(frozen=True, slots=True)
 class MouseMove:
     """Movement with a button pressed (dragging) or, with `App(hover=True)`, without one."""
@@ -120,8 +133,8 @@ def _mouse(params: str, pressed: bool) -> Event | None:
     except ValueError:
         return None
     x, y = x - 1, y - 1
-    if b & 64:
-        return Scroll(x, y, 1 if b & 1 else -1) if pressed else None
+    if b & 64:  # wheel: 64 up, 65 down; 66 and 67 are left and right, which nothing scrolls by
+        return Scroll(x, y, 1 if b & 1 else -1) if pressed and not b & 2 else None
     button = _BUTTONS.get(b & 3)
     if not pressed:
         return Release(x, y, button)
@@ -145,6 +158,7 @@ _CSI_U = {27: "esc", 13: "enter", 9: "tab", 127: "backspace", 8: "backspace", 57
 SPACE = 32
 FOCUS = {"I": FocusIn(), "O": FocusOut()}
 MAX_PENDING = 64  # longest escape sequence kept waiting for the rest of it across reads
+ESC_DELAY = 0.05  # seconds the App waits after a read that ended inside a sequence before reading it as is
 
 
 def _bits(code: str) -> int:
@@ -216,28 +230,30 @@ def _plain(c: str) -> Key:
     return Key(name)
 
 
-def _incomplete(s: str, i: int) -> bool:
-    """A CSI sequence that started at s[i] but whose final byte did not arrive yet (split across reads)."""
-    if s[i + 1 : i + 2] != "[" or len(s) - i > MAX_PENDING:
-        return False
-    return not any("\x40" <= c <= "\x7e" for c in s[i + 2 :])
+def _final(c: str) -> bool:
+    return "\x40" <= c <= "\x7e"
 
 
-def _escape(s: str, i: int) -> tuple[Event | None, int]:
-    """Read the sequence starting at the ESC in s[i]. Return (event or None, next position)."""
+def _escape(s: str, i: int, flush: bool) -> tuple[Event | None, int] | None:
+    """Read the sequence starting at the ESC in s[i]. Return (event or None, next position), or None when the
+    read ended inside it (the rest may come in the next read). `flush`: no more input is coming."""
     n = len(s)
-    if i + 1 >= n or s[i + 1] == "\x1b":
-        return Key("esc"), i + 1
+    if i + 1 >= n:
+        return None if not flush else (Key("esc"), i + 1)
     nx = s[i + 1]
+    if nx == "\x1b":
+        return Key("esc"), i + 1
     if nx in "\x7f\x08":
         return Key("alt+backspace"), i + 2
     if nx not in "[O":
         return Key("alt+" + nx), i + 2
-    j = i + 2
-    while j < n and not ("\x40" <= s[j] <= "\x7e"):
+    j, end = i + 2, min(n, i + MAX_PENDING)
+    while j < end and not _final(s[j]):
         j += 1
-    if j >= n:
-        return Key("esc"), i + 1
+    if j >= end:  # no final byte yet: wait for it, unless the sequence is too long to be one
+        if end == n and n - i < MAX_PENDING and not flush:
+            return None
+        return (Key("alt+" + nx), i + 2) if j == i + 2 else (Key("esc"), i + 1)
     if s[i + 2 : i + 3] == "<" and s[j] in "Mm":
         return _mouse(s[i + 3 : j], s[j] == "M"), j + 1
     if nx == "[" and j == i + 2 and s[j] in FOCUS:
@@ -246,43 +262,64 @@ def _escape(s: str, i: int) -> tuple[Event | None, int]:
     return (Key(name) if name else None), j + 1
 
 
+def _marker_start(s: str, i: int) -> int:
+    """Where a tail of s[i:] that may be the start of PASTE_END begins (len(s) when none does)."""
+    for k in range(min(len(PASTE_END) - 1, len(s) - i), 0, -1):
+        if s.endswith(PASTE_END[:k]):
+            return len(s) - k
+    return len(s)
+
+
 class KeyParser:
+    """Bytes read from the terminal to events. A sequence cut by the end of a read waits for the next one;
+    `flush` reads what still waits once no more input came (a lone ESC is the esc key)."""
+
     def __init__(self) -> None:
         self._dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._paste: list[str] | None = None  # chunks of a paste that has not finished yet
-        self._pending = ""  # start of an escape sequence whose end comes in the next read
+        self.pending = ""  # start of a sequence whose end may come in the next read
 
     def feed(self, data: bytes) -> list[Event]:
-        s = self._pending + self._dec.decode(data)
-        self._pending = ""
+        return self._parse(self.pending + self._dec.decode(data), flush=False)
+
+    def flush(self) -> list[Event]:
+        """Events for the data still waiting, read as if no more input follows (an open paste keeps waiting)."""
+        return self._parse(self.pending, flush=self._paste is None)
+
+    def _parse(self, s: str, flush: bool) -> list[Event]:
+        self.pending = ""
         events: list[Event] = []
         i = 0
         while i < len(s):
-            if self._paste is None and s[i] == "\x1b" and _incomplete(s, i):
-                self._pending = s[i:]
+            step = self._step(s, i, flush)
+            if step is None:
+                self.pending = s[i:]
                 break
-            event, i = self._step(s, i)
+            event, i = step
             if event is not None:
                 events.append(event)
         return events
 
-    def _step(self, s: str, i: int) -> tuple[Event | None, int]:
-        """Read one event starting at s[i]. Return (event or None, next position)."""
+    def _step(self, s: str, i: int, flush: bool) -> tuple[Event | None, int] | None:
+        """Read one event starting at s[i]. Return (event or None, next position), or None to wait for input."""
         if self._paste is not None:
             return self._pasting(self._paste, s, i)
         if s.startswith(PASTE_START, i):
             self._paste = []
             return None, i + len(PASTE_START)
         if s[i] == "\x1b":
-            return _escape(s, i)
+            return _escape(s, i, flush)
         return _plain(s[i]), i + 1
 
-    def _pasting(self, chunks: list[str], s: str, i: int) -> tuple[Event | None, int]:
+    def _pasting(self, chunks: list[str], s: str, i: int) -> tuple[Event | None, int] | None:
         """Inside a paste: gather everything up to the end marker (which may come in another `feed`)."""
         end = s.find(PASTE_END, i)
         if end < 0:
-            chunks.append(s[i:])
-            return None, len(s)
+            tail = _marker_start(s, i)
+            if tail == i:  # all that is left may be the start of the end marker
+                return None
+            chunks.append(s[i:tail])
+            return None, tail
         text = "".join(chunks) + s[i:end]
         self._paste = None
         return Paste(text), end + len(PASTE_END)

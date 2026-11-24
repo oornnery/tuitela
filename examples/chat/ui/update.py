@@ -13,15 +13,12 @@ from tuitela import (
     Click,
     Code,
     Key,
-    MouseMove,
     Scroll,
     SetTheme,
     Text,
     Update,
     choose,
-    copy,
     set_at,
-    toast,
 )
 
 from ..agent.bridge import Ask
@@ -30,10 +27,8 @@ from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
 from .commands import (
-    ask_exit,
     autosave,
     cmd_clear,
-    cmd_rename,
     cmd_settings,
     cmd_terminal,
     complete,
@@ -42,6 +37,8 @@ from .commands import (
     on_menu_key,
     run_command,
     setting_changed,
+    toggle_entry,
+    toggle_raw,
 )
 from .config import MENU_ROWS, TERMINAL_KEY
 from .intro import end_intro
@@ -172,12 +169,12 @@ def on_ask(m: Chat, msg: Ask):
     if msg.reason:
         body.append(Text(msg.reason, style="$muted"))
     question = "The assistant wants to:" if msg.kind == "permission" else "The assistant asks:"
-    reply = partial(answer, aid)  # the dialog answers this request (the agent waits on its future)
+    reply = partial(answer, aid=aid)  # the dialog answers this request (the agent waits on its future)
     dialog = choose(question, msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), dialog
 
 
-def answer(aid: int, m: Chat, value: str | None = None) -> Chat:
+def answer(m: Chat, value: str | None = None, *, aid: int) -> Chat:
     """The answer to request `aid` (None: the dialog was closed without one)."""
     req = dict(m.asks).get(aid)
     if req is not None and not req.future.done():
@@ -218,23 +215,7 @@ def theme_changed(m: Chat) -> Chat:
     return m
 
 
-# ---------------------------------------------------------------- mouse
-
-
-def toggle_entry(m: Chat, i: int) -> Chat:
-    e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(open=not e.open)))
-
-
-@update.on(Click, target="title")
-def click_title(m: Chat):
-    return cmd_rename(m)
-
-
-@update.on(Click, target=("side", str))
-def click_section(m: Chat, msg: Click) -> Chat:
-    """Open or collapse a side panel section."""
-    return m.set(closed=m.closed ^ {msg.target[1]})
+# ---------------------------------------------------------------- mouse (the icons and sections call their own)
 
 
 @update.on(Click, target=("menu", int), when="idle")
@@ -251,30 +232,6 @@ def click_menu(m: Chat, msg: Click):
 update.key(TERMINAL_KEY)(cmd_terminal)  # the shell never gets this key: it comes here, and hides the pane
 
 
-@update.on(MouseMove)
-def on_hover(m: Chat, msg: MouseMove) -> Chat:
-    """Remember what is under the mouse, so the view can show its tooltip."""
-    return m if msg.target == m.hover else m.set(hover=msg.target)
-
-
-@update.on(Click, target=("copy", int))
-def click_copy(m: Chat, msg: Click):
-    return m, [copy(m.entries[msg.target[1]].text), toast("answer copied to the clipboard", "success")]
-
-
-update.on(Click, target="mode", when="idle")(next_mode)
-
-
-def toggle_raw(m: Chat, i: int) -> Chat:
-    e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(raw=not e.raw)))
-
-
-@update.on(Click, target=("raw", int))
-def click_raw(m: Chat, msg: Click) -> Chat:
-    return toggle_raw(m, msg.target[1])
-
-
 @update.key("ctrl+r")
 def toggle_latest_raw(m: Chat) -> Chat:
     """Show or hide the latest answer exactly as it was received (other messages: click the bullet)."""
@@ -282,11 +239,6 @@ def toggle_latest_raw(m: Chat) -> Chat:
         if m.entries[i].role == "assistant":
             return toggle_raw(m, i)
     return m
-
-
-@update.on(Click, target=("entry", int))
-def click_entry(m: Chat, msg: Click) -> Chat:
-    return toggle_entry(m, msg.target[1])
 
 
 @update.on(Scroll)
@@ -304,9 +256,7 @@ def cancel_run(m: Chat) -> Chat:
     return m
 
 
-@update.key("ctrl+c")
-def ctrl_c(m: Chat):
-    return cancel_run(m) if m.busy else ask_exit(m)
+update.key("ctrl+c", when="busy")(cancel_run)  # not busy: ctrl+c is the App's quit key (asks first)
 
 
 @update.key("ctrl+o")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import BigText, Field, Input, Model, Panel, RadioGroup, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 LOOKS = ("$primary", "$success", "gradient")
 GRADIENT = ("$primary", "$secondary", "$warning")
@@ -19,7 +19,7 @@ def set_look(s: State, look: str) -> State:
     return s.set(look=look)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     words = s.text.value or " "
     big = BigText(words, colors=GRADIENT) if s.look == "gradient" else BigText(words, style=s.look)
     return col(

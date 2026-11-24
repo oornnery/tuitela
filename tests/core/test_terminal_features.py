@@ -9,17 +9,17 @@ from tuitela import Model, Text, Update, col, quit
 from tuitela.core import app as app_module
 from tuitela.core import terminal
 from tuitela.core.app import App, Quit, run_inline
-from tuitela.core.effects import confirm
 from tuitela.core.keys import FocusIn, FocusOut, Key, KeyParser, Paste
 from tuitela.graphics.image import Bitmap, Image, kitty_bitmap_escape
 from tuitela.layout.viewport import Viewport
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
 from tuitela.render.node import Node, render
+from tuitela.widgets.dialogs.ask import confirm
 
 # ---------------------------------------------------------------- a tiny VT screen to replay the output
 
-_SEQ = re.compile(r"\x1b\[([?>< ]?)([\d;]*)([ -/]?)([@-~])|\x1b_.*?\x1b\\|\x1b\].*?(?:\x07|\x1b\\)|.", re.S)
+_SEQ = re.compile(r"\x1b\[([?>< ]?)([\d;]*)([ -/]?)([@-~])|\x1b_.*?\x1b\\|\x1b\].*?(?:\x07|\x1b\\)|.", re.DOTALL)
 
 
 class Screen:
@@ -420,7 +420,8 @@ def test_kitty_csi_u_names_follow_the_key_convention(data, name):
     (b"q\xc3\xa9", ["q", "é"]),
 ])
 def test_legacy_sequences_keep_working(data, names):
-    assert KeyParser().feed(data) == [Key(n) for n in names]
+    parser = KeyParser()
+    assert parser.feed(data) + parser.flush() == [Key(n) for n in names]
 
 
 def test_private_replies_are_not_keys():
@@ -430,7 +431,7 @@ def test_private_replies_are_not_keys():
 @pytest.mark.parametrize("data", [b"\x1b[99;5u", b"\x1b[1;5A", b"\x1b[<0;5;3M", b"\x1b[13;2u"])
 def test_a_sequence_split_across_reads_is_joined(data):
     whole = KeyParser().feed(data)
-    for cut in range(2, len(data)):  # cut 1 leaves a lone ESC: that is the esc key right away
+    for cut in range(1, len(data)):
         parser = KeyParser()
         assert parser.feed(data[:cut]) + parser.feed(data[cut:] + b"x") == [*whole, Key("x")], cut
 
@@ -439,7 +440,8 @@ def test_split_paste_start_and_lone_esc():
     parser = KeyParser()
     assert parser.feed(b"\x1b[20") == []
     assert parser.feed(b"0~hi\x1b[201~") == [Paste("hi")]
-    assert KeyParser().feed(b"\x1b") == [Key("esc")]  # a lone ESC is still the esc key right away
+    parser = KeyParser()
+    assert parser.feed(b"\x1b") == [] and parser.flush() == [Key("esc")]  # the App flushes after ESC_DELAY
 
 
 def test_unterminated_garbage_does_not_block_input_forever():

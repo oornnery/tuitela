@@ -14,19 +14,9 @@ from ..render.style import BORDERS, DIM, CellStyle, Style, StyleLike, as_style, 
 from ..render.text import str_width, truncate
 from ..render.theme import current_theme
 from ..widgets.feedback.spinner import Spinner
-from .stack import Col
+from .stack import Col, box_values
 
 FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
-
-
-def box_values(v) -> tuple[int, int, int, int]:
-    if isinstance(v, int):
-        return v, v, v, v
-    if len(v) == 2:
-        return (v[0], v[1], v[0], v[1])
-    if len(v) == 4:
-        return tuple(v)  # type: ignore[return-value]
-    raise ValueError("padding: use 1, 2 or 4 values (like in CSS)")
 
 
 def _child(children: tuple[Child, ...]) -> Node | None:
@@ -39,6 +29,9 @@ def _child(children: tuple[Child, ...]) -> Node | None:
 
 class Box(Node):
     """Border, padding, title and background around a child.
+
+        Box(child, padding=1)                       # space around: 1, (1, 2) or 4 values, like CSS
+        Box(child, border=True, title="Notes")
 
     `loading=True` (or a label: `loading="fetching…"`) fades the content and shows a spinner that turns by
     itself over it, with the label.
@@ -75,7 +68,7 @@ class Box(Node):
         self.border = border
         self.border_style = as_style(border_style)
         self.padding = box_values(padding)
-        self.title = title
+        self.title = None if title == "" else title  # an empty title draws a plain border
         self.title_style = as_style(title_style)
         self.title_align = title_align
 
@@ -151,15 +144,6 @@ def _fade_cell(cs: CellStyle, bg_hex: str) -> CellStyle:
     if faded is None:
         return cs[0], cs[1], cs[2] | DIM, cs[3]
     return faded, cs[1], cs[2], cs[3]
-
-
-class Padding(Box):
-    """Space around the child: `Padding(child, 1)`, `Padding(child, (1, 2))` or 4 values, like `Box(padding=...)`."""
-
-    __slots__ = ()
-
-    def __init__(self, child: Child, padding=1, style: StyleLike = None, **layout) -> None:
-        super().__init__(child, style=style, padding=padding, **layout)
 
 
 LIT_BORDER, LIT_TITLE = Style(fg="$primary"), Style(fg="$primary", bold=True)
@@ -247,12 +231,12 @@ class Collapsible(Widget):
 
     def __init__(self, title: str | Text, *body: Child, open: bool | CollapsibleState | None = None,
                  summary: str | None = None, on_toggle: Callable | None = None, value: Any = UNSET,
-                 key: Hashable | None = None, focused: bool | None = None, style: StyleLike = None,
+                 key: Hashable | None = None, style: StyleLike = None,
                  **layout) -> None:
         state = open if isinstance(open, CollapsibleState) else CollapsibleState() if open is None else None
         if open is None and key is None:  # found by its key before it is measured (its height depends on it)
             key = layout.get("id") or ("collapsible", title if isinstance(title, str) else title.plain)
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"toggle": on_toggle},
+        super().__init__(style, state=state, key=key, value=value, on={"toggle": on_toggle},
                          **layout)
         self.title = title
         self.body = _child(body)
@@ -319,7 +303,3 @@ class Rule(Node):
         if self.title:
             t = truncate(f" {self.title} ", max(0, rect.w - 4))
             buf.put(rect.x + 2, rect.y, t, (self.style | Style(bold=True)).cell, rect)
-
-
-# lowercase alias to build the view with less noise
-box = Box

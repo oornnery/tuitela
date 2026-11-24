@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .... import Model, Panel, Text, Update, col
 from ....graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
-from ...page import Ctx, Page
+from ...page import Page
 
 EDITOR_HEIGHT = 16
 HINT = ("drag a title to move · drag out ○ → in ○ to wire · drag the canvas to pan · click to select\n"
@@ -44,7 +44,7 @@ def changed(s: State) -> State:
     return s.set(status=describe(s.editor) or s.status)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     title = f"pipeline ({len(s.editor.boxes)} boxes, {len(s.editor.wires)} wires)"
     return col(
         Panel(NodeEditor(s.editor, on_change=changed, height=EDITOR_HEIGHT), title=title),

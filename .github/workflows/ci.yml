@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,14 +13,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Lint and types in a separate job: a failure here does not hide the test results.
-  lint:
+  # Lint, types and security in their own job: a failure here does not hide the test results.
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uvx ruff check
-      - run: uvx ty@0.0.108 check  # pinned version: ty still changes rules between versions
+      - name: ruff
+        run: uvx ruff check --output-format github
+      - name: ty
+        run: uvx ty@0.0.108 check  # pinned: ty still changes rules between versions
+      - name: bandit
+        run: uvx bandit -c pyproject.toml -r tuitela examples -ll
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
@@ -28,11 +33,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ["3.10", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13"]
         include:
-          - os: windows-latest
-            python: "3.12"
           - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
             python: "3.12"
     env:
       UV_PYTHON: ${{ matrix.python }}
@@ -40,10 +45,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --group dev
-      # without the chat group, tests/examples/test_chat.py is skipped (importorskip): no network or API key here
+      # without the chat group, the chat tests are skipped (importorskip): no network or API key here
       - run: uv run --group dev pytest -q
+      - name: README snippets
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: uv run python docs/check_readme.py  # every Python block of both READMEs runs headless
 
-  # The chat group does not import on 3.10 (pydantic_ai_harness), so it runs only on 3.12.
+  # The chat example's dependencies need Python 3.12.
   chat:
     runs-on: ubuntu-latest
     env:
@@ -52,4 +60,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --group dev --group chat
-      - run: uv run --group dev --group chat pytest -q tests/examples/test_chat.py
+      - run: uv run --group dev --group chat pytest -q tests/examples
+
+  # The package builds, has its metadata right and imports from the wheel alone.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - run: uvx twine check --strict dist/*
+      - name: import from the wheel
+        run: |
+          uv venv /tmp/wheel-env
+          uv pip install --python /tmp/wheel-env dist/*.whl
+          /tmp/wheel-env/bin/python -c "import tuitela; from tuitela import App, Text; print(tuitela.__name__)"

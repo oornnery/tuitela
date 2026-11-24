@@ -21,9 +21,9 @@ class _Toggle(Widget):
 
     __slots__ = ("checked", "label")
 
-    def __init__(self, label: str, checked: bool, focused: bool | None, on_change: Callback, value: Any,
+    def __init__(self, label: str, checked: bool, on_change: Callback, value: Any,
                  key: Hashable | None, style: StyleLike, layout: dict) -> None:
-        super().__init__(style, focused=focused, key=key, value=value, on={"change": on_change}, **layout)
+        super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         self.label = label
         self.checked = checked
 
@@ -54,10 +54,10 @@ class Checkbox(_Toggle):
 
     __slots__ = ()
 
-    def __init__(self, checked: bool = False, label: str = "", *, focused: bool | None = None,
+    def __init__(self, checked: bool = False, label: str = "", *,
                  on_change: Callback = None, value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(label, checked, focused, on_change, value, key, style, layout)
+        super().__init__(label, checked, on_change, value, key, style, layout)
 
     def _mark(self):
         return ("[✓]", "bold $success") if self.checked else ("[ ]", "$muted")
@@ -68,10 +68,10 @@ class Switch(_Toggle):
 
     __slots__ = ()
 
-    def __init__(self, on: bool = False, label: str = "", *, focused: bool | None = None,
+    def __init__(self, on: bool = False, label: str = "", *,
                  on_change: Callback = None, value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(label, on, focused, on_change, value, key, style, layout)
+        super().__init__(label, on, on_change, value, key, style, layout)
 
     def _mark(self):
         return ("━━●", "bold $success") if self.checked else ("●━━", "$muted")

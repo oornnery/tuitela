@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Model, Panel, Table, TableState, Text, Update, col, set_at
-from ...page import Ctx, Page, Searched
+from ...page import Page, Searched
 
 COLUMNS = ("language", "year", "paradigm", "typing")
 LANGS = (
@@ -41,7 +41,7 @@ def edited(s: State, cell: tuple[int, int, str]) -> State:
     return s.set(langs=langs, note=f"on_edit: {COLUMNS[column]} of row {row} = {text!r}")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         Panel(Table(s.table, editable=True, zebra=True, align=ALIGN, on_select=selected, on_sort=sorted_by,
                     on_edit=edited), title=f"{len(s.table)} of {len(s.langs)} languages", grow=1),

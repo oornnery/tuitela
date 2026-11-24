@@ -1,6 +1,6 @@
 """The App's view state: focus, key/click routing to the widgets, callbacks and screens.
 
-Routing order of a key: the dialog or screen on top (in `App._apply`), then the focused widget (if its state
+Routing order of a key: the screen on top (a dialog is a modal screen), then the focused widget (if its state
 handles the key; tab only when the state `keeps` it), then tab / shift+tab move the focus, then the app's update.
 A click focuses the widget under the pointer and goes to it; an open dropdown (a focused state with `open`
 true) gets every click until it closes. Paste goes to the focused widget, the wheel to the widget under it.
@@ -10,14 +10,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
 
+from ..layout.overlay import BACKDROP
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import UNSET, Node, RenderContext, Widget
-from .effects import Effect, confirm
+from ..widgets.dialogs.ask import confirm
+from .effects import BACK, Pop, Push, split_result
 from .keymap import key_label
 from .keys import TAB_KEYS, Click, Key, MouseMove, Paste, Release, Scroll
 from .update import UNHANDLED, Update
@@ -25,10 +27,7 @@ from .wiring import call, get_path, index, set_path
 
 Entry = tuple[Hashable, Widget, Rect, Any]  # (key, node, rect, path) as registered on the Buffer
 NOBODY = object()  # the focus of the screens below the top one: no widget there has it
-
-
-def _no_update(model: Any, msg: Any) -> Any:
-    return model
+INPUT = (Key, Paste, Click, Release, Scroll, MouseMove)  # what a dialog keeps from the screens below it
 
 
 @dataclass(frozen=True)
@@ -43,6 +42,9 @@ class Screen:
     focus_started: bool
     views: dict
     on_close: Callable | None  # of the screen pushed above this one
+    token: object  # names this screen in the callbacks it started (`Call.screen`)
+    modal: bool  # a dialog
+    opener: object  # token of the screen that pushed the one above: its `on_close` runs there
 
 
 class Behind(Node):
@@ -67,53 +69,40 @@ class Behind(Node):
             del buf.widgets[count:]
 
 
-class Unwired(Node):
-    """A dialog: drawn without the App's render context (its widgets look as they are told)."""
-
-    __slots__ = ("child",)
-
-    def __init__(self, child: Node) -> None:
-        super().__init__()
-        self.child = child
-
-    def _measure(self, max_w: int) -> tuple[int, int]:
-        return self.child.measure(max_w)
-
-    def _render(self, buf: Buffer, rect: Rect) -> None:
-        ctx = buf.ctx
-        buf.ctx = None
-        try:
-            self.child.render(buf, rect)
-        finally:
-            buf.ctx = ctx
-
-
-def is_cmd(x: Any) -> bool:
-    return x is None or callable(x) or isinstance(x, (list, Effect))
 
 
 class Quit(Exception):
-    """Raise inside `update` (or use `quit` as a shortcut action) to end the app.
+    """`raise Quit(model)` ends the app at once with that model as the final one (e.g. the choice the user just
+    made); `raise Quit` (or `quit`) asks first when the App has `confirm_quit`."""
 
-    `raise Quit(model)` ends it with that model as the final one (e.g. the choice the user just made).
-    """
+
+def quit(*_: Any) -> Any:
+    """Ends the app, asking first when the App has `confirm_quit`: as an action (`on_yes=quit`,
+    `update.key("x")(quit)`), as a cmd that keeps the model (`return m, quit`), or `quit()` in a handler."""
+    raise Quit
 
 
 def _quit_confirmed(model: Any) -> Any:
-    raise Quit
+    raise Quit(model)
+
+
+def _dismisses(msg: Any) -> bool:
+    """esc, or a click outside a `Modal`: what closes a dialog when nothing in it takes it."""
+    return getattr(msg, "name", None) == "esc" or (isinstance(msg, Click) and msg.target == BACKDROP)
 
 
 class Router:
     """Mixin of `App`: everything about widgets, focus and screens. The App provides `model`, `update`, `view`,
-    `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `quit_key`."""
+    `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `quit_keys`."""
 
     model: Any
     update: Callable
     view: Callable
-    quit_key: str | None
+    quit_keys: tuple[str, ...]
     theme_key: str | None
-    confirm_quit: bool
+    confirm_quit: Callable[[Any], str | None] | None
     _last: Buffer | None
+    _drawn: Any
 
     def _spawn(self, cmd: Any) -> None:
         raise NotImplementedError
@@ -124,60 +113,129 @@ class Router:
     def _init_router(self) -> None:
         self._focus: Hashable | None = None
         self._focus_index = 0  # draw position of the focused widget: where focus goes if it disappears
-        self._focus_started = False  # the first frame gives the focus to the first widget; blur() stays blurred
+        self._focus_started = False  # the first frame gives the focus to the first widget; focus(None) stays so
+        self._focus_before: Hashable | None = None  # the focus before the last focus(...): where focus_back() goes
         self._focus_inside = False  # the focus asked by focus(path) is not checked against a frame yet
         self._views: dict = {}  # states of widgets whose state is not in the model (key -> state)
         self._screens: list[Screen] = []
         self._indexed: tuple[Any, dict] = (object(), {})
         self._pointer: tuple[int, int] | None = None  # where the mouse was last seen (hover: Tooltip)
+        self._token = object()  # names the screen on top in the callbacks it starts
+        self._origin: object | None = None  # a screen below runs a callback: the effects it starts are its own
+        self._own: tuple[Any, Hashable] | None = None  # (model, focus key) after the focused widget's write-back
+        self._modal = False  # the screen on top is a dialog
 
     # ------------------------------------------------------------ update and callbacks
 
+    def _shortcut(self, model: Any, key: Key) -> bool:
+        update = self.update
+        return isinstance(update, Update) and update.has_shortcut(model, key)
+
     def _update(self, model: Any, msg: Any) -> Any:
-        """The app's update; an Update that does not handle the quit key quits (the default `q`)."""
+        """The app's update. A quit key that no widget took quits, unless a shortcut of the app takes it; in a
+        dialog, the quit keys wait."""
+        if self._modal:
+            return self._dialog_update(model, msg)
+        if isinstance(msg, Key) and msg.name in self.quit_keys and not self._shortcut(model, msg):
+            raise Quit
+        return self.update(model, msg)
+
+    def _dialog_update(self, model: Any, msg: Any) -> Any:
+        """A dialog's update. esc or a click outside closes it; what it does not handle that is not input (a job's
+        result, a resize) goes to the screen under the dialogs."""
         if not isinstance(self.update, Update):
             return self.update(model, msg)
         result = self.update.dispatch(model, msg)
         if result is not UNHANDLED:
             return result
-        if self.quit_key and isinstance(msg, Key) and msg.name == self.quit_key and not self._ask_quit():
-            raise Quit
+        if _dismisses(msg):
+            return model, Pop()
+        if not isinstance(msg, INPUT):
+            self._pass_down(msg)
         return model
+
+    def _pass_down(self, msg: Any) -> None:
+        """A message a dialog does not handle that is not input (a job's result, a resize) goes to the screen
+        under the dialogs, as it would with no dialog open."""
+        for i in range(len(self._screens) - 1, -1, -1):
+            if not self._screens[i].modal:
+                if not self._run_below(i, self._screens[i].update, msg):
+                    raise Quit
+                return
 
     def _press(self, key: Key) -> bool:
         """A shortcut clicked on screen (the footer): an app shortcut goes to update even while a text field has
         the focus; the focused widget's own keys (its hints) go to the widget."""
-        update = self.update
-        if key.name == self.quit_key or (isinstance(update, Update) and update.has_shortcut(self.model, key)):
+        if key.name in self.quit_keys or self._shortcut(self.model, key):
             return self._run(self._update, self.model, key)
         routed = self._route(key)
         return routed if routed is not None else self._run(self._update, self.model, key)
 
     def _ask_quit(self) -> bool:
-        """Quit now (False: the app stops) or, with `confirm_quit`, ask first (True: the app goes on)."""
-        if not self.confirm_quit:
+        """Quit now (False: the app stops) or, when `confirm_quit` has a question for the model, ask first (True:
+        the app goes on)."""
+        question = None if self.confirm_quit is None else self.confirm_quit(self.base_model())
+        if question is None:
             return False
-        keys = ("ctrl+c",) if not self.quit_key else ("ctrl+c", self.quit_key)
-        self._effect(confirm("Quit?", yes="Quit", on_yes=_quit_confirmed, also=keys))
+        self._effect(confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
+                             also=self.quit_keys))
         return True
 
     def _run(self, fn: Callable, *args: Any) -> bool:
-        """Call update or a callback and take its result: the model, or (model, cmd). False when it quits."""
+        """Call update or a callback and take its result: the model, or (model, cmd). False when it quits;
+        `raise Quit` (or `quit`) asks first with `confirm_quit`, `raise Quit(model)` quits at once."""
         try:
-            result = fn(*args)
+            self.model, cmd = split_result(fn(*args))
+            self._spawn(cmd)  # a `quit` in the cmd raises Quit here, after the model was kept
         except Quit as q:
-            if q.args:
-                self.model = q.args[0]
+            if not q.args:
+                return self._ask_quit()
+            self.model = q.args[0]
             return False
-        if isinstance(result, tuple) and len(result) == 2 and is_cmd(result[1]):
-            self.model, cmd = result
-            self._spawn(cmd)
-        else:
-            self.model = result
         return True
 
     def _run_callback(self, fn: Callable, value: Any = UNSET) -> bool:
         return self._run(call, fn, self.model, value)
+
+    def _owner(self) -> object:
+        """The token of the screen the effects started now belong to."""
+        return self._token if self._origin is None else self._origin
+
+    def _deliver(self, screen: object | None, fn: Callable, value: Any = UNSET) -> bool:
+        """Run a callback on the screen that started it: the top one, one below (its model changes where it
+        waits), or none when that screen was closed (the callback is dropped)."""
+        if screen is None or screen is self._token:
+            return self._run_callback(fn, value)
+        for i, below in enumerate(self._screens):
+            if below.token is screen:
+                return self._run_below(i, fn, value)
+        return True
+
+    def _run_below(self, i: int, fn: Callable, value: Any) -> bool:
+        below = self._screens[i]
+        origin, self._origin = self._origin, below.token
+        try:
+            model, cmd = split_result(call(fn, below.model, value))
+            self._screens[i] = replace(below, model=model)
+            self._spawn(cmd)
+        except Quit as q:
+            if not q.args:
+                return self._ask_quit()
+            self._screens[i] = replace(self._screens[i], model=q.args[0])
+            return False
+        finally:
+            self._origin = origin
+        return True
+
+    def _model_of(self, screen: object) -> Any:
+        """The model of the screen with this token (None: that screen was closed)."""
+        if screen is self._token:
+            return self.model
+        return next((s.model for s in self._screens if s.token is screen), None)
+
+    def _stack(self) -> list[tuple[object, Callable, Any]]:
+        """(token, update, model) of every screen, the base one first."""
+        return [*((s.token, s.update, s.model) for s in self._screens), (self._token, self.update, self.model)]
 
     # ------------------------------------------------------------ render context
 
@@ -303,6 +361,22 @@ class Router:
             return self._react(entry, msg)
         return None
 
+    def _own_since_frame(self) -> bool:
+        """True when the model changed since the last frame only by the focused widget's own write-backs."""
+        own = self._own
+        return own is not None and own[0] is self.model and own[1] == self._focus
+
+    def _own_turn(self, msg: Any) -> bool:
+        """True when `msg` can route on the last frame although the model changed: the only change is the focused
+        widget's own write-back, and `msg` is a key or paste that widget takes (`_fresh` reloads its state). A
+        burst of keys typed into one field then builds one frame, not one per key.
+        shortcut: arguments the view derives from that widget's state (suggestions computed from a draft) are one
+        key stale within a burst; give such a widget a callback that sets them, which rebuilds the frame."""
+        if not isinstance(msg, (Key, Paste)) or getattr(msg, "name", None) in TAB_KEYS or not self._own_since_frame():
+            return False
+        entry = self._focused()
+        return entry is not None and self._fresh(entry).handles(msg)
+
     def _move_focus(self, step: int) -> None:
         keys = [entry[0] for entry in self._entries() if entry[1].focusable]
         at = keys.index(self._focus) if self._focus in keys else (-1 if step > 0 else 0)
@@ -315,7 +389,9 @@ class Router:
         new, events = node.react(msg)
         if old is not None and new is not old:
             if path is not None:
+                clean = self.model is self._drawn or self._own_since_frame()
                 self.model = set_path(self.model, path, new)
+                self._own = (self.model, key) if clean else None
             else:
                 self._views = {**self._views, key: new}
             node.state = new
@@ -328,14 +404,25 @@ class Router:
     # ------------------------------------------------------------ focus effects and screens
 
     def _focus_on(self, path: Hashable | None) -> None:
+        if self._origin is not None:  # asked by a screen below: the focus it means is not on screen
+            return
+        if path is BACK:
+            path = self._focus_before
+        self._focus_before = self._focus
         self._focus, self._focus_started = path, True
         self._focus_inside = path is not None  # not drawn yet: it may name a sub-model (see `_settle_focus`)
 
-    def _push(self, model: Any, view: Callable, update: Callable | None, on_close: Callable | None) -> None:
+    def _push(self, push: Push) -> None:
         self._screens.append(Screen(self.model, self.update, self.view, self._focus, self._focus_index,
-                                    self._focus_started, self._views, on_close))
-        self.model, self.view, self.update = model, view, update if update is not None else _no_update
+                                    self._focus_started, self._views, push.on_close, self._token, self._modal,
+                                    self._owner()))
+        self.model, self.view = push.model, push.view
+        self.update = push.update if push.update is not None else Update()
+        self._token, self._modal = object(), push.modal
         self._focus, self._focus_index, self._focus_started, self._views = None, 0, False, {}
+        if push.focus is not None:
+            self._focus, self._focus_inside = push.focus, True
+        self._focus_before = None  # shortcut: focus_back() stays within a screen; keep one per screen if needed
 
     def _pop(self, value: Any) -> bool:
         if not self._screens:
@@ -343,8 +430,13 @@ class Router:
         below = self._screens.pop()
         self.model, self.update, self.view = below.model, below.update, below.view
         self._focus, self._focus_index, self._focus_started = below.focus, below.focus_index, below.focus_started
-        self._views = below.views
-        return below.on_close is None or self._run_callback(below.on_close, value)
+        self._views, self._token, self._modal, self._focus_before = below.views, below.token, below.modal, None
+        return below.on_close is None or self._deliver(below.opener, below.on_close, value)
+
+    def _reply(self, value: Any) -> bool:
+        """`Reply(value)` from the screen on top: its `on_close` runs with `value`, and it stays open."""
+        below = self._screens[-1] if self._screens and self._origin is None else None
+        return below is None or below.on_close is None or self._deliver(below.opener, below.on_close, value)
 
     def base_model(self) -> Any:
         """The model of the app itself (below any pushed screen)."""
@@ -364,10 +456,10 @@ class Router:
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
             entry = self._focused()
             node = self._fresh(entry) if entry is not None else None
-        hints: Any = getattr(node.state, "hints", ()) if node is not None else ()
-        pairs += list(hints() if callable(hints) else hints)
-        if self.quit_key and callable(bindings) and not (node is not None and node.handles(Key(self.quit_key))):
-            label = key_label((self.quit_key,))
+        pairs += list(node.hints) if node is not None else []
+        quit_key = self.quit_keys[0] if self.quit_keys and not self._modal else None
+        if quit_key and callable(bindings) and not (node is not None and node.handles(Key(quit_key))):
+            label = key_label((quit_key,))
             if all(k != label for k, _ in pairs):
                 pairs.append((label, "quit"))
         return pairs

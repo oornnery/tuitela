@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import BarChart, Model, Paginator, Panel, Tabs, Text, Update, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 LABELS = ("Summary", "Numbers", "Notes")
 NOTES_TAB = 2
@@ -29,7 +29,7 @@ def set_note(s: State, note: int) -> State:
     return s.set(note=note)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     if s.tab == 0:
         body = col(Text("Each tab shows different content.", style="bold"),
                    Text("Use ←/→ on the tabs or click the labels above.", style="$muted"), gap=1)

@@ -4,7 +4,7 @@ import pytest
 from inline import checklist, choose, confirm, masked, password, progress, spinner, table, text
 from inline.__main__ import EXAMPLES, main
 
-from tuitela import App, Update
+from tuitela import App, ListState, Update
 from tuitela.testing import Tester
 
 
@@ -46,7 +46,7 @@ def test_choose_and_checklist():
 
     picked = inline(choose.Choose(question="Theme", options=("a", "b", "c")), choose.update, choose.view, pick_third)
     assert picked.chosen == "c"
-    t = driver(checklist.Checklist(question="Extras?", options=("docs", "tests", "chat")), checklist.update,
+    t = driver(checklist.Checklist(question="Extras?", marks=ListState(("docs", "tests", "chat"))), checklist.update,
                checklist.view)
     t.press(" ", "down", "down", " ")
     assert "2 of 3" in t.screen()

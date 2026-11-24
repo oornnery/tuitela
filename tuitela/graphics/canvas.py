@@ -21,7 +21,7 @@ from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node
 from ..render.style import Color, Style, StyleLike, as_style, cell_style, check_color
-from ..widgets.feedback.charts import BrailleCanvas
+from ..widgets.feedback.charts import BrailleCanvas, line_points
 
 MODES = ("braille", "block", "char")
 DEFAULT_CHAR = "•"
@@ -61,26 +61,6 @@ def half_block(top: Color, bottom: Color) -> tuple[str, Color, Color] | None:
     if top is None:
         return LOWER, bottom, None
     return UPPER, top, bottom
-
-
-def line_points(x0: float, y0: float, x1: float, y1: float) -> tuple[Point, ...]:
-    """Points of a straight line (Bresenham), both ends included."""
-    x0, y0, x1, y1 = round(x0), round(y0), round(x1), round(y1)
-    dx, dy = abs(x1 - x0), -abs(y1 - y0)
-    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
-    err = dx + dy
-    out = []
-    while True:
-        out.append((x0, y0))
-        if x0 == x1 and y0 == y1:
-            return tuple(out)
-        e2 = 2 * err
-        if e2 >= dy:
-            err += dy
-            x0 += sx
-        if e2 <= dx:
-            err += dx
-            y0 += sy
 
 
 def circle_points(cx: float, cy: float, r: float) -> tuple[Point, ...]:

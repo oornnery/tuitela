@@ -5,7 +5,6 @@ import time
 import pytest
 
 from tuitela import TimerState, render_to_string
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.visual import (
     animations,
     bigtext,
@@ -142,7 +141,7 @@ def test_logo_options_and_on_done(open_page, clock):
 
 
 def test_logo_draws_whole_without_an_app():
-    text = render_to_string(logo.PAGE.view(logo.PAGE.state, Ctx()), 100, 30)
+    text = render_to_string(logo.PAGE.view(logo.PAGE.state), 100, 30)
     assert "your own splash screen" in text
 
 

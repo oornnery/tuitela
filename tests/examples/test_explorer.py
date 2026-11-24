@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Click, Press, Resize
+from tuitela import App, Click
+from tuitela.core.effects import Call
+from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -36,7 +38,7 @@ def root(tmp_path):
 
 def open_explorer(root: Path, width: int = 140) -> Tester:
     t = Tester(App(state.start(root), explorer_update.update, explorer_view.view), (width, 30), cmds=True)
-    return t.send(Resize(width, 30))
+    return t.send(Call(explorer_update.previewed))  # what `init` starts in the app
 
 
 @pytest.fixture
@@ -49,9 +51,9 @@ def tree_text(t: Tester) -> str:
 
 
 def mark(t: Tester, key: str) -> Tester:
-    """List the tree again (the test may have added files) and mark `key`."""
-    t.app.model = state.revealed(state.relisted(t.model), key)
-    return t.resize(*t.size)  # draws the new model
+    """List the tree again (the test may have added files) and mark `key`, as the finder does (with its preview)."""
+    t.app.model = state.relisted(t.model)
+    return t.send(Call(explorer_update.reveal, key))
 
 
 # ---------------------------------------------------------------- tree
@@ -153,6 +155,13 @@ def png(width: int, height: int, rgb: bytes) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(lines)) + chunk(b"IEND", b"")
 
 
+def test_moving_the_mark_builds_the_preview_with_no_timer(t):
+    assert explorer_update.update.timers(t.model) == []  # nothing polls for the mark
+    first = t.model.previewed
+    t.press("down")
+    assert t.model.previewed != first and t.model.preview is not None and not t.model.preview_stale
+
+
 def test_images_are_drawn_and_other_formats_show_their_size(root, t):
     red, blue = b"\xff\0\0" * 2, b"\0\0\xff" * 2  # two rows of two pixels: one cell row of "▀"
     (root / "dot.png").write_bytes(png(2, 2, red + blue))
@@ -182,10 +191,13 @@ def test_info_line_and_folder_size_measured_in_a_job(root, t):
     assert explorer_update.update.bindings(mark(t, "README.md").model).count(("S", "size")) == 0  # folders only
 
 
+def tree_columns(t: Tester) -> int:
+    return t.screen().split("\n")[0].index("┐") + 1
+
+
 def test_layout_follows_the_width(root):
     narrow, wide = open_explorer(root, 70), open_explorer(root, 160)
-    assert explorer_view.view(narrow.model).children[0].children[0].width == explorer_view.TREE_MIN
-    assert explorer_view.view(wide.model).children[0].children[0].width == explorer_view.TREE_MAX
+    assert tree_columns(narrow) == explorer_view.TREE_MIN and tree_columns(wide) == explorer_view.TREE_MAX
     assert "README.md" in narrow.screen()
 
 
@@ -220,7 +232,7 @@ def test_delete_asks_first_and_removes_folders_whole(root, t):
     mark(t, "src").press("d")
     assert "Delete the folder src and everything in it?" in t.screen()
     t.press("esc")
-    assert (root / "src").is_dir() and t.model.target is None
+    assert (root / "src").is_dir()
     t.press("d", "y")
     assert not (root / "src").exists() and "src deleted" in t.toasts[-1] and "src/" not in tree_text(t)
 

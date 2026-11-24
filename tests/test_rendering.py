@@ -9,13 +9,13 @@ from tuitela import (
     Table,
     Text,
     col,
-    diff,
     render,
     render_to_string,
     row,
     spacer,
 )
 from tuitela.core.keys import KeyParser
+from tuitela.render.buffer import diff
 from tuitela.render.node import Rect
 from tuitela.render.text import str_width, truncate, wrap
 

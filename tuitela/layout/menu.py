@@ -3,16 +3,16 @@
     bar: MenuState = MenuState(items=[("File", ["Open", ("Save", "ctrl+s")]), ("Help", ["About"])],
                                horizontal=True)                          # in the model
     Menu(m.bar, on_pick=run)           # in the view: run(m, label); the open submenu floats above the rest
-    return m, menu(["Copy", "Paste"], on_pick=run, at=(x, y))            # a context menu, as a dialog
+    return m, menu(["Copy", "Paste"], on_pick=run, at=(x, y))            # a context menu: a dialog
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Union
 
-from ..core.effects import OpenDialog, Reply, answer
+from ..core.effects import Pop, Push, answer, dialog
 from ..core.keys import PICK_KEYS, Click, Key, MouseMove
 from ..core.state import Model
 from ..render.buffer import Buffer
@@ -21,6 +21,7 @@ from ..render.node import UNSET, Node, Widget
 from ..render.style import Style, StyleLike
 from ..render.text import str_width, truncate
 from .box import Box
+from .overlay import BACKDROP
 
 SHORTCUT_GAP = 3  # minimum space between the label and the shortcut
 SUBMENU_MARK = "▸"
@@ -242,14 +243,14 @@ class Menu(Widget):
 
     def __init__(self, items: Sequence[ItemLike] | MenuState, selected: int = 0, *, horizontal: bool = False,
                  on_pick: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
-                 focused: bool | None = None, style: StyleLike = None, **layout) -> None:
+                 style: StyleLike = None, **layout) -> None:
         self.sub = None
         state = items if isinstance(items, MenuState) else None
         if isinstance(items, MenuState):
             names, selected, horizontal, self.sub = items.items, items.index, items.horizontal, items.sub
         else:
             names = items
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"pick": on_pick},
+        super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick},
                          **layout)
         self.items = tuple(menu_item(i) for i in names)
         self.selected = selected
@@ -343,7 +344,7 @@ class Menu(Widget):
 
 
 class _FloatAt(Node):
-    """Whole screen as the `(id, "backdrop")` target and the child floating at (x, y)."""
+    """Whole screen as the `BACKDROP` target and the child floating at (x, y)."""
 
     __slots__ = ("at", "child")
 
@@ -356,39 +357,28 @@ class _FloatAt(Node):
         buf.float(self.child, Rect(self.at[0], self.at[1], w, h))
 
 
-MENU_TAG = "menu"  # the click targets of the context menu
+MENU_TAG = "menu"  # the click targets of the context menu: (MENU_TAG, index, ...)
 
 
-@dataclass(frozen=True)
-class MenuDialog:
+class ContextMenu(Model):
     state: MenuState
-    reply: Reply
     at: tuple[int, int]
 
-    def handle(self, ev: Any):
-        match ev:
-            case Key(name="esc") if self.state.sub is None:
-                return None, answer(self.reply, "cancel")
-            case Click(target=("menu", "backdrop")):
-                return None, answer(self.reply, "cancel")
-        item = self.state._picked(ev, MENU_TAG)
-        if item is not None:
-            return None, answer(self.reply, "pick", item.label)
-        if self.state.handles(ev, MENU_TAG):
-            return replace(self, state=self.state.handle(ev, MENU_TAG)), []
-        return self, []
 
-    def view(self) -> Node:
-        box = Box(Menu(self.state, id=MENU_TAG), border=True, border_style="$primary",
-                  style=Style(fg="$fg", bg="$surface"))
-        return _FloatAt(box, self.at, id=("menu", "backdrop"))
+def _view(c: ContextMenu) -> Node:
+    box = Box(Menu(c.state, on_pick=_picked, id=MENU_TAG), border=True, border_style="$primary",
+              style=Style(fg="$fg", bg="$surface"))
+    return _FloatAt(box, c.at, id=BACKDROP)
+
+
+def _picked(c: ContextMenu, label: str) -> tuple[ContextMenu, Pop]:
+    return c, answer("pick", label)
 
 
 def menu(items: Sequence[ItemLike], *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
-         at: tuple[int, int] = (0, 0)) -> OpenDialog:
+         at: tuple[int, int] = (0, 0)) -> Push:
     """Context menu floating at `at` (x, y), with submenus if the items have `items`.
     Calls `on_pick(model, label)` or `on_cancel(model)`."""
     if len(at) != 2 or any(not isinstance(v, int) or v < 0 for v in at):
         raise ValueError(f"menu: at must be (x, y) with integers >= 0 (got {at!r})")
-    reply = Reply(on_pick=on_pick, on_cancel=on_cancel)
-    return OpenDialog(MenuDialog(MenuState(items=tuple(items)), reply, tuple(at)))
+    return dialog(ContextMenu(MenuState(items=tuple(items)), tuple(at)), _view, on_pick=on_pick, on_cancel=on_cancel)

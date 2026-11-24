@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 import signal
 import time
+from functools import partial
 
 from monitor.probe import Sample, sample
 from monitor.state import BY_CPU, COLUMNS, CPU, INTERVALS, NAME, TICK, Monitor, filtered, process_rows, with_sample
-from tuitela import Field, Key, Resize, Update, confirm, focus, toast
+from tuitela import Field, Update, confirm, focus, focus_back, toast
 
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 SIGNAL_NAMES = {signal.SIGTERM: "SIGTERM", KILL: "SIGKILL"}
@@ -26,11 +27,6 @@ def on_sample(m: Monitor, s: Sample) -> Monitor:
     return with_sample(m, s, time.monotonic())
 
 
-@update.on(Resize)
-def resized(m: Monitor, msg: Resize) -> Monitor:
-    return m.set(width=msg.width)
-
-
 # ---------------------------------------------------------------- filter
 
 
@@ -39,11 +35,11 @@ def typed(m: Monitor) -> Monitor:
 
 
 def done_filtering(m: Monitor):
-    return m.set(searching=False), focus("procs")
+    return m.set(searching=False), focus_back()
 
 
 def clear_filter(m: Monitor):
-    return filtered(m.set(searching=False, query=Field())), focus("procs")
+    return filtered(m.set(searching=False, query=Field())), focus_back()
 
 
 @update.key("/", help="filter")
@@ -85,20 +81,17 @@ def ask_signal(m: Monitor, sig: int):
     kill = sig != signal.SIGTERM
     question = (f"Kill {name} (pid {pid})? SIGKILL cannot be caught: unsaved work is lost." if kill
                 else f"End {name} (pid {pid})? It receives SIGTERM.")
-    return m.set(ending=(pid, sig)), confirm(question, title="Kill process" if kill else "End process",
-                                             yes="Kill" if kill else "End", danger=True, on_yes=send_signal)
+    return m, confirm(question, title="Kill process" if kill else "End process", yes="Kill" if kill else "End",
+                      danger=True, on_yes=partial(send_signal, pid=pid, sig=sig))
 
 
-def send_signal(m: Monitor):
-    if m.ending is None:
-        return m
-    pid, sig = m.ending
+def send_signal(m: Monitor, *, pid: int, sig: int):
     name = SIGNAL_NAMES.get(sig, str(sig))
     try:
         os.kill(pid, sig)
     except OSError as e:
-        return m.set(ending=None), toast(f"pid {pid}: {e.strerror or e}", "error", f"Could not send {name}")
-    return m.set(ending=None), toast(f"{name} sent to pid {pid}", "success")
+        return m, toast(f"pid {pid}: {e.strerror or e}", "error", f"Could not send {name}")
+    return m, toast(f"{name} sent to pid {pid}", "success")
 
 
 # ---------------------------------------------------------------- timer
@@ -109,7 +102,11 @@ def pause(m: Monitor) -> Monitor:
     return m.set(paused=not m.paused)
 
 
-@update.key("+", "-", help="interval")
-def change_interval(m: Monitor, key: Key) -> Monitor:
-    step = 1 if key.name == "+" else -1
-    return m.set(interval=min(len(INTERVALS) - 1, max(0, m.interval + step)))
+@update.key("+", help="interval")
+def slower(m: Monitor) -> Monitor:
+    return m.set(interval=min(len(INTERVALS) - 1, m.interval + 1))
+
+
+@update.key("-", help="interval")
+def faster(m: Monitor) -> Monitor:
+    return m.set(interval=max(0, m.interval - 1))

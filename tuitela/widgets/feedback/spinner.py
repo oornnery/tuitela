@@ -24,6 +24,3 @@ class Spinner(Text):
     def _render(self, buf: Buffer, rect: Rect) -> None:
         glyph = self.frames[frame_now(buf, SPINNER_FPS) % len(self.frames)]
         buf.put(rect.x, rect.y, glyph, self.style.cell, rect)
-
-
-spinner = Spinner  # lowercase shortcut

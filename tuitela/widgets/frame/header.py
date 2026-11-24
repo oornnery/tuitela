@@ -65,7 +65,7 @@ class Header(Component):
             parts += [Spinner(), Text(" ")]
         parts.append(Text((self.title, "bold $primary"), (f" · {self.subtitle}" if self.subtitle else "", "$muted"),
                           wrap=False))
-        parts.append(Spacer())
+        parts += [Spacer(), Text("  ")]  # the right side never touches the title, however narrow
         if self.right is not None:
             right = self.right
             parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))

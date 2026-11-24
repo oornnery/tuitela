@@ -6,7 +6,7 @@ from typing import Any
 
 from .... import Field, Input, Model, Panel, Text, TextArea, col, focus, row
 from ....widgets.input.mask import unmask
-from ...page import Ctx, Page
+from ...page import Page
 
 CODE = '''from dataclasses import dataclass
 
@@ -43,7 +43,7 @@ def leave(s: State, i: int):
     return s, focus(f"fields.{(i + 1) % len(KINDS)}")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     def panel(i: int, **layout):
         title, multi, kwargs, _ = KINDS[i]
         if multi:

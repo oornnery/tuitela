@@ -12,72 +12,56 @@ from .render.node import render
 if TYPE_CHECKING:  # type checkers and editors see every name; at run time each loads on first use
     from .core.app import App, Quit, Resize, quit, run_inline
     from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
-    from .core.effects import (
-        Change,
-        alert,
-        blur,
-        choose,
-        confirm,
-        copy,
-        focus,
-        palette,
-        pick_theme,
-        pop,
-        prompt,
-        push,
-        run,
-        send,
-        toast,
-    )
-    from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Press, Release, Scroll
+    from .core.effects import Toast, copy, focus, focus_back, pop, push, run, send, toast
+    from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
     from .core.pilot import Pilot
-    from .core.pty import TerminalScreen
-    from .core.resource import Resource, load
     from .core.selection import area_text
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
     from .core.worker import cancel, work
     from .graphics.canvas import Canvas
-    from .graphics.diagram import Diagram, parse_diagram
-    from .graphics.graph import Graph, GraphEdge, GraphNode, layout_graph
+    from .graphics.diagram import Diagram
+    from .graphics.graph import Graph, GraphEdge, GraphNode
     from .graphics.graphview import GraphView
-    from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
-    from .graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire, to_graph
+    from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm
+    from .graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
     from .graphics.plot import Plot
-    from .graphics.qrcode import QRCode, qr_matrix
+    from .graphics.qrcode import QRCode
     from .graphics.sequence import Sequence, SequenceView
-    from .layout.box import Box, Collapsible, CollapsibleState, Padding, Panel, Rule, box
+    from .layout.box import Box, Collapsible, CollapsibleState, Panel, Rule
+    from .layout.dock import Dock
+    from .layout.fit import Fit
+    from .layout.grid import Grid, span
     from .layout.menu import Menu, MenuItem, MenuState, menu
-    from .layout.overlay import Layers, Modal, Overlay, layers
+    from .layout.overlay import Modal, layers
     from .layout.panes import SplitPane, SplitState, Tooltip
     from .layout.scope import Scope
-    from .layout.stack import Align, Center, Col, Grid, Row, Spacer, Stack, Wrap, center, col, row, spacer, wrap
+    from .layout.stack import Align, Stack, center, col, row, spacer, wrap
     from .layout.viewport import Viewport
     from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, frame_now, gradient, linear, pulse
-    from .render.buffer import Buffer, diff
-    from .render.export import save_frame, to_ansi, to_svg, to_text
+    from .render.buffer import Buffer
+    from .render.export import save_frame
     from .render.geometry import Rect
     from .render.markup import markup
-    from .render.meter import MeterStats
-    from .render.node import Component, Node, Text, Widget, lazy, render, render_to_string
-    from .render.record import Recorder
-    from .render.style import Style, cell_link, color_mode, default_border, safe_link, set_border, set_color_mode
-    from .render.syntax import Code, highlight_line
+    from .render.node import Component, Node, Text, Widget, each, lazy, render, render_to_string
+    from .render.style import Style, color_mode, default_border, set_border, set_color_mode
+    from .render.syntax import Code
     from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
-    from .widgets.data.ast import AstView, ast_tree
+    from .widgets.data.ast import ast_tree
     from .widgets.data.finder import Finder, FinderState, find, fuzzy_match
-    from .widgets.data.json import JsonView, json_tree
+    from .widgets.data.json import json_tree
     from .widgets.data.list import List, ListState
-    from .widgets.data.log import Log, LogLine, LogState
+    from .widgets.data.log import Log, LogState
     from .widgets.data.markdown import Markdown
     from .widgets.data.table import Table, TableState
-    from .widgets.data.tabs import ClosableTabs, Tabs
-    from .widgets.data.tree import Tree, TreeNode, TreeState, file_roots, flatten_tree
-    from .widgets.dialogs.color import adjust_color, palette_from, pick_color
+    from .widgets.data.tabs import Tabs
+    from .widgets.data.tree import Tree, TreeNode, TreeState, file_roots
+    from .widgets.dialogs.ask import alert, choose, confirm, prompt
+    from .widgets.dialogs.color import pick_color
     from .widgets.dialogs.date import pick_date
     from .widgets.dialogs.file import pick_file
-    from .widgets.dialogs.settings import Setting, settings
-    from .widgets.dialogs.theme import ThemePicker, theme_names
+    from .widgets.dialogs.settings import Change, Setting, settings
+    from .widgets.dialogs.theme import ThemePicker, pick_theme
     from .widgets.editor.modal import EditorCommand, ModalEditorState
     from .widgets.editor.view import ModalEditor
     from .widgets.effects.ambient import Fireworks, Rain, Snow
@@ -91,17 +75,17 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.feedback.meter import FrameMeter
     from .widgets.feedback.paginator import Paginator
     from .widgets.feedback.progress import Progress
-    from .widgets.feedback.spinner import Spinner, spinner
+    from .widgets.feedback.spinner import Spinner
     from .widgets.feedback.stepper import Stepper
     from .widgets.feedback.timers import Timer, TimerState, format_duration
-    from .widgets.feedback.toast import Toast, Toasts
+    from .widgets.feedback.toast import Toasts
     from .widgets.frame.breadcrumbs import Breadcrumbs
     from .widgets.frame.footer import Footer, Help
     from .widgets.frame.header import Clock, Header
     from .widgets.input.autocomplete import Autocomplete, Suggest
-    from .widgets.input.button import Button
+    from .widgets.input.button import Button, Clickable
     from .widgets.input.calendar import Calendar, DateState
-    from .widgets.input.choice import MultiSelect, MultiSelectState, RadioGroup
+    from .widgets.input.choice import RadioGroup
     from .widgets.input.field import Input, TextArea
     from .widgets.input.form import Form, FormField, FormItem, FormState
     from .widgets.input.keyvalue import KeyValueEditor, KeyValueRow, KeyValueState
@@ -116,15 +100,14 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
     "run": "core.effects",
-    "MeterStats": "render.meter",
     "FrameMeter": "widgets.feedback.meter",
     "lazy": "render.node",
+    "each": "render.node",
     "Scope": "layout.scope",
     "CollapsibleState": "layout.box",
     "file_roots": "widgets.data.tree",
     "TreeState": "widgets.data.tree",
     "TableState": "widgets.data.table",
-    "LogLine": "widgets.data.log",
     "LogState": "widgets.data.log",
     "Log": "widgets.data.log",
     "unmask": "widgets.input.mask",
@@ -134,10 +117,10 @@ _SOURCES = {
     "ListState": "widgets.data.list",
     "Widget": "render.node",
     "focus": "core.effects",
-    "blur": "core.effects",
+    "focus_back": "core.effects",
     "push": "core.effects",
     "pop": "core.effects",
-    "Change": "core.effects",
+    "Change": "widgets.dialogs.settings",
     "frame_now": "render.anim",
     "App": "core.app",
     "Quit": "core.app",
@@ -149,13 +132,12 @@ _SOURCES = {
     "dropped_paths": "core.drag",
     "move_between": "core.drag",
     "reorder": "core.drag",
-    "alert": "core.effects",
-    "choose": "core.effects",
-    "confirm": "core.effects",
+    "alert": "widgets.dialogs.ask",
+    "choose": "widgets.dialogs.ask",
+    "confirm": "widgets.dialogs.ask",
     "copy": "core.effects",
-    "palette": "core.effects",
-    "pick_theme": "core.effects",
-    "prompt": "core.effects",
+    "pick_theme": "widgets.dialogs.theme",
+    "prompt": "widgets.dialogs.ask",
     "send": "core.effects",
     "toast": "core.effects",
     "Click": "core.keys",
@@ -165,13 +147,9 @@ _SOURCES = {
     "Key": "core.keys",
     "MouseMove": "core.keys",
     "Paste": "core.keys",
-    "Press": "core.keys",
     "Release": "core.keys",
     "Scroll": "core.keys",
     "Pilot": "core.pilot",
-    "TerminalScreen": "core.pty",
-    "load": "core.resource",
-    "Resource": "core.resource",
     "area_text": "core.selection",
     "approach": "core.state",
     "clamp": "core.state",
@@ -186,57 +164,46 @@ _SOURCES = {
     "work": "core.worker",
     "Canvas": "graphics.canvas",
     "Diagram": "graphics.diagram",
-    "parse_diagram": "graphics.diagram",
     "Graph": "graphics.graph",
     "GraphEdge": "graphics.graph",
     "GraphNode": "graphics.graph",
-    "layout_graph": "graphics.graph",
     "GraphView": "graphics.graphview",
     "Bitmap": "graphics.image",
     "decode_png": "graphics.image",
     "decode_ppm": "graphics.image",
     "Image": "graphics.image",
-    "kitty_escape": "graphics.image",
     "Pixels": "graphics.image",
     "NodeBox": "graphics.nodes",
     "NodeEditor": "graphics.nodes",
     "NodeEditorState": "graphics.nodes",
-    "to_graph": "graphics.nodes",
     "Wire": "graphics.nodes",
     "Plot": "graphics.plot",
-    "qr_matrix": "graphics.qrcode",
     "QRCode": "graphics.qrcode",
     "Sequence": "graphics.sequence",
     "SequenceView": "graphics.sequence",
     "Box": "layout.box",
-    "box": "layout.box",
     "Collapsible": "layout.box",
-    "Padding": "layout.box",
     "Panel": "layout.box",
     "Rule": "layout.box",
     "Menu": "layout.menu",
     "menu": "layout.menu",
     "MenuItem": "layout.menu",
     "MenuState": "layout.menu",
-    "Layers": "layout.overlay",
     "layers": "layout.overlay",
     "Modal": "layout.overlay",
-    "Overlay": "layout.overlay",
     "SplitPane": "layout.panes",
     "SplitState": "layout.panes",
     "Tooltip": "layout.panes",
     "Align": "layout.stack",
-    "Center": "layout.stack",
     "center": "layout.stack",
-    "Col": "layout.stack",
     "col": "layout.stack",
-    "Grid": "layout.stack",
-    "Row": "layout.stack",
+    "Dock": "layout.dock",
+    "Fit": "layout.fit",
+    "Grid": "layout.grid",
+    "span": "layout.grid",
     "row": "layout.stack",
-    "Spacer": "layout.stack",
     "spacer": "layout.stack",
     "Stack": "layout.stack",
-    "Wrap": "layout.stack",
     "wrap": "layout.stack",
     "Viewport": "layout.viewport",
     "blend": "render.anim",
@@ -249,11 +216,7 @@ _SOURCES = {
     "pulse": "render.anim",
     "Tween": "render.anim",
     "Buffer": "render.buffer",
-    "diff": "render.buffer",
     "save_frame": "render.export",
-    "to_ansi": "render.export",
-    "to_svg": "render.export",
-    "to_text": "render.export",
     "Rect": "render.geometry",
     "markup": "render.markup",
     "Component": "render.node",
@@ -261,34 +224,25 @@ _SOURCES = {
     "render": "render.node",
     "render_to_string": "render.node",
     "Text": "render.node",
-    "Recorder": "render.record",
-    "cell_link": "render.style",
     "color_mode": "render.style",
     "default_border": "render.style",
-    "safe_link": "render.style",
     "set_border": "render.style",
     "set_color_mode": "render.style",
     "Style": "render.style",
     "Code": "render.syntax",
-    "highlight_line": "render.syntax",
     "current_theme": "render.theme",
     "set_theme": "render.theme",
     "SetTheme": "render.theme",
     "Theme": "render.theme",
     "THEMES": "render.theme",
     "ast_tree": "widgets.data.ast",
-    "AstView": "widgets.data.ast",
     "BarChart": "widgets.feedback.charts",
     "Progress": "widgets.feedback.progress",
     "Sparkline": "widgets.feedback.charts",
     "Spinner": "widgets.feedback.spinner",
-    "spinner": "widgets.feedback.spinner",
-    "ClosableTabs": "widgets.data.tabs",
     "KeyValueEditor": "widgets.input.keyvalue",
     "KeyValueRow": "widgets.input.keyvalue",
     "KeyValueState": "widgets.input.keyvalue",
-    "MultiSelect": "widgets.input.choice",
-    "MultiSelectState": "widgets.input.choice",
     "RadioGroup": "widgets.input.choice",
     "Stepper": "widgets.feedback.stepper",
     "Breadcrumbs": "widgets.frame.breadcrumbs",
@@ -296,8 +250,6 @@ _SOURCES = {
     "Slider": "widgets.input.slider",
     "Tags": "widgets.input.tags",
     "TagsState": "widgets.input.tags",
-    "adjust_color": "widgets.dialogs.color",
-    "palette_from": "widgets.dialogs.color",
     "pick_color": "widgets.dialogs.color",
     "pick_date": "widgets.dialogs.date",
     "pick_file": "widgets.dialogs.file",
@@ -309,6 +261,7 @@ _SOURCES = {
     "FormItem": "widgets.input.form",
     "FormState": "widgets.input.form",
     "Button": "widgets.input.button",
+    "Clickable": "widgets.input.button",
     "Checkbox": "widgets.input.toggle",
     "FormField": "widgets.input.form",
     "Input": "widgets.input.field",
@@ -319,7 +272,6 @@ _SOURCES = {
     "Reveal": "widgets.effects.reveal",
     "Snow": "widgets.effects.ambient",
     "Clock": "widgets.frame.header",
-    "flatten_tree": "widgets.data.tree",
     "Footer": "widgets.frame.footer",
     "Header": "widgets.frame.header",
     "Help": "widgets.frame.footer",
@@ -327,7 +279,7 @@ _SOURCES = {
     "SelectState": "widgets.input.select",
     "Table": "widgets.data.table",
     "Tabs": "widgets.data.tabs",
-    "Toast": "widgets.feedback.toast",
+    "Toast": "core.effects",
     "Toasts": "widgets.feedback.toast",
     "Tree": "widgets.data.tree",
     "TreeNode": "widgets.data.tree",
@@ -336,7 +288,6 @@ _SOURCES = {
     "EditorCommand": "widgets.editor.modal",
     "ModalEditor": "widgets.editor.view",
     "ModalEditorState": "widgets.editor.modal",
-    "theme_names": "widgets.dialogs.theme",
     "ThemePicker": "widgets.dialogs.theme",
     "Setting": "widgets.dialogs.settings",
     "settings": "widgets.dialogs.settings",
@@ -353,7 +304,6 @@ _SOURCES = {
     "DateState": "widgets.input.calendar",
     "Diff": "widgets.feedback.diff",
     "json_tree": "widgets.data.json",
-    "JsonView": "widgets.data.json",
     "LineChart": "widgets.feedback.charts",
     "Paginator": "widgets.feedback.paginator",
     "Shimmer": "widgets.feedback.bigtext",
@@ -363,7 +313,6 @@ __all__ = [
     "THEMES",
     "Align",
     "App",
-    "AstView",
     "Autocomplete",
     "BarChart",
     "BigText",
@@ -375,14 +324,12 @@ __all__ = [
     "Button",
     "Calendar",
     "Canvas",
-    "Center",
     "Change",
     "Checkbox",
     "Click",
+    "Clickable",
     "Clock",
-    "ClosableTabs",
     "Code",
-    "Col",
     "Collapsible",
     "CollapsibleState",
     "Component",
@@ -390,12 +337,14 @@ __all__ = [
     "DateState",
     "Diagram",
     "Diff",
+    "Dock",
     "Drag",
     "EditorCommand",
     "Field",
     "Finder",
     "FinderState",
     "Fireworks",
+    "Fit",
     "FocusIn",
     "FocusOut",
     "Footer",
@@ -415,56 +364,44 @@ __all__ = [
     "Help",
     "Image",
     "Input",
-    "JsonView",
     "Key",
     "KeyValueEditor",
     "KeyValueRow",
     "KeyValueState",
-    "Layers",
     "LineChart",
     "List",
     "ListState",
     "Log",
-    "LogLine",
     "LogState",
     "Logo",
     "Markdown",
     "Menu",
     "MenuItem",
     "MenuState",
-    "MeterStats",
     "Modal",
     "ModalEditor",
     "ModalEditorState",
     "Model",
     "MouseMove",
-    "MultiSelect",
-    "MultiSelectState",
     "Node",
     "NodeBox",
     "NodeEditor",
     "NodeEditorState",
-    "Overlay",
-    "Padding",
     "Paginator",
     "Panel",
     "Paste",
     "Pilot",
     "Pixels",
     "Plot",
-    "Press",
     "Progress",
     "QRCode",
     "Quit",
     "RadioGroup",
     "Rain",
-    "Recorder",
     "Rect",
     "Release",
     "Resize",
-    "Resource",
     "Reveal",
-    "Row",
     "Rule",
     "Scope",
     "Scroll",
@@ -477,7 +414,6 @@ __all__ = [
     "Shimmer",
     "Slider",
     "Snow",
-    "Spacer",
     "Sparkline",
     "Spinner",
     "SplitPane",
@@ -493,7 +429,6 @@ __all__ = [
     "Tags",
     "TagsState",
     "Terminal",
-    "TerminalScreen",
     "TerminalState",
     "Text",
     "TextArea",
@@ -512,18 +447,13 @@ __all__ = [
     "Viewport",
     "Widget",
     "Wire",
-    "Wrap",
-    "adjust_color",
     "alert",
     "approach",
     "area_text",
     "ast_tree",
     "blend",
-    "blur",
     "bounce",
-    "box",
     "cancel",
-    "cell_link",
     "center",
     "choose",
     "clamp",
@@ -535,36 +465,29 @@ __all__ = [
     "decode_png",
     "decode_ppm",
     "default_border",
-    "diff",
     "drag_ghost",
     "dropped_paths",
+    "each",
     "ease_in",
     "ease_in_out",
     "ease_out",
     "file_roots",
     "find",
-    "flatten_tree",
     "focus",
+    "focus_back",
     "format_duration",
     "frame_now",
     "fuzzy_match",
     "gradient",
-    "highlight_line",
     "insert_at",
     "json_tree",
-    "kitty_escape",
     "layers",
-    "layout_graph",
     "lazy",
     "linear",
-    "load",
     "markup",
     "menu",
     "move",
     "move_between",
-    "palette",
-    "palette_from",
-    "parse_diagram",
     "pick_color",
     "pick_date",
     "pick_file",
@@ -573,7 +496,6 @@ __all__ = [
     "prompt",
     "pulse",
     "push",
-    "qr_matrix",
     "quit",
     "remove_at",
     "render",
@@ -582,7 +504,6 @@ __all__ = [
     "row",
     "run",
     "run_inline",
-    "safe_link",
     "save_frame",
     "send",
     "set_at",
@@ -592,12 +513,7 @@ __all__ = [
     "settings",
     "slide",
     "spacer",
-    "spinner",
-    "theme_names",
-    "to_ansi",
-    "to_graph",
-    "to_svg",
-    "to_text",
+    "span",
     "toast",
     "unmask",
     "work",

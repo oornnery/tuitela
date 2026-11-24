@@ -1,13 +1,12 @@
-"""JsonView and `json_tree`: JSON data as an expandable tree."""
+"""`json_tree`: JSON data as tree nodes, for `Tree(json_tree(data), on_select=show)`."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Hashable
 from typing import Any
 
-from ...render.node import UNSET, Component, Node, Text
-from .tree import Tree, TreeNode, TreeState
+from ...render.node import Text
+from .tree import TreeNode
 
 
 def json_tree(data: Any, path: str = "$") -> tuple[TreeNode, ...]:
@@ -32,28 +31,4 @@ def json_tree(data: Any, path: str = "$") -> tuple[TreeNode, ...]:
         return TreeNode(Text(key, (": " if label else "", "$muted"), (text, color)), key=where)
 
     root = node("", data, path)
-    return root.children if root.children else (root,)
-
-
-class JsonView(Component):
-    """Tree of a JSON value, with colored keys and values; each node's key is its path ("$.users[0].name").
-
-        JsonView(data, on_select=show)               # the App keeps the mark and the open nodes
-        JsonView(m.json, on_select=show)             # m.json: TreeState(json_tree(data)), when the app needs them
-
-    `on_select(model, node)` and `on_toggle(model, node)` as in `Tree`.
-    """
-
-    __slots__ = ("data", "options")
-
-    def __init__(self, data: Any, *, on_select: Callable | None = None, on_toggle: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
-        tree_id = layout.pop("id", None)
-        super().__init__(**layout)
-        self.data = data
-        self.options: dict[str, Any] = {"on_select": on_select, "on_toggle": on_toggle, "value": value, "key": key,
-                        "focused": focused, "id": tree_id}
-
-    def build(self) -> Node:
-        roots = self.data if isinstance(self.data, TreeState) else json_tree(self.data)
-        return Tree(roots, **self.options)
+    return root.children or (root,)

@@ -30,7 +30,7 @@ from functools import partial
 from typing import Any
 
 from ...core.keys import WHEEL_LINES, Click, Key, Paste, Scroll
-from ...core.state import TAB, Field, Model, clamp, line_bounds
+from ...core.state import TAB, Field, Lines, Model, clamp, line_bounds, lines_of
 from ...render.text import char_width, str_width
 from . import registers as regs
 from .motions import (
@@ -57,6 +57,7 @@ from .motions import (
     join_lines,
     key_seq,
     keys_of,
+    last_line,
     line_no,
     lookup,
     nth_line,
@@ -188,6 +189,11 @@ class ModalEditorState(Model):
     @property
     def cursor(self) -> int:
         return self.buffer.cursor
+
+    @property
+    def lines(self) -> Lines:
+        """The text's line index (`lines.count`, `lines.start(n)`, `lines.window(a, b)`), built once per text."""
+        return lines_of(self.text)
 
     @property
     def position(self) -> tuple[int, int]:
@@ -510,8 +516,7 @@ class ModalEditorState(Model):
         if right:
             out = [TAB + line if line else line for line in lines]
         else:
-            out = [line[len(line) - len(line.lstrip(" "))
-                        if len(line) - len(line.lstrip(" ")) < len(TAB) else len(TAB):] for line in lines]
+            out = [line[min(len(TAB), len(line) - len(line.lstrip(" "))):] for line in lines]
         buf = replace_span(self.buffer, a, b, "\n".join(out))
         return self.set(buffer=buf.set(cursor=first_blank(buf.value, a)), mode=NORMAL)
 
@@ -572,7 +577,7 @@ def _change_word(s: ModalEditorState, n: int | None, big: bool) -> ModalEditorSt
 
 def _lines(s: ModalEditorState, op: str, n: int) -> ModalEditorState:
     t, c = s.text, s.cursor
-    last = nth_line(t, min(line_no(t, c) + n - 1, t.count("\n")))
+    last = nth_line(t, min(line_no(t, c) + n - 1, last_line(t)))
     if op == "c":
         a, b = line_bounds(t, c)[0], line_bounds(t, last)[1]
         s = regs.keep(s, t[a:b] + "\n", regs.LINE, yank=False)

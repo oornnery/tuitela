@@ -1,13 +1,14 @@
-"""API core: sub-models (`mount`), async data (`Resource`, `load`) and pastes into widget states."""
+"""API core: sub-models (`mount`), jobs that fail with no `on_error`, and pastes into widget states."""
 
 import pytest
 
-from tuitela.core.app import quit
-from tuitela.core.effects import Call
+from tuitela.core.app import App, quit
 from tuitela.core.keys import Key, Paste
-from tuitela.core.resource import Resource, load
 from tuitela.core.state import Model
 from tuitela.core.update import UNHANDLED, Update
+from tuitela.core.worker import work
+from tuitela.render.node import Text
+from tuitela.testing import Tester
 from tuitela.widgets.input.autocomplete import Suggest
 from tuitela.widgets.input.tags import TagsState
 
@@ -53,36 +54,44 @@ def test_mount_when_and_validation():
     with pytest.raises(ValueError, match="name"):
         update.mount("", sub)
     with pytest.raises(ValueError, match="Update"):
-        update.mount("inner", inc)  # type: ignore[arg-type]
+        update.mount("inner", 42)
+    wrong = Update()
+    wrong.mount("inner", Outer.set)  # a function of the model that does not give an Update
+    with pytest.raises(TypeError, match="Update"):
+        wrong(Outer(), Key("+"))
 
 
 # ---------------------------------------------------------------- async data
 
 
-def test_resource_states():
-    loading = Resource.loading()
-    assert loading.is_loading and loading.value is None and loading.error is None
-    ready = Resource.ready([1, 2])
-    assert not ready.is_loading and ready.value == [1, 2] and ready.error is None
-    failed = Resource.failed("down")
-    assert not failed.is_loading and failed.value is None and failed.error == "down"
-    with pytest.raises(ValueError, match="status"):
-        Resource(status="maybe")
+class Scan(Model):
+    scanning: bool = False
 
 
-def arrived(m, users: Resource):
-    return users
+def denied():
+    raise PermissionError("denied: /root")
 
 
-def test_load_calls_on_done_with_ready_or_failed():
-    assert load(lambda: 42, on_done=arrived)() == Call(arrived, Resource.ready(42))
+def scan(m: Scan):
+    return m.set(scanning=True), work(denied, on_done=scanned, name="scan")
 
-    def boom():
-        raise OSError("no network")
 
-    assert load(boom, on_done=arrived)() == Call(arrived, Resource.failed("no network"))
-    with pytest.raises(ValueError, match="function"):
-        load(42, on_done=arrived)  # type: ignore[arg-type]
+def scanned(m: Scan, _files) -> Scan:
+    return m.set(scanning=False)
+
+
+def test_a_job_that_fails_with_no_on_error_shows_an_error_toast():
+    update = Update()
+    update.key("s")(scan)
+    t = Tester(App(Scan(), update, lambda m: Text("scanning" if m.scanning else "idle")), (40, 4), cmds=True)
+    t.press("s")
+    assert t.toasts == ["PermissionError: denied: /root"]
+    assert t.app._toasts[0].kind == "error" and t.app._toasts[0].title == "scan"
+
+
+def test_a_job_with_on_error_gets_the_error_instead():
+    job = work(denied, on_error=print)
+    assert job.on_error is print
 
 
 def test_paste_reaches_widget_states_without_crashing():

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .... import Code, Model, Text, Update, col, toast
 from ....widgets.data.finder import Finder, FinderState
-from ...page import Ctx, Page
+from ...page import Page
 
 FOLDERS = ("src", "tests", "docs", "tuitela/core", "tuitela/render", "tuitela/widgets", "examples", "scripts")
 NAMES = ("app", "finder", "theme", "buffer", "layout", "keys", "worker", "markdown", "table", "canvas")
@@ -41,7 +41,7 @@ def opened(s: State, path: str):
     return s.set(opened=path), toast(path, "success", "Opened")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     status = Text(("opened ", "$muted"), (s.opened, "bold $success")) if s.opened else \
         Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
     return col(Finder(s.files, preview=preview, on_pick=opened, grow=1), status, gap=1)

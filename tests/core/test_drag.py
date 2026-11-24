@@ -17,7 +17,7 @@ from tuitela.render.node import Text, render
 from tuitela.render.style import DIM
 from tuitela.testing import Tester
 from tuitela.widgets.data.list import List, Rows
-from tuitela.widgets.data.tabs import ClosableTabs, Tabs
+from tuitela.widgets.data.tabs import Tabs
 from tuitela.widgets.dialogs.file import pick_file
 
 # ---------------------------------------------------------------- parser
@@ -142,8 +142,8 @@ def test_rows_mark_the_dragged_row_and_the_drop_row():
 
 def test_tabs_and_closable_tabs_show_drop_bar():
     drag = Drag(accepts=("t",)).handle(Click(0, 0, target=("t", 0))).handle(MouseMove(9, 0, "left", target=("t", 2)))
-    for widget in (Tabs(["one", "two", "three"], drag=drag, id="t"), ClosableTabs(["one", "two", "three"], drag=drag,
-                                                                                 id="t")):
+    for widget in (Tabs(["one", "two", "three"], drag=drag, id="t"),
+                   Tabs(["one", "two", "three"], closable=True, drag=drag, id="t")):
         line = render(widget, 40, 2).lines()[0]
         assert "┃" in line
         assert line.rstrip().endswith("┃")  # past the last tab: dropping moves to the end

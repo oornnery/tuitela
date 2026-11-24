@@ -3,7 +3,6 @@
 import pytest
 
 from tuitela import App, Click, Key, Model, Paste, Update, render_to_string
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.input.declarative import PAGE
 from tuitela.testing import Tester
 from tuitela.widgets.input.form import Form, FormItem, FormState
@@ -156,7 +155,7 @@ def test_password_hides_the_text():
 
 
 def demo_app() -> Tester:
-    return Tester(App(PAGE.state, PAGE.update, lambda s: PAGE.view(s, Ctx())), (112, 34))
+    return Tester(App(PAGE.state, PAGE.update, PAGE.view), (112, 34))
 
 
 def test_demo_form_validates_and_shows_the_submitted_values():

@@ -128,9 +128,9 @@ class KeyValueEditor(Widget):
     default_focus = True  # drawn without an App, the current cell shows its cursor
 
     def __init__(self, state: KeyValueState, *, on_change: Callable | None = None, value: Any = UNSET,
-                 key: Hashable | None = None, focused: bool | None = None, style: StyleLike = None,
+                 key: Hashable | None = None, style: StyleLike = None,
                  **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"change": on_change},
+        super().__init__(style, state=state, key=key, value=value, on={"change": on_change},
                          **layout)
 
     def handles(self, msg: Any) -> bool:
@@ -153,9 +153,9 @@ class KeyValueEditor(Widget):
                      style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"), width=CHECK_WIDTH,
                      id=(tag, i, CHECK))
         dim = Style() if r.enabled else Style(fg="$muted")
-        return Row(check, Input(r.key, placeholder="key", focused=here(KEY), style=dim, grow=1, id=(tag, i, KEY)),
+        return Row(check, Input(r.key, placeholder="key", style=dim, grow=1, id=(tag, i, KEY)).pin(here(KEY)),
                    Text(" │ ", style="$border"),
-                   Input(r.value, placeholder="value", focused=here(VALUE), style=dim, grow=1, id=(tag, i, VALUE)))
+                   Input(r.value, placeholder="value", style=dim, grow=1, id=(tag, i, VALUE)).pin(here(VALUE)))
 
     def _tree(self) -> Node:
         header = Row(Text("", width=CHECK_WIDTH), Text("key", style="bold $muted", grow=1),

@@ -73,10 +73,10 @@ class _FakeKernel32:
         self.chunks = list(chunks)
         self.stop = stop
 
-    def WaitForSingleObject(self, handle, ms):
+    def WaitForSingleObject(self, handle, ms):  # noqa: N802 - the Windows API name
         return 0
 
-    def ReadConsoleW(self, handle, buf, size, n_ref, reserved):
+    def ReadConsoleW(self, handle, buf, size, n_ref, reserved):  # noqa: N802 - the Windows API name
         if not self.chunks:
             self.stop.set()
             return 0

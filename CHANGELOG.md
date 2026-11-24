@@ -3,6 +3,46 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.2.0] - 2026-11-24
+
+A full review round: bugs, a smaller API, and speed as apps grow.
+
+### Security
+- Text can no longer send control sequences to the terminal: control characters in drawn text are shown as visible
+  symbols (a file name or a file's content could change the window title or write the clipboard).
+- The chat example refuses secrets by every part of the path, case-insensitively, and follows symlinks.
+
+### Changed (breaking)
+- Built-in dialogs are modal screens built with `push`: they can stack, and your own dialogs use the same API
+  (`dialog`, `answer`).
+- `find` replaces `palette` (items can carry a note); one fuzzy matcher for finder, commands and suggestions.
+- `work` replaces `load`; a job without `on_error` shows an error toast.
+- `App(quit_keys=, confirm_quit=fn)` replaces `quit_key`, `quit_on_ctrl_c` and `confirm_quit=True`.
+- `App(model, {keys}, view)` replaces `keys=`; `focus(None)` replaces `blur()`; `prompt(text=)` replaces `value=`.
+- `update.mount` scopes keys, timers and commands to the sub-model; it replaces `include`.
+- `List(multi=True)` replaces `MultiSelect`; `Tabs(on_close=)` replaces `ClosableTabs`; `Tree(json_tree(...))` and
+  `Tree(ast_tree(...))` replace `JsonView` and `AstView`; `Align` absorbs `Overlay`; `Box(padding=)` replaces
+  `Padding`.
+- `focused=` is no longer a public argument; widgets take `focusable=`.
+- About 35 names left the public API (duplicate aliases and test-only helpers).
+
+### Added
+- `Dock`, `Grid` with column sizes, spans and `min_cell=`, and `Fit` (pick a layout by width).
+- `Clickable`, `Tree(on_move=)`, `empty=` on `Table` and `Tree`, `focus_back()`, `each()`.
+- `Tester.batch()` to test messages read together; a missing snapshot now fails.
+- CI: ruff (with bandit rules), ty, bandit, tests on Linux, macOS and Windows, wheel check, PyPI trusted publishing.
+
+### Fixed
+- Key sequences split across two reads, double pop on a screen, callbacks reaching the wrong screen or `Scope`,
+  lost keys in inline mode, a job cancelled before it started, timers after `when=` turned false, ctrl+c with a
+  dialog open, NaN in charts, and about fifteen more found by an audit.
+
+### Performance
+- Chat with 1000 messages: ~300 ms to ~9 ms per frame. Explorer with 10k files: ~200 ms to ~5 ms per key. Editor with
+  100k lines: ~50-110 ms to ~5-14 ms per frame. Tree, List, Table, Log, Viewport, the editor and text fields draw only
+  what is on screen; Markdown is parsed by block; the state index is incremental; mouse moves redraw only when a
+  widget uses the pointer; a burst of keys builds one frame.
+
 ## [0.1.1] - 2026-11-24
 
 ### Added
@@ -81,6 +121,7 @@ The new API: the model stays immutable and the widgets wire themselves.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.2.0]: https://github.com/oornnery/tuitela/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/oornnery/tuitela/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/oornnery/tuitela/compare/v0.0.7...v0.1.0
 [0.0.7]: https://github.com/oornnery/tuitela/compare/v0.0.6...v0.0.7

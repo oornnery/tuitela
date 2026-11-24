@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from .... import Box, Text, col, markup, row
 from ....render.style import TOKENS
-from ...page import Ctx, Page
+from ...page import Page
 
 SAMPLE = "Long text wraps at word boundaries and respects the available width, even with wide characters like 日本語."
 DARK_TOKENS = ("bg", "surface", "border", "muted")
 
 
-def view(_state, ctx: Ctx):
+def view(_state):
     swatches = [Text(f" {t} ", style=f"{'$fg' if t in DARK_TOKENS else '$bg'} on ${t}", wrap=False) for t in TOKENS]
     return col(
         Text(("bold", "bold"), "  ", ("italic", "italic"), "  ", ("underline", "underline"), "  ",

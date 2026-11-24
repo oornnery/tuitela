@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from .... import BarChart, Model, Panel, Progress, Sparkline, Spinner, Text, Update, approach, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TARGETS = (0.7, 0.25, 1.0, 0.5)
@@ -32,7 +32,7 @@ def label(text: str) -> Text:
     return Text(text, style="$muted", width=11)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     bars = [(d, round(50 + 40 * math.sin(s.t / 20 + i))) for i, d in enumerate(WEEK)]
     return col(
         row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),

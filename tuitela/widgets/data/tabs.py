@@ -1,7 +1,7 @@
-"""Tabs and ClosableTabs: a row of tabs.
+"""Tabs: a row of tabs, closable with a × when given `on_close`.
 
     Tabs(("Summary", "Notes"), m.tab, on_change=set_tab)                     # set_tab(m, index)
-    ClosableTabs(m.files, m.tab, on_change=set_tab, on_close=close_file)    # close_file(m, index)
+    Tabs(m.files, m.tab, on_change=set_tab, on_close=close_file)            # close_file(m, index)
 """
 
 from __future__ import annotations
@@ -30,22 +30,24 @@ class Tabs(Widget):
 
         Tabs(("Summary", "Notes"), m.tab, on_change=set_tab)     # ←/→ (h/l) or a click: set_tab(m, index)
 
-    Without `on_change` it only draws (with `id`, each tab is a click target `(id, index)`).
-    With `drag=` and `id`, the dragged tab is dimmed and a bar shows where it will land (reorder with
-    `tuitela.drag.reorder`); the clicks on the tabs then go to your update, where the Drag handles them.
+    With `on_close`, each tab has a × to close it: a click on the × or del (ctrl+w) on the active tab calls
+    `on_close(model, index)`. `closable=True` draws the × without a callback.
+
+    Without callbacks it only draws (with `id`, each tab is a click target `(id, index)` and each × is
+    `(id, "close", index)`). With `drag=` and `id`, the dragged tab is dimmed and a bar shows where it will land
+    (reorder with `tuitela.drag.reorder`); the clicks on the tabs then go to your update, where the Drag handles
+    them.
     """
 
-    __slots__ = ("active", "drag", "labels")
-    closable = False
+    __slots__ = ("active", "closable", "drag", "labels")
 
     def __init__(self, labels: Sequence[str], active: int = 0, *, on_change: Callable | None = None,
-                 on_close: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
-                 focused: bool | None = None, style: StyleLike = None, drag: Drag | None = None,
-                 **layout) -> None:
-        super().__init__(style, focused=focused, key=key, value=value,
-                         on={"change": on_change, "close": on_close}, **layout)
+                 on_close: Callable | None = None, closable: bool = False, value: Any = UNSET,
+                 key: Hashable | None = None, style: StyleLike = None, drag: Drag | None = None, **layout) -> None:
+        super().__init__(style, key=key, value=value, on={"change": on_change, "close": on_close}, **layout)
         self.labels = labels
         self.active = active
+        self.closable = closable or on_close is not None
         self.drag = drag
 
     def _target(self) -> Hashable:
@@ -74,7 +76,8 @@ class Tabs(Widget):
         return None, ((("change", new),) if new != self.active else ())
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return sum(str_width(lbl) + 2 for lbl in self.labels) + len(self.labels) - 1, 2
+        close = len(CLOSE) + 1 if self.closable else 0
+        return min(max_w, sum(str_width(lbl) + 2 + close for lbl in self.labels) + len(self.labels) - 1), 2
 
     def _looks(self) -> tuple:
         on = (self.style | Style(fg="$primary", bold=True, underline=self.focused and self.wired())).cell
@@ -90,55 +93,17 @@ class Tabs(Widget):
         tag = self._target()
         dragged, target = drop_index(self.drag, self.id)
         for i, label in enumerate(self.labels):
-            w = str_width(label) + 2
             active = i == self.active
-            buf.put(x, rect.y, f" {label} ", (self.style | DRAGGED).cell if i == dragged else on if active else off,
-                    rect)
-            if i == target and i != dragged:
-                buf.put(drop_bar_x(x, x + w, dragged, i), rect.y, DROP_BAR, DROP.cell, rect)
-            if rect.h > 1 and active:
-                buf.put(x, rect.y + 1, "━" * w, (self.style | Style(fg="$primary", bold=True)).cell, rect)
-            if tag is not None:
-                buf.regions.append(((tag, i), Rect(x, rect.y, w, min(2, rect.h))))
-            x += w + 1
-
-
-# ---------------------------------------------------------------- closable tabs
-
-
-class ClosableTabs(Tabs):
-    """Tabs with a × to close.
-
-        ClosableTabs(m.files, m.tab, on_change=set_tab, on_close=close_file)     # close_file(m, index)
-
-    A click on the × or del (ctrl+w) on the active tab calls `on_close(model, index)`.
-    Without callbacks and with `id`, the label is a target `(id, index)` and the × is `(id, "close", index)`.
-    With `drag=` (a `tuitela.drag.Drag`), tabs reorder by dragging the label, as in `Tabs`.
-    """
-
-    __slots__ = ()
-    closable = True
-
-    def _measure(self, max_w: int) -> tuple[int, int]:
-        return min(max_w, sum(str_width(lbl) + 5 for lbl in self.labels)), 2
-
-    def _render(self, buf: Buffer, rect: Rect) -> None:
-        on, off = self._looks()
-        if rect.h > 1:
-            buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | Style(fg="$border")).cell, rect)
-        x = rect.x
-        tag = self._target()
-        dragged, target = drop_index(self.drag, self.id)
-        for i, label in enumerate(self.labels):
-            active = i == self.active
-            look = (self.style | DRAGGED).cell if i == dragged else on if active else off
-            end = buf.put(x, rect.y, f" {label} ", look, rect)
-            close = buf.put(end, rect.y, f"{CLOSE} ", (self.style | Style(fg="$muted")).cell, rect)
+            end = buf.put(x, rect.y, f" {label} ", (self.style | DRAGGED).cell if i == dragged else on if active
+                          else off, rect)
+            close = buf.put(end, rect.y, f"{CLOSE} ", (self.style | Style(fg="$muted")).cell, rect) \
+                if self.closable else end
             if i == target and i != dragged:
                 buf.put(drop_bar_x(x, close, dragged, i), rect.y, DROP_BAR, DROP.cell, rect)
             if rect.h > 1 and active:
                 buf.put(x, rect.y + 1, "━" * (close - x), (self.style | Style(fg="$primary", bold=True)).cell, rect)
             if tag is not None:
                 buf.regions.append(((tag, i), Rect(x, rect.y, end - x, min(2, rect.h))))
-                buf.regions.append(((tag, "close", i), Rect(end, rect.y, close - end, 1)))
+                if self.closable:
+                    buf.regions.append(((tag, "close", i), Rect(end, rect.y, close - end, 1)))
             x = close + 1

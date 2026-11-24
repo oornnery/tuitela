@@ -209,7 +209,7 @@ class Code(Node):
     `copy=True` adds a copy button at the top right: a click copies the code (no handler needed)."""
 
     inert = True
-    __slots__ = ("copy", "highlight_lines", "language", "line_numbers", "lines", "source", "start")
+    __slots__ = ("_widest", "copy", "highlight_lines", "language", "line_numbers", "lines", "source", "start")
 
     def __init__(self, source: str, language: str | None = "python", *, line_numbers: bool = True,
                  highlight_lines: set[int] | frozenset[int] = frozenset(), start: int = 1, copy: bool = False,
@@ -222,17 +222,22 @@ class Code(Node):
         self.line_numbers = line_numbers
         self.highlight_lines = highlight_lines
         self.start = start
+        self._widest: int | None = None  # columns of the widest line, once measured
 
     def _gutter(self) -> int:
         return len(str(self.start + len(self.lines) - 1)) + 2 if self.line_numbers else 0
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max((str_width(line) for line in self.lines), default=0) + self._gutter(), len(self.lines)
+        if self._widest is None:
+            self._widest = max((str_width(line) for line in self.lines), default=0)
+        return self._widest + self._gutter(), len(self.lines)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         gutter = self._gutter()
         num_style = as_style("$muted") | self.style
-        for i, line in enumerate(self.lines[: rect.h]):
+        # only the lines inside the buffer: long code in a Viewport is laid out whole but drawn by window
+        for i in range(max(0, -rect.y), min(rect.h, len(self.lines), buf.h - rect.y)):
+            line = self.lines[i]
             y = rect.y + i
             n = self.start + i
             base = self.style

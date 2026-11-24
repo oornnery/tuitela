@@ -117,13 +117,14 @@ def test_pick_file_save_names_the_file_and_confirms_overwrite(tmp_path: Path):
     assert got[-1] == ("pick", tmp_path / "new.txt") and not (tmp_path / "new.txt").exists()
     t.press("o", "tab", "right", "enter")  # tab focuses the folders, → opens docs: it becomes the destination
     assert got[-1] == ("pick", tmp_path / "docs" / "new.txt")
-    t.press("o").click(("file-item", 1))  # clicking a file copies its name
-    t.press("enter")
+    t.press("o").click(("file-item", 1)).click(("file-item", 1))  # picking a file in the tree copies its name
+    assert t.dialog.field.value == "readme.txt" and t.focus == ("field",)
+    t.press("enter")  # it exists: a confirm opens above the file dialog
     assert "already exists" in t.screen() and len(got) == 2
     t.press("esc")
     assert t.dialog is not None and "already exists" not in t.screen()
-    t.press("enter", "enter")
-    assert got[-1] == ("pick", tmp_path / "readme.txt")
+    t.press("enter", "y")
+    assert got[-1] == ("pick", tmp_path / "readme.txt") and t.dialog is None
     t.press("o", *["backspace"] * len("new.txt"), "enter")  # no name: nothing is saved
     assert t.dialog is not None and len(got) == 3
     t.type("a/b").press("enter")
@@ -140,7 +141,7 @@ def test_settings_dialog_changes_live_and_closes():
     t.press("left")  # already off: nothing changes, nothing is sent
     t.press("down", "right", "right")
     assert got[1:] == [("change", "mode", "read"), ("change", "mode", "auto")]
-    t.click(("setting", 0)).press("esc")
+    t.click(("setting", 0)).click(("setting", 0)).press("esc")  # the first click marks the row
     assert got[-2:] == [("change", "md", True), ("close", None)] and t.dialog is None
     with pytest.raises(ValueError, match="is not in"):
         Setting("x", "X", "z", options=("a", "b"))

@@ -21,36 +21,32 @@
 
 The first matching handler wins; if it returns None, the message moves on to the next one.
 With no handler, the model comes back unchanged.
-`update.include(other)` adds another Update (useful to split by screen).
 
 Sub-models with their own Update:
 
-    update.mount("settings", settings_update)      # messages go to m.settings through settings_update
+    update.mount("settings", settings_update)      # m.settings gets the messages, its keys, timers and footer
+    update.mount(Shell.path, Shell.page_update)    # path and Update can be functions (or properties) of the model
+    update.mount(other)                            # another Update on the same model (split by screen)
 """
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Union
 
+from ..layout.scope import Scoped, scope_cmd
+from ..render.node import key_path
+from .effects import split_result
 from .keymap import key_label, key_names
 from .keys import Key
+from .wiring import arity, get_path, set_path
 
 Handler = Callable[..., Any]
 When = Callable[[Any], bool]
 Condition = Union[str, When, None]  # a field/property name of the model, a function of it, or None
 UNHANDLED = object()  # returned by `dispatch` when no handler matched
 _MIN_ARGS_WITH_MSG = 2  # handler (model, msg) instead of (model)
-
-
-def _arity(fn: Handler) -> int:
-    try:
-        return len([p for p in inspect.signature(fn).parameters.values()
-                    if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)])
-    except (TypeError, ValueError):
-        return 1
 
 
 def matches(value: Any, pattern: Any) -> bool:
@@ -146,30 +142,89 @@ class Timer:
     when: When | None
 
 
-def _field_getter(name: str) -> Callable[[Any], Any]:
-    def get(model: Any) -> Any:
-        return getattr(model, name)
+@dataclass(frozen=True)
+class _Within:
+    """A condition of a sub-model, checked on the model that holds it at `path` (a mounted timer's `when`)."""
 
-    return get
+    when: When
+    path: tuple
+
+    def __call__(self, model: Any) -> bool:
+        try:
+            return bool(self.when(get_path(model, self.path)))
+        except (AttributeError, IndexError, TypeError):  # the model changed shape: the sub-model is gone
+            return False
 
 
-def _field_setter(name: str) -> Callable[[Any, Any], Any]:
-    def put(model: Any, value: Any) -> Any:
-        return model.set(**{name: value})
+@dataclass(frozen=True)
+class Mount:
+    """`update.mount(path, sub)`: where the sub-model is and its Update, each fixed or a function of the model."""
 
-    return put
+    path: Callable[[Any], tuple]
+    update: Any  # an Update, or a function of the model that returns one
+    when: When | None
+
+    def active(self, model: Any) -> tuple[tuple, Update, Any] | None:
+        """(path, Update, sub-model) when the mount applies to `model` now."""
+        if self.when is not None and not self.when(model):
+            return None
+        path = self.path(model)
+        update = self.update if isinstance(self.update, Update) else self.update(model)
+        if not isinstance(update, Update):
+            raise TypeError(f"mount: the function must return an Update, not {type(update).__name__}")
+        return path, update, get_path(model, path)
+
+    def scoped(self, model: Any, path: tuple, result: Any) -> Any:
+        """What the sub-update returned, put back in `model`: its callbacks and focus paths work on the sub-model."""
+        if not path:
+            return result
+        sub, cmd = split_result(result)
+        model = set_path(model, path, sub)
+        return model if cmd is None else (model, scope_cmd(cmd, path, sub))
 
 
-def _check_field(method: str, name: str) -> None:
-    if not isinstance(name, str) or not name:
-        raise ValueError(f"{method}: pass the name of the model field, e.g. {method}(\"search\")")
+def _of_model(value: Any) -> Callable[[Any], Any] | None:
+    """A function of the model from a property (`Shell.page`) or a function; None for anything else."""
+    if isinstance(value, property):
+        return value.fget
+    return value if callable(value) and not isinstance(value, Update) else None
+
+
+def _root(_model: Any) -> tuple:
+    return ()
+
+
+def _path_of(where: Any) -> Callable[[Any], tuple]:
+    if isinstance(where, tuple) and not where:
+        return _root
+    found = _of_model(where)
+    if found is not None:
+        return found
+    if not isinstance(where, str) or not where:
+        raise ValueError("mount: pass the name of the model field (\"settings\", \"page.form\"), or a function "
+                         "of the model that returns the path")
+    found = key_path(where)
+    path = found if isinstance(found, tuple) else (found,)
+
+    def fixed(_model: Any) -> tuple:
+        return path
+
+    return fixed
+
+
+def _update_of(sub: Any) -> Any:
+    found = sub if isinstance(sub, Update) else _of_model(sub)
+    if found is None:
+        raise ValueError(f"mount: pass an Update (or a function of the model that returns one), "
+                         f"not {type(sub).__name__}")
+    return found
 
 
 class Update:
     def __init__(self) -> None:
         self._rules: list[Rule] = []
         self._keys: list[KeyRule] = []
-        self._included: list[Update] = []
+        self._mounts: list[Mount] = []
         self._fallback: Rule | None = None
         self._timers: list[Timer] = []
 
@@ -189,7 +244,7 @@ class Update:
         check = condition(when, unless)
 
         def deco(fn: Handler) -> Handler:
-            self._rules.append(Rule(kind, tuple(attrs.items()), check, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG))
+            self._rules.append(Rule(kind, tuple(attrs.items()), check, fn, arity(fn) >= _MIN_ARGS_WITH_MSG))
             return fn
 
         return deco
@@ -207,7 +262,7 @@ class Update:
         check = condition(when, unless)
 
         def deco(fn: Handler) -> Handler:
-            self._keys.append(KeyRule(names, fn, help, check, _arity(fn) >= _MIN_ARGS_WITH_MSG, same))
+            self._keys.append(KeyRule(names, fn, help, check, arity(fn) >= _MIN_ARGS_WITH_MSG, same))
             return fn
 
         return deco
@@ -226,47 +281,35 @@ class Update:
 
         return deco
 
-    def timers(self, model: Any) -> list[Timer]:
-        """The timers active for `model` (the App runs them)."""
-        out = [t for t in self._timers if t.when is None or t.when(model)]
-        for other in self._included:
-            out += other.timers(model)
-        return out
-
     def fallback(self, fn: Handler) -> Handler:
         """Handler for any message nothing else handled."""
-        self._fallback = Rule(object, (), None, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG)
+        self._fallback = Rule(object, (), None, fn, arity(fn) >= _MIN_ARGS_WITH_MSG)
         return fn
 
-    def include(self, other: Update) -> Update:
-        self._included.append(other)
-        return other
+    def mount(self, path: Any, sub: Any = None, *, when: Condition = None, unless: Condition = None) -> None:
+        """Run the sub-model at `path` with its own Update: messages, shortcuts (also in `Footer()`), timers.
 
-    def mount(self, name: str, sub_update: Update, *, when: Condition = None, unless: Condition = None) -> None:
-        """Deliver messages to the sub-model `model.<name>` with its own Update and store the result back.
+            update.mount("settings", settings_update)       # a field name or a dotted path ("page.form")
+            update.mount(Shell.path, Shell.page_update)     # or functions/properties of the model
+            update.mount(other)                             # another Update on the same model
 
-            update.mount("settings", settings_update)
-
-        A `(sub, cmd)` from the sub-update becomes `(model, cmd)`. What the sub-update does not handle moves on.
+        The sub-update's result is written back at `path`; callbacks in its cmd (`confirm(on_yes=...)`,
+        `work(on_done=...)`) and `focus(...)` paths work on the sub-model. What it does not handle moves on.
         """
-        _check_field("mount", name)
-        get, set = _field_getter(name), _field_setter(name)
-        if not isinstance(sub_update, Update):
-            raise ValueError(f"mount: sub_update must be an Update, not {type(sub_update).__name__}")
-        when = condition(when, unless)
-
-        def handler(model: Any, msg: Any) -> Any:
-            result = sub_update.dispatch(get(model), msg)
-            if result is UNHANDLED:
-                return None
-            if isinstance(result, tuple):
-                sub, cmd = result
-                return set(model, sub), cmd
-            return set(model, result)
-
-        self._rules.append(Rule(object, (), when, handler, True))
+        if sub is None:
+            path, sub = (), path
+        self._mounts.append(Mount(_path_of(path), _update_of(sub), condition(when, unless)))
 
     # ------------------------------------------------------------ use
+
+    def _active(self, model: Any) -> list[tuple[Mount, tuple, Update, Any]]:
+        """The mounts that apply to `model` now: (mount, path, Update, sub-model)."""
+        out = []
+        for mount in self._mounts:
+            found = mount.active(model)
+            if found is not None:
+                out.append((mount, *found))
+        return out
 
     def dispatch(self, model: Any, msg: Any) -> Any:
         """Like `__call__`, but returns `UNHANDLED` if no handler handled it.
@@ -284,32 +327,49 @@ class Update:
                 result = rule(model, msg)
                 if result is not None:
                     return result
-        for other in self._included:
-            result = other.dispatch(model, msg)
+        for mount, path, update, sub in self._active(model):
+            result = update.dispatch(sub, msg)
             if result is not UNHANDLED:
-                return result
+                return mount.scoped(model, path, result)
         if self._fallback is not None:
             result = self._fallback(model, msg)
             if result is not None:
                 return result
         return UNHANDLED
 
-    def handles(self, model: Any, msg: Any) -> bool:
-        return self.dispatch(model, msg) is not UNHANDLED
-
-    def has_shortcut(self, model: Any, key: Key) -> bool:
-        """True when a shortcut (`key(...)`, here or in an included Update) is active for `key` now."""
-        return any(rule.accepts(model, key) for rule in self._keys) or any(
-            other.has_shortcut(model, key) for other in self._included)
-
     def __call__(self, model: Any, msg: Any) -> Any:
         result = self.dispatch(model, msg)
         return model if result is UNHANDLED else result
 
+    def has_shortcut(self, model: Any, key: Key) -> bool:
+        """True when a shortcut (`key(...)`, here or in a mounted Update) is active for `key` now."""
+        return any(rule.accepts(model, key) for rule in self._keys) or any(
+            update.has_shortcut(sub, key) for _, _, update, sub in self._active(model))
+
+    def timers(self, model: Any) -> list[Timer]:
+        """The timers active for `model` (the App runs them); a mounted one works on its sub-model."""
+        out = [t for t in self._timers if t.when is None or t.when(model)]
+        for _, path, update, sub in self._active(model):
+            out += [t if not path else Timer(t.seconds, Scoped(t.fn, path), t.when and _Within(t.when, path))
+                    for t in update.timers(sub)]
+        return out
+
     def bindings(self, model: Any = None) -> list[tuple[str, str]]:
-        """(key, help) pairs of the shortcuts active for `model` (all of them, if model is None)."""
-        pairs = [(rule.label, rule.help) for rule in self._keys
-                 if rule.help and (model is None or rule.when is None or rule.when(model))]
-        for other in self._included:
-            pairs += other.bindings(model)
-        return pairs
+        """(key, help) pairs of the shortcuts active for `model` (all of them, if model is None): the mounted
+        Updates' first, then these. Keys that share a help text show as one ("+/- zoom")."""
+        if model is None:  # a mount's Update may depend on the model: only the fixed ones
+            pairs = [p for m in self._mounts if isinstance(m.update, Update) for p in m.update.bindings()]
+        else:
+            pairs = [p for _, _, update, sub in self._active(model) for p in update.bindings(sub)]
+        pairs += [(rule.label, rule.help) for rule in self._keys
+                  if rule.help and (model is None or rule.when is None or rule.when(model))]
+        return _merged(pairs)
+
+
+def _merged(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """One entry per help text, its keys joined in order: [("+", "zoom"), ("-", "zoom")] -> [("+/-", "zoom")]."""
+    keys: dict[str, list[str]] = {}
+    for key, text in pairs:
+        if key not in keys.setdefault(text, []):
+            keys[text].append(key)
+    return [("/".join(found), text) for text, found in keys.items()]

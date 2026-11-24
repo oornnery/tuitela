@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Press
+from tuitela import App
+from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "countdown.py"
@@ -23,7 +24,7 @@ def load():
 @pytest.fixture
 def countdown():
     c = load()
-    return c, Tester(App(c.Timers(), c.update, c.view, quit_on_ctrl_c=False), (110, 32))
+    return c, Tester(App(c.Timers(), c.update, c.view, confirm_quit=c.quit_question), (110, 32))
 
 
 def names(t: Tester) -> list[str]:

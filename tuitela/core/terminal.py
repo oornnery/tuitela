@@ -82,7 +82,7 @@ class _Base:
         finally:
             self._restore()
         try:
-            return subprocess.run(argv, check=False).returncode
+            return subprocess.run(argv, check=False).returncode  # noqa: S603 - argv list from the app, no shell
         except OSError:
             return NOT_FOUND
         finally:

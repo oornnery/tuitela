@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Component, Panel, Progress, Sparkline, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 
 class Stat(Component):
@@ -35,7 +35,7 @@ class Quota(Component):
         return row(Text(self.label, style="$muted", width=10), Progress(self.used, style=color, label=True, grow=1))
 
 
-def view(_state, ctx: Ctx):
+def view(_state):
     up = [0.2, 0.3, 0.25, 0.5, 0.6, 0.55, 0.8, 0.9]
     return col(
         row(Stat("Sales", "$12.4k", 0.18, up, grow=1), Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1),

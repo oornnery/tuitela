@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Box, Checkbox, Field, Input, Model, Panel, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 ROWS = ("orders: 128", "customers: 42", "revenue: $9,310", "refunds: 3")
 
@@ -27,7 +27,7 @@ def overlay(on: bool, label: str) -> bool | str:
     return (label or True) if on else False
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     stats = [Text(line) for line in ROWS]
     return col(
         row(Checkbox(s.panel, "Panel loading", on_change=set_panel, key="panel"),

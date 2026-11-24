@@ -60,9 +60,9 @@ class Tags(Widget):
     default_focus = True  # drawn without an App, the field shows its cursor
 
     def __init__(self, state: TagsState, *, placeholder: str = "new tag…", on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None,
+                 value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"change": on_change},
+        super().__init__(style, state=state, key=key, value=value, on={"change": on_change},
                          **layout)
         self.placeholder = placeholder
 

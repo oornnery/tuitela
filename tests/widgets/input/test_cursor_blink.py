@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import App, Field, Input, ModalEditor, Model, Overlay, Text, layers, render
+from tuitela import Align, App, Field, Input, ModalEditor, Model, Text, layers, render
 from tuitela.core.app import CURSOR_BLINK
 from tuitela.render.node import RenderContext
 from tuitela.render.style import REVERSE
@@ -37,13 +37,13 @@ def context(*, real: bool = False, on: bool = True) -> RenderContext:
 
 
 def test_a_real_terminal_cursor_replaces_the_drawn_one():
-    buf = render(Input(Field("abc"), focused=True), 10, 1, ctx=context(real=True))
+    buf = render(Input(Field("abc")).pin(True), 10, 1, ctx=context(real=True))
     assert buf.cursor == (3, 0, "bar") and not inverted(buf, 3)
 
 
 def test_a_drawn_cursor_is_an_inverted_cell_in_its_on_half_only():
-    on = render(Input(Field("abc"), focused=True), 10, 1, ctx=context(on=True))
-    off = render(Input(Field("abc"), focused=True), 10, 1, ctx=context(on=False))
+    on = render(Input(Field("abc")).pin(True), 10, 1, ctx=context(on=True))
+    off = render(Input(Field("abc")).pin(True), 10, 1, ctx=context(on=False))
     assert inverted(on, 3) and not inverted(off, 3)
     assert on.cursor == off.cursor == (3, 0, "bar")  # the App still knows where input goes
     assert inverted(render(Input(Field("abc")), 10, 1), 3)  # drawn without an App: always shown
@@ -90,8 +90,8 @@ def test_the_modal_editor_shows_a_block_in_normal_mode_and_a_bar_in_insert_mode(
 
 
 def test_an_overlay_above_the_field_hides_its_terminal_cursor():
-    covered = render(layers(Input(Field("abc")), Overlay(Text("dialog"), align="left", valign="top", margin=0)), 10, 2)
+    covered = render(layers(Input(Field("abc")), Align(Text("dialog"), "left", "top")), 10, 2)
     assert covered.cursor is None
-    beside = render(layers(Input(Field("abc")), Overlay(Text("x"), align="right", valign="bottom", margin=0)), 10, 2)
+    beside = render(layers(Input(Field("abc")), Align(Text("x"), "right", "bottom")), 10, 2)
     assert beside.cursor == (3, 0, "bar")
 

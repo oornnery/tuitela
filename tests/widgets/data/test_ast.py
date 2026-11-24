@@ -1,12 +1,9 @@
-"""AstView: Python syntax tree on top of Tree, with line spans for highlighting."""
+"""`ast_tree`: Python syntax tree nodes for `Tree`, with line spans for highlighting."""
 
-import ast
-
-import pytest
-
-from tuitela import App, Code, Model, Tree, TreeState, Update, flatten_tree, render_to_string, row
+from tuitela import App, Code, Model, Tree, TreeState, Update, render_to_string, row
 from tuitela.testing import Tester
-from tuitela.widgets.data.ast import AstView, ast_tree
+from tuitela.widgets.data.ast import ast_tree
+from tuitela.widgets.data.tree import flatten_tree
 
 SOURCE = """import os
 
@@ -46,14 +43,11 @@ def test_nodes_without_lines_have_no_span():
     assert arguments.data is None  # `arguments` has no line numbers
 
 
-def test_view_renders_the_tree_and_errors():
+def test_tree_renders_the_syntax_tree_and_an_empty_module():
     out = render_to_string(Tree(TreeState(ast_tree(SOURCE), index=1, expanded=OPEN)), 50, 10)
     assert "▾ FunctionDef name=area" in out and "▸ Expr" in out
-    assert "Import" in render_to_string(AstView(SOURCE), 50, 10)
-    assert render_to_string(AstView("def (:"), 40, 1).startswith("line 1:")
-    assert render_to_string(AstView(""), 40, 1) == "empty module"
-    with pytest.raises(TypeError):
-        AstView(ast.parse("x"))
+    assert "Import" in render_to_string(Tree(ast_tree(SOURCE)), 50, 10)
+    assert render_to_string(Tree(ast_tree(""), empty="empty module"), 40, 1) == "empty module"
 
 
 class Screen(Model):
@@ -67,7 +61,7 @@ def show(m: Screen, node) -> Screen:
 
 def view(m: Screen):
     lines = set(range(m.span[0], m.span[1] + 1)) if m.span else set()
-    return row(AstView(SOURCE, on_select=show, on_toggle=show, id="ast", grow=1),
+    return row(Tree(ast_tree(SOURCE), on_select=show, on_toggle=show, id="ast", grow=1),
                Code(SOURCE, highlight_lines=lines, grow=1))
 
 

@@ -27,7 +27,7 @@ from .... import (
     reorder,
     row,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 LISTS = ("todo", "done")
 MAX_FILES = 4  # dropped files shown (the latest)
@@ -48,7 +48,9 @@ class State(Model):
         return {name: getattr(self, name).items for name in LISTS}
 
     def with_lists(self, lists: dict) -> State:
-        return self.set(**{name: getattr(self, name).with_items(items) for name, items in lists.items()})
+        """The lists changed: a drag still under way would point at a card that moved, so it ends here."""
+        changed = {name: getattr(self, name).with_items(items) for name, items in lists.items()}
+        return self.set(cards=Drag(accepts=LISTS), **changed)
 
 
 def other(name: str) -> str:
@@ -79,7 +81,7 @@ def switch_tab(s: State, tab: int) -> State:
     return s.set(tab=tab)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     files = "\n".join(s.files[-MAX_FILES:]) or "drag files from the file manager onto the terminal"
     page = col(
         Tabs(s.tabs, s.tab, on_change=switch_tab, drag=s.tab_drag, id="days"),

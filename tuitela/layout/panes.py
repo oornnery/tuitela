@@ -90,15 +90,15 @@ class SplitPane(Widget):
 
     __slots__ = ("dragging", "first", "ratio", "second", "vertical")
     own_targets = True
-    focusable = False  # the focus goes to the widgets inside; keys reach it while the focus is inside
 
     def __init__(self, first: Child, second: Child, state: SplitState | None = None, *, ratio: float = 0.5,
                  vertical: bool = False, key: Hashable | None = None, style: StyleLike = "$border",
                  **layout) -> None:
         if not 0 <= ratio <= 1:
             raise ValueError(f"SplitPane: ratio must be between 0 and 1 (got {ratio})")
+        # not focusable: the focus goes to the widgets inside; keys reach it while the focus is inside
         super().__init__(style, state=state if state is not None else SplitState(ratio, vertical), key=key,
-                         **layout)
+                         focusable=False, **layout)
         self.first, self.second = as_node(first), as_node(second)
         self._sync()
 

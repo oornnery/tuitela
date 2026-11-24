@@ -42,7 +42,7 @@ def search_tool() -> Tool:
     async def duckduckgo_search(query: str) -> Any:
         try:
             return await inner.function(query)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any failure building the agent is shown to the user
             return f"search failed ({type(e).__name__}: {e}). Try different words, or answer without searching."
 
     return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)

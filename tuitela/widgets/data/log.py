@@ -24,6 +24,7 @@ LOG_ENDS = ("home", "end")
 TIME_FORMAT = "%H:%M:%S "
 MAX_LINES = 1000
 HINT = Style(fg="$bg", bg="$primary", bold=True)
+FILTER_CACHE = 8  # (lines, levels) whose filtered lines are kept
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,9 +102,9 @@ class Log(Widget):
     own_targets = True
 
     def __init__(self, state: LogState, *, timestamps: bool = False, levels: Collection[str] | None = None,
-                 key: Hashable | None = None, focused: bool | None = None, style: StyleLike = None,
+                 key: Hashable | None = None, style: StyleLike = None,
                  **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, **layout)
+        super().__init__(style, state=state, key=key, **layout)
         self.timestamps = timestamps
         self.levels = None if levels is None else frozenset(levels)
 
@@ -126,7 +127,7 @@ class Log(Widget):
 
     def _shown(self) -> tuple[LogLine, ...]:
         lines = self.state.lines
-        return lines if self.levels is None else tuple(line for line in lines if line.level in self.levels)
+        return lines if self.levels is None else _filtered(lines, self.levels)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, len(self._shown())
@@ -149,3 +150,19 @@ class Log(Widget):
         hint = Rect(rect.x + max(0, rect.w - width), rect.y + rect.h - 1, width, 1)
         buf.put(hint.x, hint.y, label, as_style(HINT).cell, hint)
         buf.regions.append(((self._tag(), "end"), hint))
+
+
+# (id(lines), levels) -> (lines, the lines of those levels): a long log is filtered once per change, not per frame
+_FILTERED: dict[tuple[int, frozenset], tuple[tuple[LogLine, ...], tuple[LogLine, ...]]] = {}
+
+
+def _filtered(lines: tuple[LogLine, ...], levels: frozenset) -> tuple[LogLine, ...]:
+    key = (id(lines), levels)
+    found = _FILTERED.get(key)
+    if found is not None and found[0] is lines:
+        return found[1]
+    shown = tuple(line for line in lines if line.level in levels)
+    if len(_FILTERED) >= FILTER_CACHE:
+        del _FILTERED[next(iter(_FILTERED))]
+    _FILTERED[key] = (lines, shown)
+    return shown

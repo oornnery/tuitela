@@ -18,6 +18,7 @@ from tuitela import (
     alert,
     choose,
     confirm,
+    file_roots,
     focus,
     prompt,
     quit,
@@ -77,11 +78,11 @@ def open_file(m: Editor, name: str, line: int = 0):
 
 
 def reading(path: Path, line: int = 0) -> Work:
-    return work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line),
-                on_error=partial(failed, "read"))
+    return work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line=line),
+                on_error=partial(failed, action="read"))
 
 
-def opened(line: int, m: Editor, result: tuple[Path, str]):
+def opened(m: Editor, result: tuple[Path, str], *, line: int):
     path, text = result
     editor = mapped(ModalEditorState(rows=m.rows)).load(text)
     fresh = Buffer(editor.set(message=f'"{path.name}" {text.count(chr(10)) + 1}L'), path)
@@ -141,13 +142,9 @@ def close_buffer(m: Editor, index: int):
     """Close a buffer; one with unsaved changes asks first."""
     if m.buffers[index].editor.dirty:
         name = m.buffers[index].name
-        return m.set(closing=index), confirm(f"{name} has unsaved changes. Close it anyway?", title="Close",
-                                             yes="Close", danger=True, on_yes=drop_closing)
+        return m, confirm(f"{name} has unsaved changes. Close it anyway?", title="Close", yes="Close",
+                          danger=True, on_yes=partial(drop, index=index))
     return drop(m, index)
-
-
-def drop_closing(m: Editor):
-    return drop(m.set(closing=-1), m.closing)
 
 
 def drop(m: Editor, index: int):
@@ -173,7 +170,7 @@ def save(m: Editor, target: str, *, force: bool = False):
     if path.is_dir():
         return m, toast(f"{path} is a folder", "error")
     return m, work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
-                   on_error=partial(failed, "write"))
+                   on_error=partial(failed, action="write"))
 
 
 def overwrite(m: Editor):
@@ -188,7 +185,7 @@ def save_all(m: Editor):
         note = "unnamed buffers need :w <path>" if unnamed else "nothing to save"
         return m.set(quit_after_write=False), toast(note, "warning" if unnamed else "info")
     return m, work(partial(write_all, named), name="write all", on_done=all_written,
-                   on_error=partial(failed, "write"))
+                   on_error=partial(failed, action="write"))
 
 
 def mark_written(m: Editor, path: Path, text: str) -> Editor:
@@ -218,7 +215,7 @@ def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
     return m, toast(f"{len(results)} file{'s' * (len(results) != 1)} written", "success")
 
 
-def failed(action: str, m: Editor, error: str):
+def failed(m: Editor, error: str, *, action: str):
     return m.set(quit_after_write=False), toast(error, "error", f"could not {action}")
 
 
@@ -248,7 +245,7 @@ def quit_choice(m: Editor, choice: str):
 def ask_search(m: Editor):
     if not m.files:
         return m, toast("still indexing the project…")
-    return m, prompt("Search the project", value=m.query, placeholder="text to find", on_submit=search)
+    return m, prompt("Search the project", text=m.query, placeholder="text to find", on_submit=search)
 
 
 def search(m: Editor, pattern: str):
@@ -280,7 +277,7 @@ def toggle_tree(m: Editor):
     if m.tree is not None:
         m = m.set(tree=None)
         return m, editor_focus(m)
-    return m.set(tree=TreeState.files(m.root)), focus("tree")
+    return m.set(tree=TreeState(file_roots(m.root))), focus("tree")
 
 
 def picked(m: Editor, node: TreeNode):

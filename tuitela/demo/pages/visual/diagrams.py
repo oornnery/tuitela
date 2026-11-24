@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Diagram, Field, Model, Panel, Tabs, Text, TextArea, Update, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 SAMPLES = (
     ("Flow", """\
@@ -20,7 +20,7 @@ sequence
   note API: cached for 60 s"""),
 )
 NAMES = tuple(name for name, _ in SAMPLES)
-EDITOR_WIDTH = 34
+EDITOR_WIDTH = "35%"  # the drawing gets the rest
 HEIGHT = 16  # fixed height: the code sample stays visible below
 
 
@@ -41,7 +41,7 @@ def mark(s: State, node: str) -> State:
     return s.set(selected=node)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     editor = Panel(TextArea(s.source), title="text", width=EDITOR_WIDTH)
     drawing = Panel(Diagram(s.source.value, selected=s.selected, on_select=mark), title="drawing", grow=1)
     return col(

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Code, Key, Model, Panel, Scroll, Text, Update, Viewport, clamp, col, row
-from ...page import Ctx, Page
+from .... import Code, Key, Model, Panel, Scroll, Text, Update, Viewport, clamp, col, each, row
+from ...page import Page
 
 SNIPPET = '''def fib(n: int) -> int:
     """The n-th Fibonacci number."""
@@ -23,8 +23,12 @@ class State(Model):
     scroll: int = 0
 
 
-def view(s: State, ctx: Ctx):
-    log = col(*(Text(f"{i:02d}:00  request {i} served in {i * 7 % 90 + 3} ms", wrap=False) for i in range(LOG_LINES)))
+def log_line(i: int) -> Text:
+    return Text(f"{i:02d}:00  request {i} served in {i * 7 % 90 + 3} ms", wrap=False)
+
+
+def view(s: State):
+    log = col(*each(range(LOG_LINES), log_line))  # each line is built once, not on every frame
     return col(
         Text("drag to select inside a panel; it is copied when you release", style="$muted"),
         row(

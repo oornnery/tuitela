@@ -1,16 +1,14 @@
 """Fuzzy finder: scoring, incremental filtering, keys and clicks, the widget and the dialog."""
 
 import random
-import time
 
 from tuitela import App, Key, Model, Scroll, Text, Update, render_to_string
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.data.finder import PAGE
 from tuitela.testing import Tester
+from tuitela.widgets.data import finder as finder_module
 from tuitela.widgets.data.finder import Finder, FinderState, find, fuzzy_match, rank
 
 PATHS = ("src/app.py", "src/finder.py", "tests/test_finder.py", "README.md", "docs/fonts/index.md")
-MAX_KEYSTROKE_SECONDS = 0.3
 
 
 def texts(state: FinderState) -> list[str]:
@@ -142,22 +140,33 @@ def test_find_dialog_calls_on_pick_or_on_cancel():
     assert got[-1] == "src/finder.py"
 
 
-def test_fifty_thousand_paths_filter_fast():
+def test_fifty_thousand_paths_filter_incrementally(monkeypatch):
+    """Each letter scores only the previous results, and a query seen before is not scored again (work, not wall
+    time: a timing bound fails on a loaded machine)."""
     rnd = random.Random(7)
     words = ("src", "lib", "tuitela", "widgets", "core", "render", "layout", "tests", "docs", "examples", "api")
     paths = tuple("/".join(rnd.choice(words) for _ in range(rnd.randint(1, 5))) + f"/{rnd.choice(words)}{i}.py"
                   for i in range(50_000))
+    scanned = []
+
+    def counted(query, texts, lowered, candidates):
+        scanned.append(len(candidates))
+        return rank(query, texts, lowered, candidates)
+
+    monkeypatch.setattr(finder_module, "rank", counted)
     s = FinderState(paths)
-    slowest = 0.0
+    before = []
     for ch in "widpy":
-        start = time.perf_counter()
+        before.append(len(s.matches))
         s = s.handle(Key(ch))
-        slowest = max(slowest, time.perf_counter() - start)
-    assert s.matches and slowest < MAX_KEYSTROKE_SECONDS, f"slowest keystroke took {slowest * 1000:.0f} ms"
+    assert s.matches and scanned == before  # 50000, then only what the previous letter left
+    assert s.matches == rank("widpy", s.texts, s.lowered, range(len(paths)))  # the same as a full search
+    s.handle(Key("backspace"))
+    assert len(scanned) == len(before)  # "widp" came from the cache
 
 
 def test_demo_page_filters_previews_and_opens():
-    t = Tester(App(PAGE.state, PAGE.update, lambda s: PAGE.view(s, Ctx())), (100, 24))
+    t = Tester(App(PAGE.state, PAGE.update, PAGE.view), (100, 24))
     assert "/1920" in t.screen()
     t.type("wfind").press("enter")
     assert t.model.opened.startswith("tuitela/widgets/finder") and "Opened" in t.screen()

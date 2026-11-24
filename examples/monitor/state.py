@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import time
 
 from monitor.probe import Proc, Sample
@@ -46,11 +45,9 @@ class Monitor(Model):
     procs: TableState = TableState(COLUMNS, sort=BY_CPU)
     query: Field = Field()
     searching: bool = False
-    ending: tuple[int, int] | None = None  # (pid, signal) the "end process" dialog asks about
     paused: bool = False
     interval: int = 1  # index into INTERVALS
     tree: bool = False  # processes under their parents
-    width: int = shutil.get_terminal_size().columns
 
     @property
     def due(self) -> bool:

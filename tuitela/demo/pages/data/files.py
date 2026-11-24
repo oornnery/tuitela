@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .... import Code, Markdown, Model, Panel, Text, Tree, TreeNode, TreeState, Viewport, file_roots, row
-from ...page import Ctx, Page
+from ...page import Page
 
 ROOT = Path.cwd()
 MAX_PREVIEW = 30_000
@@ -37,13 +37,13 @@ def preview(path: Path | None):
     return Markdown(text) if path.suffix == ".md" else Code(text, LANGUAGES.get(path.suffix), line_numbers=True)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     node = s.tree.current
     path = node.data if node is not None else None
     title = f"{path.name} · enter opened {s.opened}" if path is not None and s.opened else (
         path.name if path is not None else "preview")
     return row(
-        Panel(Tree(s.tree, on_select=picked), title=ROOT.name, width=34),
+        Panel(Tree(s.tree, on_select=picked), title=ROOT.name, width="35%"),
         Panel(Viewport(preview(path), focusable=True, key=title), title=title, grow=1),
         gap=1,
         grow=1,

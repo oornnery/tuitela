@@ -20,7 +20,7 @@ from .... import (
     row,
     toast,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 MODES = ("automatic", "manual", "off")
 SURFACE = "on $surface"
@@ -59,7 +59,7 @@ def line(label: str, widget, height: int = 1):
     return row(Text(label, style="$muted", width=10), widget, height=height)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return Panel(
         col(
             line("Name", Box(Input(s.name, placeholder="your name", on_submit=save), style=SURFACE, padding=(0, 1),

@@ -1,16 +1,16 @@
-"""Choices: RadioGroup, MultiSelect, Stepper and ClosableTabs."""
+"""Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs."""
 
 from __future__ import annotations
 
 from .... import (
     Button,
-    ClosableTabs,
+    List,
+    ListState,
     Model,
-    MultiSelect,
-    MultiSelectState,
     Panel,
     RadioGroup,
     Stepper,
+    Tabs,
     Text,
     Update,
     clamp,
@@ -18,7 +18,7 @@ from .... import (
     remove_at,
     row,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 SIZES = ("small", "medium", "large")
 LANGS = ("Python", "Rust", "Go", "Lua", "Zig")
@@ -28,7 +28,7 @@ FILES = ("main.py", "README.md", "notes.txt", "data.json")
 
 class State(Model):
     size: str = SIZES[0]
-    langs: MultiSelectState = MultiSelectState(chosen=frozenset({0}))
+    langs: ListState = ListState(LANGS, chosen=frozenset({0}))
     step: int = 0
     tabs: tuple[str, ...] = FILES
     tab: int = 0
@@ -59,22 +59,22 @@ def close(s: State, index: int) -> State:
     return s.set(tabs=tabs, tab=clamp(s.tab if s.tab < index else s.tab - 1, 0, max(0, len(tabs) - 1)))
 
 
-def view(s: State, ctx: Ctx):
-    chosen = ", ".join(LANGS[i] for i in sorted(s.langs.chosen)) or "none"
-    tabs = (ClosableTabs(s.tabs, s.tab, on_change=set_tab, on_close=close) if s.tabs
+def view(s: State):
+    chosen = ", ".join(s.langs.chosen_items) or "none"
+    tabs = (Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close) if s.tabs
             else Text("all closed (r reopens)", style="$muted"))
     left = col(
         Panel(RadioGroup(SIZES, s.size, on_change=set_size), Text(f"size: {s.size}", style="$muted"),
               title="RadioGroup"),
-        Panel(MultiSelect(s.langs, LANGS), Text(chosen, style="$muted", wrap=False),
-              title="MultiSelect (space, a, n)"),
-        width=34,
+        Panel(List(s.langs, multi=True), Text(chosen, style="$muted", wrap=False),
+              title="multi List (space, a, n)"),
+        width="40%",
     )
     right = col(
         Panel(Stepper(STEPS, s.step, on_change=go_step),
               row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance)),
               title="Stepper (←/→ or click a step)"),
-        Panel(tabs, title="ClosableTabs (←/→ · del closes · click ×)"),
+        Panel(tabs, title="Tabs with on_close (←/→ · del closes · click ×)"),
         grow=1,
     )
     return row(left, right, gap=1)
@@ -88,9 +88,9 @@ def reopen(s: State) -> State:
     return s.set(tabs=FILES, tab=0)
 
 
-PAGE = Page("Choices", "Input", "RadioGroup, MultiSelect, Stepper and ClosableTabs", view, '''
+PAGE = Page("Choices", "Input", "RadioGroup, a List with checkboxes, Stepper and closable Tabs", view, '''
 RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
-MultiSelect(m.langs, LANGS)          # MultiSelectState: space, a, n, clicks
+List(m.langs, multi=True)            # ListState(LANGS).chosen: space, a, n, clicks
 Stepper(STEPS, m.step, on_change=go_step)       Button("Next", on_click=advance)
-ClosableTabs(m.tabs, m.tab, on_change=set_tab, on_close=close)   # close(m, index)
+Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close)   # × closes: close(m, index)
 ''', State(), update)

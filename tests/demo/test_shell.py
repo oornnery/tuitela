@@ -13,7 +13,9 @@ def section_of(name: str) -> int:
 
 
 def gallery(name: str = "Text") -> Tester:
-    return Tester(App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_key=None), SIZE)
+    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_keys=(),
+              confirm_quit=demo.app.quit_question)
+    return Tester(app, SIZE)
 
 
 def open_page(name: str) -> Tester:

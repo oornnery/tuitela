@@ -1,6 +1,6 @@
 """`Scope`: callbacks, cmds and focus of a part of the view work on a sub-model."""
 
-from tuitela import App, Button, Field, Input, Model, Update, col, confirm, focus, load
+from tuitela import App, Button, Field, Input, Model, Update, col, confirm, focus, work
 from tuitela.layout.scope import Scope
 from tuitela.testing import Tester
 
@@ -32,12 +32,12 @@ def fetch() -> str:
     return "data"
 
 
-def fetched(p: Page, resource) -> Page:
-    return p.set(loaded=resource.value)
+def fetched(p: Page, data: str) -> Page:
+    return p.set(loaded=data)
 
 
 def fetch_it(p: Page):
-    return p, load(fetch, on_done=fetched)
+    return p, work(fetch, on_done=fetched)
 
 
 def page_view(p: Page):
@@ -80,7 +80,7 @@ def test_dialog_callbacks_inside_a_scope_get_the_sub_model():
     assert t.model.pages[0].saved == () and t.model.pages[1].saved == ("b",)
 
 
-def test_load_on_done_inside_a_scope_gets_the_sub_model():
+def test_work_on_done_inside_a_scope_gets_the_sub_model():
     t = open_shell()
     t.click(("pages", 1, "load"))
     assert t.model.pages[1].loaded == "data" and t.model.pages[0].loaded == ""

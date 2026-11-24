@@ -5,7 +5,7 @@ from editor import commands
 from editor.keys import update
 from editor.view import view
 
-from tuitela import App, Click, Resize
+from tuitela import App, Click
 from tuitela.testing import Tester
 
 
@@ -15,9 +15,7 @@ def editor(tmp_path):
     (tmp_path / "notes.txt").write_text("notes\nmore notes\n")
     (tmp_path / "blob.bin").write_bytes(b"\0\1\2")
     model, init = commands.start(tmp_path)
-    t = Tester(App(model, update, view, quit_on_ctrl_c=False, quit_key=None), (100, 30), cmds=True)
-    t.app._spawn(init)  # what `run()` does first: the Tester does not start the app's init on its own
-    t.send(Resize(100, 30))
+    t = Tester(App(model, update, view, init=init, quit_keys=()), (100, 30), cmds=True)
     return t, tmp_path
 
 
@@ -49,7 +47,7 @@ def test_quit_with_unsaved_changes_asks_and_can_save_all(editor):
     t.press("esc")
     assert t.running
     t.press("ctrl+c")
-    t.click(("dialog-option", 0))  # save all and quit
+    t.click(("option", 0))  # save all and quit
     assert not t.running
     assert (root / "notes.txt").read_text() == "otes\nmore notes\n" and (root / "main.py").read_text() == "rint('hi')\n"
 
@@ -198,7 +196,7 @@ def test_undo_history_goes_back_steps(editor):
 
 def test_resize_fits_the_editor_and_theme_key_shows(editor):
     t, _root = editor
-    t.send(Resize(100, 40))
+    t.resize(100, 40)
     assert t.model.current.editor.rows == 35 and "ctrl+t theme" in t.screen()
 
 
@@ -209,7 +207,8 @@ def test_overview_shows_the_visible_part_and_the_matches():
     from tuitela.widgets.editor.modal import ModalEditorState
     from tuitela.widgets.editor.view import ModalEditor
 
-    editor = ModalEditor(ModalEditorState())
+    text = "\n".join("needle" if i == 85 else "hay" for i in range(100))
+    editor = ModalEditor(ModalEditorState().load(text).set(search="needle", highlight=True))
     editor.shown = (0, 10)  # what the editor drawn beside it shows
-    column = render_to_string(Overview(editor, 100, frozenset({85})), 1, 11).split("\n")
+    column = render_to_string(Overview(editor), 1, 11).split("\n")
     assert column[0] == THUMB and column[5] == TRACK and column[9] == MARK

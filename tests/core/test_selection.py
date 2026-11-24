@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from tuitela import App, Button, Col, Key, Panel, Rect, Text, Viewport, col, row
+from tuitela import App, Button, Key, Panel, Rect, Text, Viewport, col, row
+from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release, Scroll
 from tuitela.core.selection import area_text
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.app.selection import PAGE
+from tuitela.layout.stack import Col
 from tuitela.render.node import render
 from tuitela.testing import Tester
 
@@ -15,7 +16,7 @@ SIZE = (40, 10)
 
 def make(view, *, select: bool = True, size=SIZE, log=None) -> Tester:
     def update(m, msg):
-        if log is not None:
+        if log is not None and not isinstance(msg, Resize):  # the size at start: not part of these tests
             log.append(msg)
         return m
 
@@ -156,7 +157,7 @@ def test_blit_keeps_target_indices_of_areas():
 
 
 def test_demo_page_selects_inside_a_panel():
-    t = make(lambda: PAGE.view(PAGE.state, Ctx()), size=(100, 30))
+    t = make(lambda: PAGE.view(PAGE.state), size=(100, 30))
     notes = t.app._last.areas[0][0]
     drag(t, (notes.x, notes.y), (notes.x + 3, notes.y))
     assert t.app.selected_text == "Drag"

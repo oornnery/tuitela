@@ -19,13 +19,12 @@ from tuitela.core.keys import Click, Key, Paste, Scroll
 from tuitela.core.pty import DEFAULT_PEN, PtyProcess, TerminalScreen
 from tuitela.core.state import Model
 from tuitela.core.update import Update
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.app import terminal as page
 from tuitela.render.node import render, render_to_string
 from tuitela.render.style import BOLD, ITALIC, REVERSE, STRIKE, UNDERLINE
 from tuitela.testing import Tester
 from tuitela.widgets import terminal as widget
-from tuitela.widgets.terminal import Terminal, TerminalState, _deliver, _Exited, _Output, key_bytes
+from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState, _deliver, _Exited, _Output, key_bytes
 
 POSIX = os.name == "posix"
 needs_pty = pytest.mark.skipif(not POSIX, reason="pseudo-terminals are POSIX only")
@@ -280,7 +279,7 @@ def fake_state(**kw) -> tuple[TerminalState, FakeProcess]:
 
 
 def drawn(state: TerminalState, w: int = 20, h: int = 4, focused: bool = False):
-    return render(Terminal(state, focused=focused), w, h)
+    return render(Terminal(state).pin(focused), w, h)
 
 
 def test_keys_and_paste_reach_the_child_but_the_escape_key_does_not():
@@ -386,7 +385,7 @@ class Host(Model):
 
 def run_terminal(term: TerminalState, script, size=(60, 12)) -> Host:
     model = Host(term=term)
-    app = App(model, Update(), lambda m: Terminal(m.term), init=term.start(), quit_on_ctrl_c=False)
+    app = App(model, Update(), lambda m: Terminal(m.term), init=term.start())
     return app.run(autopilot=script, headless=True, size=size)
 
 
@@ -433,7 +432,8 @@ def test_exit_status_and_start_errors():
 
 @needs_pty
 def test_the_child_gets_the_widget_size_and_later_resizes():
-    script_text = 'stty size; trap "stty size" WINCH; while :; do sleep 0.05; done'
+    # the trap goes first: a resize right after the first "stty size" must not land before the trap exists
+    script_text = 'trap "stty size" WINCH; stty size; while :; do sleep 0.05; done'
 
     async def script(pilot):
         await pilot.wait_for("12 60")  # the size the widget was laid out with, before the child started
@@ -476,7 +476,7 @@ def test_pty_process_close_kills_a_child_that_ignores_hangup():
 
 
 def page_tester(state: page.State) -> Tester:
-    return Tester(App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx())), (60, 24))
+    return Tester(App(state, page.PAGE.update, page.PAGE.view), (60, 24))
 
 
 def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
@@ -508,7 +508,7 @@ def test_demo_page_runs_a_real_shell():
         await pilot.press("enter")
         await pilot.wait_for("│from-the-page")
 
-    app = App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx()), quit_on_ctrl_c=False)
+    app = App(state, page.PAGE.update, page.PAGE.view)
     final = app.run(autopilot=script, headless=True, size=(60, 14))
     assert final.term.session.process.returncode is not None  # the shell was stopped with the app
 
@@ -526,7 +526,8 @@ def load(name: str):
 
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
-    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.update, ex.view, quit_key=None, theme_key=ex.THEME_KEY),
+    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.view, quit_keys=DEFAULT_ESCAPE,
+                   confirm_quit=ex.quit_question, theme_key=ex.THEME_KEY),
                (80, 14))
     session = t.model.term.session
     session.screen.feed(b"\x1b]2;vim notes.txt\x07")
@@ -548,7 +549,7 @@ def exit_of(t: Tester, id: int) -> None:
 def test_mux_splits_moves_zooms_tabs_and_closes():
     mux = load("mux")
     first, _ = mux.new_tab(mux.Mux())
-    t = Tester(App(first, mux.update, mux.view), (100, 30))
+    t = Tester(App(first, mux.update, mux.view, quit_keys=(), confirm_quit=mux.quit_question), (100, 30))
     assert t.focus == ("terms", 0)
     t.press("ctrl+b")
     assert t.model.prefix and "PREFIX" in t.screen() and t.focus is None  # the next key goes to the mux
@@ -588,7 +589,7 @@ def test_mux_splits_moves_zooms_tabs_and_closes():
     exit_of(t, 1)
     exit_of(t, 3)
     assert t.running and "The last shell ended" in t.screen()  # it asks instead of vanishing
-    t.click(("dialog", "yes"))
+    t.click("yes")
     assert not t.running
 
 
@@ -629,7 +630,7 @@ def test_mux_sync_types_into_every_pane_of_its_tab_only(monkeypatch):
         await pilot.press("ctrl+b", "s")
         assert pilot.model.synced == (False, False)
 
-    App(first, mux.update, mux.view, init=start, quit_on_ctrl_c=False, suspend=False).run(
+    App(first, mux.update, mux.view, init=start, suspend=False).run(
         autopilot=script, headless=True, size=(120, 30))
     assert seen["solo"] == [2]
 
@@ -688,6 +689,6 @@ def test_new_style_terminal_runs_a_child_with_no_update():
             await pilot.pause(0.02)
 
     model = Shell(term=TerminalState(argv=("cat",), env=CLEAN_ENV))
-    final = App(model, shell_view, init=model.term.start(), quit_on_ctrl_c=False).run(
+    final = App(model, shell_view, init=model.term.start()).run(
         autopilot=script, headless=True, size=(40, 8))
     assert final.status == 0 and final.term.exited

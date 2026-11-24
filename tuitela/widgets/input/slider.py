@@ -39,8 +39,8 @@ class Slider(Widget):
 
     def __init__(self, amount: float, *, minimum: float = 0, maximum: float = 100, step: float = 1,
                  on_change: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
-                 focused: bool | None = None, label: bool = True, style: StyleLike = "$primary", **layout) -> None:
-        super().__init__(style, focused=focused, key=key, value=value, on={"change": on_change}, **layout)
+                 label: bool = True, style: StyleLike = "$primary", **layout) -> None:
+        super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         if maximum <= minimum:
             raise ValueError("Slider: maximum must be greater than minimum")
         self.amount = min(maximum, max(minimum, amount))

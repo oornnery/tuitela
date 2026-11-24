@@ -1,13 +1,14 @@
-"""Tags, Autocomplete, RadioGroup, MultiSelect, KeyValueEditor and Calendar wired by the App: keys, clicks and
+"""Tags, Autocomplete, RadioGroup, List(multi=True), KeyValueEditor and Calendar wired by the App: keys, clicks and
 callbacks with no app code."""
 
 from datetime import date
 
 from tuitela import App, Click, Field, Footer, Input, Model, Scroll, Update, col
 from tuitela.testing import Tester
+from tuitela.widgets.data.list import List, ListState
 from tuitela.widgets.input.autocomplete import Autocomplete, Suggest
 from tuitela.widgets.input.calendar import Calendar, DateState
-from tuitela.widgets.input.choice import MultiSelect, MultiSelectState, RadioGroup
+from tuitela.widgets.input.choice import RadioGroup
 from tuitela.widgets.input.keyvalue import KeyValueEditor, KeyValueState
 from tuitela.widgets.input.tags import Tags, TagsState
 
@@ -21,7 +22,7 @@ class Shop(Model):
     tags: TagsState = TagsState(tags=("py",))
     city: Suggest = Suggest()
     size: str = "medium"
-    langs: MultiSelectState = MultiSelectState()
+    langs: ListState = ListState(LANGS)
     headers: KeyValueState = KeyValueState()
     day: DateState = DateState(date(2024, 1, 31))
     log: tuple = ()
@@ -101,7 +102,7 @@ def test_autocomplete_click_on_a_row_picks_and_outside_closes():
 
 def choices_view(m: Shop):
     return col(RadioGroup(SIZES, m.size, on_change=set_size),
-               MultiSelect(m.langs, LANGS, on_change=logged))
+               List(m.langs, multi=True, on_change=logged))
 
 
 def test_radio_group_over_a_plain_value():
@@ -114,11 +115,11 @@ def test_radio_group_over_a_plain_value():
     assert t.model.size == "medium"
 
 
-def test_multi_select_toggles_by_key_and_click():
+def test_multi_list_toggles_by_key_and_click():
     t = app(choices_view).press("tab", " ", "down", " ")
     assert t.model.langs.chosen == frozenset({0, 1}) and t.model.log[-1] == ("python", "rust")
     click_text(t, "go")
-    assert t.model.log[-1] == ("python", "rust", "go") and t.model.langs.cursor == 2
+    assert t.model.log[-1] == ("python", "rust", "go") and t.model.langs.index == 2
     t.press("n")
     assert t.model.log[-1] == ()
 
@@ -164,7 +165,7 @@ def test_calendar_moves_by_key_and_picks_with_enter_and_click():
     assert t.model.day.value == date(2024, 3, 15) and len(t.model.log) == 2
 
 
-def test_multi_select_wheel_moves_the_cursor():
+def test_multi_list_wheel_moves_the_mark():
     t = app(choices_view)
     t.send(Scroll(4, 4, 2))
-    assert t.model.langs.cursor == 2 and t.model.log == ()
+    assert t.model.langs.index == 2 and t.model.log == ()

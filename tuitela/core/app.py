@@ -5,12 +5,12 @@
   - a plain function: runs in a thread (does not block the screen); its return value becomes a message
   - an async generator: each `yield` becomes a message (streaming)
   - a list of cmds
-  - an effect from `tuitela.effects`: send, toast, confirm, prompt, palette, pick_theme, focus, push, pop
+  - an effect: send, toast, confirm, prompt, find, pick_theme, focus, push, pop
 A cmd that returns None produces no message.
 
 Widgets receive their state (`Input(m.draft)`) and callbacks (`on_submit=save`); the App keeps the focus and
-routes keys and clicks to them (see `routing.py`). `App(model, view, keys={"+": inc})` runs a small app with no
-update; `App(model, update, view)` the usual one.
+routes keys and clicks to them (see `routing.py`). `App(model, update, view)`; `update` may be a dict of shortcuts,
+`App(model, {"+": inc}, view)`, and an app whose widgets do everything needs none: `App(model, view)`.
 
 `@update.every(seconds, when=...)` timers start and stop on their own as the model changes.
 """
@@ -22,7 +22,6 @@ import base64
 import inspect
 import re
 import sys
-import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
@@ -30,45 +29,43 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from ..layout.overlay import Layers, Overlay, layers
+from ..layout.overlay import Layers, layers
+from ..layout.scope import anchored
+from ..layout.stack import Align
 from ..render.buffer import Buffer, diff, scroll_diff
 from ..render.meter import Meter, profiling
 from ..render.node import Node, render
 from ..render.record import Recorder
-from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, set_border
+from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, set_border, themed
 from ..render.theme import SetTheme, Theme, current_theme, set_theme
-from ..widgets.feedback.toast import Toast, Toasts
+from ..widgets.dialogs.theme import pick_theme
+from ..widgets.feedback.toast import Toasts
 from .dev import Dev
 from .effects import (
-    Blur,
     Call,
     Copy,
     Effect,
     FocusOn,
-    OpenDialog,
     Pop,
     Push,
+    Reply,
     RunProgram,
     Send,
-    ShowToast,
-    pick_theme,
+    Toast,
 )
-from .keys import Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
+from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync
-from .routing import Behind, Quit, Router, Unwired
+from .routing import Behind, Quit, Router, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, highlight, select_step
 from .terminal import HeadlessTerminal, open_terminal
 from .update import Timer, Update
-from .worker import CancelWork, Work, callback, failure, run_job, run_job_now
-
-
-def quit(*_: Any) -> Any:
-    """Shortcut action that ends the app: `update.key("q", help="quit")(quit)`."""
-    raise Quit
+from .worker import CancelWork, Jobs, Work, callback, run_job_now, start_job
 
 
 @dataclass(frozen=True, slots=True)
 class Resize:
+    """The terminal size: sent once before the first frame, and on each change."""
+
     width: int
     height: int
 
@@ -98,6 +95,16 @@ def _run_now(cmd: Any) -> list[Any]:
     return [cmd()]
 
 
+def _bound(msg: Any, screen: object) -> Any:
+    """A callback a cmd answers with runs on the screen that started the cmd."""
+    return replace(msg, screen=screen) if isinstance(msg, Call) and msg.screen is None else msg
+
+
+def _timers(update: Callable, model: Any) -> list[Timer]:
+    timers = getattr(update, "timers", None)
+    return timers(model) if callable(timers) else []
+
+
 def _draw_tip(buf: Buffer, text: str, x: int, y: int) -> None:
     """The button under the pointer lights up (bold, `$primary`), and a one-line tooltip shows under the pointer
     (above it on the last row), kept inside the screen. The same look as hovered icons drawn by apps."""
@@ -112,6 +119,7 @@ def _draw_tip(buf: Buffer, text: str, x: int, y: int) -> None:
         buf.put(max(0, min(x, buf.w - len(label))), row, label, cell_style("$fg", "$surface", 0))
 
 
+@themed
 @lru_cache(maxsize=256)
 def _lit(cs: CellStyle) -> CellStyle:
     return cell_style("$primary", None, BOLD)[0], cs[1], cs[2] | BOLD, cs[3]
@@ -124,9 +132,18 @@ class _ToastGone:
 
 @dataclass(frozen=True, slots=True)
 class _Popped:
-    """The current screen asked to close (`pop(value)`): handled after the message that asked."""
+    """A screen asked to close (`pop(value)`): handled after the message that asked, if it is still on top."""
 
     value: Any
+    screen: object
+
+
+@dataclass(frozen=True, slots=True)
+class _Tick:
+    """An `@update.every` timer of a screen fired: it runs if the screen is open and the timer still active."""
+
+    timer: Timer
+    screen: object
 
 
 # messages whose changes are drawn at once even in a flood: input, a resize, a clock, a pilot waiting for the frame
@@ -178,11 +195,8 @@ def _summed_wheel(msgs: list[Any]) -> list[Any]:
 
 
 def _height_of(node: Node, w: int) -> int:
-    """Rows `node` needs at width `w`; an Overlay (dialog, toasts) needs its child plus margins and shadow."""
-    if isinstance(node, Overlay):
-        top, right, bottom, left = node.margin
-        return node.child.measure(max(1, w - left - right))[1] + top + bottom + int(node.shadow)
-    if isinstance(node, (Unwired, Behind)):
+    """Rows `node` needs at width `w`: the tallest of the layers (screens, dialogs and toasts)."""
+    if isinstance(node, Behind):
         return _height_of(node.child, w)
     if isinstance(node, Layers):
         return max((_height_of(c, w) for c in node.children if c is not None), default=0)
@@ -190,10 +204,12 @@ def _height_of(node: Node, w: int) -> int:
 
 
 class App(Router, Dev):
-    """`App(model, update, view)`, or `App(model, view, keys={"+": inc})` for a small app with no update.
+    """`App(model, update, view)`; `update` is an `Update`, a function `(model, msg)`, or a dict of shortcuts
+    `{"+": inc}` (the footer label comes from each docstring). `App(model, view)`: no update.
 
-    Defaults that can be turned off: `theme_key="ctrl+t"` opens the theme picker, `quit_key="q"` quits when no
-    widget takes the key, `confirm_quit=True` asks before quitting (q and ctrl+c).
+    `quit_keys=("q", "ctrl+c")` quit when neither the focused widget nor an active `update.key(...)` shortcut takes
+    them (`()`: none). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also
+    applies to `quit` and `raise Quit`. `theme_key="ctrl+t"` opens the theme picker (None: off).
     """
 
     Quit = Quit
@@ -201,10 +217,9 @@ class App(Router, Dev):
     def __init__(
         self,
         model: Any,
-        update: Callable[..., Any],
+        update: Callable[..., Any] | dict[str, Callable],
         view: Callable[[Any], Node] | None = None,
         *,
-        keys: dict[str, Callable] | None = None,
         init: Cmd = None,
         theme: str | Theme = "tokyo-night",
         border: str | None = None,
@@ -212,12 +227,11 @@ class App(Router, Dev):
         hover: bool = False,
         select: bool = False,
         background: bool = True,
-        quit_on_ctrl_c: bool = True,
         hot_reload: bool = False,
         screenshot_key: str | None = None,
         theme_key: str | None = "ctrl+t",
-        quit_key: str | None = "q",
-        confirm_quit: bool = False,
+        quit_keys: tuple[str, ...] = ("q", "ctrl+c"),
+        confirm_quit: Callable[[Any], str | None] | None = None,
         record: str | Path | None = None,
         record_key: str | None = None,
         alt_screen: bool = True,
@@ -228,13 +242,15 @@ class App(Router, Dev):
         kitty_keys: bool = True,
         meter: bool = False,
     ) -> None:
-        if view is not None and keys is not None:
-            raise ValueError("App: keys= is for App(model, view, keys=...); with an update, use update.key(...)")
         self.model = model
-        # App(model, view, keys=...): the second argument is the view
-        self.update: Callable[[Any, Any], Any] = update if view is not None else Update.from_keys(keys or {})
-        self.view: Callable[[Any], Node] = view if view is not None else update
-        self.quit_key = quit_key
+        if view is None:  # App(model, view): no update
+            if isinstance(update, dict):
+                raise TypeError("App: with a dict of shortcuts, pass the view too: App(model, {...}, view)")
+            self.update, self.view = Update(), update
+        else:
+            self.update = Update.from_keys(update) if isinstance(update, dict) else update
+            self.view = view
+        self.quit_keys = tuple(quit_keys)
         self.confirm_quit = confirm_quit
         self._init_router()
         self.init = init
@@ -259,8 +275,6 @@ class App(Router, Dev):
         self._tip: tuple[str, int, int] | None = None  # tooltip of the target under the mouse: (text, x, y)
         self.selected_text: str | None = None  # text of the last mouse selection
         self.background = background
-        # False: ctrl+c reaches update as Key("ctrl+c") (e.g. to ask for confirmation)
-        self.quit_on_ctrl_c = quit_on_ctrl_c
         self.hot_reload = hot_reload
         self.screenshot_key = screenshot_key
         self.theme_key = theme_key  # e.g. "ctrl+t" opens the theme picker with no code in the app
@@ -270,15 +284,15 @@ class App(Router, Dev):
         self.frame_time = 1 / fps
         self._queue: asyncio.Queue = asyncio.Queue()
         self._tasks: set[asyncio.Task] = set()
-        self._subs: dict[Timer, asyncio.Task] = {}  # the running `@update.every` timers
+        self._subs: dict[tuple[object, Timer], asyncio.Task] = {}  # running `@update.every` timers, per screen
         self._last: Buffer | None = None
         self._drawn: Any = None  # the model the last frame was drawn from
-        self._dialog: Any = None
+        self._pointer_read = False  # the last frame read where the mouse is: a mouse move must draw again
         self._toasts: tuple[Toast, ...] = ()
         self._toast_seq = 0
         self._sync = False  # True in the Tester: no event loop, only synchronous effects
         self._run_cmds = False  # Tester(cmds=True): run cmds and workers inline, to the end
-        self._workers: dict[Any, tuple[asyncio.Task, threading.Event]] = {}
+        self._workers: Jobs = {}  # running jobs by name
         self._recorder: Recorder | None = None
         self._size = (0, 0)
         self._refresh: asyncio.TimerHandle | None = None  # pending redraw asked by a clock
@@ -289,6 +303,7 @@ class App(Router, Dev):
         self._shaped = False  # a cursor shape was set: reset it on exit
         self._real_cursor = False  # a real terminal shows its own (blinking) cursor: fields draw none
         self._typed = 0.0  # clock of the last key, paste or click: a drawn cursor blinks from it
+        self._flush_timer: asyncio.TimerHandle | None = None  # reads a cut-short sequence (a lone ESC) as is
         self._blink: asyncio.TimerHandle | None = None  # next half-blink of a drawn cursor
         self._overlays: tuple = ()  # raw payloads written after the last frame (kitty images)
         self._rows = 0  # inline: rows the area takes on screen
@@ -319,6 +334,8 @@ class App(Router, Dev):
     def _spawn(self, cmd: Cmd) -> None:
         if cmd is None:
             return
+        if cmd is quit:  # `return m, quit`: the caller (`_run`) asks first or ends the app
+            raise Quit
         if isinstance(cmd, list):
             for c in cmd:
                 self._spawn(c)
@@ -326,29 +343,41 @@ class App(Router, Dev):
         if isinstance(cmd, Effect):
             self._effect(cmd)
             return
+        owner = self._owner()
         if self._sync:
             if self._run_cmds:
-                self._queue_all(m for m in _run_now(cmd) if m is not None)
+                self._queue_all(_bound(m, owner) for m in _run_now(cmd) if m is not None)
             return
 
         async def runner() -> None:
             if inspect.isasyncgenfunction(cmd):
                 async for msg in cmd():
                     if msg is not None:
-                        self._queue.put_nowait(msg)
+                        self._queue.put_nowait(_bound(msg, owner))
                 return
             if inspect.iscoroutinefunction(cmd):
                 result = await cmd()
             else:
                 result = await asyncio.to_thread(cmd)
             if result is not None:
-                self._queue.put_nowait(result)
+                self._queue.put_nowait(_bound(result, owner))
 
         self._track(asyncio.ensure_future(runner()))
 
     def _track(self, task: asyncio.Task) -> None:
         self._tasks.add(task)
         task.add_done_callback(self._task_done)
+
+    def _read(self, loop: asyncio.AbstractEventLoop, parser: KeyParser, data: bytes) -> None:
+        """Queue the events in `data`; a sequence the read cut short is read as is if nothing follows it soon."""
+        if self._flush_timer is not None:
+            self._flush_timer.cancel()
+        self._queue_all(parser.feed(data))
+        self._flush_timer = loop.call_later(ESC_DELAY, self._flush, parser) if parser.pending else None
+
+    def _flush(self, parser: KeyParser) -> None:
+        self._flush_timer = None
+        self._queue_all(parser.flush())
 
     def _queue_all(self, events: Iterable[Any]) -> None:
         for event in events:
@@ -364,27 +393,25 @@ class App(Router, Dev):
         match eff:
             case Send(msg=msg):
                 self._queue.put_nowait(msg)
-            case ShowToast():
+            case Toast():
                 self._toast_seq += 1
                 tid = self._toast_seq
-                self._toasts = self._toasts + (Toast(eff.message, eff.kind, eff.title, tid),)
+                self._toasts = self._toasts + (replace(eff, id=tid),)
                 if not self._sync:
                     asyncio.get_running_loop().call_later(eff.seconds, self._queue.put_nowait, _ToastGone(tid))
-            case OpenDialog(dialog=dialog):
-                self._dialog = dialog
             case FocusOn(path=path):
                 self._focus_on(path)
-            case Blur():
-                self._focus_on(None)
             case Push():
-                self._push(eff.model, eff.view, eff.update, eff.on_close)
+                self._push(eff)
             case Pop(value=value):
-                self._queue.put_nowait(_Popped(value))
+                self._queue.put_nowait(_Popped(value, self._owner()))
+            case Reply(value=value):
+                self._reply(value)
             case Work():
                 self._start_work(eff)
             case CancelWork(name=name):
-                if name in self._workers:
-                    self._workers[name][0].cancel()
+                for task, _ in self._workers.get(name, ()):
+                    task.cancel()
             case RunProgram():
                 self._run_program(eff)
             case Copy(text=text):
@@ -403,67 +430,46 @@ class App(Router, Dev):
             code = term.run_program(eff.argv)
             if code is not None:  # the screen was given away: draw it whole
                 self._queue.put_nowait(Resize(*term.size()))
-        self._queue_all(callback(eff.on_done, code))
+        self._queue_all(callback(eff.on_done, code, self._owner()))
 
     def _start_work(self, job: Work) -> None:
         if self._sync:
             if self._run_cmds:
-                self._queue_all(run_job_now(job))
+                self._queue_all(run_job_now(job, self._owner()))
             return
-        self._start_job(job)
-
-    def _start_job(self, job: Work) -> None:
-        loop = asyncio.get_running_loop()
-        stop = threading.Event()
-        old = self._workers.get(job.name) if job.exclusive else None
-
-        def progress(value: Any) -> None:
-            loop.call_soon_threadsafe(self._queue_all, callback(job.on_progress, value))
-
-        async def runner() -> None:
-            try:
-                result = await run_job(job, stop, progress)
-            except asyncio.CancelledError:
-                stop.set()  # a generator running in a thread stops at its next yield
-                if self._workers.get(job.name, (None,))[0] is task:  # replaced jobs end quietly
-                    self._queue_all(callback(job.on_cancel))
-                raise
-            except Exception as e:
-                self._queue_all(callback(job.on_error, failure(e)))
-            else:
-                self._queue_all(callback(job.on_done, result))
-            finally:
-                if self._workers.get(job.name, (None,))[0] is task:
-                    del self._workers[job.name]
-
-        task = asyncio.ensure_future(runner())
-        self._workers[job.name] = (task, stop)
-        self._track(task)
-        if old is not None:
-            old[0].cancel()
+        self._track(start_job(job, self._workers, self._queue_all, self._owner()))
 
     def notify(self, message: str, kind: str = "info", title: str | None = None) -> None:
         """Show a toast from outside update (e.g. the App's own errors)."""
-        self._effect(ShowToast(message, kind, title))
+        self._effect(Toast(message, kind, title))
 
     def _sync_timers(self) -> None:
-        """Start the `@update.every` timers that became active and stop the ones that did not stay so."""
+        """Start the `@update.every` timers that became active and stop the ones that did not stay so. Each screen
+        keeps its own timers: the clocks of the screens below a pushed one keep running."""
         if self._sync:
             return
-        timers = getattr(self.update, "timers", None)
-        wanted = set(timers(self.model)) if callable(timers) else set()
+        wanted = {(token, timer) for token, update, model in self._stack()
+                  for timer in _timers(update, model)}
         if not wanted and not self._subs:
             return
-        for timer in set(self._subs) - wanted:
-            self._subs.pop(timer).cancel()
-        for timer in wanted - set(self._subs):
+        for sub in set(self._subs) - wanted:
+            self._subs.pop(sub).cancel()
+        for sub in wanted - set(self._subs):
 
-            async def loop(timer: Timer = timer) -> None:
+            async def loop(timer: Timer = sub[1], screen: object = sub[0]) -> None:
                 while True:
                     await asyncio.sleep(timer.seconds)
-                    self._queue.put_nowait(Call(timer.fn))
+                    self._queue.put_nowait(_Tick(timer, screen))
 
-            self._subs[timer] = asyncio.ensure_future(loop())
+            self._subs[sub] = asyncio.ensure_future(loop())
+
+    def _tick(self, tick: _Tick) -> bool:
+        """Run a timer on its screen, unless that screen was closed or the timer stopped since it fired."""
+        model = self._model_of(tick.screen)
+        when = tick.timer.when
+        if model is None or (when is not None and not when(model)):
+            return True
+        return self._deliver(tick.screen, tick.timer.fn)
 
     # ------------------------------------------------------------ messages
 
@@ -487,24 +493,27 @@ class App(Router, Dev):
             self._waiting.append(msg.done)
             return True
         if isinstance(msg, Call):
-            return self._run_callback(msg.fn, msg.value)
-        if isinstance(msg, _Popped):
-            return self._pop(msg.value)
+            return self._deliver(msg.screen, msg.fn, msg.value)
+        if isinstance(msg, _Tick):
+            return self._tick(msg)
+        if isinstance(msg, _Popped):  # a second pop from a screen already closed (two esc read together) is dropped
+            return self._pop(msg.value) if msg.screen is self._token else True
         if isinstance(msg, Key) and self.record_key and msg.name == self.record_key:
             self._toggle_recording()
             return True
-        if isinstance(msg, Key) and msg.name == "ctrl+c" and self.quit_on_ctrl_c and self._dialog is None:
-            return self._ask_quit()
+        if isinstance(msg, Key) and msg.name == "ctrl+c" and "ctrl+c" in self.quit_keys and self._modal \
+                and not self._keeps_ctrl_c(msg):  # a quit confirm takes ctrl+c as its yes
+            return self._close_dialog()
         if isinstance(msg, _ToastGone):
             self._toasts = tuple(t for t in self._toasts if t.id != msg.id)
             return True
         if isinstance(msg, Key) and self.screenshot_key and msg.name == self.screenshot_key:
             self._screenshot()
             return True
-        if isinstance(msg, Key) and self.theme_key and msg.name == self.theme_key and self._dialog is None:
+        if isinstance(msg, Key) and self.theme_key and msg.name == self.theme_key and not self._modal:
             self._effect(pick_theme())
             return True
-        if self.select and self._dialog is None and self._select(msg):
+        if self.select and not self._modal and self._select(msg):
             return True
         msg = self._target(msg)
         if isinstance(msg, MouseMove):  # a target that carries a `tip` gets its tooltip with no code in the app
@@ -514,29 +523,36 @@ class App(Router, Dev):
             self._tip = None
         if isinstance(msg, Click) and isinstance(msg.target, Press):
             msg = Key(msg.target.key)  # a shortcut shown on screen was clicked
-            if self._dialog is None and self.theme_key and msg.name == self.theme_key:
+            if not self._modal and self.theme_key and msg.name == self.theme_key:
                 self._effect(pick_theme())
                 return True
-            if self._dialog is None:
+            if not self._modal:
                 return self._press(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Copies):
             self._effect(Copy(msg.target.text))
             self.notify(msg.target.label, "success")
             return True
-        if self._dialog is not None and isinstance(msg, (Key, Click, Release, Scroll, MouseMove, Paste)):
-            self._dialog, out = self._dialog.handle(msg)
-            for o in out:  # callback calls (and the theme a picker previews)
-                self._spawn(o) if isinstance(o, Effect) else self._queue.put_nowait(o)
-            return True
         if isinstance(msg, SetTheme):
             self.theme = set_theme(msg.theme)
-        if self._last is not None and self.model is not self._drawn and isinstance(msg, _ROUTED):
+        if self._last is not None and self.model is not self._drawn and isinstance(msg, _ROUTED) \
+                and not self._own_turn(msg):
             # messages read together (a burst of keys): widgets drawn with the old model hold old values
-            self._last = self.frame((self._last.w, self._last.h))
+            self._last = self.frame(self._size)
         routed = self._route(msg)
         if routed is not None:
             return routed
         return self._run(self._update, self.model, msg)
+
+    def _keeps_ctrl_c(self, key: Key) -> bool:
+        """A dialog whose own shortcut is ctrl+c (the quit question takes it as its yes)."""
+        return self._modal and isinstance(self.update, Update) and self.update.has_shortcut(self.model, key)
+
+    def _close_dialog(self) -> bool:
+        """ctrl+c with a dialog open: the dialog cancels as on esc; one that stays open is closed anyway, so
+        ctrl+c never traps the user. The next ctrl+c quits."""
+        running = self._apply(Key("esc"))
+        self._effect(Pop())  # dropped when esc already closed it
+        return running
 
     def _select(self, msg: Any) -> bool:
         """Feed the mouse selection; True when it consumed `msg`. Copies the text when a drag ends."""
@@ -575,8 +591,9 @@ class App(Router, Dev):
         if self._settle_focus(buf):  # first frame, or the focused widget went away: draw with the new focus
             buf = self._frame(size, now)
             calls += buf.ctx.calls
+        self._pointer_read = buf.ctx.pointer_read
         for fn, value in calls:  # reported while drawing (a timer ran out): run as messages, after the frame
-            self._queue.put_nowait(Call(fn, value))
+            self._queue.put_nowait(Call(anchored(fn, self.model), value, self._token))
         return buf
 
     def _frame(self, size: tuple[int, int], now: float) -> Buffer:
@@ -587,12 +604,8 @@ class App(Router, Dev):
         node = self.view(self.model)
         if self._screens:
             node = layers(*self._behind(), node)
-        if self._dialog is not None or self._toasts:
-            node = layers(  # the dialog goes above the toasts
-                node,
-                Overlay(Toasts(self._toasts), align="right", valign="bottom", margin=2) if self._toasts else None,
-                Unwired(self._dialog.view()) if self._dialog is not None else None,
-            )
+        if self._toasts:
+            node = layers(node, Align(Toasts(self._toasts), "right", "bottom", margin=2))
         if self.inline:
             rows = _height_of(node, size[0]) if self.inline is True else self.inline
             size = (size[0], max(1, min(rows, size[1])))
@@ -612,9 +625,11 @@ class App(Router, Dev):
         return buf
 
     def _screen_state(self) -> tuple:
-        """Everything `frame` reads: while it stays equal, the next frame would be identical."""
-        return (self.model, self._dialog, self._toasts, self._selection, self._tip, self.view, current_theme(),
-                default_border(), color_mode(), self._focus, self._views, len(self._screens), self._pointer)
+        """Everything `frame` reads: while it stays equal, the next frame would be identical. The pointer counts only
+        when the last frame read it (a `Tooltip`): over a view that does not, a mouse move draws nothing."""
+        return (self.model, self._toasts, self._selection, self._tip, self.view, current_theme(),
+                default_border(), color_mode(), self._focus, self._views, len(self._screens),
+                self._pointer if self._pointer_read else None)
 
     def _release_waiting(self) -> None:
         for done in self._waiting:  # the pilot was waiting for this frame
@@ -805,7 +820,7 @@ class App(Router, Dev):
             self._typed = time.monotonic()
             term.attach(
                 loop,
-                lambda data: self._queue_all(parser.feed(data)),
+                lambda data: self._read(loop, parser, data),
                 lambda w, h: self._queue.put_nowait(Resize(w, h)),
             )
             try:
@@ -815,6 +830,8 @@ class App(Router, Dev):
                 if autopilot is not None:
                     self._track(asyncio.ensure_future(self._autopilot(autopilot)))
                 self._spawn(self.init)
+                if not self._apply(Resize(*size)):  # the app learns its size before the first frame
+                    return
                 self._sync_timers()
                 if self.hot_reload:
                     self._track(asyncio.ensure_future(self._watch()))

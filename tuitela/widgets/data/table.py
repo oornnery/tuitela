@@ -15,23 +15,25 @@ import io
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import asdict, field, is_dataclass
 from functools import lru_cache
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
 from ...core.drag import DRAGGED, DROP, DROP_MARKER
-from ...core.keys import PICK_KEYS, ROW_STEPS, SIDE_STEPS, Click, MouseMove, Paste, Release, Scroll
+from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release, row_step
 from ...core.state import Field, Model, clamp
 from ...render.buffer import Buffer, CellStyle
 from ...render.geometry import first_shown
-from ...render.node import UNSET, Rect, Widget, split_events
+from ...render.node import UNSET, Node, Rect, Widget, split_events
 from ...render.style import UNDERLINE, Style, StyleLike, as_style
 from ...render.text import str_width, truncate
-from ..common import SELECTED
+from ..common import SELECTED, empty_node
 from ..input.field import Input
 
 WIDTH_SAMPLE = 500  # rows measured to decide the column widths
 MAX_CELL_WIDTH = 40
 WIDTH_CACHE = 16
+CELL_WIDTH_CACHE = 8192  # cell texts whose width is kept
 ALIGNS = ("left", "right", "center")
 DRAG_PAD = 2  # columns before a draggable Table's cells: the drop marker and a space
 HEADER_ROWS = 2  # the header and the line under it
@@ -203,22 +205,15 @@ class TableState(Model):
     def handles(self, msg: Any) -> bool:
         if self.editing is not None:
             return isinstance(msg, Paste) or getattr(msg, "name", None) is not None
-        name = getattr(msg, "name", None)
-        return name in ROW_STEPS or name in ("home", "end") or name in PICK_KEYS or isinstance(msg, Scroll)
+        return getattr(msg, "name", None) in PICK_KEYS or row_step(msg, 0, 0) is not None
 
     def handle(self, msg: Any) -> TableState | tuple[TableState, Events]:
         if self.editing is not None:
             return self._edit_key(msg)
-        if isinstance(msg, Scroll):
-            return self.move(msg.delta)
-        name = getattr(msg, "name", None)
-        if name in PICK_KEYS:
+        if getattr(msg, "name", None) in PICK_KEYS:
             return (self, (("select", self.current),)) if self.rows else self
-        if name == "home":
-            return self.to(0)
-        if name == "end":
-            return self.to(len(self.rows) - 1)
-        return self.move(ROW_STEPS.get(name, 0))
+        step = row_step(msg, self.index, len(self.rows))
+        return self if step is None else self.to(step)
 
     def _edit_key(self, msg: Any) -> TableState | tuple[TableState, Events]:
         name = getattr(msg, "name", None)
@@ -244,10 +239,10 @@ class Table(Widget):
     ←/→ mark a column and enter (or a click on the marked cell: a double click) opens a field over the cell:
     enter saves and calls `on_edit(model, (row, column, text))` (`row`: the position in the rows given), esc
     cancels. `align` sets each column's alignment: "left", "right" or "center". A `TableState(...,
-    draggable=True)` lets the rows be dragged to another place.
+    draggable=True)` lets the rows be dragged to another place. With no rows, `empty` shows under the header.
     """
 
-    __slots__ = ("align", "columns", "editable", "gap", "header_style", "rows", "selected", "selected_style",
+    __slots__ = ("align", "columns", "editable", "empty", "gap", "header_style", "rows", "selected", "selected_style",
                  "sorted_by", "zebra")
     own_targets = True
 
@@ -262,17 +257,17 @@ class Table(Widget):
         editable: bool = False,
         value: Any = UNSET,
         key: Hashable | None = None,
-        focused: bool | None = None,
         style: StyleLike = None,
         header_style: StyleLike = "bold $primary",
         selected_style: StyleLike = SELECTED,
         gap: int = 2,
         zebra: bool = False,
+        empty: str | Node = "",
         align: Sequence[str] | None = None,
         **layout,
     ) -> None:
         state = data if isinstance(data, TableState) else TableState(tuple(columns or ()), tuple(data))
-        super().__init__(style, state=state, focused=focused, key=key, value=value,
+        super().__init__(style, state=state, key=key, value=value,
                          on={"select": on_select, "sort": on_sort, "edit": on_edit}, **layout)
         if align is not None and (len(align) != len(state.columns) or any(a not in ALIGNS for a in align)):
             raise ValueError(f"Table: align needs one value per column, among {ALIGNS} (got {align!r})")
@@ -281,6 +276,7 @@ class Table(Widget):
         self.selected_style = as_style(selected_style)
         self.gap = gap
         self.zebra = zebra
+        self.empty = empty
         self.editable = editable
         self._sync()
 
@@ -398,10 +394,9 @@ class Table(Widget):
         hit = _WIDTHS.get(key)
         if hit is not None and all(a is b for a, b in zip(hit[0], ends, strict=True)):
             return hit[1]
-        widths = [str_width(c) for c in headers]
-        for r in rows[:WIDTH_SAMPLE]:
-            for i, cell in enumerate(r[: len(widths)]):
-                widths[i] = max(widths[i], min(MAX_CELL_WIDTH, str_width(_text(cell))))
+        columns = zip_longest(*rows[:WIDTH_SAMPLE], fillvalue="")  # a row with fewer cells is accepted
+        widths = [max(str_width(name), _column_width(cells)) for name, cells in zip(headers, columns, strict=False)]
+        widths += [str_width(name) for name in headers[len(widths):]]  # columns no row reaches
         if len(_WIDTHS) >= WIDTH_CACHE:
             _WIDTHS.clear()
         _WIDTHS[key] = (ends, widths)
@@ -412,7 +407,8 @@ class Table(Widget):
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         ws = self._widths()
-        return self._pad() + sum(ws) + self.gap * (len(ws) - 1), len(self.rows) + HEADER_ROWS
+        body = len(self.rows) if self.rows or not self.empty else empty_node(self.empty).measure(max_w)[1]
+        return self._pad() + sum(ws) + self.gap * (len(ws) - 1), body + HEADER_ROWS
 
     def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[Any], widths: list[int], cs) -> None:
         line = Rect(rect.x, y, rect.w, 1)
@@ -437,6 +433,9 @@ class Table(Widget):
             buf.regions.append(((tag, "header", i), Rect(x, rect.y, w, 1)))
             x += w + self.gap
         buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | Style(fg="$border")).cell, rect)
+        if not self.rows and self.empty:
+            empty_node(self.empty).render(buf, Rect(rect.x, rect.y + HEADER_ROWS, rect.w, rect.h - HEADER_ROWS))
+            return
         self._body(buf, rect, cells, widths, tag)
 
     def _drops(self) -> tuple[int | None, int | None]:
@@ -487,10 +486,24 @@ class Table(Widget):
             buf.regions.append(((tag, idx, c), cell))
             if c == state.column and state.editing is not None:
                 room = Rect(x, y, min(w + self.gap, max(0, rect.x + rect.w - x)), 1)  # the gap holds the cursor
-                Input(state.editing, focused=True).render(buf, room)
+                Input(state.editing).pin(True).render(buf, room)
             elif c == state.column and self.focused:
                 buf.recolor(cell, _underlined)
             x += w + self.gap
+
+
+def _column_width(cells: tuple) -> int:
+    """Columns of the widest cell, at most MAX_CELL_WIDTH."""
+    texts = list(map(_text, cells))
+    widths = map(len, texts) if all(map(str.isascii, texts)) else map(_wide_width, texts)
+    return min(MAX_CELL_WIDTH, max(widths))
+
+
+@lru_cache(maxsize=CELL_WIDTH_CACHE)
+def _wide_width(text: str) -> int:
+    """Kept: text with wide or box-drawing characters (a tree of processes) is slow to measure, and new rows (a
+    refresh) mostly repeat the cells of the rows before."""
+    return str_width(text)
 
 
 @lru_cache(maxsize=256)

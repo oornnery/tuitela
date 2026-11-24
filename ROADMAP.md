@@ -9,57 +9,84 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Done
 
-- **Core (Elm):** immutable `Model` with `.set()`, `update` and `view` as functions; `App(model, view, keys={...})`
-  with `Update` optional; `Update` decorators (`on`, `key` with `when=`/`unless=` by field or property name,
-  `every(seconds)`, `mount("field", sub_update)`); effects and dialogs with callbacks (`toast`, `confirm`, `choose`,
-  `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`, `pick_date`, `pick_color`, `settings`,
-  `find`); workers (`work(fn, on_done=, on_error=, on_progress=)`, `cancel`) and `load(fn, on_done=)`; screens
-  (`push(model, view, on_close=)` / `pop(value)`); `Scope(child, path)` to reuse a view on a part of the model.
+- **Core (Elm):** immutable `Model` with `.set()`, `update` and `view` as functions; `App(model, update, view)`,
+  `App(model, {keys}, view)` or `App(model, view)`; `Update` decorators (`on`, `key` with `when=`/`unless=` by field
+  or property name, `every(seconds)`, `fallback`); `update.mount(path, sub_update)` runs a sub-model fully (keys,
+  footer, timers, callbacks of its cmds), with paths that can be functions of the model; effects and dialogs with
+  callbacks (`toast`, `confirm`, `choose`, `prompt`, `alert`, `find`, `menu`, `copy`, `pick_theme`, `pick_file`,
+  `pick_date`, `pick_color`, `settings`, `run`); workers (`work(fn, on_done=, on_error=, on_progress=)`, `cancel`;
+  a job without `on_error` shows its error in a toast); screens (`push(model, view, on_close=)` / `pop(value)`,
+  `modal=True` for your own dialogs); `Scope(child, path)` to reuse a view on a part of the model.
 - **Automatic wiring:** widgets receive their state from the model and the App wires it by identity; the App owns
-  the focus (tab order follows the view, a click focuses, `focus("path")`/`blur()`); the focused widget gets keys
-  before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on the widget (`on_submit`,
-  `on_click`, `on_select`, `on_change`, `on_pick`...) with `value=` for per-item actions: no lambdas needed.
-- **App defaults:** `ctrl+t` themes, `q` quits when not typing, `Footer()` with no arguments shows the focused
-  widget's keys and the app shortcuts, `confirm_quit=True`.
-- **Widgets:** all classes, in folders (`input`, `data`, `feedback`, `frame`, `dialogs`, `effects`, `editor`),
-  one per file.
-  - Layout: `Row`, `Col`, `Grid`, `Wrap`, `Padding`, `Align`, `Viewport`, `SplitPane`, `Overlay`, `Modal`,
-    `Collapsible`, `Tooltip`, a loading overlay on `Box`/`Panel` (`loading=`).
+  the focus (tab order follows the view, a click focuses, `focus("path")`, `focus(None)`, `focus_back()`); the
+  focused widget gets keys before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on
+  the widget (`on_submit`, `on_click`, `on_select`, `on_change`, `on_pick`...) with `value=` for per-item actions:
+  no lambdas needed. `focusable=False` on any widget, `Clickable(node, on_click=, tip=)` for any node.
+- **App defaults:** `ctrl+t` themes, `quit_keys=("q", "ctrl+c")` when no widget or shortcut takes them,
+  `confirm_quit=fn(model)` asks before quitting, `Resize` before the first frame, `Footer()` with no arguments shows
+  the active shortcuts and the focused widget's keys.
+- **Widgets:** all classes, in folders (`input`, `data`, `feedback`, `frame`, `dialogs`, `effects`, `editor`).
+  - Layout: `row`, `col`, `Grid` (column sizes, spans, `min_cell`), `wrap`, `Stack`, `Dock`, `Fit`, `Align` (also
+    floating in `layers`, with `slide=`), `Box`, `Panel`, `Viewport`, `SplitPane`, `Modal`, `Collapsible`,
+    `Tooltip`, a loading overlay on `Box`/`Panel` (`loading=`).
   - Input: `Input` (with `mask=`), `TextArea`, `Autocomplete`, `Select`, `Checkbox`, `Switch`, `Slider`,
-    `RadioGroup`, `MultiSelect`, `Tags`, `Calendar`, `KeyValueEditor`, declarative `Form`, the modal (Vim-like)
-    editor with registers, marks, macros and block visual.
-  - Data: `List`, `Table` (sorting, marking, cell editing, draggable rows), `Tree` (children on demand, file trees
-    with `file_roots`), `Log` (levels, follow), `Tabs`, `Menu`, `Finder`, `JsonView`, `AstView`, `Markdown`.
+    `RadioGroup`, `Tags`, `Calendar`, `KeyValueEditor`, declarative `Form`, the modal (Vim-like) editor with
+    registers, marks, macros, block visual and soft wrap.
+  - Data: `List` (`multi=True` for checkboxes), `Table` (sorting, marking, cell editing, draggable rows), `Tree`
+    (children on demand, `on_move`, adapters `file_roots`, `json_tree`, `ast_tree`), `Log` (levels, follow), `Tabs`
+    (`on_close` for closable tabs), `Menu`, `Finder`, `Markdown`.
   - Feedback and effects: `Timer` (stopwatch and countdown), `Spinner`, `Progress`, `Gauge`, charts, `BigText`,
     `Logo`, `Reveal`, `Rain`, `Snow`, `Fireworks`, toasts — every animation drives itself.
   - Graphics: `Canvas`, `Image` (half blocks or kitty), `QRCode`, `Plot`, `Diagram`, `GraphView`, the node editor.
+- **Dialogs:** every built-in dialog is a modal pushed screen with real widgets (hover, wheel and paste work in it,
+  dialogs stack); `find` with a note column replaces the old palette.
 - **Look:** 13 themes with tested contrast, square borders by default, 256/16 colors and `NO_COLOR`, OSC 8 links,
   syntax highlighting for 12 languages, copy buttons on code and Markdown, hover highlight and tooltips.
 - **Input and terminal:** mouse with drag, text selection, bracketed paste, dropped files, clipboard, kitty keyboard,
   focus events, full screen or inline, suspend, kitty images, an embedded terminal.
-- **Performance:** frame skip, cached wrapping, windowed `Viewport`, `lazy(fn, *args, key=)` subtrees, terminal
-  scroll regions when content shifts, a 30 fps cap under message floods (keys still draw at once), shared merged
-  styles, lazy imports (`import tuitela` ~18 ms), `TUITELA_PROFILE=1` frame meter. Measured and rejected: mypyc
-  (small or negative gain, fragile build), integer style table (conversion costs more than the diff saves).
+- **Performance:** diff rendering with synchronized output, terminal scroll regions when content shifts, a 30 fps
+  cap under message floods (keys still draw at once), merged wheel bursts, shared merged styles, lazy imports
+  (`import tuitela` ~18 ms), `TUITELA_PROFILE=1` frame meter. Large data: `each(items, fn)` and `lazy(fn, ...)`
+  reuse unchanged subtrees; `Tree`, `List`, `Table` and `Log` draw only the visible rows (Tree keeps its rows between
+  frames); `Viewport` measures its content once per frame and draws only its window; Markdown is parsed by block and
+  cached; the modal editor and `TextArea` keep a line index and read only the lines on screen; with `hover=True` a
+  mouse move redraws only when a widget on screen reads the pointer. Measured and rejected: mypyc (small or negative
+  gain, fragile build), integer style table (conversion costs more than the diff saves).
+- **Fixes from the last review round:** callbacks bound to their screen and `Scope`, double `pop`, inline keys,
+  cancel before start, timers, one frame per key burst (`Tester.batch`), escape injection in terminal output, chat
+  secrets, split key reads, previews off the UI thread, chart gaps for NaN, field limits, stale drags, missing
+  snapshots fail; in the final QA: Markdown list items keep their continuation lines, a squeezed `Button` keeps its
+  brackets, an empty title draws a plain border, `prompt` no longer repeats the question as its title, `choose`
+  widens to fit its buttons, a `Header`'s right side never touches the title.
 - **Automation:** the pilot, `Tester` (runs timers and animation callbacks like the App), snapshots, asciicast
   recording, SVG/ANSI/text capture.
-- **Examples:** todo, counter, pomodoro, countdown, explorer, monitor, pipeline, editor, terminal, mux, inline, chat.
-- **Demo:** about 50 pages covering every widget and its options, with a fuzz test over all of them.
+- **Examples:** todo, counter, pomodoro, countdown, explorer, monitor, pipeline, editor, terminal, mux, inline,
+  stress, chat.
+- **Demo:** 49 pages covering every widget and its options, with a fuzz test over all of them; at 80x24 the menu
+  keeps its names readable and pages leave out their code box.
 
 ## Next steps
 
 ### 1. Try it for real
 
-- Run the examples and the gallery in real terminals (kitty, WezTerm, iTerm2, GNOME Terminal, tmux): scroll
-  regions, kitty keyboard and images, focus events, suspend/resume and the OSC 52 clipboard were only tested
-  against escape sequences and a VT emulator.
+- Run the examples and the gallery in real terminals (kitty, WezTerm, iTerm2, GNOME Terminal): scroll regions,
+  kitty keyboard and images, focus events, suspend/resume and the OSC 52 clipboard were tested in tmux and against
+  escape sequences and a VT emulator only.
 - The chat against a real model (OpenRouter), not only the test model.
 
-### 2. Rough edges seen during the migration
+### 2. Known limits
 
-- Tab inside a `TextArea` indents, so keyboard users leave it with esc (where there is `on_cancel`) or a click;
-  consider a key that always leaves (e.g. ctrl+tab or esc everywhere).
-- The chat footer and a few click targets (icons, rows) still use explicit key pairs and `id=` click targets.
+- Explorer: a burst of arrow keys still builds one frame per key, because `Tree(on_move=...)` changes the model
+  (the preview job) on every step.
+- `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
+  fix it). Undo keeps whole copies, so its depth costs memory on big files.
+- One huge line with `wrap=True` is wrapped as a whole on each frame.
+- `focus_back()` remembers one focus for the whole App, not one per screen.
+- The editor's quit asks with three choices (save all, quit, cancel), so it does not go through `confirm_quit`.
+- The theme and color dialogs read some keys in their update instead of through widgets.
+- `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.
+- The footer keeps listing shortcuts that a focused text field types instead (they stay clickable).
+- Tab inside a `TextArea` indents, so keyboard users leave it with esc (where there is `on_cancel`) or a click.
 - `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
 ### 3. Recorded tours (autopilot + recording)

@@ -23,28 +23,15 @@ class Searched:
 
 
 @dataclass(frozen=True)
-class Ctx:
-    """What the shell passes to the page view."""
-
-    query: str = ""  # search text (/), for `searchable` pages
-    events: tuple[str, ...] = ()  # latest keys and clicks (for the Events page)
-
-    def matches(self, *texts: str) -> bool:
-        q = self.query.strip().lower()
-        return not q or any(q in t.lower() for t in texts)
-
-
-@dataclass(frozen=True)
 class Page:
     name: str
     group: str
     about: str
-    view: Callable[[Any, Ctx], Node]
+    view: Callable[[Any], Node]  # view(state), like any app view
     code: str
     state: Any = None  # the page's initial model (None if it keeps nothing)
     update: Update = field(default_factory=Update)  # handlers receive (page state, message)
-    searchable: bool = False
-    typing: str | Callable[[Any], bool] | None = None  # a field/property name: in a text field (q and t become text)
+    searchable: bool = False  # / opens a search field; the page's update gets `Searched` as it changes
 
 
 class Blank(Model):

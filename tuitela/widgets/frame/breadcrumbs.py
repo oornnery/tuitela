@@ -39,10 +39,10 @@ class Breadcrumbs(Widget):
     __slots__ = ("parts", "separator")
 
     def __init__(self, parts: Sequence[str], *, on_pick: Callable | None = None, separator: str = " › ",
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None,
+                 value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
         state = CrumbState(tuple(parts), index=len(parts) - 1) if on_pick is not None else None
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"pick": on_pick}, **layout)
+        super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick}, **layout)
         self.parts = parts
         self.separator = separator
 

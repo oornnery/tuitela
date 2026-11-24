@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Breadcrumbs, Model, Panel, Slider, Tags, TagsState, Text, Update, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 PATH = ("home", "projects", "tuitela", "demo")
 VOLUME_STEP = 5
@@ -29,7 +29,7 @@ def go_to(s: State, index: int) -> State:
     return s.set(crumb=index)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         Panel(row(Text("volume", style="$muted", width=9),
                   Slider(s.volume, step=VOLUME_STEP, on_change=set_volume, grow=1)),

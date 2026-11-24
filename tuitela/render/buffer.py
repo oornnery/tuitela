@@ -23,6 +23,11 @@ SHADOW = 0.6  # shadow of modals and dropdowns
 LINK_OPEN, LINK_CLOSE = "\x1b]8;;{}\x1b\\", "\x1b]8;;\x1b\\"
 SCROLL_MIN_ROWS = 4  # rows a shift must explain before `scroll_diff` asks the terminal to scroll
 SCROLL_PROBES = 4  # changed rows looked up in the previous frame: at 1/4, 2/4 and 3/4 of them
+CONTROL_PICTURES, DEL_PICTURE, C1_PICTURE = 0x2400, 0x2421, 0xFFFD  # "␛", "␡" and "�"
+# control characters drawn as visible cells: raw, untrusted text could set the title or the clipboard, clear the
+# screen or draw fake links (and they take no column, breaking the cell model)
+_VISIBLE = {c: CONTROL_PICTURES + c for c in range(0x20)} | {0x7F: DEL_PICTURE} | dict.fromkeys(range(0x80, 0xA0),
+                                                                                                C1_PICTURE)
 
 
 def mix_sgr(code: str | None, rgb: tuple[int, int, int], t: float) -> str | None:
@@ -176,6 +181,8 @@ class Buffer:
         x0, y0, x1, y1 = self._clip(clip)
         if y < y0 or y >= y1:
             return x
+        if not s.isprintable():
+            s = s.translate(_VISIBLE)
         if s.isascii():
             return self._put_ascii(x, y, s, cs, x0, x1)
         fg, bg = cs[0], cs[1]
@@ -235,6 +242,8 @@ class Buffer:
         x0, y0, x1, y1 = self._clip(rect)
         if x0 >= x1 or y0 >= y1:
             return
+        if not ch.isprintable():
+            ch = ch.translate(_VISIBLE)
         n = x1 - x0
         fg, bg = cs[0], cs[1]
         chars, styles = self.chars, self.styles

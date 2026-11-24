@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import EditorCommand, Help, ModalEditor, ModalEditorState, Model, Panel, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 SAMPLE = '''def greet(name: str) -> str:
     """Say hello to someone."""
@@ -53,7 +53,7 @@ def side(e: ModalEditorState):
     )
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     editor = ModalEditor(s.editor, on_command=run, language="python", relative=True, grow=1)
     return col(row(editor, side(s.editor), gap=1, grow=1), Help(KEYS), gap=1)
 

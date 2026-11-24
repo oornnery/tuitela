@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tuitela import App, Click, Key, MouseMove, Paste, Release, Resource, demo
+from tuitela import App, Click, Key, MouseMove, Paste, Release, demo
 from tuitela.demo.pages.app import loading, workers
 from tuitela.testing import Tester
 
@@ -16,7 +16,7 @@ def section_of(name: str) -> int:
 
 
 def open_page(name: str, *, cmds: bool = False) -> Tester:
-    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_key=None)
+    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_keys=())
     return Tester(app, SIZE, cmds=cmds).press(demo.app.FOCUS_KEY)
 
 
@@ -131,17 +131,17 @@ def test_async_data_loads_on_open_fails_on_purpose_and_reloads(monkeypatch):
     monkeypatch.setattr(loading, "DELAY", 0)
     t = open_page("Async data", cmds=True)
     t.tick()
-    assert t.model.state.data.value == loading.LANGS and "Haskell" in t.screen()
+    assert t.model.state.shown == loading.LANGS and "Haskell" in t.screen()
     t.press("f", "r")
-    assert t.model.state.data.error and "failed" in t.screen()
+    assert t.model.state.error.startswith("ConnectionError") and "failed" in t.screen()
     click_text(t, "Reload (r)")
-    assert t.model.state.data.value == loading.LANGS and t.model.state.loads == 3
+    assert t.model.state.status == "ready" and t.model.state.loads == 3
 
 
 def test_async_data_keeps_the_old_list_under_the_loading_overlay():
     t = open_page("Async data")
-    state = t.model.state.set(data=Resource.loading(), shown=loading.LANGS, started=True)
-    assert loading.view(state, t.model.ctx()) is not None
+    state = t.model.state.set(loading=True, shown=loading.LANGS, started=True)
+    assert loading.view(state) is not None
     t.app.model = t.model.set(states=tuple(state if i == t.model.section else s for i, s in enumerate(t.model.states)))
     t.send(Key("x"))
     assert "reloading…" in t.screen() and "Python" in t.screen()
@@ -179,7 +179,7 @@ def test_workers_keep_running_while_another_page_is_open():
                 return
         raise AssertionError("the job never reported back")
 
-    final = App(demo.Demo(), demo.update, demo.view, quit_key=None).run(autopilot=script, headless=True, size=SIZE)
+    final = App(demo.Demo(), demo.update, demo.view, quit_keys=()).run(autopilot=script, headless=True, size=SIZE)
     assert final.section == 0 and "primes below" in dict(final.states[section_of("Workers")].status)["primes"]
 
 

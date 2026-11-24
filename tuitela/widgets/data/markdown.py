@@ -12,7 +12,7 @@ from functools import lru_cache
 from ...layout.box import Box, Rule
 from ...layout.stack import col, row
 from ...render.buffer import Buffer
-from ...render.node import Node, Rect, Text
+from ...render.node import Component, Node, Rect, Text
 from ...render.style import Style, StyleLike, as_style, safe_link
 from ...render.syntax import Code
 
@@ -25,11 +25,14 @@ _STYLES = {"b": "bold", "s": "strike $muted", "c": "$warning on $surface", "lt":
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _BULLET = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 _HEADING_STYLES = {1: "bold $primary", 2: "bold $secondary", 3: "bold $fg"}
+_RULE = re.compile(r"-{3,}|\*{3,}|_{3,}")
 _TABLE_RULE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
 _TABLE_CELL = re.compile(r"(?:`[^`]*`|\\\||[^|])+")  # `|` inside code or escaped does not split
 TABLE_GAP = 3  # columns between cells (where the │ separator goes)
 MIN_COLUMN = 6  # minimum column width when the table does not fit
 WIDE = 10_000  # "unlimited" width to measure text without wrapping
+MARKDOWN_CACHE = 1024  # documents whose built tree is kept (a chat has one per answer)
+BLOCK_CACHE = 4096  # top-level blocks (text between blank lines) whose nodes are kept
 
 
 def inline(source: str, style: StyleLike = None) -> Text:
@@ -53,7 +56,7 @@ def inline(source: str, style: StyleLike = None) -> Text:
 
 def _cells(line: str) -> list[str]:
     body = line.strip()
-    body = body[1:] if body.startswith("|") else body
+    body = body.removeprefix("|")
     body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
     return [c.strip().replace("\\|", "|") for c in _TABLE_CELL.findall(body)]
 
@@ -77,7 +80,7 @@ class _Table(Node):
     """Markdown table: cells with inline styles, wrapping when the table does not fit."""
 
     inert = True
-    __slots__ = ("columns", "rows")
+    __slots__ = ("_layout", "columns", "rows")
 
     def __init__(self, header: list[str], aligns: list[str], rows: list[list[str]]) -> None:
         super().__init__()
@@ -89,6 +92,14 @@ class _Table(Node):
         for row_cells in self.rows:
             for cell, how in zip(row_cells, aligns, strict=True):
                 cell.align = how
+        self._layout: tuple[int, list[int], list[int]] | None = None  # the last (max_w, widths, heights)
+
+    def _sizes(self, max_w: int) -> tuple[list[int], list[int]]:
+        """Column widths and row heights at `max_w`: kept for the last width (measure and render ask again)."""
+        if self._layout is None or self._layout[0] != max_w:
+            widths = self._widths(max_w)
+            self._layout = (max_w, widths, self._heights(widths))
+        return self._layout[1], self._layout[2]
 
     def _widths(self, max_w: int) -> list[int]:
         widths = [max(r[c].measure(WIDE)[0] for r in self.rows) for c in range(self.columns)]
@@ -101,14 +112,14 @@ class _Table(Node):
         return [max(cell.measure(w)[1] for cell, w in zip(r, widths, strict=True)) for r in self.rows]
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        widths = self._widths(max_w)
-        return sum(widths) + TABLE_GAP * (self.columns - 1), sum(self._heights(widths)) + 1
+        widths, heights = self._sizes(max_w)
+        return sum(widths) + TABLE_GAP * (self.columns - 1), sum(heights) + 1
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        widths = self._widths(rect.w)
+        widths, heights = self._sizes(rect.w)
         line = as_style("$border").cell
         y = rect.y
-        for i, (cells, h) in enumerate(zip(self.rows, self._heights(widths), strict=True)):
+        for i, (cells, h) in enumerate(zip(self.rows, heights, strict=True)):
             x = rect.x
             for c, (cell, w) in enumerate(zip(cells, widths, strict=True)):
                 cell.render(buf, Rect(x, y, w, h))
@@ -123,11 +134,68 @@ class _Table(Node):
                 y += 1
 
 
+def _split(lines: list[str]) -> list[list[str]]:
+    """The lines of each top-level block: split at blank lines, but not inside a code fence (the same line
+    walk as `_parse`, so a block always starts where the whole parse would be between blocks)."""
+    out: list[list[str]] = []
+    start = i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith("```"):
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                i += 1
+        elif not stripped:
+            if i > start:
+                out.append(lines[start:i])
+            start = i + 1
+        elif _is_table(lines, i):  # a table row may start with ``` without opening a fence
+            i += 2
+            while i < len(lines) and "|" in lines[i] and lines[i].strip():
+                i += 1
+            continue
+        i += 1
+    if start < len(lines):
+        out.append(lines[start:])
+    return out
+
+
+@lru_cache(maxsize=BLOCK_CACHE)
+def _block(text: str, copy: bool) -> tuple[Text, tuple[Node, ...], bool, bool]:
+    """One top-level block: the blank line that goes before it, its nodes (spaced), and whether it starts and
+    ends with a list item."""
+    nodes, items = _parse(text.split("\n"), copy)
+    return Text(""), tuple(_space(nodes, items)), 0 in items, len(nodes) - 1 in items
+
+
 def _blocks(source: str, copy: bool = False) -> list[Node]:
+    """The nodes of a document, built block by block: while an answer streams in, only its last block (the one
+    still growing) is parsed again. A blank line goes between blocks, except between list items and before a
+    heading's rule."""
     out: list[Node] = []
-    items: set[int] = set()  # list item positions (no blank line between them)
+    after_item = False
+    for lines in _split(source.expandtabs(4).split("\n")):
+        gap, nodes, starts_item, ends_item = _block("\n".join(lines), copy)
+        if out and not (starts_item and after_item) and not isinstance(nodes[0], Rule):
+            out.append(gap)
+        out += nodes
+        after_item = ends_item
+    return out
+
+
+def _continues(lines: list[str], i: int) -> bool:
+    """Whether line `i` goes on the list item above it: plain text, not a new item or block."""
+    if i >= len(lines) or _BULLET.match(lines[i]) or _is_table(lines, i):
+        return False
+    stripped = lines[i].strip()
+    return bool(stripped) and not stripped.startswith(("```", "#", ">")) and not _RULE.fullmatch(stripped)
+
+
+def _parse(lines: list[str], copy: bool) -> tuple[list[Node], set[int]]:
+    """The nodes of `lines` and the positions of the list items among them."""
+    out: list[Node] = []
+    items: set[int] = set()
     para: list[str] = []
-    lines = source.expandtabs(4).split("\n")
 
     def flush() -> None:
         if para:
@@ -166,7 +234,7 @@ def _blocks(source: str, copy: bool = False) -> list[Node]:
             out.append(inline(m.group(2), style=_HEADING_STYLES.get(level, "bold")))
             if level == 1:
                 out.append(Rule(style="$primary", char="━"))
-        elif re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", stripped):
+        elif _RULE.fullmatch(stripped):
             flush()
             out.append(Rule())
         elif stripped.startswith(">"):
@@ -182,13 +250,17 @@ def _blocks(source: str, copy: bool = False) -> list[Node]:
             indent = len(m.group(1)) // 2
             marker = m.group(2)
             bullet = "•" if marker in "-*+" else marker
+            text = [m.group(3)]
+            while _continues(lines, i + 1):
+                i += 1
+                text.append(lines[i].strip())
             items.add(len(out))
-            out.append(row(Text("  " * indent + f" {bullet} ", style="$primary"), inline(m.group(3))))
+            out.append(row(Text("  " * indent + f" {bullet} ", style="$primary"), inline(" ".join(text))))
         else:
             para.append(line)
         i += 1
     flush()
-    return _space(out, items)
+    return out, items
 
 
 def _space(nodes: list[Node], items: set[int]) -> list[Node]:
@@ -201,28 +273,25 @@ def _space(nodes: list[Node], items: set[int]) -> list[Node]:
     return out
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=MARKDOWN_CACHE)
 def _build(source: str, copy: bool = False) -> Node:
     return col(*_blocks(source, copy))
 
 
-class Markdown(Node):
-    """Renders markdown. For long texts, put it inside a Viewport.
+class Markdown(Component):
+    """Renders markdown. For long texts, put it inside a Viewport (it draws only the blocks in its window).
     `copy=True` gives every code block a copy button (a click copies the code; no handler needed)."""
 
     __slots__ = ("copy", "source")
 
     @property
     def inert(self) -> bool:
-        return _build(self.source, self.copy).inert
+        return self.tree().inert
 
     def __init__(self, source: str, *, copy: bool = False, **layout) -> None:
         super().__init__(**layout)
         self.source = source
         self.copy = copy
 
-    def _measure(self, max_w: int) -> tuple[int, int]:
-        return _build(self.source, self.copy).measure(max_w)
-
-    def _render(self, buf: Buffer, rect: Rect) -> None:
-        _build(self.source, self.copy).render(buf, rect)
+    def build(self) -> Node:
+        return _build(self.source, self.copy)

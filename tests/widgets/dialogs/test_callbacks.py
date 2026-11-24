@@ -3,13 +3,13 @@
 from datetime import date
 from pathlib import Path
 
-from tuitela import App, Key, Model, Text, Update
-from tuitela.core.effects import Call, Change, pick_theme
+from tuitela import App, Model, Text, Update, current_theme
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.color import pick_color
 from tuitela.widgets.dialogs.date import pick_date
 from tuitela.widgets.dialogs.file import pick_file
-from tuitela.widgets.dialogs.settings import Setting, settings
+from tuitela.widgets.dialogs.settings import Change, Setting, settings
+from tuitela.widgets.dialogs.theme import pick_theme
 
 
 class Doc(Model):
@@ -55,12 +55,19 @@ def test_settings_calls_on_change_with_a_change_and_on_close():
     assert t.model.log == (Change("sound", False), Change("mode", "b"), "close")
 
 
-def test_a_dialog_returns_the_call_of_its_callback_and_nothing_without_one():
-    dialog = pick_date(date(2024, 1, 1), on_pick=picked).dialog
-    _, out = dialog.handle(Key("enter"))
-    assert out == [Call(picked, date(2024, 1, 1))]
-    assert dialog.handle(Key("esc")) == (None, [])  # no on_cancel: the answer goes nowhere
-    _, out = pick_color(on_cancel=cancelled).dialog.handle(Key("enter"))
-    assert out == []
-    _, out = pick_theme(on_pick=picked).dialog.handle(Key("esc"))
-    assert [type(o).__name__ for o in out] == ["SetTheme"]  # the preview is undone; no on_cancel to call
+def test_a_dialog_calls_only_the_callbacks_it_was_given():
+    t = opener(pick_date(date(2024, 1, 1), on_pick=picked)).press("f1", "enter")
+    assert t.model.log == (date(2024, 1, 1),)
+    t.press("f1", "esc")  # no on_cancel: the answer goes nowhere
+    assert t.model.log == (date(2024, 1, 1),) and t.dialog is None
+    t = opener(pick_color(on_cancel=cancelled)).press("f1", "enter")
+    assert t.model.log == () and t.dialog is None
+
+
+def test_the_theme_picker_undoes_its_preview_on_esc():
+    t = opener(pick_theme(on_pick=picked))
+    before = current_theme().name
+    t.press("f1", "down")
+    assert current_theme().name != before
+    t.press("esc")
+    assert current_theme().name == before and t.model.log == () and t.dialog is None

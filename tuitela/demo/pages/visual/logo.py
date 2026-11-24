@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .... import Logo, Model, Panel, RadioGroup, Slider, Switch, Text, Update, col, row
 from ....render.font import FONTS
-from ...page import Ctx, Page
+from ...page import Page
 
 SUBTITLE = "your own splash screen"
 REVEAL_FRAMES = (8, 60)  # how fast the pixels come in: slider limits
@@ -40,7 +40,7 @@ def finished(s: State) -> State:
     return s.set(shown=s.shown + 1)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     logo = Logo("tuitela", subtitle=SUBTITLE if s.subtitle else "", rain=s.rain, font=FONTS[s.font],
                 reveal=int(s.reveal), hold=HOLD, on_done=finished, key=("logo", s.plays), grow=1)
     options = row(

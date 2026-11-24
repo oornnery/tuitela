@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Field, Help, Input, Model, Panel, Text, TextArea, Update, col, copy, focus, row, toast
-from ...page import Ctx, Page
+from ...page import Page
 
 SAMPLE = """Monday: buy apples and bananas.
 Tuesday: study Python and Rust.
@@ -19,7 +19,7 @@ class State(Model):
     copied: str = ""
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     sel = s.text.selection
     status = f"selection {sel[0]}–{sel[1]}: {s.text.selected_text!r}" if sel else f"cursor at {s.text.cursor}"
     return col(

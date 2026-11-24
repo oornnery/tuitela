@@ -3,12 +3,11 @@ hidden entries."""
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from explorer.files import SORTS, folders_of, is_folder, key_of, listing
-from tuitela import Field, Model, TreeNode, TreeState
+from explorer.files import SORTS, folders_of, is_folder, key_of, listing, safe_lstat
+from tuitela import Field, Model, Node, TreeNode, TreeState
 
 
 @dataclass(frozen=True)
@@ -50,8 +49,8 @@ class Explorer(Model):
     bookmarks: tuple[str, ...] = ()  # shortcut: kept for the session only; save them to a file to keep them
     sizes: tuple[tuple[str, int], ...] = ()  # folder sizes measured on demand (key, bytes)
     sizing: str | None = None  # the folder being measured
-    target: str | None = None  # the key the open dialog acts on (rename, delete)
-    width: int = shutil.get_terminal_size().columns
+    preview: Node | None = None  # built in a background job for `previewed`
+    previewed: tuple | None = None  # the stamp of the entry `preview` shows (see `stamp`)
 
     @property
     def lister(self) -> Lister:
@@ -84,6 +83,16 @@ class Explorer(Model):
         """Where a new entry goes: the marked folder, else the folder of the marked file."""
         path = self.path
         return path if is_folder(path) else path.parent
+
+    @property
+    def stamp(self) -> tuple:
+        """What the preview depends on: the marked path, the hidden flag, and the entry's change time and size."""
+        info = safe_lstat(self.path)
+        return str(self.path), self.hidden, info and (info.st_mtime_ns, info.st_size)
+
+    @property
+    def preview_stale(self) -> bool:
+        return self.previewed != self.stamp
 
     def size_of(self, key: str) -> int | None:
         return next((n for k, n in self.sizes if k == key), None)

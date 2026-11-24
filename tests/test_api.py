@@ -43,8 +43,6 @@ from tuitela import (
     Viewport,
     clamp,
     col,
-    flatten_tree,
-    highlight_line,
     layers,
     markup,
     move,
@@ -58,7 +56,9 @@ from tuitela import (
 )
 from tuitela.core.keys import KeyParser, MouseMove
 from tuitela.render.style import BOLD, STRIKE
+from tuitela.render.syntax import highlight_line
 from tuitela.testing import Tester, assert_snapshot
+from tuitela.widgets.data.tree import flatten_tree
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
@@ -158,7 +158,7 @@ def test_widgets_snapshot():
         Progress(0.5, label=True, width=20),
         Sparkline([1, 2, 3, 4, 5, 6, 7, 8]),
         BarChart([("x", 2), ("yy", 4)], width=20),
-        Tree(TreeState(tree, 1, frozenset({"src"})), focused=True),
+        Tree(TreeState(tree, 1, frozenset({"src"}))).pin(True),
         Table(TableState(("a", "b"), (("1", "2"),), sort=(0, True))),
         Help([("q", "quit")]),
         Markdown("# T\n\n- **a**\n- `b`"),
@@ -267,7 +267,8 @@ def _demo(page: str | None = None):
     from tuitela import demo
 
     section = next(i for i, p in enumerate(demo.PAGES) if p.name == page) if page else 0
-    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_key=None), (112, 36))
+    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_keys=(), confirm_quit=demo.app.quit_question),
+               (112, 36))
     if page:
         t.press(demo.app.FOCUS_KEY)
     return demo, t
@@ -352,7 +353,7 @@ def test_highlight_line_python_and_unknown_language():
 
 def test_code_block_and_textarea_with_language():
     assert render_to_string(Code("a = 1\nb = 2", highlight_lines={2}), 12, 2) == "1  a = 1\n2▌ b = 2"
-    buf = render(TextArea("x = 1", language="python", line_numbers=True, focused=False), 10, 1)
+    buf = render(TextArea("x = 1", language="python", line_numbers=True).pin(False), 10, 1)
     assert buf.lines() == ["1 x = 1"]
     assert buf.styles[6][0] is not None  # the 1 is colored
     md = render_to_string(Markdown("```python\nx = 1\n```"), 12, 1)
@@ -415,8 +416,8 @@ def test_confirm_dialog_flow_through_the_app():
     assert not t.running
 
 
-def test_palette_prompt_and_theme_dialogs():
-    from tuitela import Update, palette, pick_theme, prompt
+def test_find_as_a_palette_prompt_and_theme_dialogs():
+    from tuitela import Update, find, pick_theme, prompt
 
     got = []
 
@@ -425,7 +426,8 @@ def test_palette_prompt_and_theme_dialogs():
         return m
 
     update = Update()
-    update.key("p")(lambda m: (m, palette(["open file", ("save", "ctrl+s"), "quit"], on_pick=answered)))
+    commands = [("open file", "open file", ""), ("save", "save", "ctrl+s"), ("quit", "quit", "")]
+    update.key("p")(lambda m: (m, find(commands, on_pick=answered)))
     update.key("n")(lambda m: (m, prompt("Name:", on_submit=answered)))
     update.key("t")(lambda m: (m, pick_theme(on_pick=answered)))
     t = Tester(App(0, update, lambda m: Text("x")), size=(80, 24))
@@ -442,11 +444,11 @@ def test_palette_prompt_and_theme_dialogs():
     assert got[-1] == "catppuccin-mocha" and t.app.theme.name == "catppuccin-mocha"
 
 
-def test_update_when_and_include_and_fallback():
+def test_update_when_and_mount_and_fallback():
     inner = Update()
     outer = Update()
     outer.key("x", when=lambda m: m > 0)(lambda m: m * 10)
-    outer.include(inner)
+    outer.mount(inner)
     inner.key("y")(lambda m: m + 1)
     outer.fallback(lambda m, msg: -1)
     assert outer(1, Key("x")) == 10 and outer(0, Key("x")) == -1
@@ -475,8 +477,10 @@ def test_layout_align_percent_minmax_and_collapsible():
     assert buf.lines() == ["▾ T", "  body"] and buf.target_at(0, 0) == "c"
 
 
-def test_svg_export_and_colored_snapshot(tmp_path):
+def test_svg_export_and_colored_snapshot(tmp_path, monkeypatch):
     from tuitela.render.export import to_svg
+
+    monkeypatch.setenv("TUITELA_UPDATE_SNAPSHOTS", "1")  # writes the snapshot
 
     svg = to_svg(render(Text("hi", style="bold $primary"), 4, 1))
     assert svg.startswith("<svg") and ">hi<" in svg and 'font-weight="bold"' in svg
@@ -527,7 +531,7 @@ def test_choose_dialog():
     assert "Run?" in t.screen() and "1. Yes" in t.screen() and "3. No" in t.screen()
     t.press("right", "enter")
     t.press("c", "3")
-    t.press("c").click(("dialog-option", 0))
+    t.press("c").click(("option", 0))
     assert got == ["Always", "No", "Yes"]
 
 
@@ -625,20 +629,20 @@ def test_slider_tags_breadcrumbs():
     for k in ["a", "enter", "b", ",", "b", "enter", "x", "backspace", "backspace"]:
         t = t.handle(Key(k))
     assert t.tags == ("a",)  # a duplicate "b" is ignored; ⌫ in the empty field deletes the last tag
-    assert render_to_string(Tags(TagsState(tags=("py",)), focused=False), 20, 1) == " py ×"
+    assert render_to_string(Tags(TagsState(tags=("py",))).pin(False), 20, 1) == " py ×"
     crumbs = render(Breadcrumbs(["a", "bb", "c"], id="p"), 20, 1)
     assert crumbs.lines() == ["a › bb › c"] and crumbs.target_at(5, 0) == ("p", 1)
 
 
-def test_json_view_shimmer_paste_and_copy():
-    from tuitela import JsonView, Paste, Shimmer, Update, copy, json_tree
+def test_json_tree_shimmer_paste_and_copy():
+    from tuitela import Paste, Shimmer, Tree, Update, copy, json_tree
     from tuitela.core.keys import KeyParser
 
     data = {"users": [{"id": 1}], "ok": True}
     rows_open = {"$.users", "$.users[0]"}
     rows = flatten_tree(json_tree(data), rows_open)
     assert [r.node.key for r in rows] == ["$.users", "$.users[0]", "$.users[0].id", "$.ok"]
-    assert "id: 1" in render_to_string(JsonView(TreeState(json_tree(data), expanded=frozenset(rows_open))), 30, 4)
+    assert "id: 1" in render_to_string(Tree(TreeState(json_tree(data), expanded=frozenset(rows_open))), 30, 4)
     assert render_to_string(Shimmer("hi"), 5, 1) == "hi"
     p = KeyParser()
     assert p.feed(b"a\x1b[200~ol\xc3\xa1\nmun") == [Key("a")]  # paste still open

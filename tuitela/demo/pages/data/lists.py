@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import List, Model, Panel, Text, Tree, TreeNode, row
-from ...page import Ctx, Page
+from .... import List, Model, Panel, Text, Tree, TreeNode, Update, row
+from ...page import Page, Searched
 
 FRUITS = (("Apple", "red", "$error"), ("Banana", "yellow", "$warning"), ("Grape", "purple", "$secondary"),
           ("Lime", "green", "$success"), ("Blueberry", "blue", "$primary"), ("Pear", "green", "$success"),
@@ -18,10 +18,11 @@ FILES = (
 
 class State(Model):
     chosen: str = "—"
+    search: Searched = Searched("")  # the latest search text (/)
 
 
-def found(ctx: Ctx) -> list:
-    return [f for f in FRUITS if ctx.matches(f[0], f[1])]
+def found(s: State) -> list:
+    return [f for f in FRUITS if s.search.matches(f[0], f[1])]
 
 
 def fruit_text(f) -> Text:
@@ -36,8 +37,16 @@ def pick_file(s: State, node: TreeNode) -> State:
     return s.set(chosen=str(node.label))
 
 
-def view(s: State, ctx: Ctx):
-    fruits = found(ctx)
+update = Update()
+
+
+@update.on(Searched)
+def searched(s: State, msg: Searched) -> State:
+    return s.set(search=msg)
+
+
+def view(s: State):
+    fruits = found(s)
     return row(
         Panel(List(fruits, render=fruit_text, on_select=pick_fruit, empty="nothing found"),
               title=f"List ({len(fruits)})", grow=1),
@@ -51,4 +60,4 @@ PAGE = Page("Lists", "Data", "List with a custom render, search and Tree", view,
 List(fruits, render=fruit_text, on_select=pick)   # the App keeps mark and scroll
 Tree(roots, on_select=pick_file)    # → ← open and close; enter on a leaf picks it
 def pick(m, fruit): ...       # ↑/↓ j/k home/end pgup/pgdn and the wheel: no code
-''', State(), searchable=True)
+''', State(), update, searchable=True)

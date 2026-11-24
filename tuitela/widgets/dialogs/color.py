@@ -8,12 +8,11 @@ from __future__ import annotations
 import colorsys
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
-from typing import Any
 
-from ...core.effects import OpenDialog, Reply, answer
+from ...core.effects import FocusOn, Pop, Push, answer, dialog, focus
 from ...core.keys import Click, Key, Paste
-from ...core.state import Field, clamp
+from ...core.state import Field, Model, clamp
+from ...core.update import Update
 from ...layout.overlay import Modal
 from ...layout.stack import row
 from ...render.buffer import Buffer
@@ -42,6 +41,7 @@ TONE_STEP = 0.05  # saturation and lightness
 ADJUST = {"h": (-HUE_STEP, 0, 0), "H": (HUE_STEP, 0, 0), "s": (0, -TONE_STEP, 0), "S": (0, TONE_STEP, 0),
           "l": (0, 0, -TONE_STEP), "L": (0, 0, TONE_STEP)}  # key: (hue, saturation, lightness) change
 COLOR_MOVES = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
+SWATCH_TAG = "color"  # the click targets of the swatches: (SWATCH_TAG, row, column)
 
 
 def _hex(r: float, g: float, b: float) -> str:
@@ -116,13 +116,11 @@ class _Swatches(Node):
                     buf.regions.append(((self.id, r, c), Rect(x, y, 2, 1)))
 
 
-@dataclass(frozen=True)
-class ColorDialog:
+class ColorPick(Model):
     """The swatch grid plus a last row, `palette_from(base)`. Moving in the grid makes the marked color the base;
     typing a hex value or adjusting hue/saturation/lightness makes a new base and marks it in the palette row."""
 
     initial: str
-    reply: Reply
     grid: tuple[tuple[str, ...], ...]
     row: int = 0
     col: int = 0
@@ -137,70 +135,88 @@ class ColorDialog:
     def color(self) -> str:
         return resolve_color(self.rows[self.row][self.col])
 
-    def _go(self, row: int, col: int) -> ColorDialog:
+    @property
+    def typing(self) -> bool:
+        return self.hex is not None
+
+    def go(self, row: int, col: int) -> ColorPick:
         row = clamp(row, 0, len(self.grid))
-        moved = replace(self, row=row, col=clamp(col, 0, len(self.rows[row]) - 1))
-        return moved if row == len(self.grid) else replace(moved, base=moved.color)  # the palette keeps its base
+        moved = self.set(row=row, col=clamp(col, 0, len(self.rows[row]) - 1))
+        return moved if row == len(self.grid) else moved.set(base=moved.color)  # the palette keeps its base
 
-    def _with_base(self, color: str) -> ColorDialog:
+    def with_base(self, color: str) -> ColorPick:
         """New base color, marked in the middle of the palette row."""
-        return replace(self, base=color.lower(), row=len(self.grid), col=PALETTE_STEPS)
+        return self.set(base=color.lower(), row=len(self.grid), col=PALETTE_STEPS)
 
-    def _typing(self, hex: Field, ev: Any):
-        match ev:
-            case Key(name="esc"):
-                return replace(self, hex=None), []
-            case Key(name="enter"):
-                return None, answer(self.reply, "pick", self.color)
-        if not hex.handles(ev):
-            return self, []
-        typed = hex.handle(ev)
-        done = self._with_base(f"#{typed.value}") if len(typed.value) == HEX_DIGITS else self
-        return replace(done, hex=typed), []
 
-    def handle(self, ev: Any):
-        if self.hex is not None:
-            return self._typing(self.hex, ev)
-        match ev:
-            case Key(name=name) if name in COLOR_MOVES:
-                dr, dc = COLOR_MOVES[name]
-                return self._go(self.row + dr, self.col + dc), []
-            case Key(name=name) if name in ADJUST:
-                return self._with_base(adjust_color(self.color, *ADJUST[name])), []
-            case Key(name="#"):
-                return replace(self, hex=Field(allowed=r"[0-9a-fA-F]", max_length=HEX_DIGITS)), []
-            case Paste(text=text) if HEX_COLOR.fullmatch(text.strip()):
-                return self._with_base(text.strip()), []
-            case Key(name="enter" | " "):
-                return None, answer(self.reply, "pick", self.color)
-            case Key(name="esc") | Click(target=("dialog", "backdrop")):
-                return None, answer(self.reply, "cancel")
-            case Click(target=("color", int(r), int(c))):
-                return None, answer(self.reply, "pick", self._go(r, c).color)
-        return self, []
+def _moved(c: ColorPick, key: Key) -> ColorPick:
+    dr, dc = COLOR_MOVES[key.name]
+    return c.go(c.row + dr, c.col + dc)
 
-    def _hex_line(self) -> Node:
-        if self.hex is None:
-            return Text(("# ", "bold $primary"), ("type a hex color", "$muted"), wrap=False)
-        return row(Text("# ", style="bold $primary"), Input(self.hex, placeholder="rrggbb", width=HEX_DIGITS + 1))
 
-    def view(self) -> Node:
-        color = self.color
-        preview = Text(("before ", "$muted"), (PREVIEW, Style(bg=self.initial)), f" {self.initial}   ",
-                       ("now ", "$muted"), (PREVIEW, Style(bg=color)), (f" {color}", "bold"), wrap=False)
-        keys = ([("enter", "pick"), ("esc", "back")] if self.hex is not None else
-                [("←↑↓→", "move"), ("h/H s/S l/L", "hue/sat/light -/+"), ("enter", "pick"), ("esc", "cancel")])
-        return Modal(
-            _Swatches(self.rows, self.row, self.col, id="color"),
-            Text(""),
-            preview,
-            self._hex_line(),
-            Text(""),
-            Help(keys),
-            title="Pick a color",
-            width=COLOR_DIALOG_WIDTH,
-            id="dialog",
-        )
+def _adjusted(c: ColorPick, key: Key) -> ColorPick:
+    return c.with_base(adjust_color(c.color, *ADJUST[key.name]))
+
+
+def _start_typing(c: ColorPick) -> tuple[ColorPick, FocusOn]:
+    return c.set(hex=Field(allowed=r"[0-9a-fA-F]", max_length=HEX_DIGITS)), focus("hex")
+
+
+def _typed(c: ColorPick, text: str) -> ColorPick:
+    return c.with_base(f"#{text}") if len(text) == HEX_DIGITS else c
+
+
+def _stop_typing(c: ColorPick) -> ColorPick:
+    return c.set(hex=None)
+
+
+def _pasted(c: ColorPick, paste: Paste) -> ColorPick | None:
+    text = paste.text.strip()
+    return c.with_base(text) if HEX_COLOR.fullmatch(text) else None
+
+
+def _picked(c: ColorPick) -> tuple[ColorPick, Pop]:
+    return c, answer("pick", c.color)
+
+
+def _clicked(c: ColorPick, click: Click) -> tuple[ColorPick, Pop]:
+    _, r, col = click.target
+    return c, answer("pick", c.go(r, col).color)
+
+
+_UPDATE = Update()
+_UPDATE.key(*COLOR_MOVES, unless="typing")(_moved)
+_UPDATE.key(*ADJUST, unless="typing")(_adjusted)
+_UPDATE.key("#", unless="typing")(_start_typing)
+_UPDATE.key("enter", " ", unless="typing")(_picked)
+_UPDATE.on(Paste, unless="typing")(_pasted)
+_UPDATE.on(Click, target=(SWATCH_TAG, int, int))(_clicked)
+
+
+def _hex_line(c: ColorPick) -> Node:
+    if c.hex is None:
+        return Text(("# ", "bold $primary"), ("type a hex color", "$muted"), wrap=False)
+    return row(Text("# ", style="bold $primary"),
+               Input(c.hex, placeholder="rrggbb", width=HEX_DIGITS + 1, on_change=_typed, on_submit=_picked,
+                     on_cancel=_stop_typing))
+
+
+def _view(c: ColorPick) -> Modal:
+    color = c.color
+    preview = Text(("before ", "$muted"), (PREVIEW, Style(bg=c.initial)), f" {c.initial}   ",
+                   ("now ", "$muted"), (PREVIEW, Style(bg=color)), (f" {color}", "bold"), wrap=False)
+    keys = ([("enter", "pick"), ("esc", "back")] if c.typing else
+            [("←↑↓→", "move"), ("h/H s/S l/L", "hue/sat/light -/+"), ("enter", "pick"), ("esc", "cancel")])
+    return Modal(
+        _Swatches(c.rows, c.row, c.col, id=SWATCH_TAG),
+        Text(""),
+        preview,
+        _hex_line(c),
+        Text(""),
+        Help(keys),
+        title="Pick a color",
+        width=COLOR_DIALOG_WIDTH,
+    )
 
 
 def _find(grid: tuple[tuple[str, ...], ...], color: str) -> tuple[int, int] | None:
@@ -212,7 +228,7 @@ def _find(grid: tuple[tuple[str, ...], ...], color: str) -> tuple[int, int] | No
 
 
 def pick_color(initial: str = "#7aa2f7", *, on_pick: Callable | None = None,
-               on_cancel: Callable | None = None) -> OpenDialog:
+               on_cancel: Callable | None = None) -> Push:
     """Color grid (hue x lightness, grays, theme tokens) and a palette row generated from the marked color.
     `#` types an exact hex value; h/H, s/S and l/L turn hue, saturation and lightness. Calls `on_pick(model, "#rrggbb")`
     or `on_cancel(model)`.
@@ -221,5 +237,6 @@ def pick_color(initial: str = "#7aa2f7", *, on_pick: Callable | None = None,
         raise ValueError(f"pick_color: initial must be a #rrggbb color (got {initial!r})")
     grid, initial = color_grid(), initial.lower()
     found = _find(grid, initial)
-    dialog = ColorDialog(initial, Reply(on_pick=on_pick, on_cancel=on_cancel), grid, base=initial)
-    return OpenDialog(dialog._with_base(initial) if found is None else replace(dialog, row=found[0], col=found[1]))
+    start = ColorPick(initial, grid, base=initial)
+    start = start.with_base(initial) if found is None else start.set(row=found[0], col=found[1])
+    return dialog(start, _view, _UPDATE, on_pick=on_pick, on_cancel=on_cancel)

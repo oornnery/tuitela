@@ -1,4 +1,4 @@
-"""Heatmap: values per day (or any grid) as shaded cells."""
+"""Heatmap: values per day (or any grid) as shaded cells. A value that is not finite (NaN, infinity) is left blank."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class Heatmap(Node):
         if not colors:
             raise ValueError("Heatmap: pass at least one color")
         rows = (_grid_from_days(values) if values else ()) if isinstance(values, Mapping) else values
-        grid: list[list[float | None]] = [list(r) for r in rows]
+        grid: list[list[float | None]] = [[v if v is None or math.isfinite(v) else None for v in r] for r in rows]
         if any(v is not None and v < 0 for r in grid for v in r):
             raise ValueError("Heatmap: values cannot be negative")
         self.grid, self.colors = grid, gradient(colors, LEVELS)

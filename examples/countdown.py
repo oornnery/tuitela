@@ -31,11 +31,9 @@ from tuitela import (
     Update,
     center,
     col,
-    confirm,
     focus,
     format_duration,
     prompt,
-    quit,
     row,
     toast,
 )
@@ -152,15 +150,9 @@ def custom(m: Timers):
 
 
 
-@update.key("q", help="quit")
-def leave(m: Timers):
-    if not m.running:
-        quit()
-    return m, confirm("A timer is running. Quit anyway?", title="Quit", yes="Quit", danger=True, on_yes=quit,
-                      also=("q", "ctrl+c"))
-
-
-update.key("ctrl+c")(leave)
+def quit_question(m: Timers) -> str | None:
+    """q and ctrl+c ask first while a timer runs."""
+    return "A timer is running. Quit anyway?" if m.running else None
 
 
 def label(t: Alarm) -> Text:
@@ -205,4 +197,4 @@ def view(m: Timers):
 
 
 if __name__ == "__main__":
-    App(Timers(), update, view, border="square", quit_on_ctrl_c=False).run()
+    App(Timers(), update, view, border="square", confirm_quit=quit_question).run()

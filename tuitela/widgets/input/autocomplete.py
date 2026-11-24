@@ -19,6 +19,7 @@ from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Node, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import str_width
+from ..data.finder import rank
 from .field import Input
 from .select import Dropdown
 
@@ -57,8 +58,9 @@ class Suggest(Model):
         if not q:
             return []
         pairs = [_pair(i) for i in items]
-        if self.fuzzy:
-            found = [p for p in pairs if _subsequence(q, p[0].lower())]
+        if self.fuzzy:  # the finder's matcher and ranking: the best match first
+            texts = [p[0] for p in pairs]
+            found = [pairs[i] for i in rank(q, texts, [t.lower() for t in texts], range(len(pairs)))]
         else:
             found = [p for p in pairs if p[0].lower().startswith(q)]
         return [p for p in found if p[0].lower() != q]
@@ -91,15 +93,6 @@ class Suggest(Model):
         """Accepts dropdown item `index` (for clicks)."""
         found = self.matches(items)
         return self.set(field=Field(found[index][0]), index=0, open=False) if index < len(found) else self
-
-
-def _subsequence(q: str, text: str) -> bool:
-    pos = 0
-    for ch in q:
-        pos = text.find(ch, pos) + 1
-        if not pos:
-            return False
-    return True
 
 
 class _Suggestions(Node):
@@ -161,11 +154,11 @@ class Autocomplete(Widget):
     def __init__(self, state: Suggest | Field, items: Sequence = (), *, suggestions: Sequence | None = None,
                  index: int = 0, query: str | None = None, placeholder: str = "", on_pick: Callable | None = None,
                  on_change: Callable | None = None, on_submit: Callable | None = None, value: Any = UNSET,
-                 key: Hashable | None = None, focused: bool | None = None, max_rows: int = MAX_ROWS,
+                 key: Hashable | None = None, max_rows: int = MAX_ROWS,
                  dropdown_width: int | None = None, keeps: tuple[str, ...] = (), style: StyleLike = None,
                  **layout) -> None:
         on = {"pick": on_pick, "change": on_change, "submit": on_submit}
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on=on, **layout)
+        super().__init__(style, state=state, key=key, value=value, on=on, **layout)
         if isinstance(state, Field) and suggestions is None:
             raise ValueError("Autocomplete: with a Field, pass the rows in suggestions=")
         self.items = items
@@ -222,7 +215,7 @@ class Autocomplete(Widget):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         field = self.state if isinstance(self.state, Field) else self.state.field
-        Input(field, placeholder=self.placeholder, focused=self.focused, style=self.style).render(buf, rect)
+        Input(field, placeholder=self.placeholder, style=self.style).pin(self.focused).render(buf, rect)
         found, index, query = self._found() if self.focused else ([], 0, "")
         if not found:
             return

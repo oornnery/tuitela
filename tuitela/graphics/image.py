@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import math
 import os
+import stat
 import struct
 import zlib
 from collections.abc import Mapping, Sequence
@@ -51,6 +52,7 @@ KITTY_TERMS = ("xterm-kitty", "xterm-ghostty")
 KITTY_PROGRAMS = ("WezTerm", "ghostty")
 PROTOCOLS = ("auto", "blocks", "kitty")
 RESIZE_METHODS = ("nearest", "box")
+BOX_SAMPLES = 2  # "box" averages at most this many source pixels a side per output pixel (bounds the work)
 HALVES = 2  # pixels per cell vertically (half-block)
 PPM_HEADER_FIELDS = 3  # width, height, max value
 PPM_WHITESPACE = b" \t\r\n"
@@ -117,6 +119,9 @@ def _resize(bmp: Bitmap, width: int, height: int, method: str) -> Bitmap:
             base = (y * bmp.height // height) * bmp.width * RGBA
             rows.append(b"".join(bmp.data[base + i : base + i + RGBA] for i in xs))
         return Bitmap(width, height, b"".join(rows))
+    if bmp.width > width * BOX_SAMPLES or bmp.height > height * BOX_SAMPLES:
+        sampled = (min(bmp.width, width * BOX_SAMPLES), min(bmp.height, height * BOX_SAMPLES))
+        bmp = _resize(bmp, *sampled, "nearest")
     out = bytearray()
     for y in range(height):
         y0, y1 = _span(y, bmp.height, height)
@@ -380,6 +385,8 @@ def load_bitmap(source: Source) -> Bitmap | str:
         st = os.stat(path)
     except OSError as e:
         return f"{path}: {e.strerror or e}"
+    if not stat.S_ISREG(st.st_mode):  # opening a named pipe waits for a writer; a device may never end
+        return f"{path}: not a regular file"
     return _load_path(path, st.st_mtime_ns, st.st_size)
 
 

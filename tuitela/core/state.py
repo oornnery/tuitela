@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import inspect
 import re
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from functools import partial
+from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .keys import Paste
@@ -48,7 +50,10 @@ class Model:
 
 
 def _owns_states(value: Any) -> bool:
-    """A default that is a widget state (has `handle`) or a Model: shared between instances it would be wired twice."""
+    """A default that is a widget state (has `handle`) or a Model, or a tuple holding one at any depth: shared
+    between instances it would be wired twice."""
+    if isinstance(value, tuple):
+        return any(_owns_states(item) for item in value)
     return isinstance(value, Model) or callable(getattr(type(value), "handle", None))
 
 
@@ -81,6 +86,7 @@ def move(items: tuple[T, ...], i: int, delta: int) -> tuple[tuple[T, ...], int]:
 # ---------------------------------------------------------------- widget state
 
 HISTORY_LIMIT = 200  # undo steps kept per field
+HISTORY_CHARS = 1 << 26  # characters the undo steps of a field may hold (each step keeps the whole text)
 TAB = "    "  # tab in a multiline field
 _MOVES = frozenset({"left", "right", "home", "end", "ctrl+e", "ctrl+left", "ctrl+right"})
 _VERTICAL = frozenset({"up", "down"})
@@ -113,6 +119,107 @@ def line_bounds(text: str, i: int) -> tuple[int, int]:
     start = text.rfind("\n", 0, i) + 1
     end = text.find("\n", i)
     return start, len(text) if end < 0 else end
+
+
+LINE_BLOCK = 4096  # characters per block of a `Lines` index
+LINES_KEPT = 8  # texts whose `Lines` stay cached (a few editors and their last versions)
+LINES_CACHED_FROM = 1 << 14  # shorter texts are indexed again on each call: cheap, and they never push out a big one
+
+
+class Lines:
+    """Line lookups on a big text without scanning or splitting all of it: built once per text by `lines_of`.
+
+        lines = lines_of(text)
+        lines.count           # number of lines
+        lines.line_of(i)      # the line (0-based) of character i
+        lines.start(n)        # where line n starts (past the end: the last line)
+        lines.window(10, 20)  # lines 10 to 19
+
+    The text is cut in blocks of about LINE_BLOCK characters with the line breaks before each one, so a lookup
+    scans one block (in C) instead of the text. `Field` edits carry the index over to the new text by recounting
+    only the blocks the edit touched.
+    """
+
+    __slots__ = ("before", "count", "edges", "text")
+
+    def __init__(self, text: str, edges: list[int] | None = None, before: list[int] | None = None) -> None:
+        self.text = text
+        if edges is None or before is None:
+            edges = [*_blocks(0, len(text)), len(text)]
+            before = list(accumulate(_breaks(text, edges), initial=0))
+        self.edges = edges  # where each block starts, then the text's length
+        self.before = before  # line breaks before each block, then in the whole text
+        self.count = before[-1] + 1
+
+    def line_of(self, i: int) -> int:
+        i = clamp(i, 0, len(self.text))
+        block = self._block(i)
+        return self.before[block] + self.text.count("\n", self.edges[block], i)
+
+    def start(self, n: int) -> int:
+        n = clamp(n, 0, self.count - 1)
+        if n == 0:
+            return 0
+        block = bisect_left(self.before, n) - 1  # the block holding line break number n
+        i = self.edges[block] - 1
+        for _ in range(n - self.before[block]):
+            i = self.text.find("\n", i + 1)
+        return i + 1
+
+    def window(self, first: int, end: int) -> list[str]:
+        """Lines `first` to `end - 1` (clamped to the text)."""
+        first, end = clamp(first, 0, self.count), clamp(end, 0, self.count)
+        if first >= end:
+            return []
+        stop = self.start(end) - 1 if end < self.count else len(self.text)
+        return self.text[self.start(first) : stop].split("\n")
+
+    def edited(self, start: int, end: int, inserted: str, text: str) -> Lines:
+        """The index of `text`: this text with [start, end) replaced by `inserted`. Only the blocks from the one
+        holding `start` to the one holding `end` are cut and counted again; the next ones move by the change."""
+        delta = len(inserted) - (end - start)
+        a, b = self._block(start), self._block(end)
+        lo, hi = self.edges[a], self.edges[b + 1] + delta  # the touched blocks, in the new text
+        edges = _blocks(lo, hi)
+        breaks = _breaks(text, [*edges, hi])
+        moved = sum(breaks) - (self.before[b + 1] - self.before[a])  # line breaks added (or removed, < 0)
+        return Lines(text, [*self.edges[:a], *edges, *(e + delta for e in self.edges[b + 1 :])],
+                     [*self.before[:a], *accumulate(breaks, initial=self.before[a]),
+                      *(n + moved for n in self.before[b + 2 :])])
+
+    def _block(self, i: int) -> int:
+        """The block holding character i (the last block for the end of the text)."""
+        return min(bisect_right(self.edges, i), len(self.edges) - 1) - 1
+
+
+def _blocks(lo: int, hi: int) -> list[int]:
+    """Starts of the blocks that cut [lo, hi) (one empty block when it is empty)."""
+    return list(range(lo, hi, LINE_BLOCK)) or [lo]
+
+
+def _breaks(text: str, edges: list[int]) -> list[int]:
+    """Line breaks in each block (`edges`: the block starts, then the end of the last one)."""
+    return [text.count("\n", a, b) for a, b in pairwise(edges)]
+
+
+_lines: dict[int, Lines] = {}
+
+
+def lines_of(text: str) -> Lines:
+    """The `Lines` of `text`. A big one is cached by identity: an unchanged text (the same str through every frame
+    and every state copy) is indexed once."""
+    if len(text) < LINES_CACHED_FROM:
+        return Lines(text)
+    found = _lines.pop(id(text), None)  # an entry keeps its text alive: no other str can have that id
+    return _keep(Lines(text) if found is None else found)
+
+
+def _keep(lines: Lines) -> Lines:
+    """Cache `lines` as the most recently used; the least recently used goes when the cache is full."""
+    if len(_lines) >= LINES_KEPT:
+        del _lines[next(iter(_lines))]
+    _lines[id(lines.text)] = lines
+    return lines
 
 
 class Field(Model):
@@ -263,15 +370,23 @@ class Field(Model):
         cursor = start + len(text)
         if value == self.value:
             return self.set(cursor=cursor, anchor=None, typing=False)
-        undo = self.undo_stack if merge else (self.undo_stack + ((self.value, self.cursor),))[-HISTORY_LIMIT:]
+        indexed = _lines.get(id(self.value))
+        if indexed is not None:  # a big text being edited (an editor): keep its line index up to date cheaply
+            _keep(indexed.edited(start, end, text, value))
+        undo = self.undo_stack if merge else _history((*self.undo_stack, (self.value, self.cursor)))
         return self.set(value=value, cursor=cursor, anchor=None, undo_stack=undo, redo_stack=(), typing=False)
 
+    def _fits(self, text: str) -> bool:
+        """`text` may replace the selection: every character is allowed and the value stays within max_length."""
+        start, end = self._span()
+        if self.allowed is not None and not all(re.fullmatch(self.allowed, ch) for ch in text):
+            return False
+        return self.max_length is None or len(self.value) - (end - start) + len(text) <= self.max_length
+
     def _type(self, ch: str) -> Field:
-        if self.allowed is not None and not re.fullmatch(self.allowed, ch):
+        if not self._fits(ch):
             return self
         start, end = self._span()
-        if self.max_length is not None and len(self.value) - (end - start) >= self.max_length:
-            return self
         merge = self.typing and start == end  # continues the undo step of the word being typed
         return self._splice(start, end, ch, merge=merge).set(typing=not ch.isspace())
 
@@ -333,10 +448,22 @@ class Field(Model):
             case "ctrl+y":
                 return self.redo()
             case "enter" if self.multiline:
-                return self._splice(*self._span(), "\n")
+                return self._splice(*self._span(), "\n") if self._fits("\n") else self
             case "tab" if self.multiline:
-                return self._splice(*self._span(), TAB)
+                return self._splice(*self._span(), TAB) if self._fits(TAB) else self
         return self
+
+
+def _history(steps: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
+    """The newest undo steps within HISTORY_LIMIT and HISTORY_CHARS (the newest one always stays): a big text
+    keeps fewer steps."""
+    steps = steps[-HISTORY_LIMIT:]
+    size = 0
+    for i in range(len(steps) - 1, -1, -1):
+        size += len(steps[i][0])
+        if size > HISTORY_CHARS and i < len(steps) - 1:
+            return steps[i + 1 :]
+    return steps
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:

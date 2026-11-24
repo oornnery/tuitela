@@ -143,7 +143,7 @@ def ask(req: Request):
                     pending = {next_event, next_ask}
         except RunCancelled:
             yield Failed(req.run, "stopped", failed_turn(req.history, req.prompt, "the user stopped it"))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = f"{type(e).__name__}: {e}"
             yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))
         finally:
@@ -180,7 +180,7 @@ def compact(model: Any, history: tuple, run: int):
         try:
             result = await Agent(model, instructions=COMPACT_INSTRUCTIONS).run(COMPACT_PROMPT,
                                                                               message_history=list(history))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             return Failed(run, f"{type(e).__name__}: {e}")
         summary = str(result.output).strip()
         short = (ModelRequest(parts=[UserPromptPart(content=f"{SUMMARY_HEADER}\n{summary}")]),

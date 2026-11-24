@@ -1,7 +1,11 @@
-"""Charts: Sparkline, BarChart, LineChart (braille) and BrailleCanvas."""
+"""Charts: Sparkline, BarChart, LineChart (braille) and BrailleCanvas.
+
+A value that is not finite (NaN from a 0/0, an infinity) is a gap: it draws nothing and does not set the scale.
+"""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from itertools import pairwise
 
@@ -11,6 +15,14 @@ from ...render.style import Style, StyleLike, as_style
 from ...render.text import str_width, truncate
 
 BLOCKS = "▁▂▃▄▅▆▇█"
+GAP = " "
+
+
+def top_of(values: Sequence[float], maximum: float | None) -> float:
+    """The scale's top: `maximum`, else the largest finite value (0 when there is none)."""
+    if maximum is not None and math.isfinite(maximum):
+        return maximum
+    return max((v for v in values if math.isfinite(v)), default=0)
 
 
 class Sparkline(Node):
@@ -29,12 +41,15 @@ class Sparkline(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         vals = list(self.values)[-rect.w :]
-        top = self.maximum if self.maximum is not None else max(vals, default=0)
-        if top <= 0:
-            line = BLOCKS[0] * len(vals)
-        else:
-            line = "".join(BLOCKS[min(7, max(0, int(v / top * 7.999)))] for v in vals)
+        top = top_of(vals, self.maximum)
+        line = "".join(self._block(v, top) for v in vals)
         buf.put(rect.x, rect.y, line, self.style.cell, rect)
+
+    @staticmethod
+    def _block(value: float, top: float) -> str:
+        if not math.isfinite(value):
+            return GAP
+        return BLOCKS[min(7, max(0, int(value / top * 7.999)))] if top > 0 else BLOCKS[0]
 
 
 class BarChart(Node):
@@ -53,18 +68,39 @@ class BarChart(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         label_w = min(max((str_width(k) for k, _ in self.items), default=0), rect.w // 3)
-        top = self.maximum if self.maximum is not None else max((v for _, v in self.items), default=0)
+        top = top_of([v for _, v in self.items], self.maximum)
         bar_w = max(0, rect.w - label_w - 8)
         muted = Style(fg="$muted").cell
         for i, (k, v) in enumerate(self.items[: rect.h]):
             y = rect.y + i
             buf.put(rect.x, y, truncate(k, label_w), muted, rect)
-            eighths = round(bar_w * 8 * (v / top)) if top > 0 else 0
+            eighths = max(0, round(bar_w * 8 * min(1.0, v / top))) if top > 0 and math.isfinite(v) else 0
             bar = "█" * (eighths // 8) + (BLOCKS[eighths % 8 - 1] if eighths % 8 else "")
             x = buf.put(rect.x + label_w + 1, y, bar, self.style.cell, rect)
             buf.put(x + 1, y, f"{v:g}", muted, rect)
 
 # ---------------------------------------------------------------- braille
+
+
+def line_points(x0: float, y0: float, x1: float, y1: float) -> tuple[tuple[int, int], ...]:
+    """Points of a straight line (Bresenham), both ends included."""
+    x0, y0, x1, y1 = round(x0), round(y0), round(x1), round(y1)
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err = dx + dy
+    out = []
+    while True:
+        out.append((x0, y0))
+        if x0 == x1 and y0 == y1:
+            return tuple(out)
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            x0 += sx
+        if e2 <= dx:
+            err += dx
+            y0 += sy
+
 
 # bit of each dot in a braille character (column, row) -> offset from U+2800
 _DOTS = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))
@@ -83,20 +119,8 @@ class BrailleCanvas:
             self.cells[y // 4][x // 2] |= _DOTS[y % 4][x % 2]
 
     def line(self, x0: int, y0: int, x1: int, y1: int) -> None:
-        dx, dy = abs(x1 - x0), -abs(y1 - y0)
-        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
-        err = dx + dy
-        while True:
-            self.set(x0, y0)
-            if x0 == x1 and y0 == y1:
-                return
-            e2 = 2 * err
-            if e2 >= dy:
-                err += dy
-                x0 += sx
-            if e2 <= dx:
-                err += dx
-                y0 += sy
+        for x, y in line_points(x0, y0, x1, y1):
+            self.set(x, y)
 
     def rows_text(self) -> list[str]:
         return ["".join(chr(0x2800 + c) for c in r) for r in self.cells]
@@ -121,9 +145,9 @@ class LineChart(Node):
         self.labels = labels
 
     def _range(self) -> tuple[float, float]:
-        values = [v for s in self.series for v in s]
-        lo = self.minimum if self.minimum is not None else min(values, default=0)
-        hi = self.maximum if self.maximum is not None else max(values, default=1)
+        values = [v for s in self.series for v in s if math.isfinite(v)]
+        lo = self.minimum if self.minimum is not None and math.isfinite(self.minimum) else min(values, default=0)
+        hi = self.maximum if self.maximum is not None and math.isfinite(self.maximum) else max(values, default=1)
         return lo, hi if hi > lo else lo + 1
 
     def _label_w(self) -> int:
@@ -146,9 +170,11 @@ class LineChart(Node):
                 continue
             canvas = BrailleCanvas(cols, rect.h)
             pts = [(round(j * (canvas.w - 1) / (len(s) - 1)),
-                    round((1 - (v - lo) / (hi - lo)) * (canvas.h - 1))) for j, v in enumerate(s)]
-            for (x0, y0), (x1, y1) in pairwise(pts):
-                canvas.line(x0, y0, x1, y1)
+                    round((1 - (v - lo) / (hi - lo)) * (canvas.h - 1))) if math.isfinite(v) else None
+                   for j, v in enumerate(s)]
+            for a, b in pairwise(pts):
+                if a is not None and b is not None:  # a gap breaks the line
+                    canvas.line(*a, *b)
             cell = as_style(self.colors[i % len(self.colors)]).cell
             for r, line in enumerate(canvas.rows_text()):
                 for c, ch in enumerate(line):

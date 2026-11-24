@@ -10,7 +10,7 @@ from collections.abc import Callable, Hashable
 from itertools import accumulate
 from typing import Any
 
-from ...core.state import clamp
+from ...core.state import Lines, clamp
 from ...layout.stack import row
 from ...render.buffer import Buffer
 from ...render.geometry import first_shown
@@ -20,7 +20,7 @@ from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
 from ..input.field import Input, TextArea, scroll_start, wrap_rows, wrap_starts
 from .modal import HERE, ModalEditorState
-from .motions import COMMAND, INSERT, NORMAL, VISUAL, VISUAL_BLOCK, VISUAL_LINE, nth_line
+from .motions import COMMAND, INSERT, NORMAL, VISUAL, VISUAL_BLOCK, VISUAL_LINE
 
 MODE_COLORS = {NORMAL: "$primary", INSERT: "$success", VISUAL: "$warning", VISUAL_LINE: "$warning",
                VISUAL_BLOCK: "$warning", COMMAND: "$secondary"}
@@ -51,9 +51,9 @@ class ModalEditor(Widget):
 
     def __init__(self, state: ModalEditorState, *, on_command: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, language: str | None = None, line_numbers: bool = True,
-                 relative: bool = False, status: bool = True, wrap: bool = False, focused: bool | None = None,
+                 relative: bool = False, status: bool = True, wrap: bool = False,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"command": on_command},
+        super().__init__(style, state=state, key=key, value=value, on={"command": on_command},
                          **layout)
         self.language, self.line_numbers = language, line_numbers
         self.relative, self.status, self.wrap = relative, status, wrap
@@ -64,13 +64,13 @@ class ModalEditor(Widget):
         new = self.state.handle(msg)
         if self.wrap and self.size is not None:  # the state scrolls by line: keep its top where the frame put it
             line, col = new.position
-            top = wrap_top(new.text.split("\n"), new.top, line, col, *self.size)
+            top = _wrap_top_near(new.lines, new.top, line, col, *self.size)
             new = new if top == new.top else new.set(top=top)
         return new, ((("command", new.request),) if new.request is not None else ())
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         # shortcut: wrapped rows are not counted (costly on big files); fine for an editor that grows to fill
-        return max_w, self.state.text.count("\n") + 1 + (1 if self.status else 0)
+        return max_w, self.state.lines.count + (1 if self.status else 0)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         bar = 1 if self.status and rect.h > 1 else 0
@@ -80,20 +80,20 @@ class ModalEditor(Widget):
 
     def _body(self, buf: Buffer, rect: Rect) -> None:
         s = self.state
-        lines = s.text.split("\n")
+        lines = s.lines
         here, col = s.position
-        gutter = len(str(len(lines))) + 1 if self.line_numbers else 0
+        gutter = len(str(lines.count)) + 1 if self.line_numbers else 0
         area = Rect(rect.x + gutter, rect.y, max(0, rect.w - gutter), rect.h)
         self.size = (max(1, area.w), area.h)
-        top = (wrap_top(lines, s.top, here, col, *self.size) if self.wrap
+        top = (_wrap_top_near(lines, s.top, here, col, *self.size) if self.wrap
                else max(0, clamp(s.top, here - rect.h + 1, here)))
-        shown = lines[top : top + rect.h]
-        offset = nth_line(s.text, top)
+        shown = lines.window(top, top + rect.h)
+        offset = lines.start(top)
         chunk = "\n".join(shown)
         span = s.visual_span()
         sel = (max(0, span[0] - offset), min(len(chunk), span[1] - offset)) if span else None
-        text = TextArea(chunk, focused=self.focused and s.mode != COMMAND, language=self.language, wrap=self.wrap,
-                        style=self.style)
+        text = TextArea(chunk, language=self.language, wrap=self.wrap, style=self.style)
+        text.pin(self.focused and s.mode != COMMAND)
         text.cursor, text.selection = s.cursor - offset, sel if sel and sel[0] < sel[1] else None  # the visual span
         text.render(buf, area)
         if text.focused and s.mode != INSERT and buf.cursor is not None:
@@ -105,7 +105,7 @@ class ModalEditor(Widget):
         if area.w <= 0:
             return
         if s.highlight and s.search:
-            self._matches(buf, area, shown, top, rows)
+            self._matches(buf, area, shown, offset, rows)
         if s.mode == VISUAL_BLOCK:
             self._block(buf, area, shown, top, rows)
         for y, (i, a, b, x0) in enumerate(rows, rect.y):
@@ -134,9 +134,9 @@ class ModalEditor(Widget):
             label = str(abs(i - here)) if self.relative and i != here else str(i + 1)
             buf.put(rect.x, y, label.rjust(gutter - 1), bright if i == here else muted, rect)
 
-    def _matches(self, buf: Buffer, area: Rect, shown: list[str], top: int, rows: list[Row]) -> None:
+    def _matches(self, buf: Buffer, area: Rect, shown: list[str], offset: int, rows: list[Row]) -> None:
         s, cell, size = self.state, (self.style | MATCH).cell, len(self.state.search)
-        offsets = list(accumulate((len(line) + 1 for line in shown), initial=nth_line(s.text, top)))
+        offsets = list(accumulate((len(line) + 1 for line in shown), initial=offset))
         for y, (i, a, b, x0) in enumerate(rows, area.y):
             line = shown[i]
             start = line.find(s.search)
@@ -166,7 +166,7 @@ class ModalEditor(Widget):
         s = self.state
         badge = Text(f" {s.mode.upper()} ", style=Style(fg="$bg", bg=MODE_COLORS.get(s.mode, "$primary"), bold=True))
         if s.mode == COMMAND:
-            middle: Node = Input(s.prompt, prefix=s.prompt_kind, focused=self.focused, grow=1)
+            middle: Node = Input(s.prompt, prefix=s.prompt_kind, grow=1).pin(self.focused)
         else:
             middle = Text(f" {s.message}".replace("\n", "  "), wrap=False, grow=1)  # :reg has one line per register
         line, col = s.position
@@ -188,3 +188,9 @@ def wrap_top(lines: list[str], top: int, line: int, col: int, width: int, height
             break
         used, top = used - n, top + 1
     return top
+
+
+def _wrap_top_near(lines: Lines, top: int, line: int, col: int, width: int, height: int) -> int:
+    """`wrap_top` reading only the lines that can be on screen with the cursor's line (not the whole text)."""
+    first = max(0, line - height + 1)
+    return first + wrap_top(lines.window(first, line + 1), top - first, line - first, col, width, height)

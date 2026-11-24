@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
-from ...core.state import Field, clamp, line_bounds
+from ...core.state import Field, clamp, line_bounds, lines_of
 
 EXCLUSIVE, INCLUSIVE, LINEWISE = "exclusive", "inclusive", "linewise"
 NORMAL, INSERT, VISUAL, VISUAL_LINE, VISUAL_BLOCK, COMMAND = (
@@ -99,18 +99,16 @@ def big_cls(ch: str) -> int:
 
 
 def line_no(t: str, i: int) -> int:
-    return t.count("\n", 0, i)
+    return lines_of(t).line_of(i)
 
 
 def nth_line(t: str, n: int) -> int:
     """Start of line n (0-based; past the end: the last line)."""
-    start = 0
-    for _ in range(n):
-        nl = t.find("\n", start)
-        if nl < 0:
-            return start
-        start = nl + 1
-    return start
+    return lines_of(t).start(n)
+
+
+def last_line(t: str) -> int:
+    return lines_of(t).count - 1
 
 
 def first_blank(t: str, i: int) -> int:
@@ -155,7 +153,7 @@ def _right(s, c, n, ch):
 
 def vertical(s, c: int, delta: int) -> int:
     t = s.text
-    start = nth_line(t, clamp(line_no(t, c) + delta, 0, t.count("\n")))
+    start = nth_line(t, clamp(line_no(t, c) + delta, 0, last_line(t)))
     end = line_bounds(t, start)[1]
     return min(start + s.column, max(start, end - 1))
 
@@ -197,7 +195,7 @@ def goto_line(s, c, n, ch):
 
 def _goto_last(s, c, n, ch):
     t = s.text
-    return first_blank(t, nth_line(t, n - 1 if n else t.count("\n")))
+    return first_blank(t, nth_line(t, n - 1 if n else last_line(t)))
 
 
 def word_forward(t: str, i: int, cls: Callable[[str], int] = _cls) -> int:
@@ -256,7 +254,7 @@ def _screen_line(where: str):
     """H, M, L: a line of the visible rows (`top` and `rows` of the state)."""
     def fn(s, c, n, ch):
         t = s.text
-        last = min(t.count("\n"), s.top + max(1, s.rows) - 1)
+        last = min(last_line(t), s.top + max(1, s.rows) - 1)
         line = {"H": min(s.top + (n or 1) - 1, last), "L": max(s.top, last - (n or 1) + 1),
                 "M": (s.top + last) // 2}[where]
         return first_blank(t, nth_line(t, line))
@@ -273,7 +271,7 @@ def _to_mark(exact: bool):
     """'a goes to the first non-blank of the mark's line, `a to its exact position."""
     def fn(s, c, n, ch):
         t, pos = s.text, mark_at(s.marks, ch)
-        if pos is None or pos[0] > t.count("\n"):
+        if pos is None or pos[0] > last_line(t):
             return None
         start = nth_line(t, pos[0])
         if not exact:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from .style import use_palette
+from .style import DEFAULT_COLORS, use_palette
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,8 +44,7 @@ class SetTheme:
 THEMES: dict[str, Theme] = {
     t.name: t
     for t in (
-        Theme("tokyo-night", "#1a1b26", "#24283b", "#c0caf5", "#737aa2", "#3b4261",
-              "#7aa2f7", "#bb9af7", "#9ece6a", "#e0af68", "#f7768e"),
+        Theme("tokyo-night", *DEFAULT_COLORS),
         Theme("catppuccin-mocha", "#1e1e2e", "#313244", "#cdd6f4", "#6c7086", "#45475a",
               "#89b4fa", "#cba6f7", "#a6e3a1", "#f9e2af", "#f38ba8"),
         Theme("gruvbox", "#282828", "#3c3836", "#ebdbb2", "#928374", "#504945",
@@ -90,6 +89,3 @@ def set_theme(theme: str | Theme) -> Theme:
 
 def current_theme() -> Theme:
     return _current
-
-
-set_theme(_current)

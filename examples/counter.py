@@ -25,5 +25,5 @@ def view(m: Counter):
 
 
 if __name__ == "__main__":
-    final = App(Counter(), view, keys={"+": inc, "-": dec}).run()
+    final = App(Counter(), {"+": inc, "-": dec}, view).run()
     print(f"ended at {final.count}")

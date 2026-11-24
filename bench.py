@@ -78,7 +78,7 @@ LOG_MESSAGES = 550  # each message takes ~4 lines with its gap: about 2000 lines
 def view(sel: int):
     return col(
         row(Text("tuitela bench", style="bold $primary"), spacer(), Text(f"row {sel}")),
-        Panel(Table(TableState(COLUMNS, ROWS, sel), zebra=True, focused=True), title="routes", grow=1),
+        Panel(Table(TableState(COLUMNS, ROWS, sel), zebra=True).pin(True), title="routes", grow=1),
         Text("footer", style="$muted"),
     )
 
@@ -88,7 +88,7 @@ def form_view(frame: int):
     fields = [
         col(
             Text(f"field {i:02d}", style="$muted"),
-            Input("x" * ((frame + i) % 20), focused=i == focus, placeholder="empty"),
+            Input("x" * ((frame + i) % 20), placeholder="empty").pin(i == focus),
         )
         for i in range(FORM_FIELDS)
     ]
@@ -101,7 +101,7 @@ def form_view(frame: int):
         Panel(Grid(*fields, columns=FORM_COLUMNS, gap=1), title="data"),
         Panel(Grid(*toggles, columns=FORM_TOGGLES // 2), title="options"),
         Panel(Text(LOREM * 4, style="$muted"), title="help", grow=1),
-        row(spacer(), Button("Cancel"), Button("Save", variant="primary", focused=focus == 0), gap=2),
+        row(spacer(), Button("Cancel"), Button("Save", variant="primary").pin(focus == 0), gap=2),
     )
 
 

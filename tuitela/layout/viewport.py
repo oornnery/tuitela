@@ -8,8 +8,9 @@ from typing import Any
 from ..core.keys import WHEEL_LINES, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
-from ..render.node import Child, Rect, Widget, as_node
-from ..render.style import StyleLike, as_style
+from ..render.node import Child, Component, Node, Rect, RenderContext, Widget, as_node
+from ..render.style import StyleLike, as_style, default_border
+from ..render.theme import current_theme
 from .stack import Stack
 
 PAGE = 10  # lines pgup/pgdn scroll
@@ -17,6 +18,41 @@ SCROLL_KEYS = ("pgup", "pgdn", "home", "end")
 END = 1 << 30  # "the end": clamped at draw time
 
 WIDE = 4096  # width the child is measured at when it scrolls sideways (its natural width, up to this)
+
+
+_measured: list = [None, object()]  # what the kept heights were measured under, and the token for it
+
+
+def _token(ctx: RenderContext | None) -> object:
+    """Stays the same object while nothing a built node's height may depend on (besides the node itself and
+    the width) changes: the App's kept views (a widget's write-back makes a new dict), the focus, the theme
+    and the default border."""
+    views, focus = (None, None) if ctx is None else (ctx.views, ctx.focus)
+    under = (views, current_theme(), focus, default_border())  # the views and the theme compare by identity
+    old = _measured[0]
+    if old is None or views is not old[0] or under[1] is not old[1] or under[2:] != old[2:]:
+        _measured[:] = [under, object()]
+    return _measured[1]
+
+
+def _heights(column: Stack, width: int, token: object) -> list[int]:
+    """The height of each child of `column` at `width`. A child drawn again (from `lazy` or a cache) is measured
+    once, not every frame: nodes do not change once built."""
+    out = []
+    for c in column.children:
+        kept = getattr(c, "_size", None)
+        if kept is not None and kept[1] is token and kept[0] == width:
+            out.append(kept[2])
+            continue
+        h = c.measure(width)[1]
+        c._size = (width, token, h)
+        out.append(h)
+    return out
+
+
+def _plain(node: Node) -> bool:
+    """No size of its own: it measures as its content."""
+    return node.width is None and node.height is None and node.min_width is None and node.max_width is None
 
 
 class ScrollState(Model):
@@ -51,15 +87,15 @@ class Viewport(Widget):
     being fitted to the area, so wide content (a table, a diagram) can be scrolled sideways.
     """
 
-    __slots__ = ("anchor", "auto", "child", "focusable", "offset", "scrollbar", "x")
+    __slots__ = ("anchor", "auto", "child", "offset", "scrollbar", "x")
 
     def __init__(self, child: Child, offset: int | None = None, *, x: int | None = None, scrollbar: bool = True,
                  anchor: str = "top", focusable: bool = False, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(style, state=ScrollState() if offset is None else None, key=key, **layout)
         # False: it scrolls, but tab and clicks give the focus to the widgets inside it; True: it takes the focus
         # itself (content with nothing focusable, like a long Markdown, scrolls with pgup/pgdn/home/end)
-        self.focusable = focusable
+        super().__init__(style, state=ScrollState() if offset is None else None, key=key, focusable=focusable,
+                         **layout)
         if anchor not in ("top", "bottom"):
             raise ValueError("anchor: top or bottom")
         self.child = as_node(child)
@@ -106,7 +142,12 @@ class Viewport(Widget):
         width = self._content_w(cw)
         sideways = width > cw
         view = Rect(rect.x, rect.y, cw, rect.h - (self._bar() if sideways else 0))
-        _, ch = self.child.measure(width)
+        column = None if self.auto or width <= 0 else self._column()
+        sizes = [] if column is None else _heights(column, width, _token(buf.ctx))
+        if column is not None and _plain(column):  # measured once: its height is the sum of its children's
+            ch = sum(sizes) + column.gap * max(0, len(sizes) - 1)
+        else:
+            _, ch = self.child.measure(width)
         limit = max(0, ch - view.h)
         offset = min(self.offset, limit)
         if self.anchor == "bottom":
@@ -114,7 +155,9 @@ class Viewport(Widget):
         x = min(self.x or 0, width - cw)
         full = Rect(0, 0, width, max(ch, view.h))
         clip = Rect(view.x, view.y, rect.w if not sideways else cw, view.h)
-        if self.auto or not self._render_window(buf, view, full, offset, x, clip):
+        if column is not None:
+            self._render_window(buf, view, full, offset, x, clip, column, sizes)
+        else:
             offset, tmp = self._render_auto(buf, view, full, offset, limit)
             buf.blit(tmp, view.x - x, view.y, 0, view.h, clip)
         if self.scrollbar and ch > view.h:
@@ -163,36 +206,42 @@ class Viewport(Widget):
             ctx.keep(self.focus_key, state.set(offset=stored, followed=followed))
         return top
 
-    def _render_window(self, buf: Buffer, view: Rect, full: Rect, offset: int, x: int, clip: Rect) -> bool:
-        """A plain column: draw only the children that show in the window. False: not a plain column."""
-        stack = self.child
-        if type(stack)._render is not Stack._render or stack.horizontal or full.w <= 0:
-            return False
-        if any(c.grow for c in stack.children):  # grow children share the full height: lay out everything
-            return False
+    def _column(self) -> Stack | None:
+        """The plain column to draw by window: the child, or the tree of a Component child (a Markdown) that adds
+        nothing of its own. None: the child is drawn whole."""
+        node = self.child
+        while isinstance(node, Component) and not isinstance(node, Widget) and _plain(node) and node.id is None \
+                and not node.selectable and type(node)._render is Component._render:
+            node = node.tree()
+        if type(node)._render is not Stack._render or not isinstance(node, Stack) or node.horizontal:
+            return None
+        if any(c.grow for c in node.children):  # grow children share the full height: lay out everything
+            return None
+        return node
+
+    def _render_window(self, buf: Buffer, view: Rect, full: Rect, offset: int, x: int, clip: Rect, stack: Stack,
+                       sizes: list[int]) -> None:
+        """A plain column: draw only the children that show in the window."""
         placed = []
         pos = 0
-        for c, size in zip(stack.children, stack._sizes(full), strict=True):
+        for c, size in zip(stack.children, sizes, strict=True):
             n = min(size, full.h - pos)
             if n <= 0:
                 break
             if pos < offset + view.h and pos + n > offset:
                 placed.append((c, pos, n))
             pos += size + stack.gap
-        top = min([offset] + [p for _, p, _ in placed])
-        bottom = max([offset + view.h] + [p + n for _, p, n in placed])
-        tmp = buf.sub(full.w, bottom - top)
+        tmp = buf.sub(full.w, view.h)  # a child cut by the window's edge is drawn shifted: only its rows in it draw
         if stack.id is not None and not stack.own_targets:
-            tmp.regions.append((stack.id, Rect(0, -top, full.w, full.h)))
+            tmp.regions.append((stack.id, Rect(0, -offset, full.w, full.h)))
         if stack.selectable:
-            tmp.areas.append((stack.text_area(Rect(0, -top, full.w, full.h)), len(tmp.regions)))
+            tmp.areas.append((stack.text_area(Rect(0, -offset, full.w, full.h)), len(tmp.regions)))
         if stack.style.bg is not None:
             tmp.fill(Rect(0, 0, tmp.w, tmp.h), " ", stack.style.cell)
         shifted = Rect(0, 0, full.w, full.h)
         for c, p, n in placed:
-            c.render(tmp, stack._cross(c, shifted, p - top, n))
-        buf.blit(tmp, view.x - x, view.y, offset - top, view.h, clip)
-        return True
+            c.render(tmp, stack._cross(c, shifted, p - offset, n))
+        buf.blit(tmp, view.x - x, view.y, 0, view.h, clip)
 
     def _draw_scrollbar(self, buf: Buffer, rect: Rect, offset: int, ch: int) -> None:
         x = rect.x + rect.w

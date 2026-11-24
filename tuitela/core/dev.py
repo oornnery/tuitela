@@ -79,7 +79,7 @@ class Dev:
         names = {id(v): k for k, v in old.items()}
         try:
             fresh = runpy.run_path(path, run_name="__tela_reload__")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a broken module during hot reload keeps the app running
             self.notify(f"{type(e).__name__}: {e}", "error", "Reload failed")
             return
         for attr in ("view", "update"):

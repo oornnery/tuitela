@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Button, Center, Field, Footer, Input, Model, Panel, Text, Update, col, markup, pop, push, row
-from ...page import Ctx, Page
+from .... import Button, Field, Footer, Input, Model, Panel, Text, Update, center, col, markup, pop, push, row
+from ...page import Page
 
 SCREEN_WIDTH = 60
 
@@ -49,7 +49,7 @@ def screen(r: Rename):
         Footer(),
         gap=1,
     )
-    return Center(Panel(body, title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH))
+    return center(Panel(body, title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH))
 
 
 class State(Model):
@@ -71,7 +71,7 @@ def open_screen(s: State):
     return s, push(Rename(Field(s.name)), screen, screen_update, on_close=renamed)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         markup(f"[$muted]name:[/] [bold]{s.name}"),
         row(Button("Rename… (r)", variant="primary", on_click=open_screen)),

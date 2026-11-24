@@ -5,14 +5,14 @@ from __future__ import annotations
 from .... import Model, Panel, Tabs, Text, Update, center, col
 from ....widgets.effects.ambient import Fireworks, Rain, Snow
 from ....widgets.effects.reveal import Reveal
-from ...page import Ctx, Page
+from ...page import Page
 
 SECTIONS = ("Reveal", "Rain", "Snow", "Fireworks")
 BACKGROUNDS = {"Rain": Rain, "Snow": Snow, "Fireworks": Fireworks}
 NOTES = {"Rain": "falling code", "Snow": "three depths", "Fireworks": "bursts in theme colors"}
 CARD_WIDTH = 36
 TITLE = "tuitela effects"
-SECRET = "ACCESS GRANTED"
+SECRET = "ACCESS GRANTED"  # noqa: S105 - text the effect reveals, not a credential
 
 
 class State(Model):
@@ -35,7 +35,7 @@ def set_section(s: State, index: int) -> State:
     return s.set(section=index)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(Tabs(SECTIONS, s.section, on_change=set_section), section(s), gap=1)
 
 

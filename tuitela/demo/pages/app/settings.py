@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Button, Change, Model, Panel, Setting, Text, Update, col, markup, row, settings
-from ...page import Ctx, Page
+from ...page import Page
 
 DENSITIES = ("compact", "normal", "roomy")
 SAMPLE = ("The settings dialog calls on_change for every change, with the dialog still open, so the page behind "
@@ -45,7 +45,7 @@ def sample(s: State) -> Panel:
     return Panel(*body, title="preview", padding=(PADDING[s.density], 1))
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         row(Button("Open settings (s)", variant="primary", on_click=open_settings),
             Text(f"  changes: {s.changes} · closed {s.closed} time(s)", style="$muted")),

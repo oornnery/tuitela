@@ -179,7 +179,7 @@ def test_parser_keeps_paste_and_escape_behavior():
     p = KeyParser()
     assert p.feed(b"\x1b[200~a\nb") == []
     assert p.feed(b"c\x1b[201~x") == [Paste("a\nbc"), Key("x")]
-    assert p.feed(b"\x1b") == [Key("esc")]
+    assert p.feed(b"\x1b") == [] and p.flush() == [Key("esc")]
     assert [e.name for e in p.feed(b"\x1bx\r\t\x00")] == ["alt+x", "enter", "tab", "ctrl+space"]
 
 
@@ -215,7 +215,7 @@ def test_input_keeps_cursor_visible_with_wide_chars():
 def test_textarea_draws_selection_with_syntax_and_wide_line():
     f = keys(Field("x = 1\n日本 y", 0, multiline=True), "shift+down", "shift+right", "shift+right")
     assert f.selected_text == "x = 1\n日本"
-    buf = render(TextArea(f, language="python", focused=False), 12, 2)
+    buf = render(TextArea(f, language="python").pin(False), 12, 2)
     assert selected(buf, 0).startswith("x = 1")
     assert selected(buf, 1) == "日本"
     assert buf.lines()[1] == "日本 y"
@@ -241,26 +241,26 @@ def test_textarea_placeholder_cursor_after_gutter():
 
 
 def test_focused_field_places_the_terminal_cursor_and_an_unfocused_one_does_not():
-    buf = render(col(Text("title"), Input(Field("hello"), focused=True)), 20, 3)
+    buf = render(col(Text("title"), Input(Field("hello")).pin(True)), 20, 3)
     assert buf.cursor == (5, 1, "bar")  # after the text, on the field's row
-    assert render(Input(Field("hello"), focused=False), 20, 1).cursor is None
-    assert render(Input(Field(""), placeholder="type…", focused=True), 20, 1).cursor == (0, 0, "bar")
-    area = render(TextArea(Field("one\ntwo", multiline=True), focused=True), 20, 4)
+    assert render(Input(Field("hello")).pin(False), 20, 1).cursor is None
+    assert render(Input(Field(""), placeholder="type…").pin(True), 20, 1).cursor == (0, 0, "bar")
+    area = render(TextArea(Field("one\ntwo", multiline=True)).pin(True), 20, 4)
     assert area.cursor == (3, 1, "bar")
-    scrolled = render(Viewport(col(Text("a"), Text("b"), Input(Field("x"), focused=True)), 1), 20, 2)
+    scrolled = render(Viewport(col(Text("a"), Text("b"), Input(Field("x")).pin(True)), 1), 20, 2)
     assert scrolled.cursor == (1, 1, "bar")  # follows the field inside a scrolled area
 
 
 def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor():
     from tuitela.widgets.input.field import wrap_starts
 
-    assert wrap_starts("hello world this is long", 10) == [0, 6, 12, 20]
-    assert wrap_starts("abcdefghijk", 6) == [0, 5, 10] and wrap_starts("", 5) == [0]
+    assert wrap_starts("hello world this is long", 10) == (0, 6, 12, 20)
+    assert wrap_starts("abcdefghijk", 6) == (0, 5, 10) and wrap_starts("", 5) == (0,)
     text = "hello world this is long\nend"
-    area = TextArea(Field(text, multiline=True), wrap=True, line_numbers=True, focused=True)
+    area = TextArea(Field(text, multiline=True), wrap=True, line_numbers=True).pin(True)
     assert area.measure(12) == (12, 5)
     lines = render(area, 12, 5).lines()
     assert [ln.rstrip() for ln in lines] == ["1 hello", "  world", "  this is", "  long", "2 end"]
-    at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True, focused=True), 10, 2)
+    at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True).pin(True), 10, 2)
     assert at_end.lines()[1].startswith("long") and at_end.cursor[:2] == (4, 1)  # scrolled to the cursor's row
-    assert render(TextArea(Field(text, multiline=True), focused=True), 10, 2).lines()[0] == "hello worl"
+    assert render(TextArea(Field(text, multiline=True)).pin(True), 10, 2).lines()[0] == "hello worl"

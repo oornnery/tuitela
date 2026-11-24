@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Checkbox, Log, LogState, Model, Panel, Switch, Text, Update, col, row
-from ...page import Ctx, Page
+from .... import Checkbox, Log, LogState, Model, Panel, Switch, Text, Update, col, row, wrap
+from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines
 EVENTS = (("request received", "info"), ("cache updated", "debug"), ("user signed in", "success"),
@@ -32,8 +32,8 @@ def set_stamps(s: State, on: bool) -> State:
     return s.set(stamps=on)
 
 
-def view(s: State, ctx: Ctx):
-    filters = row(*(Checkbox(level in s.levels, level, on_change=toggle_level, value=level) for level in LEVELS),
+def view(s: State):
+    filters = wrap(*(Checkbox(level in s.levels, level, on_change=toggle_level, value=level) for level in LEVELS),
                   gap=2)
     status = ("following the end" if s.log.offset == 0
               else f"scrolled up {s.log.offset} line(s) · {s.log.unseen} new · end follows again")

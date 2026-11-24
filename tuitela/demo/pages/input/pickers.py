@@ -16,9 +16,9 @@ from .... import (
     pick_color,
     pick_date,
     pick_file,
-    row,
+    wrap,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 START_COLOR = "#7aa2f7"
 SWATCH = " " * 12
@@ -45,12 +45,12 @@ def answer(label: str, value: str) -> Text:
     return Text((label.ljust(LABEL_WIDTH), "$muted"), (value, "bold"), wrap=False)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     buttons = [Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
                for tag, (label, key) in DIALOGS.items()]
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
     return col(
-        row(*buttons, gap=2),
+        wrap(*buttons, gap=2),
         Panel(answer("file", s.file), answer("save", s.saved), answer("folder", s.folder), answer("date", s.day),
               answer("color", s.color), swatch, swatch, title="Latest answers"),
         Text(s.last, style="$muted"),

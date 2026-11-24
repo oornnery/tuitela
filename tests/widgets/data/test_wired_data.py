@@ -1,4 +1,4 @@
-"""Tabs, ClosableTabs, Finder and the find dialog with callbacks; Log and LogState."""
+"""Tabs (closable with on_close), Finder and the find dialog with callbacks; Log and LogState."""
 
 import pytest
 
@@ -6,7 +6,7 @@ from tuitela import App, Model, Scroll, Text, Update, col
 from tuitela.testing import Tester
 from tuitela.widgets.data.finder import Finder, FinderState, find
 from tuitela.widgets.data.log import Log, LogState
-from tuitela.widgets.data.tabs import ClosableTabs, Tabs
+from tuitela.widgets.data.tabs import Tabs
 
 PATHS = ("README.md", "src/app.py", "src/finder.py")
 
@@ -42,7 +42,7 @@ def preview(path: str) -> Text:
 
 def tabs_view(m: Shell):
     return col(Tabs(m.tabs, m.tab, on_change=set_tab, id="tabs"),
-               ClosableTabs(m.tabs, m.tab, on_change=set_tab, on_close=close_tab, id="closable"))
+               Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close_tab, id="closable"))
 
 
 def test_tabs_change_with_arrows_and_clicks():
@@ -58,7 +58,7 @@ def test_tabs_change_with_arrows_and_clicks():
 def test_closable_tabs_close_with_the_x_or_delete():
     t = Tester(App(Shell(), Update(), tabs_view), (40, 4))
     t.click(("closable", "close", 1))
-    assert t.model.tabs == ("one", "three") and t.focus == ("#", 1)
+    assert t.model.tabs == ("one", "three") and t.focus == ("#", "Tabs", 1)
     t.press("delete")
     assert t.model.tabs == ("three",)
 

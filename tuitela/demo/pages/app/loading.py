@@ -1,12 +1,12 @@
-"""Async data: Resource (loading, ready or failed) and load(fn, on_done=), which runs the fetch in a thread."""
+"""Async data: work(fn, on_done=, on_error=) runs the fetch in a thread; the state says loading, ready or failed."""
 
 from __future__ import annotations
 
 import time
 from functools import partial
 
-from .... import Button, List, Model, Panel, Resource, Spinner, Text, Update, col, load, row
-from ...page import Ctx, Page
+from .... import Button, List, Model, Panel, Spinner, Text, Update, col, row, work
+from ...page import Page
 
 DELAY = 1.5  # seconds the fake fetch takes
 FIRST_LOAD = 0.1  # seconds after the page opens before it starts loading
@@ -23,7 +23,8 @@ def fetch(fail: bool) -> tuple[str, ...]:
 
 
 class State(Model):
-    data: Resource = Resource.loading()
+    loading: bool = True
+    error: str = ""  # why the last load failed ("": it did not)
     shown: tuple[str, ...] = ()  # the last data that arrived: stays on screen, faded, while it reloads
     started: bool = False
     fail_next: bool = False
@@ -31,12 +32,20 @@ class State(Model):
 
     @property
     def idle(self) -> bool:
-        return not self.data.is_loading
+        return not self.loading
+
+    @property
+    def status(self) -> str:
+        return "loading" if self.loading else "failed" if self.error else "ready"
 
 
-def loaded(s: State, resource: Resource) -> State:
-    """`on_done`: the Resource is ready (with the value) or failed (with the message)."""
-    return s.set(data=resource, shown=resource.value if resource.value is not None else s.shown)
+def loaded(s: State, langs: tuple[str, ...]) -> State:
+    return s.set(loading=False, error="", shown=langs)
+
+
+def failed(s: State, error: str) -> State:
+    """`on_error`: "Type: message" (with no on_error, `work` shows it in a toast)."""
+    return s.set(loading=False, error=error)
 
 
 update = Update()
@@ -45,8 +54,8 @@ update = Update()
 @update.every(FIRST_LOAD, unless="started")
 def start(s: State):
     """The page loads as soon as it opens, and again on r."""
-    fresh = s.set(data=Resource.loading(), started=True, fail_next=False, loads=s.loads + 1)
-    return fresh, load(partial(fetch, s.fail_next), on_done=loaded)
+    fresh = s.set(loading=True, error="", started=True, fail_next=False, loads=s.loads + 1)
+    return fresh, work(partial(fetch, s.fail_next), on_done=loaded, on_error=failed, name="languages")
 
 
 @update.key("r", help="reload", when="idle")
@@ -60,18 +69,18 @@ def arm_failure(s: State) -> State:
 
 
 def body(s: State):
-    if s.data.error is not None:
-        return col(Text(f"failed: {s.data.error}", style="$error"), Text("press r to try again", style="$muted"))
+    if s.error:
+        return col(Text(f"failed: {s.error}", style="$error"), Text("press r to try again", style="$muted"))
     if s.shown:
         return List(s.shown)
     return row(Spinner(), Text(" loading languages…", style="$muted"))
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     armed = "the next load will fail" if s.fail_next else "the next load will succeed"
-    busy = s.data.is_loading and bool(s.shown)  # a reload: the old list stays, under the loading overlay
+    busy = s.loading and bool(s.shown)  # a reload: the old list stays, under the loading overlay
     return col(
-        Panel(body(s), title=f"Resource · {s.data.status}", height=len(LANGS) + PANEL_BORDER,
+        Panel(body(s), title=f"languages · {s.status}", height=len(LANGS) + PANEL_BORDER,
               loading="reloading…" if busy else False),
         row(Button("Reload (r)", variant="primary", on_click=reload), Text(" "),
             Button("Fail the next one (f)", variant="error", on_click=arm_failure)),
@@ -80,8 +89,9 @@ def view(s: State, ctx: Ctx):
     )
 
 
-PAGE = Page("Async data", "App", "Resource and load(fn, on_done=): loading, ready or failed", view, '''
-return m.set(data=Resource.loading()), load(fetch, on_done=loaded)   # in a thread
-def loaded(m, resource): return m.set(data=resource)
-m.data.is_loading / m.data.value / m.data.error       Panel(..., loading=True)
+PAGE = Page("Async data", "App", "work(fn, on_done=, on_error=): loading, ready or failed", view, '''
+return m.set(loading=True), work(fetch, on_done=loaded, on_error=failed)  # a thread
+def loaded(m, langs): return m.set(loading=False, shown=langs)
+def failed(m, error): return m.set(loading=False, error=error)  # "Type: message"
+Panel(List(m.shown), loading=m.loading)       # no on_error: a toast shows the error
 ''', State(), update)

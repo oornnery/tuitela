@@ -17,7 +17,7 @@ from string import ascii_letters, ascii_lowercase, digits
 from typing import Any
 
 from ...core.keys import Key
-from ...core.state import line_bounds
+from ...core.state import Lines, line_bounds, lines_of
 from .motions import (
     INSERT,
     NORMAL,
@@ -38,6 +38,7 @@ REGISTERS = frozenset(ascii_letters + digits + '"-_')
 MARKS = frozenset(ascii_lowercase)
 UNNAMED = ("", '"')
 BLACK_HOLE = "_"
+COMPARE_STEPS = (1 << 16, 1 << 10, 1)  # slice sizes `follow` compares two texts with
 SHIFTED = "12345678"  # "1-"8 move up one place when a new delete of a line or more arrives ("9 falls off)
 SHOWN = 50  # characters of a register (or a mark's line) that :reg and :marks show
 
@@ -184,18 +185,54 @@ def follow(marks: tuple, old: str, new: str) -> tuple:
     """Marks after the text went from `old` to `new`: below the changed lines they shift by the lines added or
     removed, on a removed line they go away.
     shortcut: the change is found by comparing whole lines from both ends, so with repeated identical lines the
-    wrong copy may be taken as removed; track the edited span instead if that matters."""
-    if old.count("\n") == new.count("\n"):
+    wrong copy may be taken as removed; track the edited span instead if that matters. The comparison runs on
+    characters (in C) and counts the equal lines, so a big text is not split."""
+    a, b = lines_of(old), lines_of(new)
+    if a.count == b.count:
         return marks
-    a, b = old.split("\n"), new.split("\n")
-    shortest, first, same = min(len(a), len(b)), 0, 0
-    while first < shortest and a[first] == b[first]:
-        first += 1
-    while same < shortest - first and a[-1 - same] == b[-1 - same]:
-        same += 1
-    old_end, new_end = len(a) - same, len(b) - same
+    shortest = min(a.count, b.count)
+    first = min(shortest, _same_first(a, b))
+    same = min(shortest - first, _same_last(a, b))
+    old_end, new_end = a.count - same, b.count - same
     moved = (_moved(m, first, old_end, new_end) for m in marks)
     return tuple(m for m in moved if m is not None)
+
+
+def _same_first(a: Lines, b: Lines) -> int:
+    """How many lines at the start of both texts are equal."""
+    old, new = a.text, b.text
+    p = _common(old, new, reverse=False)  # the lines before p are equal; the one at p too if both end there
+    return a.line_of(p) + (_ends_line(old, p) and _ends_line(new, p))
+
+
+def _same_last(a: Lines, b: Lines) -> int:
+    """How many lines at the end of both texts are equal."""
+    old, new = a.text, b.text
+    q = _common(old, new, reverse=True)  # the lines after it are equal; the one it cuts too if both start there
+    i, j = len(old) - q, len(new) - q
+    return a.count - 1 - a.line_of(i) + (_starts_line(old, i) and _starts_line(new, j))
+
+
+def _ends_line(t: str, i: int) -> bool:
+    return i == len(t) or t[i] == "\n"
+
+
+def _starts_line(t: str, i: int) -> bool:
+    return i == 0 or t[i - 1] == "\n"
+
+
+def _common(a: str, b: str, *, reverse: bool) -> int:
+    """Length of the common start (or end) of two texts, compared in big slices, then smaller ones (in C)."""
+    size, most = 0, min(len(a), len(b))
+    for step in COMPARE_STEPS:
+        while size + step <= most and _piece(a, size, step, reverse) == _piece(b, size, step, reverse):
+            size += step
+    return size
+
+
+def _piece(t: str, size: int, step: int, reverse: bool) -> str:
+    """The `step` characters after the first `size` ones (from the end with `reverse`)."""
+    return t[len(t) - size - step : len(t) - size] if reverse else t[size : size + step]
 
 
 def _moved(mark: tuple, first: int, old_end: int, new_end: int) -> tuple | None:
@@ -314,7 +351,7 @@ def block_put(s: Any, text: str, before: bool, times: int) -> Any:
     start, stop = _lines(t, line, line)
     at = col if before or start == stop else col + 1
     pieces = [piece * times for piece in text.split("\n")]
-    total = t.count("\n") + 1
+    total = lines_of(t).count
     last = min(total, line + len(pieces)) - 1
     b = _lines(t, last, last)[1]
     rows = [*t[start:b].split("\n"), *[""] * max(0, line + len(pieces) - total)]

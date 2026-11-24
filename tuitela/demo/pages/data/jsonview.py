@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
-from .... import JsonView, Model, Panel, Shimmer, Text, TreeState, Update, col, copy, json_tree, toast
-from ...page import Ctx, Page
+from .... import Model, Panel, Shimmer, Text, Tree, TreeState, Update, col, copy, json_tree, toast
+from ...page import Page
 
 DATA = {
     "users": [
@@ -22,10 +22,10 @@ class State(Model):
     json: TreeState = TreeState(json_tree(DATA), expanded=frozenset({"$.users", "$.users[0]"}))
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     node = s.json.current
     return col(
-        Panel(JsonView(s.json), title="JsonView", grow=1),
+        Panel(Tree(s.json), title="Tree(json_tree(data))", grow=1),
         Text(f"path: {node.key if node is not None else '—'}", style="$muted"),
         Shimmer("c copies the whole JSON to the clipboard"),
         grow=1,
@@ -40,8 +40,8 @@ def copy_json(s: State):
     return s, [copy(json.dumps(DATA, ensure_ascii=False, indent=2)), toast("JSON copied", "success")]
 
 
-PAGE = Page("JSON", "Data", "JsonView, copy to the clipboard and Shimmer", view, '''
-json: TreeState = TreeState(json_tree(data))     # or JsonView(data): the App keeps it
-JsonView(m.json, on_select=show)     m.json.current.key    # "$.users[0].name"
+PAGE = Page("JSON", "Data", "A JSON tree, copy to the clipboard and Shimmer", view, '''
+json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
+Tree(m.json, on_select=show)         m.json.current.key    # "$.users[0].name"
 return m, copy(text)                 # clipboard (OSC 52)        Shimmer("loading…")
 ''', State(), update)

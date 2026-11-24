@@ -31,7 +31,7 @@ from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import UNSET, Widget
-from ..render.style import BORDERS, Style
+from ..render.style import BORDERS, Style, themed
 from ..render.text import str_width, truncate
 from .graph import Graph, GraphEdge, GraphNode, layout_graph
 from .graphview import JUNCTIONS, Lines
@@ -212,6 +212,7 @@ def wire_routes(boxes: tuple[NodeBox, ...], wires: tuple[Wire, ...]) -> tuple[tu
     return tuple(out)
 
 
+@themed
 @lru_cache(maxsize=CACHE)
 def wire_cells(boxes: tuple[NodeBox, ...], wires: tuple[Wire, ...],
                selected: Any) -> tuple[tuple[int, int, str, tuple], ...]:
@@ -511,7 +512,8 @@ class NodeEditorState(Model):
 
     def _connect_key(self, name: str) -> NodeEditorState:
         c = self.connecting
-        assert c is not None  # only called while connecting
+        if c is None:
+            raise RuntimeError("_connect_key: no wire is being connected")
         if name == "esc":
             return self.set(connecting=None)
         if name == "enter":
@@ -631,12 +633,12 @@ class NodeEditor(Widget):
     def __init__(self, state: NodeEditorState, *, on_change: Callable | None = None,
                  on_connect: Callable | None = None, on_disconnect: Callable | None = None,
                  on_move: Callable | None = None, on_remove: Callable | None = None, on_refuse: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
+                 value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
         if not isinstance(state, NodeEditorState):
             raise TypeError(f"NodeEditor: expected an NodeEditorState, got {type(state).__name__}")
         on = {"change": on_change, "connect": on_connect, "disconnect": on_disconnect, "move": on_move,
               "remove": on_remove, "refuse": on_refuse}
-        super().__init__(state=state, focused=focused, key=key, value=value, on=on, **layout)
+        super().__init__(state=state, key=key, value=value, on=on, **layout)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         new = self.state.handle(msg)

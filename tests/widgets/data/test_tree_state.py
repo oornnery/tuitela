@@ -1,11 +1,11 @@
-"""Tree: TreeState, plain roots kept by the App, lazy loading, the file system, JsonView, AstView."""
+"""Tree: TreeState, plain roots kept by the App, lazy loading, the file system, JSON and Python source."""
 
 from pathlib import Path
 
 from tuitela import App, Model, Scroll, Update
 from tuitela.testing import Tester
-from tuitela.widgets.data.ast import AstView
-from tuitela.widgets.data.json import JsonView
+from tuitela.widgets.data.ast import ast_tree
+from tuitela.widgets.data.json import json_tree
 from tuitela.widgets.data.tree import Tree, TreeNode, TreeState, file_roots
 
 LOADS: list = []
@@ -85,12 +85,12 @@ def test_with_roots_follows_the_marked_node_by_id():
     assert s.with_roots(ROOTS[::-1]).current.label == "README.md"
 
 
-def picked_path(m: Explorer, path: Path) -> Explorer:
-    return m.set(opened=path.name)
+def picked_path(m: Explorer, node: TreeNode) -> Explorer:
+    return m.set(opened=node.data.name)
 
 
 def files_view(m: Explorer):
-    return Tree.files(m.chosen or ".", on_pick=picked_path, hidden=False)
+    return Tree(file_roots(m.chosen or "."), on_select=picked_path)
 
 
 def test_files_tree_lists_folders_first_hides_dot_files_and_picks_paths(tmp_path: Path, monkeypatch):
@@ -106,7 +106,6 @@ def test_files_tree_lists_folders_first_hides_dot_files_and_picks_paths(tmp_path
     assert "inner.txt" in t.screen()
     t.press("down", "enter")
     assert t.model.opened == "inner.txt"
-    assert TreeState.files(tmp_path).roots == file_roots(tmp_path)
 
 
 def test_a_folder_without_permission_is_empty(tmp_path: Path):
@@ -114,14 +113,14 @@ def test_a_folder_without_permission_is_empty(tmp_path: Path):
 
 
 def json_view(m: Explorer):
-    return JsonView({"user": {"name": "ana"}, "tags": [1, 2]}, on_select=chosen)
+    return Tree(json_tree({"user": {"name": "ana"}, "tags": [1, 2]}), on_select=chosen)
 
 
 def ast_view(m: Explorer):
-    return AstView("x = 1\n", on_select=chosen)
+    return Tree(ast_tree("x = 1\n"), on_select=chosen)
 
 
-def test_json_view_and_ast_view_navigate_with_no_app_code():
+def test_json_and_ast_trees_navigate_with_no_app_code():
     t = make(json_view)
     t.press("enter", "down", "enter")
     assert "name" in t.model.chosen

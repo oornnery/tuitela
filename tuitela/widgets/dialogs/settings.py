@@ -15,18 +15,27 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ...core.effects import Change, OpenDialog, Reply, answer
-from ...core.keys import Click, Key
+from ...core.effects import Push, Reply, dialog
+from ...core.state import Model
+from ...core.update import Update
 from ...layout.overlay import Modal
-from ...layout.stack import row, spacer
-from ...render.node import Node, Text
+from ...render.node import Text
+from ...render.text import str_width
+from ..data.list import List, ListState
 from ..frame.footer import Help
-from ..input.toggle import Switch
 
 SETTINGS_WIDTH = 64
-MARKER = "› "
-PREVIOUS_KEYS = ("up", "k", "shift+tab")
-NEXT_KEYS = ("down", "j", "tab")
+ROW_WIDTH = SETTINGS_WIDTH - 2 - 4 - 2  # inside the border, the padding and the list's marker
+SWITCH_ON, SWITCH_OFF = ("━━●", "bold $success"), ("●━━", "$muted")
+SETTING_TAG = "setting"  # the click targets of the rows: (SETTING_TAG, index)
+
+
+@dataclass(frozen=True)
+class Change:
+    """What the `settings` dialog passes to `on_change`: the setting's `key` and its new `value`."""
+
+    key: str
+    value: Any
 
 
 @dataclass(frozen=True)
@@ -56,66 +65,59 @@ class Setting:
         return self.step(1) if self.options else replace(self, value=not self.value)
 
 
-@dataclass(frozen=True)
-class SettingsDialog:
-    items: tuple[Setting, ...]
-    title: str
-    reply: Reply
-    sel: int = 0
+class Settings(Model):
+    items: ListState
+    title: str = "Settings"
 
-    def _change(self, index: int, new: Setting):
-        if new == self.items[index]:
-            return replace(self, sel=index), []
-        items = self.items[:index] + (new,) + self.items[index + 1:]
-        return replace(self, items=items, sel=index), answer(self.reply, "change", Change(new.key, new.value))
 
-    def handle(self, ev: Any):
-        current = self.items[self.sel]
-        match ev:
-            case Key(name="esc") | Click(target=("dialog", "backdrop")):
-                return None, answer(self.reply, "close")
-            case Key(name=name) if name in PREVIOUS_KEYS + NEXT_KEYS:
-                step = -1 if name in PREVIOUS_KEYS else 1
-                return replace(self, sel=(self.sel + step) % len(self.items)), []
-            case Key(name="enter" | " "):
-                return self._change(self.sel, current.toggle())
-            case Key(name="left" | "h"):
-                return self._change(self.sel, current.step(-1))
-            case Key(name="right" | "l"):
-                return self._change(self.sel, current.step(1))
-            case Click(target=("setting", int(i))):
-                return self._change(i, self.items[i].toggle())
-        return self, []
+def _row(item: Setting) -> Text:
+    control = ((("‹ ", "$muted"), (str(item.value), "bold"), (" ›", "$muted")) if item.options else
+               ((SWITCH_ON if item.value else SWITCH_OFF),))
+    width = sum(str_width(t) for t, _ in control)
+    return Text(item.label.ljust(max(0, ROW_WIDTH - width)), *control, wrap=False)
 
-    def _row(self, i: int, item: Setting) -> Node:
-        on = i == self.sel
-        label = Text((MARKER if on else " " * len(MARKER), "$primary"), (item.label, "bold $primary" if on else ""),
-                     wrap=False)
-        if item.options:
-            control: Node = Text(("‹ ", "$muted"), (str(item.value), "bold" if on else ""), (" ›", "$muted"),
-                                 wrap=False)
-        else:
-            control = Switch(item.value)
-        return row(label, spacer(), control, id=("setting", i))
 
-    def view(self) -> Node:
-        hint = self.items[self.sel].help
-        return Modal(
-            *(self._row(i, item) for i, item in enumerate(self.items)),
-            Text(""),
-            Text(hint or " ", style="$muted"),
-            Text(""),
-            Help([("↑/↓", "move"), ("space", "toggle"), ("←/→", "change"), ("esc", "close")], wrap=False),
-            title=self.title,
-            width=SETTINGS_WIDTH,
-            id="dialog",
-        )
+def _view(s: Settings) -> Modal:
+    hint = s.items.current.help
+    return Modal(
+        List(s.items, render=_row, on_select=_toggled, id=SETTING_TAG),
+        Text(""),
+        Text(hint or " ", style="$muted"),
+        Text(""),
+        Help([("↑/↓", "move"), ("space", "toggle"), ("←/→", "change"), ("esc", "close")], wrap=False),
+        title=s.title,
+        width=SETTINGS_WIDTH,
+    )
+
+
+def _changed(s: Settings, new: Setting) -> Settings | tuple[Settings, Reply]:
+    if new == s.items.current:
+        return s
+    return s.set(items=s.items.replace(new)), Reply(("change", Change(new.key, new.value)))
+
+
+def _toggled(s: Settings, item: Setting) -> Any:
+    return _changed(s, item.toggle())
+
+
+def _lower(s: Settings) -> Any:
+    return _changed(s, s.items.current.step(-1))
+
+
+def _higher(s: Settings) -> Any:
+    return _changed(s, s.items.current.step(1))
+
+
+_UPDATE = Update()
+_UPDATE.key("left", "h")(_lower)
+_UPDATE.key("right", "l")(_higher)
 
 
 def settings(items: Sequence[Setting], *, title: str = "Settings", on_change: Callable | None = None,
-             on_close: Callable | None = None) -> OpenDialog:
+             on_close: Callable | None = None) -> Push:
     """Dialog with the settings. Each change calls `on_change(model, change)` right away (`change.key`,
     `change.value`); closing calls `on_close(model)`."""
     if not items:
         raise ValueError("settings: pass at least one Setting")
-    return OpenDialog(SettingsDialog(tuple(items), title, Reply(on_change=on_change, on_close=on_close)))
+    return dialog(Settings(ListState(tuple(items)), title), _view, _UPDATE, on_change=on_change,
+                  on_cancel=on_close)

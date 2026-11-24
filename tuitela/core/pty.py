@@ -97,7 +97,7 @@ class PtyProcess:
         try:
             _set_size(slave, *size)
             # preexec_fn: the child must take the pty as its controlling terminal (no other stdlib way on 3.10)
-            self._popen = subprocess.Popen(
+            self._popen = subprocess.Popen(  # noqa: S603 - argv list from the app, no shell
                 list(argv), stdin=slave, stdout=slave, stderr=slave, env=env, cwd=cwd,
                 start_new_session=True, preexec_fn=_take_terminal, close_fds=True)
         except BaseException:

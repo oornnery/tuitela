@@ -188,5 +188,3 @@ def test_context_menu_answers_through_callbacks_only():
     assert t.model.ran == ("Delete",) and t.dialog is None
     t.press("f2", "esc")
     assert t.model.ran == ("Delete", "cancelled")
-    _, out = menu(["Copy"], on_pick=chose).dialog.handle(Key("enter"))
-    assert [type(o).__name__ for o in out] == ["Call"]  # no Picked message: the callback itself

@@ -19,7 +19,7 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, Change, Field, Key
+from tuitela import App, Change, Copies, Field, Key
 from tuitela.testing import Tester
 
 
@@ -34,7 +34,7 @@ def no_disk_writes(tmp_path, monkeypatch):
 
 
 def make_tester(**kw):
-    return Tester(App(Chat(**kw), update, view, quit_on_ctrl_c=False, quit_key=None), (100, 32))
+    return Tester(App(Chat(**kw), update, view, quit_keys=("ctrl+c",), confirm_quit=commands.exit_question), (100, 32))
 
 
 def typed(*keys: str, **kw) -> Chat:
@@ -59,7 +59,7 @@ def drive(m: Chat, stream, answers=()):
             m = r[0] if isinstance(r, tuple) else r
             if isinstance(msg, Ask):
                 asked.append(msg)
-                m = answer(m.asks[-1][0], m, answers.pop(0))
+                m = answer(m, answers.pop(0), aid=m.asks[-1][0])
         return m
 
     return asyncio.run(go(m)), asked
@@ -186,8 +186,7 @@ def test_ctrl_c_and_esc_interrupt_while_busy():
     update(Chat(busy=True, token=token), Key("ctrl+c"))
     update(Chat(busy=True, token=token), Key("esc"))
     assert token.cancelled == 2
-    _m, dialog = commands.cmd_exit(Chat(busy=True, token=token))  # /exit while answering says what is lost
-    assert "The answer being written is lost" in dialog.dialog.question
+    assert "The answer being written is lost" in commands.exit_question(Chat(busy=True))  # /exit while answering
 
 
 def test_each_thinking_opens_on_its_own():
@@ -417,10 +416,10 @@ def test_answer_actions_are_visible_with_tooltips_and_copy_works():
     screen = t.screen()
     assert "≡" in screen and "⧉" in screen and "click to view raw" not in screen
     t.hover(("raw", 1))
-    assert t.model.hover == ("raw", 1) and "click to view raw (ctrl+r)" in t.screen()
+    assert "click to view raw (ctrl+r)" in t.screen()
     t.click(("raw", 1)).hover("title")  # move away: the tooltip sits over the first line of the box
     assert "**bold** answer" in t.screen() and "raw ·" in t.screen()
-    t.click(("copy", 1))
+    t.click(Copies("**bold** answer", "answer copied to the clipboard", "click to copy this answer"))
     assert t.app.copied == "**bold** answer" and "copied" in t.toasts[-1]
     t.hover("mode")
     assert "click or shift+tab to switch" in t.screen()

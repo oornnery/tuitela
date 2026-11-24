@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Union
 
-from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, blur, col, confirm, focus, pick_theme, row
+from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, col, confirm, focus, pick_theme, quit, row
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
@@ -100,10 +100,11 @@ def split_focused(m: Mux, vertical: bool):
     return m.set(tabs=tabs, zoom=False).with_focus(id), cmd
 
 
-def ask_quit(m: Mux):
-    shells = f"{len(m.terms)} shell{'s' * (len(m.terms) != 1)}"
-    return confirm(f"Quit the multiplexer? {shells} will be closed.", title="Quit", yes="Quit", danger=True,
-                   on_yes=quit_confirmed)
+def quit_question(m: Mux) -> str | None:
+    """`confirm_quit`: prefix d / q ask first while shells run."""
+    if not m.terms:
+        return None
+    return f"Quit the multiplexer? {len(m.terms)} shell{'s' * (len(m.terms) != 1)} will be closed."
 
 
 def last_closed(m: Mux):
@@ -161,7 +162,7 @@ def command(m: Mux, key: str):
     """The key after the prefix."""
     m = m.set(prefix=False)
     if not m.tabs:  # every shell is gone and the quit dialog was dismissed some other way
-        return new_tab(m) if key == "c" else (m, ask_quit(m)) if key in ("d", "q") else m
+        return new_tab(m) if key == "c" else (m, quit) if key in ("d", "q") else m
     if key in ("|", "%"):
         return split_focused(m, vertical=False)
     if key in ("-", '"'):
@@ -180,7 +181,7 @@ def command(m: Mux, key: str):
     if key == "s":
         return m.set(synced=m.synced[: m.tab] + (not m.sync,) + m.synced[m.tab + 1 :])
     if key in ("d", "q"):
-        return m, ask_quit(m)
+        return m, quit  # the prefix is off; the App asks `quit_question` first
     if key == "t":
         return m, pick_theme()
     if key == PREFIX:
@@ -192,7 +193,7 @@ def aim(m: Mux):
     """The App's focus follows the model: the focused shell gets the keys; nobody while ctrl+b waits for its
     command or while sync is on (the keys then go to `typed`, which sends them to every pane of the tab)."""
     if m.prefix or m.sync or not m.tabs:
-        return blur()
+        return focus(None)
     return focus(f"terms.{next(i for i, t in enumerate(m.terms) if t.id == m.focus[m.tab])}")
 
 
@@ -220,7 +221,7 @@ def after_prefix(m: Mux, key: Key):
 
 @update.key(PREFIX, unless="prefix")
 def arm(m: Mux):
-    return m.set(prefix=True), blur()
+    return m.set(prefix=True), focus(None)
 
 
 @update.on(Click, target=("pane", int))
@@ -245,14 +246,6 @@ def typed(m: Mux, msg):
 # ---------------------------------------------------------------- view
 
 
-class TabBar(Tabs):
-    """The tabs take clicks but never the focus: the keys stay with the shells."""
-
-    __slots__ = ()
-    focusable = False
-
-
-
 def pane(m: Mux, id: int, **layout):
     term = m.term(id)
     title = term.title or f"shell {id}"
@@ -272,8 +265,8 @@ def status(m: Mux):
         mode, hint = Text(" PREFIX ", style="bold $bg on $warning"), COMMANDS
     else:
         mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix, then | - split · t theme · d quit"
-    zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else Text("")
-    sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else Text("")
+    zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else None
+    sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else None
     return row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), sync, zoom)
 
 
@@ -282,10 +275,12 @@ def view(m: Mux):
         return col(Text("no shells", style="$muted", grow=1), status(m))
     body = pane(m, m.focus[m.tab], grow=1) if m.zoom else panes(m, m.tabs[m.tab], grow=1)
     labels = [f"{i + 1}:{m.term(f).title or 'shell'}"[:20] + " ⇄" * m.synced[i] for i, f in enumerate(m.focus)]
-    return col(TabBar(labels, m.tab, on_change=go_tab), body, status(m))
+    tabs = Tabs(labels, m.tab, on_change=go_tab, focusable=False)  # clicks switch tabs; the keys stay with the shells
+    return col(tabs, body, status(m))
 
 
 if __name__ == "__main__":
     first, start = new_tab(Mux())
-    # every key belongs to the shells: no default quit or theme key
-    App(first, update, view, init=start, quit_on_ctrl_c=False, suspend=False, quit_key=None, theme_key=None).run()
+    # every key belongs to the shells: no quit or theme key (ctrl+b then d quits)
+    App(first, update, view, init=start, suspend=False, quit_keys=(), confirm_quit=quit_question,
+        theme_key=None).run()

@@ -3,22 +3,29 @@
 from __future__ import annotations
 
 import time
+from functools import partial
+from operator import itemgetter
 
 from tuitela import (
     Autocomplete,
     Box,
+    Clickable,
     Code,
     Collapsible,
+    Copies,
+    Dock,
+    Fit,
     Footer,
     Header,
     Markdown,
+    Node,
     Panel,
     Progress,
     Spinner,
     Text,
-    Tooltip,
     Viewport,
     col,
+    each,
     markup,
     row,
     spacer,
@@ -26,7 +33,17 @@ from tuitela import (
 from tuitela.widgets.terminal import Terminal
 
 from ..agent.config import BRANCH, ROOT
-from .commands import edited, menu_items, menu_query, terminal_closed
+from .commands import (
+    cmd_rename,
+    edited,
+    menu_items,
+    menu_query,
+    next_mode,
+    terminal_closed,
+    toggle_entry,
+    toggle_raw,
+    toggle_section,
+)
 from .config import (
     BULLET,
     COPY_ICON,
@@ -48,6 +65,7 @@ FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "fil
                ("ctrl+t", "theme"), ("ctrl+c", "quit"), ("shift+tab", "mode"), ("f2", "settings"),
                ("f3", "terminal"), ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))
 SIDEBAR_WIDTH = 36
+SIDEBAR_FROM = 90  # columns (inside the margins) from which the side panel shows, when it is on
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
@@ -78,7 +96,8 @@ def thinking_view(e: Entry, i: int, live: bool):
         body = Text("\n".join(lines[-THINK_PREVIEW:]), style="italic $muted")
         return Collapsible(Text("Thinking…", style="italic $muted"), body, open=True)
     return Collapsible(Text("Thinking", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
-                       open=e.open, summary=f"{len(lines)} lines · click to view", id=("entry", i))
+                       open=e.open, summary=f"{len(lines)} lines · click to view", on_toggle=toggle_entry, value=i,
+                       focusable=False, id=("entry", i))
 
 
 def user_view(e: Entry):
@@ -89,27 +108,22 @@ def user_view(e: Entry):
     return Box(Text(*parts, e.text[pos:]), style="on $surface", padding=(0, 1))
 
 
-def tip(node, text: str, hover) -> Tooltip:
-    """The node with a tooltip that shows while the mouse is over it (the node needs an `id`)."""
-    return Tooltip(node, text, show=hover is not None and hover == node.id)
-
-
 def bullet(color: str, i: int):
     """The bullet of a message; clicking it shows the content as received (the "raw" link says so)."""
-    return col(Text(f"{BULLET} ", style=color, id=("raw", i)))  # one row tall, like the icons
+    return col(Clickable(Text(f"{BULLET} ", style=color), on_click=toggle_raw, value=i))  # one row tall
 
 
-def icon(symbol: str, target, hover, text: str, on: bool = False):
-    """A one-character button with a tooltip: muted, highlighted under the mouse or while active."""
-    lit = on or hover == target
-    button = tip(Text(symbol, style="bold $primary" if lit else "$muted", id=target, wrap=False), text, hover)
+def icon(symbol: str, tip: str, *, on: bool = False, **click):
+    """A one-character button: muted, lit while active; the App lights it under the mouse and shows `tip`.
+    `click`: what a `Clickable` takes (on_click, value, key)."""
+    button = Clickable(Text(symbol, style="bold $primary" if on else "$muted", wrap=False), tip=tip, **click)
     return col(button)  # one row tall: in a row it would stretch, and the whole side of the answer would be the button
 
 
-def raw_icon(e: Entry, i: int, hover):
+def raw_icon(e: Entry, i: int, tip: str = "click to view raw (ctrl+r)"):
     """Next to the bullet: switches between the formatted answer and the content as received."""
-    text = "click to view the formatted answer" if e.raw else "click to view raw (ctrl+r)"
-    return icon(RAW_ICON, ("raw", i), hover, text, on=e.raw)
+    tip = "click to view the formatted answer" if e.raw else tip
+    return icon(RAW_ICON, tip, on=e.raw, on_click=toggle_raw, value=i, key=("raw", i))
 
 
 def raw_box(text: str):
@@ -118,9 +132,8 @@ def raw_box(text: str):
     return Box(col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
 
 
-def tool_view(e: Entry, i: int, hover=None):
-    more = ([icon(RAW_ICON, ("raw", i), hover, "click to view the full result", on=e.raw), Text(" ")]
-            if e.received else [])
+def tool_view(e: Entry, i: int):
+    more = [raw_icon(e, i, "click to view the full result"), Text(" ")] if e.received else []
     call = row(bullet("$success", i), *more, Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
     results = [r for r in e.detail.split("\n")[1:] if r]
     if e.raw and e.received:
@@ -130,7 +143,7 @@ def tool_view(e: Entry, i: int, hover=None):
     return col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
 
 
-def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True, hover=None):
+def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
     match e.role:
         case "user":
             return user_view(e)
@@ -143,13 +156,13 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True, 
             content = raw_box(e.text) if e.raw else body(e.text, markdown)
             if live:
                 return row(bullet("$fg", i), content)
-            copy_icon = icon(COPY_ICON, ("copy", i), hover, "click to copy this answer")
-            return row(bullet("$fg", i), raw_icon(e, i, hover), Text(" "), content, Text(" "), copy_icon,
-                       Text(ICON_ROOM))
+            copied = Copies(e.text, "answer copied to the clipboard", "click to copy this answer")
+            copy_icon = col(Text(COPY_ICON, style="$muted", id=copied, wrap=False))  # the App copies on a click
+            return row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
         case "info":
             return row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
-            return tool_view(e, i, hover)
+            return tool_view(e, i)
         case _:
             return Text((f"{BULLET} ", "$error"), (e.text, "$error"))
 
@@ -160,8 +173,9 @@ def body(text: str, markdown: bool):
 
 def mode_badge(m: Chat):
     color = MODE_COLORS.get(m.mode, "$muted")
-    badge = Text(("● ", color), (m.mode, f"bold {color}"), wrap=False, id="mode")
-    return tip(badge, "permission mode: click or shift+tab to switch", m.hover)
+    badge = Text(("● ", color), (m.mode, f"bold {color}"), wrap=False)
+    return Clickable(badge, on_click=next_mode if m.idle else None, key="mode",
+                     tip="permission mode: click or shift+tab to switch")
 
 
 def header(m: Chat):
@@ -180,7 +194,7 @@ def fact(label: str, value: str) -> Text:
 def side_section(m: Chat, name: str, summary: str, *lines):
     """Panel section that opens and closes with a click on its title."""
     return Collapsible(Text(name, style="bold"), *lines, open=name not in m.closed, summary=summary,
-                       id=("side", name))
+                       on_toggle=toggle_section, value=name, focusable=False, id=("side", name))
 
 
 def context_section(m: Chat):
@@ -215,10 +229,9 @@ def sidebar(m: Chat):
         if e.role == "tool":
             tools[e.text] = tools.get(e.text, 0) + 1
     none = Text("none yet", style="$muted")
-    env = [fact("folder", ROOT.name), *([fact("branch", BRANCH)] if BRANCH else []), fact("session", m.session or "—")]
-    pencil = Text(f" {PENCIL}", style="bold $primary" if m.hover == "title" else "$muted")  # lit like the icons
-    name = tip(row(Text(m.name, style="bold", wrap=False, grow=1), pencil, id="title"),
-               "click to rename the conversation (/rename)", m.hover)
+    env = (fact("folder", ROOT.name), fact("branch", BRANCH) if BRANCH else None, fact("session", m.session or "—"))
+    name = Clickable(row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
+                     on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
     return Box(col(
         col(name, *env),
         context_section(m),
@@ -264,19 +277,25 @@ def terminal_pane(m: Chat):
 
 
 def spaced(m: Chat, last: int) -> list:
-    """The messages with a blank line between them. In compact mode only the agent steps
-    (thinking, tools, files read) stay together; prompts and answers remain apart."""
-    out: list = []
+    """The messages, each with a blank line before it. In compact mode only the agent steps (thinking, tools,
+    files read) stay together; prompts and answers remain apart. `each` builds a message again only when it
+    changed, so a long conversation costs little per frame."""
+    shown: list = []
     before = None
     for i, e in enumerate(m.entries):
         if not getattr(m.prefs, HIDDEN_BY.get(e.role, ""), True):
             continue
         glued = m.prefs.compact and before in STEPS and e.role in STEPS
-        if not glued:
-            out.append(Text(""))
-        out.append(entry_view(e, i, live=m.busy and i == last, markdown=m.prefs.markdown, hover=m.hover))
+        shown.append((i, e, m.busy and i == last, not glued))
         before = e.role
-    return out
+    return each(shown, message, m.prefs.markdown, key=itemgetter(0))
+
+
+def message(shown: tuple[int, Entry, bool, bool], markdown: bool):
+    """One message: (index, entry, live, blank line before it)."""
+    i, e, live, gap = shown
+    node = entry_view(e, i, live, markdown)
+    return col(Text(""), node) if gap else node
 
 
 def view(m: Chat):
@@ -289,10 +308,13 @@ def view(m: Chat):
         border_style="$border",
         padding=(0, 1),
     )
-    chat = col(*(p for p in (log, status(m), terminal_pane(m), prompt) if p is not None), gap=1, grow=1)
-    body = row(chat, sidebar(m), gap=1, grow=1) if m.prefs.sidebar else chat
+    wide = partial(screen, m, log, prompt, m.prefs.sidebar)
+    return Box(Fit({0: partial(screen, m, log, prompt, False), SIDEBAR_FROM: wide}), padding=(1, 2))
+
+
+def screen(m: Chat, log: Node, prompt: Node, side: bool) -> Node:
+    """The conversation, with the side panel when it is on and the terminal is wide enough for it."""
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
-    main = Box(col(*(p for p in (header(m) if m.prefs.header else None, body, footer) if p is not None), gap=1),
-               padding=(1, 2))
-    return main
+    return Dock(col(log, status(m), terminal_pane(m), prompt, gap=1), top=header(m) if m.prefs.header else None,
+                right=sidebar(m) if side else None, bottom=footer, gap=1)

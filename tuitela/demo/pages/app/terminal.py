@@ -7,7 +7,7 @@ from dataclasses import field
 from .... import Model, Panel, Text, Update, col
 from ....core.pty import SUPPORTED
 from ....widgets.terminal import Terminal, TerminalState
-from ...page import Ctx, Page
+from ...page import Page
 
 ESCAPE = ("f6",)  # the gallery's own key to leave the page: the shell never sees it
 FIRST_START = 0.1  # seconds after the page opens before the shell starts
@@ -68,7 +68,7 @@ def hint(s: State) -> Text:
                 "scroll back", style="$muted")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(
         Panel(Terminal(s.term, on_title=renamed), title=s.title, padding=0, height=TERMINAL_HEIGHT),
         hint(s),

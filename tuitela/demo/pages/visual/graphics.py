@@ -20,7 +20,7 @@ from .... import (
     col,
     row,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 SECTIONS = ("Canvas", "Plot", "QR Code", "Pixels")
 CANVAS_COLS, CANVAS_ROWS = 40, 10
@@ -95,7 +95,7 @@ def set_section(s: State, index: int) -> State:
     return s.set(section=index)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return col(Tabs(SECTIONS, s.section, on_change=set_section), *section(s), gap=1)
 
 

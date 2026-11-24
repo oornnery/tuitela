@@ -1,28 +1,19 @@
-"""Toast and Toasts: short messages stacked in a corner."""
+"""Toasts: the short messages (`Toast`, from `toast(...)`) stacked in a corner."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 
+from ...core.effects import Toast
 from ...render.buffer import Buffer
 from ...render.node import Node, Rect, Text
 from ...render.style import Style
-
-
-@dataclass(frozen=True)
-class Toast:
-    message: str
-    kind: str = "info"  # info, success, warning, error
-    title: str | None = None
-    id: int = 0
-
 
 _TOAST_COLORS = {"info": "$primary", "success": "$success", "warning": "$warning", "error": "$error"}
 
 
 class Toasts(Node):
-    """Notification stack. Place it with `Overlay(Toasts(...), align="right", valign="bottom")`."""
+    """Notification stack. Place it with `Align(Toasts(...), "right", "bottom")` inside `layers`."""
 
     __slots__ = ("items", "toast_width")
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Resize
+from tuitela import App
 from tuitela.testing import Tester
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -90,7 +90,7 @@ def reading(busy: int, total: int, ticks: int) -> probe.Sample:
 @pytest.fixture
 def running():
     t = Tester(App(state.Monitor(), monitor_update.update, monitor_view.view), (140, 50))
-    t.send(Resize(140, 50)).send(reading(10, 100, 0)).send(reading(60, 200, 25))
+    t.send(reading(10, 100, 0)).send(reading(60, 200, 25))
     return t
 
 
@@ -107,9 +107,9 @@ def test_every_panel_shows_its_metric(running):
 
 def test_layout_follows_the_width(running):
     t = running
-    t.send(Resize(90, 50)).resize(90, 50)
+    t.resize(90, 50)
     assert "network" in t.screen() and "system" not in t.screen() and "cores ·" not in t.screen()
-    t.send(Resize(70, 50)).resize(70, 50)
+    t.resize(70, 50)
     assert "CPU" in t.screen() and "network" not in t.screen() and "python" in t.screen()
 
 
@@ -147,14 +147,13 @@ def test_end_and_kill_ask_first_and_send_the_signal(running, monkeypatch):
     monkeypatch.setattr(monitor_update.os, "kill", FakeKill(sent))
     t = running
     t.press("x")
-    assert "End python (pid 7)?" in t.screen() and t.model.ending == (7, monitor_update.signal.SIGTERM)
+    assert "End python (pid 7)?" in t.screen()
     t.press("esc")
     assert sent == []
     t.press("X")
     assert "SIGKILL cannot be caught" in t.screen()
     t.press("y")
     assert sent == [(7, monitor_update.KILL)] and "SIGKILL sent to pid 7" in t.toasts[-1]
-    assert t.model.ending is None
 
 
 def test_a_refused_signal_shows_the_reason(running, monkeypatch):
@@ -177,6 +176,6 @@ class FakeKill:
 def test_runs_headless_on_the_real_system_at_any_width():
     t = Tester(App(state.Monitor(), monitor_update.update, monitor_view.view), (140, 42))
     for width in (140, 100, 60):
-        t.send(probe.sample()).send(Resize(width, 42)).resize(width, 42)
+        t.send(probe.sample()).resize(width, 42)
         assert "processes ·" in t.screen()
     assert monitor_view.human(1536) == "1.5 KB" and monitor_view.duration(90_000) == "1d 01:00"

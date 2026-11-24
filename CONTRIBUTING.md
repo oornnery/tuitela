@@ -18,6 +18,8 @@ Run all of these before you send a change. They must pass.
 uv run --group dev --group chat pytest -q     # every test, including the chat example
 uvx ruff check                                # lint (rules in [tool.ruff])
 uvx ty@0.0.108 check                          # type checking; the version is pinned, as in CI
+uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
+uv run python docs/check_readme.py            # every Python block of both READMEs still runs
 python3 bench.py                              # cost per frame; rendering must not get slower
 ```
 
@@ -31,8 +33,14 @@ Screen snapshots live in `tests/snapshots/`. To rewrite them after an intended v
 TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff and ty, the tests on Linux, Windows and macOS, and the chat tests in a
-separate job.
+The images in `docs/images/` come from `docs/shots.py`. When a change alters what they show, regenerate them:
+
+```bash
+uv run --group chat python docs/shots.py
+```
+
+CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Windows and macOS, the README
+snippets, and the chat tests in a separate job.
 
 ## Conventions
 
@@ -44,6 +52,8 @@ separate job.
   `if os.name == "nt":` guard (see `tuitela/core/terminal.py`).
 - **Immutable models.** State subclasses `Model` (a frozen dataclass) and changes with `.set()`. Use tuples, never
   change lists or dicts in place. Helpers: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`.
+- **Nodes never change once built.** A view returns new nodes; caches (`lazy`, `each`, measured heights) rely on a
+  built node staying as it was. A node whose look depends on the clock asks for frames (`frame_now`) instead.
 - **No lambdas in API usage.** Callbacks and shortcuts are named functions. Conditions are a field or property
   name (`when="editing"`); a complex one becomes a named `@property` on the model. Examples and the demo use no
   lambdas.
@@ -91,9 +101,9 @@ Optional:
 
 Subclass `tuitela.render.node.Widget`:
 
-- Constructor keyword arguments: `on_<event>=None`, `value=UNSET`, `key=None`, `focused=None`.
-- Call `super().__init__(style, state=state, focused=focused, key=key, value=value, on={"pick": on_pick},
-  **layout)`.
+- Constructor keyword arguments: `on_<event>=None`, `value=UNSET`, `key=None` (and `**layout`, which carries
+  `focusable=`, `grow=`, `id=`...).
+- Call `super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick}, **layout)`.
 - Implement `_measure(max_w) -> (w, h)` and `_render(buf, rect)`. Read `self.focused` in `_render`; the App sets
   it.
 - Set `default_focus = True` if the widget should look focused when drawn without an App (inside a dialog).
@@ -105,7 +115,9 @@ Override only when needed:
 - `wired()`: when the App routes messages to it (default: it has a state or a callback).
 - `adopt(state)`: take the state the App keeps for this widget when it is not in the model (plain items, as
   `List` and `Viewport` do).
-- `focusable = False`: for scrollers that take the wheel but never the focus.
+- `super().__init__(..., focusable=False)`: for scrollers that take the wheel but never the focus.
+- A widget drawn inside another one (a form's field, a dialog's button) is drawn with `.pin(focused)`: it shows
+  that look and the App leaves it out of its focus and routing.
 
 Widgets over a plain value (`bool`, `int`, `str`) have `state=None`; their `react` returns
 `(None, (("change", new_value),))`.
@@ -154,8 +166,8 @@ class Stars(Widget):
     own_targets = True  # it registers one click target per star, not the whole area
 
     def __init__(self, state: Rating, *, on_pick: Callable | None = None, key: Hashable | None = None,
-                 focused: bool | None = None, **layout) -> None:
-        super().__init__(None, state=state, focused=focused, key=key, on={"pick": on_pick}, **layout)
+                 **layout) -> None:
+        super().__init__(None, state=state, key=key, on={"pick": on_pick}, **layout)
 
     def _tag(self) -> Hashable:
         return self.id if self.id is not None else self
@@ -197,7 +209,7 @@ def view(m: Review):
     return col(Stars(m.rating, on_pick=picked), Text(f"picked: {m.picked}"), Footer())
 
 
-app = App(Review(), view, keys={})
+app = App(Review(), view)
 ```
 
 `tuitela/widgets/data/list.py` (`List` and `ListState`) is the reference conversion; `widgets/input/select.py`
@@ -214,7 +226,7 @@ Tests mirror the package: `tests/core/`, `tests/render/`, `tests/layout/`, `test
 Test behavior, not construction. Drive the whole App with `tuitela.testing.Tester`:
 
 ```python
-t = Tester(App(Review(), view, keys={}), (40, 8))
+t = Tester(App(Review(), view), (40, 8))
 t.press("right", "right", "enter")
 assert t.model.rating.stars == 2 and t.model.picked == 2
 ```
@@ -229,7 +241,7 @@ The demo (`uv run tuitela`) is a gallery: each feature has a live example and it
 ```
 tuitela/demo/
   app.py        the shell: sidebar, search, palette and routing to the open page
-  page.py       the page contract: Page, Ctx
+  page.py       the page contract: Page, Searched
   pages/        one folder per menu group (basics, input, data, visual, app), one page per file
     __init__.py the menu order (PAGES)
 ```

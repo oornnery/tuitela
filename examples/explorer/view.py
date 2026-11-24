@@ -3,22 +3,21 @@
 from __future__ import annotations
 
 from explorer.files import SORTS, human, info, is_folder
-from explorer.preview import DRAWN, preview
+from explorer.preview import DRAWN, message
 from explorer.state import Explorer
-from explorer.update import clear_search, crumb, end_search, searched
-from tuitela import Breadcrumbs, Footer, Input, Node, Panel, Text, Tree, Viewport, col, row
+from explorer.update import clear_search, crumb, end_search, previewed, searched
+from tuitela import Breadcrumbs, Dock, Footer, Input, Node, Panel, Text, Tree, Viewport, col, row
 
-TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel
-TREE_SHARE = 3  # the tree takes a third of the width, within those bounds
+TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel, which takes a third of the width within them
 
 
-def search_bar(m: Explorer) -> list[Node]:
+def search_bar(m: Explorer) -> Node | None:
     if not (m.searching or m.query.value):
-        return []
+        return None
     note = " indexing…" if m.files is None else ""
-    return [row(Text("/ ", style="$primary"),
-                Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
-                      on_submit=end_search, on_cancel=clear_search, grow=1))]
+    return row(Text("/ ", style="$primary"),
+               Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
+                     on_submit=end_search, on_cancel=clear_search, grow=1))
 
 
 def size_text(m: Explorer, kind: str, size: int) -> tuple[str, str]:
@@ -52,7 +51,9 @@ def tree_title(m: Explorer) -> str:
 
 def shown(m: Explorer) -> Node:
     """Images fill the panel as they are (a scrolled image cannot carry real pixels); the rest scrolls."""
-    node = preview(m.root, m.path, m.hidden)
+    if m.preview is None or m.preview_stale:
+        return message("loading…")
+    node = m.preview
     if m.path.suffix.lower() in DRAWN and not is_folder(m.path):
         return col(node, grow=1)
     return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
@@ -60,12 +61,9 @@ def shown(m: Explorer) -> Node:
 
 def view(m: Explorer) -> Node:
     path = m.path
-    tree = Tree(m.tree, id="files") if len(m.tree) else Text("nothing found", style="$muted")
+    tree = Tree(m.tree, on_move=previewed, empty="nothing found", id="files")
     crumbs = Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
-    width = min(TREE_MAX, max(TREE_MIN, m.width // TREE_SHARE))
-    return col(
-        row(Panel(col(*search_bar(m), tree), title=tree_title(m), width=width),
-            Panel(col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name, grow=1), gap=1, grow=1),
-        Footer(),
-        gap=1,
-    )
+    return Dock(Panel(col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name),
+                left=Panel(col(search_bar(m), tree), title=tree_title(m), width="33%", min_width=TREE_MIN,
+                           max_width=TREE_MAX),
+                bottom=Footer(), gap=1)

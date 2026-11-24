@@ -1,4 +1,4 @@
-"""Dialogs: alert, confirm, choose, prompt, palette, find and toast, all as App effects with callbacks."""
+"""Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast, all with callbacks."""
 
 from __future__ import annotations
 
@@ -17,20 +17,20 @@ from .... import (
     confirm,
     find,
     markup,
-    palette,
     prompt,
-    row,
     toast,
+    wrap,
 )
-from ...page import Ctx, Page
+from ...page import Page
 
 KINDS = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal: on_close"), ("c", "confirm", "yes/no: on_yes, on_no, danger"),
            ("o", "choose", "options as buttons: on_pick, on_cancel"), ("p", "prompt", "asks for text: on_submit"),
-           ("l", "palette", "list with search: on_pick"), ("f", "find", "fuzzy finder with a preview"),
+           ("l", "commands", "find with notes: (text, value, note)"), ("f", "find", "fuzzy finder with a preview"),
            ("n", "toast", "notification: kind, title, seconds"))
 FILES = ("src/app.py", "src/models/user.py", "tests/test_app.py", "docs/guide.md", "README.md")
-FOODS = (("apple", "fruit"), ("carrot", "vegetable"), ("rice", "grain"), ("banana", "fruit"))
+FOODS = (("apple", "apple", "fruit"), ("carrot", "carrot", "vegetable"), ("rice", "rice", "grain"),
+         ("banana", "banana", "fruit"))
 
 
 class State(Model):
@@ -77,12 +77,12 @@ def open_choose(s: State):
 
 
 def open_prompt(s: State):
-    return s, prompt("What is your name?", title="Prompt", value=s.name, placeholder="your name", on_submit=named,
+    return s, prompt("What is your name?", title="Prompt", text=s.name, placeholder="your name", on_submit=named,
                      on_cancel=cancelled)
 
 
-def open_palette(s: State):
-    return s, palette(FOODS, title="Palette", on_pick=answered, on_cancel=cancelled)
+def open_commands(s: State):
+    return s, find(FOODS, title="Palette", on_pick=answered, on_cancel=cancelled)
 
 
 def open_find(s: State):
@@ -95,7 +95,7 @@ def open_toast(s: State):
 
 
 OPEN: dict[str, Callable[..., Any]] = {"a": open_alert, "c": open_confirm, "o": open_choose, "p": open_prompt,
-                                       "l": open_palette, "f": open_find, "n": open_toast}
+                                       "l": open_commands, "f": open_find, "n": open_toast}
 update = Update.from_keys(OPEN)
 
 
@@ -103,12 +103,12 @@ def run(s: State, key: str):
     return OPEN[key](s)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     buttons = [Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
                for i, (k, name, _) in enumerate(ACTIONS)]
     return col(
         Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer."),
-        row(*buttons, gap=2),
+        wrap(*buttons, gap=2),
         markup(f"[$muted]last answer:[/] [bold]{s.reply}"),
         Rule(),
         *(Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted")) for k, name, desc in ACTIONS),
@@ -116,9 +116,9 @@ def view(s: State, ctx: Ctx):
     )
 
 
-PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, palette, find and toast", view, '''
+PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command list and toast", view, '''
 return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
 return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
-return m, prompt("Name?", value=m.name, on_submit=rename)        # rename(m, text)
+return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
 return m, find(files, preview=show, on_pick=open_file)    toast("saved", "success")
 ''', State(), update)

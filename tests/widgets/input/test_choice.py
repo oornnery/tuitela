@@ -1,4 +1,4 @@
-"""Choices: RadioGroup, MultiSelect and the key/value editor."""
+"""Choices: RadioGroup, a List with checkboxes (`multi=True`) and the key/value editor."""
 
 from tuitela import (
     Key,
@@ -6,7 +6,8 @@ from tuitela import (
     render,
     render_to_string,
 )
-from tuitela.widgets.input.choice import MultiSelect, MultiSelectState, RadioGroup
+from tuitela.widgets.data.list import List, ListState
+from tuitela.widgets.input.choice import RadioGroup
 from tuitela.widgets.input.keyvalue import KeyValueEditor, KeyValueState
 
 
@@ -15,19 +16,22 @@ def keys(*names):
 
 
 def test_radio_group_marks_selected_and_targets():
-    buf = render(RadioGroup(["cash", "card"], 1, focused=True, id="pay"), 20, 2)
+    buf = render(RadioGroup(["cash", "card"], 1, id="pay").pin(True), 20, 2)
     assert buf.lines() == ["( ) cash", "(●) card"]
     assert buf.target_at(1, 1) == ("pay", 1)
 
 
-def test_multi_select_state_and_render():
-    s = MultiSelectState(count=3)
-    s = s.handle(Key(" ")).handle(Key("down")).handle(Key("down")).handle(Key(" "))
-    assert s.chosen == frozenset({0, 2}) and s.cursor == 2
-    assert s.handle(Key("a")).chosen == frozenset({0, 1, 2})
-    assert s.handle(Key("n")).chosen == frozenset()
-    assert s.handles(Key(" ")) and not s.handles(Key("x"))
-    lines = render_to_string(MultiSelect(s, ["a", "b", "c"]), 20, 3).split("\n")
+def test_list_state_chosen_follows_its_items():
+    s = ListState(("a", "b", "c")).toggle(0).toggle(2)
+    assert s.chosen == frozenset({0, 2}) and s.chosen_items == ("a", "c")
+    assert s.remove("a").chosen_items == ("c",)
+    assert s.with_items(("c", "x", "a")).chosen_items == ("c", "a")
+    assert s.toggle(9) is s
+
+
+def test_multi_list_draws_a_checkbox_per_item():
+    s = ListState(("a", "b", "c"), index=2, chosen=frozenset({0}))
+    lines = render_to_string(List(s, multi=True), 20, 3).split("\n")
     assert lines[0].endswith("[✓] a") and lines[1].endswith("[ ] b") and lines[2].startswith("›")
 
 
@@ -52,5 +56,5 @@ def test_key_value_editor_renders_rows():
 
 
 def test_choice_states_ignore_mouse_messages_instead_of_crashing():
-    assert not MultiSelectState(count=2).handles(Release(0, 0))
+    assert not ListState(("a",)).handles(Release(0, 0))
     assert not KeyValueState().handles(Release(0, 0))

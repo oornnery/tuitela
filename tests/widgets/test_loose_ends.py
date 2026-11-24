@@ -33,10 +33,8 @@ def test_save_dialog_arrows_move_the_name_cursor_until_tab_focuses_the_folders(t
     t, got = save_dialog(tmp_path, "note.txt")
     t.press("home", "right", "right", "right", "right").type("s")
     assert t.dialog.field.value == "notes.txt" and not t.dialog.expanded
-    assert "cursor" in t.screen()  # the footer says what ←/→ do now
     t.press("tab", "right")
-    assert t.dialog.in_tree and t.dialog.expanded == {tmp_path / "docs"}
-    assert "close/open" in t.screen()
+    assert t.focus == ("rows",) and t.dialog.expanded == {tmp_path / "docs"}
     t.press("left")
     assert not t.dialog.expanded and t.dialog.field.cursor == len("notes")
     t.press("right", "shift+tab", "left").type("!")  # → opened docs again; back in the field, ← moves the cursor
@@ -51,15 +49,17 @@ def test_save_dialog_shows_which_part_has_the_focus(tmp_path: Path):
     field_focused = t.app._last.styles[:]
     t.press("tab")
     assert t.app._last.styles != field_focused  # the folder row is highlighted, the field's cursor is gone
-    t.press("tab")
+    t.press("shift+tab")
     assert t.app._last.styles == field_focused
 
 
-def test_open_dialog_keeps_arrows_on_the_folders(tmp_path: Path):
+def test_open_dialog_arrows_open_folders_once_the_tree_has_the_focus(tmp_path: Path):
     (tmp_path / "docs").mkdir()
     update = Update()
     update.key("o")(lambda m: (m, pick_file(tmp_path)))
-    t = Tester(App(0, update, lambda m: Text("background")), (80, 24)).press("o", "right")
+    t = Tester(App(0, update, lambda m: Text("background")), (80, 24)).press("o").type("do").press("left")
+    assert t.dialog.field.cursor == 1 and not t.dialog.expanded  # in the filter, ← moves the cursor
+    t.press("tab", "right")
     assert t.dialog.expanded == {tmp_path / "docs"}
 
 

@@ -2,15 +2,19 @@
 
 PNG and PPM are drawn with the library's own decoder (in real pixels on terminals with the kitty graphics protocol,
 in half blocks elsewhere); JPEG, GIF, BMP and WebP show their size only, since decoding them needs a dependency.
+Only regular files are read (a named pipe would block, a device may never end), and only their first bytes.
+`preview` reads the disk: the explorer runs it in a background job, never in `view()`.
 """
 
 from __future__ import annotations
 
+import os
+import stat
 import struct
 from pathlib import Path
 
 from explorer.files import human, inside, is_folder, listing
-from tuitela import Code, Image, Markdown, Node, Text, col
+from tuitela import Code, Image, Markdown, Node, Text, col, decode_png, decode_ppm
 
 MAX_PREVIEW = 40_000  # bytes of text shown
 HEX_BYTES = 4096  # bytes shown in the hex dump
@@ -18,6 +22,13 @@ HEX_ROW = 16
 PRINTABLE = range(0x20, 0x7F)
 DRAWN = (".png", ".ppm", ".pnm")
 SNIFF = 32  # bytes read to tell a binary or an image header
+PNG_HEAD = b"\x89PNG\r\n\x1a\n"
+PNG_SIZE = slice(16, 24)  # width and height in the IHDR chunk
+PPM_BYTES_PER_PIXEL = 3  # P6; the text form (P3) is larger, so its pixel count is overestimated
+MAX_PIXELS = 2048 * 2048  # larger images are not decoded (pure Python: seconds of work)
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
+PREVIEW_SIDE = 512  # the decoded image is shrunk to fit this many pixels a side before it reaches the view
+NONBLOCK = getattr(os, "O_NONBLOCK", 0)  # opening a file swapped for a pipe must not wait for a writer
 JPEG_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # start-of-frame markers (they carry the size)
 JPEG_SCAN = 1 << 20  # bytes searched for the size
 
@@ -109,21 +120,57 @@ def link_note(root: Path, path: Path) -> Node | None:
     return None
 
 
-def preview(root: Path, path: Path, hidden: bool = False) -> Node:
+def read_head(path: Path, limit: int) -> tuple[bytes, int] | None:
+    """Up to `limit` bytes of a regular file and its size; None for a pipe, socket or device (not opened)."""
+    if not stat.S_ISREG(path.stat().st_mode):
+        return None
+    with os.fdopen(os.open(path, os.O_RDONLY | NONBLOCK), "rb") as f:
+        return f.read(limit), os.fstat(f.fileno()).st_size
+
+
+def pixels(data: bytes, size: int) -> int:
+    if data.startswith(PNG_HEAD) and len(data) >= PNG_SIZE.stop:
+        width, height = struct.unpack(">II", data[PNG_SIZE])
+        return width * height
+    return size // PPM_BYTES_PER_PIXEL
+
+
+def picture(data: bytes, size: int) -> Node:
+    """Decode a PNG or PPM, refusing large ones, and shrink it: the view then only draws a small bitmap."""
+    if pixels(data, size) > MAX_PIXELS or size > MAX_IMAGE_BYTES:
+        return message(f"image too large to preview here ({human(size)})")
+    try:
+        bitmap = decode_png(data) if data.startswith(PNG_HEAD) else decode_ppm(data)
+    except ValueError as e:
+        return message(f"image: {e}", "$error")
+    scale = min(1.0, PREVIEW_SIDE / bitmap.width, PREVIEW_SIDE / bitmap.height)
+    small = bitmap.resize(max(1, int(bitmap.width * scale)), max(1, int(bitmap.height * scale)), method="box")
+    return Image(small, protocol="auto")
+
+
+def read_limit(path: Path, draw: bool) -> int:
+    suffix = path.suffix.lower()
+    if suffix in DRAWN:
+        return MAX_IMAGE_BYTES + 1 if draw else SNIFF
+    return JPEG_SCAN if suffix in (".jpg", ".jpeg") else MAX_PREVIEW
+
+
+def preview(root: Path, path: Path, hidden: bool = False, *, draw: bool = True) -> Node:
+    """The preview node; `draw=False` leaves images undecoded (cheap enough to build on every frame)."""
     note = link_note(root, path)
     if note is not None:
         return note
     if path.is_dir():
         return folder_summary(path, hidden)
-    if path.suffix.lower() in DRAWN:
-        return Image(path, protocol="auto")
     try:
-        with path.open("rb") as f:
-            data = f.read(max(MAX_PREVIEW, JPEG_SCAN) if path.suffix.lower() in (".jpg", ".jpeg") else MAX_PREVIEW)
-        size = path.stat().st_size
+        head = read_head(path, read_limit(path, draw))
     except OSError as e:
         return message(f"could not read it: {e.strerror or e}", "$error")
-    return content(path, data, size)
+    if head is None:
+        return message("not a regular file (a pipe, socket or device): not read")
+    if path.suffix.lower() not in DRAWN:
+        return content(path, *head)
+    return picture(*head) if draw else message("image: drawn when it is marked in the tree")
 
 
 def content(path: Path, data: bytes, size: int) -> Node:
@@ -139,4 +186,5 @@ def content(path: Path, data: bytes, size: int) -> Node:
 
 
 def preview_key(root: Path, key: str) -> Node:
-    return preview(root, root / key)
+    """The finder's preview: it is built on every frame, so images are not decoded."""
+    return preview(root, root / key, draw=False)

@@ -31,9 +31,9 @@ class Stepper(Widget):
     __slots__ = ("current", "steps")
 
     def __init__(self, steps: Sequence[str], current: int = 0, *, on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None,
+                 value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(style, focused=focused, key=key, value=value, on={"change": on_change}, **layout)
+        super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         if not 0 <= current <= len(steps):
             raise ValueError(f"Stepper: current must be between 0 and {len(steps)} (got {current})")
         self.steps, self.current = steps, current

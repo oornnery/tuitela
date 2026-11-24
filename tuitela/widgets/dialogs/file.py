@@ -1,4 +1,4 @@
-"""File picker dialog: a folder tree.
+"""File picker dialog: a filter field over a folder tree.
 
 return m, pick_file(".", on_pick=open_file)      # open_file(m, path); on_cancel=fn for esc
                                                  # (a file dragged onto the terminal is picked right away)
@@ -8,23 +8,25 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from ...core.drag import dropped_paths
-from ...core.effects import OpenDialog, Reply, answer, fuzzy
-from ...core.keys import Click, Key, Paste, Scroll
-from ...core.state import Field, clamp
+from ...core.effects import Pop, Push, answer, dialog, focus
+from ...core.keys import Key, Paste
+from ...core.state import Field, Model
+from ...core.update import Update
 from ...layout.overlay import Modal
 from ...layout.stack import row
 from ...render.node import Node, Text
-from ..data.list import Rows
+from ..data.finder import fuzzy_match
+from ..data.list import List, ListState
 from ..frame.breadcrumbs import Breadcrumbs
 from ..frame.footer import Help
 from ..input.field import Input
-
-# ---------------------------------------------------------------- file
+from .ask import confirm
 
 MAX_ENTRIES = 500  # entries listed per folder (huge folders get cut off)
 FILE_ROWS = 12
@@ -32,6 +34,8 @@ PAGE = 10
 INDENT = 2
 FILE_DIALOG_WIDTH = 72
 MAX_CRUMBS = 4  # path parts shown (the last ones)
+FILE_TAG = "file-item"  # the click targets of the rows: (FILE_TAG, index)
+MOVES = {"up": -1, "down": 1, "pgup": -PAGE, "pgdn": PAGE}  # also while the field has the focus
 
 Entry = tuple[Path, bool]  # (path, is folder)
 
@@ -66,209 +70,224 @@ class FileRow:
     path: Path
     is_dir: bool
     depth: int
+    open: bool = False
 
 
-@dataclass(frozen=True)
-class FileDialog:
+class FilePick(Model):
+    """The file dialog: the folder shown, the folders opened, the field (a filter; when saving, the file name)
+    and the rows it shows."""
+
     root: Path
-    reply: Reply
-    show_hidden: bool
-    only_dirs: bool
-    listings: tuple[tuple[Path, tuple[Entry, ...]], ...] = ()  # only for folders already opened
-    expanded: frozenset = frozenset()
-    field: Field = Field()  # filter; when saving, it is the file name
-    sel: int = 0
+    show_hidden: bool = False
+    only_dirs: bool = False
     save: bool = False
-    in_tree: bool = False  # when saving: tab moved the focus from the name field to the folder tree
-    confirm: Path | None = None  # file that already exists, waiting for "overwrite?"
+    listings: tuple = ()  # (folder, entries) of the folders listed so far
+    expanded: frozenset = frozenset()
+    field: Field = Field()
+    query: str = ""  # the filter the rows follow (the field's text after its last change)
+    rows: ListState = ListState()
 
-    def _list(self, path: Path) -> tuple[Entry, ...]:
+    def _entries(self, path: Path) -> tuple[Entry, ...]:
         return dict(self.listings).get(path) or ()
 
-    def _with_listing(self, path: Path) -> FileDialog:
+    def _with_listing(self, path: Path) -> FilePick:
         if path in dict(self.listings):
             return self
         entries = list_entries(path, show_hidden=self.show_hidden, only_dirs=self.only_dirs)
-        return replace(self, listings=self.listings + ((path, entries),))
+        return self.set(listings=(*self.listings, (path, entries)))
 
-    def at(self, root: Path) -> FileDialog:
-        """Restarts the tree at another folder."""
+    def at(self, root: Path) -> FilePick:
+        """The tree started again at another folder."""
         field = self.field if self.save else Field()
-        fresh = replace(self, root=root, listings=(), expanded=frozenset(), field=field, sel=0)
-        return fresh._with_listing(root)
+        fresh = self.set(root=root, listings=(), expanded=frozenset(), field=field, query="")
+        return fresh._with_listing(root).shown(0)
 
-    def rows(self) -> list[FileRow]:
+    def shown(self, index: int | None = None) -> FilePick:
+        """The rows again (after a folder opened or the filter changed), the mark at `index` or where it was."""
         out: list[FileRow] = []
 
         def walk(path: Path, depth: int) -> None:
-            for child, is_dir in self._list(path):
-                out.append(FileRow(child, is_dir, depth))
-                if is_dir and child in self.expanded:
+            for child, is_dir in self._entries(path):
+                opened = child in self.expanded
+                out.append(FileRow(child, is_dir, depth, opened))
+                if is_dir and opened:
                     walk(child, depth + 1)
 
         walk(self.root, 0)
-        query = "" if self.save else self.field.value
-        return [r for r in out if fuzzy(query, r.path.name) is not None] if query else out
+        query = "" if self.save else self.query
+        rows = [r for r in out if fuzzy_match(query, r.path.name) is not None] if query else out
+        return self.set(rows=ListState(tuple(rows), self.rows.index if index is None else index))
 
-    def toggle(self, path: Path) -> FileDialog:
+    def toggle(self, path: Path) -> FilePick:
         if path in self.expanded:
-            return replace(self, expanded=self.expanded - {path})
-        return replace(self._with_listing(path), expanded=self.expanded | {path})
+            return self.set(expanded=self.expanded - {path}).shown()
+        return self._with_listing(path).set(expanded=self.expanded | {path}).shown()
 
-    def _activate(self, found: list[FileRow], index: int):
-        if not 0 <= index < len(found):
-            return self, []
-        chosen = found[index]
-        if chosen.is_dir and not self.only_dirs:
-            return replace(self.toggle(chosen.path), sel=index), []
-        return None, answer(self.reply, "pick", chosen.path)
-
-    def _move(self, found: list[FileRow], delta: int):
-        return replace(self, sel=clamp(self.sel + delta, 0, max(0, len(found) - 1))), []
-
-    def _side(self, found: list[FileRow], name: str):
-        """→ opens the highlighted folder; ← closes it."""
-        if not found:
-            return self, []
-        chosen = found[min(self.sel, len(found) - 1)]
-        opened = chosen.path in self.expanded
-        if chosen.is_dir and opened != (name == "right"):
-            return self.toggle(chosen.path), []
-        return self, []
-
-    def _dropped(self, paste: Paste):
-        """File dropped on the terminal (arrives as a paste): a file is picked, a folder becomes the root.
-        When choosing a folder (`only_dirs`), the dropped folder is the answer. Plain text filters."""
-        for path in dropped_paths(paste.text):
-            if path.is_dir() and not self.only_dirs:
-                return self.at(path.resolve()), []
-            if path.is_dir() == self.only_dirs:
-                return None, answer(self.reply, "pick", path.resolve())
-        if self.field.handles(paste):
-            return replace(self, field=self.field.handle(paste), sel=0), []
-        return self, []
-
-    def folder(self, found: list[FileRow]) -> Path:
-        """Target folder when saving: the highlighted folder, if open; otherwise the folder holding the item."""
-        if not found:
+    def folder(self) -> Path:
+        """Target folder when saving: the marked folder, if open; otherwise the folder holding the marked item."""
+        marked = self.rows.current
+        if marked is None:
             return self.root
-        chosen = found[min(self.sel, len(found) - 1)]
-        return chosen.path if chosen.path in self.expanded else chosen.path.parent
+        return marked.path if marked.open else marked.path.parent
 
-    def _save(self, found: list[FileRow]):
-        name = self.field.value.strip()
-        if not name or Path(name).name != name or name in (".", ".."):
-            return self, []  # empty or with a path separator: not a file name
-        path = self.folder(found) / name
-        if path.is_dir():
-            return self, []
-        if path.exists():
-            return replace(self, confirm=path), []
-        return None, answer(self.reply, "pick", path)
 
-    def _handle_save(self, ev: Any, found: list[FileRow]):
-        """What changes when saving; None leaves the event to the common handling (arrows, folders, scrolling)."""
-        if self.confirm is not None:
-            if isinstance(ev, Key) and ev.name == "enter":
-                return None, answer(self.reply, "pick", self.confirm)
-            return (replace(self, confirm=None), []) if isinstance(ev, (Key, Click)) else (self, [])
-        match ev:
-            case Key(name="enter"):
-                return self._save(found)
-            case Key(name="tab" | "shift+tab"):
-                return replace(self, in_tree=not self.in_tree), []
-            case Key(name="left" | "right") if not self.in_tree:
-                return replace(self, field=self.field.handle(ev)), []
-            case Click(target=("file-item", int(i))) if 0 <= i < len(found) and not found[i].is_dir:
-                return replace(self, sel=i, field=Field(found[i].path.name)), []
-            case Paste() if self.field.handles(ev):
-                return replace(self, field=self.field.handle(ev)), []
-        return None
+# ---------------------------------------------------------------- answers
 
-    def handle(self, ev: Any):
-        found = self.rows()
-        if self.save and (handled := self._handle_save(ev, found)) is not None:
-            return handled
-        moves = {"up": -1, "down": 1, "pgup": -PAGE, "pgdn": PAGE}
-        match ev:
-            case Key(name="esc") | Click(target=("dialog", "backdrop")):
-                return None, answer(self.reply, "cancel")
-            case Key(name="enter"):
-                return self._activate(found, min(self.sel, len(found) - 1))
-            case Key(name=name) if name in moves:
-                return self._move(found, moves[name])
-            case Key(name="left" | "right"):
-                return self._side(found, ev.name)
-            case Key(name="backspace") if not self.field.value:
-                return self.at(self.root.parent), []
-            case Key():
-                return replace(self, field=self.field.handle(ev), sel=self.sel if self.save else 0), []
-            case Click(target=("file-item", int(i))):
-                return self._activate(found, i)
-            case Click(target=("file-crumbs", int(i))):
-                hidden = max(0, len(self.root.parts) - MAX_CRUMBS)
-                return self.at(Path(*self.root.parts[: hidden + i + 1])), []
-            case Scroll(delta=d):
-                return self._move(found, d)
-            case Paste():
-                return self._dropped(ev)
-        return self, []
 
-    def _label(self, r: FileRow) -> Text:
-        indent = " " * (INDENT * r.depth)
-        if r.is_dir:
-            icon = "▾ " if r.path in self.expanded else "▸ "
-            return Text(indent, (icon, "$primary"), (r.path.name + "/", "bold"), wrap=False)
-        return Text(indent + "  ", r.path.name, wrap=False)
+def _activate(d: FilePick, marked: FileRow | None) -> Any:
+    """enter on a row: a folder opens or closes, anything else is the answer."""
+    if marked is None:
+        return d
+    if marked.is_dir and not d.only_dirs:
+        return d.toggle(marked.path)
+    return d, answer("pick", marked.path)
 
-    def _footer(self, found: list[FileRow]) -> list[Node]:
-        if not self.save:
-            return [Help([("enter", "pick/open"), ("←/→", "close/open"), ("⌫", "up"), ("esc", "cancel")],
-                         wrap=False)]
-        if self.confirm is not None:
-            return [Text((f"{self.confirm.name} already exists. ", "bold $warning"), "enter overwrites · esc back")]
-        return [Text(("save to ", "$muted"), f"{self.folder(found).name}/", wrap=False),
-                Help([("enter", "save"), ("↑/↓", "folder"), ("tab", "name" if self.in_tree else "folders"),
-                      ("←/→", "close/open" if self.in_tree else "cursor"), ("esc", "cancel")], wrap=False)]
 
-    def view(self) -> Node:
-        found = self.rows()
-        if found:
-            body: Node = Rows([self._label(r) for r in found], min(self.sel, len(found) - 1), marker=" ",
-                                  height=min(len(found), FILE_ROWS), focused=self.in_tree or not self.save,
-                                  id="file-item")
-        else:
-            body = Text("nothing found" if self.field.value and not self.save else "empty folder or no permission",
-                        style="$muted")
-        placeholder = "file name…" if self.save else "filter…"
-        title = "Save file" if self.save else "Choose folder" if self.only_dirs else "Open file"
-        return Modal(
-            Breadcrumbs(self.root.parts[-MAX_CRUMBS:], id="file-crumbs"),
-            row(Text("› ", style="$primary"),
-                Input(self.field, placeholder=placeholder, focused=not self.in_tree, grow=1)),
-            Text(""),
-            body,
-            Text(""),
-            *self._footer(found),
-            title=title,
-            width=FILE_DIALOG_WIDTH,
-            id="dialog",
-        )
+def _overwrite(d: FilePick, *, path: Path) -> tuple[FilePick, Pop]:
+    return d, answer("pick", path)
+
+
+def _save(d: FilePick) -> Any:
+    name = d.field.value.strip()
+    if not name or Path(name).name != name or name in (".", ".."):
+        return d  # empty or with a path separator: not a file name
+    path = d.folder() / name
+    if path.is_dir():
+        return d
+    if path.exists():
+        return d, confirm(f"{path.name} already exists. Overwrite it?", title="Save file", yes="Overwrite",
+                          danger=True, on_yes=partial(_overwrite, path=path))
+    return d, answer("pick", path)
+
+
+def _dropped(d: FilePick, text: str) -> Any:
+    """Files dragged onto the terminal (they arrive as a paste): a file is the answer, a folder becomes the root;
+    when choosing a folder (`only_dirs`), a dropped folder is the answer. None: no existing path in `text`."""
+    for path in dropped_paths(text):
+        if path.is_dir() and not d.only_dirs:
+            return d.at(path.resolve())
+        if path.is_dir() == d.only_dirs:
+            return d, answer("pick", path.resolve())
+    return None
+
+
+# ---------------------------------------------------------------- widget callbacks
+
+
+def _typed(d: FilePick, text: str) -> Any:
+    """The filter changed. A paste of dropped files (more than one letter at once) is a drop, not a filter."""
+    added = len(text) - len(d.query)
+    if added > 1:
+        dropped = _dropped(d.set(field=Field(d.query)), text[d.field.cursor - added : d.field.cursor])
+        if dropped is not None:
+            return dropped
+    return d.set(query=text).shown(0)
+
+
+def _entered(d: FilePick) -> Any:
+    return _save(d) if d.save else _activate(d, d.rows.current)
+
+
+def _selected(d: FilePick, marked: FileRow) -> Any:
+    """enter or a click on the marked row. Saving, a file gives its name to the field; a folder is where to save."""
+    if not d.save:
+        return _activate(d, marked)
+    if marked.is_dir:
+        return _save(d)
+    return d.set(field=Field(marked.path.name)), focus("field")
+
+
+def _crumb(d: FilePick, index: int) -> FilePick:
+    hidden = max(0, len(d.root.parts) - MAX_CRUMBS)
+    return d.at(Path(*d.root.parts[: hidden + index + 1]))
+
+
+# ---------------------------------------------------------------- keys the widgets leave
+
+
+def _moved(d: FilePick, key: Key) -> FilePick:
+    return d.set(rows=d.rows.move(MOVES[key.name]))
+
+
+def _side(d: FilePick, key: Key) -> FilePick:
+    """→ opens the marked folder; ← closes it."""
+    marked = d.rows.current
+    if marked is not None and marked.is_dir and marked.open != (key.name == "right"):
+        return d.toggle(marked.path)
+    return d
+
+
+def _up(d: FilePick) -> FilePick:
+    return d.at(d.root.parent)
+
+
+def _pasted(d: FilePick, paste: Paste) -> Any:
+    dropped = None if d.save else _dropped(d, paste.text)  # saving, a dropped file must not skip the overwrite check
+    if dropped is not None:
+        return dropped
+    field = d.field.handle(paste)
+    return d.set(field=field, query="" if d.save else field.value).shown(0)
+
+
+_UPDATE = Update()
+_UPDATE.key(*MOVES)(_moved)
+_UPDATE.key("left", "right")(_side)
+_UPDATE.key("backspace")(_up)
+_UPDATE.on(Paste)(_pasted)
+
+
+# ---------------------------------------------------------------- view
+
+
+def _label(r: FileRow) -> Text:
+    indent = " " * (INDENT * r.depth)
+    if r.is_dir:
+        return Text(indent, ("▾ " if r.open else "▸ ", "$primary"), (r.path.name + "/", "bold"), wrap=False)
+    return Text(indent + "  ", r.path.name, wrap=False)
+
+
+def _footer(d: FilePick) -> list[Node]:
+    if not d.save:
+        return [Help([("enter", "pick/open"), ("tab", "folders: ←/→ close/open, ⌫ up"), ("esc", "cancel")],
+                     wrap=False)]
+    return [Text(("save to ", "$muted"), f"{d.folder().name}/", wrap=False),
+            Help([("enter", "save"), ("↑/↓", "folder"), ("tab", "folders: ←/→ close/open"), ("esc", "cancel")],
+                 wrap=False)]
+
+
+def _view(d: FilePick) -> Modal:
+    empty = "nothing found" if d.query and not d.save else "empty folder or no permission"
+    rows = List(d.rows, render=_label, on_select=_selected, marker=" ", empty=empty,
+                height=max(1, min(len(d.rows), FILE_ROWS)), id=FILE_TAG)
+    title = "Save file" if d.save else "Choose folder" if d.only_dirs else "Open file"
+    return Modal(
+        Breadcrumbs(d.root.parts[-MAX_CRUMBS:], on_pick=_crumb),
+        row(Text("› ", style="$primary"),
+            Input(d.field, placeholder="file name…" if d.save else "filter…", grow=1,
+                  on_change=None if d.save else _typed, on_submit=_entered)),
+        Text(""),
+        rows,
+        Text(""),
+        *_footer(d),
+        title=title,
+        width=FILE_DIALOG_WIDTH,
+    )
 
 
 def pick_file(start: str | Path = ".", *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
-              show_hidden: bool = False, only_dirs: bool = False, save: bool = False, name: str = "") -> OpenDialog:
+              show_hidden: bool = False, only_dirs: bool = False, save: bool = False, name: str = "") -> Push:
     """Folder tree starting at `start`; type to filter. Calls `on_pick(model, path)` or `on_cancel(model)`.
 
-    With `save=True` the field is the file name (starts as `name`) and the target is the folder opened with → (or the
-    root); tab moves the focus between the name field (←/→ move its cursor) and the folder tree (←/→ close and
-    open folders); ↑/↓ always pick the folder and typing always goes to the name. If the file already exists, it
-    asks for confirmation before replying. The dialog writes nothing: the app does the saving.
+    The field has the focus: typing filters, ↑/↓ move in the tree, enter opens the marked folder or picks.
+    tab moves the focus to the tree, where ←/→ close and open folders and ⌫ goes up a folder.
+    With `save=True` the field is the file name (starts as `name`) and the target is the marked folder when it is
+    open (else the folder holding the marked item); picking a file in the tree copies its name. If the file
+    already exists, it asks for confirmation before replying. The dialog writes nothing: the app does the saving.
     """
     root = Path(start).expanduser().resolve()
     if not root.is_dir():
         raise ValueError(f"pick_file: {str(root)!r} is not a folder")
     if save and only_dirs:
         raise ValueError("pick_file: save=True and only_dirs=True do not go together")
-    reply = Reply(on_pick=on_pick, on_cancel=on_cancel)
-    return OpenDialog(FileDialog(root, reply, show_hidden, only_dirs, field=Field(name), save=save).at(root))
+    model = FilePick(root, show_hidden, only_dirs, save, field=Field(name)).at(root)
+    return dialog(model, _view, _UPDATE, focus="field", on_pick=on_pick, on_cancel=on_cancel)

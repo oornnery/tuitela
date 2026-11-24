@@ -49,7 +49,6 @@ class Editor(Model):
     wrap: bool = False  # long lines soft-wrap instead of scrolling sideways
     quit_after_write: bool = False
     overwrite: str = ""  # the existing file `:w <path>` asked to replace
-    closing: int = -1  # the buffer whose unsaved changes the close dialog asks about
 
     @property
     def current(self) -> Buffer:

@@ -53,15 +53,16 @@ def _model_limits(item: dict) -> tuple[int, float, float]:
     return (ctx if isinstance(ctx, int) and ctx > 0 else 0, *prices)
 
 
+# MODELS_URL is a fixed https URL, so the urlopen below (bandit B310) cannot open a file: or custom scheme.
 def fetch_models():
     """Cmd (runs in a thread): fetch every OpenRouter model that accepts tools."""
     import json
     import urllib.request
 
     try:
-        with urllib.request.urlopen(MODELS_URL, timeout=MODELS_TIMEOUT) as resp:
+        with urllib.request.urlopen(MODELS_URL, timeout=MODELS_TIMEOUT) as resp:  # nosec B310
             data = json.load(resp).get("data", [])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any failure fetching models falls back to the built-in list
         return ModelsFailed(f"{type(e).__name__}: {e}")
     items = [(e, item) for item in (data if isinstance(data, list) else []) if (e := _model_entry(item))]
     if not items:

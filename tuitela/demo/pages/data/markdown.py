@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Markdown, Panel, Viewport
-from ...page import Ctx, Page
+from ...page import Page
 
 DOC = """# Markdown
 
@@ -35,7 +35,7 @@ Scroll with pgup/pgdn, home/end or the mouse wheel.
 """ + "\n".join(f"- line {i} to test scrolling" for i in range(1, 25))
 
 
-def view(s: None, ctx: Ctx):
+def view(s: None):
     return Panel(Viewport(Markdown(DOC, copy=True), focusable=True), title="Markdown inside a Viewport", grow=1)
 
 

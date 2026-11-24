@@ -1,4 +1,4 @@
-"""Wrap, Padding, Align, Overlay(slide=...), submenus that open to the left and the Layout extras demo page."""
+"""Wrap, padding, Align (slide, margin, backdrop), submenus that open to the left and the Layout extras demo page."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ from functools import partial
 import pytest
 
 from tuitela import App, Click, List, ListState, Model, Text, Tween, Update, layers
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.basics.placement import PAGE
-from tuitela.layout.box import Box, Padding
+from tuitela.layout.box import Box
 from tuitela.layout.menu import Menu, MenuState
-from tuitela.layout.overlay import Overlay
 from tuitela.layout.stack import Align, Center, Wrap, wrap
 from tuitela.render.node import render, render_to_string
 from tuitela.testing import Tester
@@ -55,14 +53,12 @@ def test_wrap_lowercase_alias_and_empty():
     assert Wrap().measure(10) == (0, 0)
 
 
-# ---------------------------------------------------------------- Padding and Align
+# ---------------------------------------------------------------- padding and Align
 
 
-def test_padding_matches_box_padding():
-    for pad in (1, (1, 2), (0, 1, 2, 3)):
-        assert render_to_string(Padding("hi", pad), 10, 6) == render_to_string(Box("hi", padding=pad), 10, 6)
-    out = lines(Padding("hi", (1, 2)), 10, 3)
-    assert out[1] == "  hi"
+def test_box_padding_puts_space_around_the_child():
+    assert lines(Box("hi", padding=(1, 2)), 10, 3)[1] == "  hi"
+    assert Box("hi", padding=(0, 1, 2, 3)).measure(10) == (6, 3)
 
 
 @pytest.mark.parametrize(("h", "v", "x", "y"), [
@@ -74,31 +70,41 @@ def test_align_places_the_child(h, v, x, y):
     assert (rect.x, rect.y) == (x, y)
 
 
-def test_align_rejects_unknown_values_and_center_still_centers():
-    with pytest.raises(ValueError):
-        Align("x", "middle")
+def test_align_takes_center_and_middle_on_both_axes():
+    for h, v in (("center", "center"), ("middle", "middle"), ("center", "middle")):
+        assert lines(Align("hi", h, v), 6, 3)[1] == "  hi"
     assert lines(Center("hi"), 6, 3)[1] == "  hi"
+    with pytest.raises(ValueError):
+        Align("x", "top")
+    with pytest.raises(ValueError):
+        Align("x", "left", "right")
 
 
-# ---------------------------------------------------------------- Overlay slide
+def test_align_margin_keeps_the_child_off_the_edges_and_counts_in_its_size():
+    buf = render(Align(Text("hi", id="t"), "right", "bottom", margin=(1, 2)), 10, 5)
+    rect = next(r for t, r in buf.regions if t == "t")
+    assert (rect.x, rect.y) == (6, 3)
+    assert Align("hi", margin=(1, 2), shadow=True).measure(10) == (6, 4)
+
+
+# ---------------------------------------------------------------- Align slide
 
 
 def drawer(slide: float | None, align: str = "left", valign: str = "middle") -> layers:
     panel = Box(Text("menu", id="item"), border=True, width=6)
-    return layers(Text("." * 20 + "\n" + "." * 20 + "\n" + "." * 20), Overlay(panel, align=align, valign=valign,
-                                                                               margin=0, slide=slide))
+    return layers(Text("." * 20 + "\n" + "." * 20 + "\n" + "." * 20), Align(panel, align, valign, slide=slide))
 
 
-def test_overlay_slide_none_and_one_draw_in_place():
+def test_align_slide_none_and_one_draw_in_place():
     assert render_to_string(drawer(None), 20, 3) == render_to_string(drawer(1.0), 20, 3)
     assert lines(drawer(1.0), 20, 3)[1].startswith("│menu│")
 
 
-def test_overlay_slide_zero_hides_the_child():
+def test_align_slide_zero_hides_the_child():
     assert render_to_string(drawer(0.0), 20, 3) == "\n".join(["." * 20] * 3)
 
 
-def test_overlay_slide_half_from_the_left_is_clipped_and_clicks_hit_it():
+def test_align_slide_half_from_the_left_is_clipped_and_clicks_hit_it():
     buf = render(drawer(0.5), 20, 3)
     assert buf.lines()[1].startswith("nu│...")
     item = next(r for t, r in buf.regions if t == "item")
@@ -106,7 +112,7 @@ def test_overlay_slide_half_from_the_left_is_clipped_and_clicks_hit_it():
     assert buf.target_at(0, 1) == "item"
 
 
-def test_overlay_slide_from_the_right_and_from_the_bottom():
+def test_align_slide_from_the_right_and_from_the_bottom():
     right = lines(drawer(0.5, "right"), 20, 3)
     assert right[1].endswith("│me")
     bottom = lines(drawer(0.5, "center", "bottom"), 20, 3)
@@ -147,12 +153,12 @@ def page_tester() -> Tester:
 
 
 def page_view(s):
-    return PAGE.view(s, Ctx())
+    return PAGE.view(s)
 
 
 def test_layout_extra_page_shows_wrap_padding_align_and_table():
     screen = page_tester().screen()
-    for text in ("Wrap", "padded (1, 2)", "right, bottom", "write docs", "toggle drawer"):
+    for text in ("─ wrap ─", "padded (1, 2)", "right, bottom", "write docs", "toggle drawer"):
         assert text in screen
 
 
@@ -181,7 +187,7 @@ def update_none(m: M, msg) -> M:
 
 
 def slid_list(slide: Tween, m: M):
-    return layers(Text("base"), Overlay(Box(List(m.items), border=True), align="left", slide=slide))
+    return layers(Text("base"), Align(Box(List(m.items), border=True), "left", "middle", slide=slide))
 
 
 def test_layout_extra_table_rows_reorder_by_drag():
@@ -189,7 +195,7 @@ def test_layout_extra_table_rows_reorder_by_drag():
     assert [r[0] for r in t.model.tasks.rows] == ["fix the bug", "ship it", "write docs", "celebrate"]
 
 
-def test_overlay_slide_in_an_app_click_reaches_the_slid_child():
+def test_align_slide_in_an_app_click_reaches_the_slid_child():
     class M(Model):
         hits: int = 0
 

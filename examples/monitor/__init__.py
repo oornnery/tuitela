@@ -8,6 +8,6 @@
   view.py     one panel per metric, each with the chart that fits it, over a sortable, filterable process table
 
 Shows: `@update.every` timer that a pause switch stops, a cmd in a thread, LineChart, Sparkline, stacked Progress,
-Grid that changes its columns with the width, a Table over a TableState with a filter and a tree view, and confirm
+a Fit that picks the panels' Grid by the width, a Table over a TableState with a filter and a tree view, and confirm
 dialogs before a process gets a signal.
 """

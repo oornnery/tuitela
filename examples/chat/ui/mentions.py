@@ -16,8 +16,9 @@ MAX_MENTIONS = 10
 MAX_FILE_BYTES = 20_000
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
              ".ruff_cache", "dist", "build"}
-# never attach secrets, even when mentioned (the same care as the harness FileSystem)
-SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "secrets*", "id_rsa*", "id_ed25519*")
+# never attach secrets, even when mentioned: matched, lowercased, against every part of the path
+SECRET_PATTERNS = (".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ecdsa*", "id_ed25519*", ".aws", ".ssh",
+                   ".gnupg", ".git", ".netrc", ".npmrc", ".pypirc", "secrets*", "credentials*")
 
 MENTION = re.compile(r"(?:^|(?<=\s))@(\S*)$")
 MENTIONED = re.compile(r"(?:^|(?<=\s))@(\S+)")
@@ -69,12 +70,16 @@ def match_files(query: str) -> list[str]:
     return sorted(hits, key=rank)
 
 
+def _secret(parts: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatchcase(part.lower(), p) for part in parts for p in SECRET_PATTERNS)
+
+
 def _readable(name: str) -> Path | None:
-    """Path of the mentioned file, if it is inside the project and not a secret."""
+    """Path of the mentioned file, if it is inside the project and not a secret (as typed or after symlinks)."""
     path = (ROOT / name).resolve()
     if ROOT not in path.parents or not path.is_file():
         return None
-    if any(fnmatch.fnmatch(path.name, p) for p in SECRET_PATTERNS):
+    if _secret(Path(name).parts) or _secret(path.relative_to(ROOT).parts):
         return None
     return path
 
@@ -88,7 +93,8 @@ def attach_files(prompt: str) -> tuple[str, list[tuple[str, int]]]:
         path = _readable(name)
         if path is None:
             continue
-        text = path.read_bytes()[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
+        with path.open("rb") as f:
+            text = f.read(MAX_FILE_BYTES).decode("utf-8", errors="replace")
         blocks.append(f'<file path="{name}">\n{text}\n</file>')
         read.append((name, text.count("\n") + 1))
     if not blocks:

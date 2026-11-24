@@ -7,21 +7,8 @@ from functools import partial
 
 import pytest
 
-from tuitela import (
-    App,
-    Click,
-    Footer,
-    Header,
-    Key,
-    Model,
-    Press,
-    Text,
-    Update,
-    cancel,
-    col,
-    quit,
-    work,
-)
+from tuitela import App, Click, Footer, Header, Key, Model, Text, Update, cancel, col, quit, work
+from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import BarChart, Collapsible, CollapsibleState, Model, Text, Viewport, col
-from ...page import Ctx, Page
+from ...page import Page
 
 SALES = (("jan", 40), ("feb", 65), ("mar", 52), ("apr", 88))
 
@@ -18,7 +18,7 @@ def set_advanced(s: State, is_open: bool) -> State:
     return s.set(advanced=is_open, toggles=s.toggles + 1)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     return Viewport(col(
         Collapsible("Summary (kept by the App)",
                     Text("Collapsible(title, body): enter, space or a click on the header opens and closes it."),

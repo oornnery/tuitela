@@ -298,9 +298,9 @@ class Form(Widget):
     default_focus = True  # drawn without an App, the form's own focus shows
 
     def __init__(self, state: FormState, *, on_submit: Callable | None = None, value: Any = UNSET,
-                 key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
+                 key: Hashable | None = None, **layout) -> None:
         form_id = layout.pop("id", None)  # names the targets of the parts; the form itself is no target
-        super().__init__(state=state, focused=focused, key=key, value=value, on={"submit": on_submit}, **layout)
+        super().__init__(state=state, key=key, value=value, on={"submit": on_submit}, **layout)
         self.form_id = form_id
 
     def _tag(self) -> Hashable:
@@ -325,23 +325,22 @@ class Form(Widget):
     def _input(self, item: FormItem, value: Any, on: bool) -> Node:
         match item.kind:
             case "text":
-                return Input(value, placeholder=item.placeholder, password=item.password, focused=on)
+                return Input(value, placeholder=item.placeholder, password=item.password).pin(on)
             case "textarea":
-                return TextArea(value, placeholder=item.placeholder, focused=on, height=TEXTAREA_ROWS)
+                return TextArea(value, placeholder=item.placeholder, height=TEXTAREA_ROWS).pin(on)
             case "choice":
-                return RadioGroup(item.options, value, focused=on, id=self._target(item.name))
-        return Slider(value, minimum=item.minimum, maximum=item.maximum, focused=on, id=self._target(item.name))
+                return RadioGroup(item.options, value, id=self._target(item.name)).pin(on)
+        return Slider(value, minimum=item.minimum, maximum=item.maximum, id=self._target(item.name)).pin(on)
 
     def _item(self, i: int, item: FormItem) -> Node:
         on = self.focused and self.state.focus == i
         value, error = self.state.inputs[i], self.state.shown_error(item.name)
         target = self._target(item.name)
         if item.kind in TOGGLE_KINDS:
-            toggle = (Checkbox(value, item.label, focused=on) if item.kind == "check"
-                      else Switch(value, item.label, focused=on))
+            toggle = (Checkbox(value, item.label) if item.kind == "check" else Switch(value, item.label)).pin(on)
             note = Text(f"✗ {error}", style="$error") if error else Text(item.hint or "", style="$muted")
             return col(Box(toggle, id=target), note) if error or item.hint else Box(toggle, id=target)
-        return FormField(item.label, self._input(item, value, on), hint=item.hint, error=error, focused=on,
+        return FormField(item.label, self._input(item, value, on), hint=item.hint, error=error,
                          required=item.required, id=target,
                          counter=(len(value.value), item.max_length) if item.kind in TEXT_KINDS and item.max_length
                          else None)
@@ -349,8 +348,8 @@ class Form(Widget):
     def _tree(self) -> Node:
         on = self.focused and self.state.current is None
         label = self.state.submit
-        button = Button(label, variant="primary", focused=on, width=max(BUTTON_WIDTH, str_width(label) + BUTTON_PAD),
-                        id=self._target(SUBMIT))
+        button = Button(label, variant="primary", width=max(BUTTON_WIDTH, str_width(label) + BUTTON_PAD),
+                        id=self._target(SUBMIT)).pin(on)
         return col(*(self._item(i, item) for i, item in enumerate(self.state.items)), row(button), gap=1)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -366,29 +365,33 @@ class FormField(Component):
         FormField("E-mail", Input(m.email), hint="we never share it", error=m.error, required=True,
                   counter=(len(m.email.value), 60))
 
-    It lights up when the App's focus is on its widget; `focused=True/False` pins it.
+    It lights up when the App's focus is on its widget (or when the widget is pinned focused).
     """
 
-    __slots__ = ("counter", "error", "focused", "hint", "label", "pinned", "required", "widget")
+    __slots__ = ("counter", "error", "focused", "hint", "label", "required", "widget")
 
     def __init__(self, label: str, widget: Node, *, hint: str | None = None, error: str | None = None,
-                 focused: bool | None = None, required: bool = False, counter: tuple[int, int] | None = None,
+                 required: bool = False, counter: tuple[int, int] | None = None,
                  **layout) -> None:
         super().__init__(**layout)
         self.label = label
         self.widget = widget
         self.hint = hint
         self.error = error
-        self.pinned = focused
-        self.focused = bool(focused)
+        self.focused = False
         self.required = required
         self.counter = counter
 
     def _lit(self, buf: Buffer) -> bool:
-        """Pinned, or the App's focus is on the widget inside (known before drawing it, from its state or key)."""
+        """The widget inside is pinned focused, or the App's focus is on it (known before drawing it, from its
+        state or key)."""
         widget, ctx = self.widget, buf.ctx
-        if self.pinned is not None or ctx is None or not isinstance(widget, Widget) or not widget.wired():
-            return self.focused
+        if not isinstance(widget, Widget):
+            return False
+        if widget.pinned is not None:
+            return widget.pinned
+        if ctx is None or not widget.wired():
+            return False
         path = ctx.paths.get(id(widget.state)) if widget.state is not None else None
         key = path if path is not None else key_path(widget.key) if widget.key is not None else None
         return key is not None and key == ctx.focus

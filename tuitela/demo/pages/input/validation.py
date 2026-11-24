@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from .... import Field, FormField, Input, Model, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 POSTAL_DIGITS = 8
@@ -27,7 +27,7 @@ def errors(s: State) -> tuple[str | None, ...]:
     )
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     errs = errors(s)
     f = s.fields
     fields = (

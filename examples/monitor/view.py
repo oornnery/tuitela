@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from functools import partial
 
 from monitor.probe import Memory, Mount, Sample
 from monitor.state import ALIGN, INTERVALS, Monitor
 from monitor.update import clear_filter, done_filtering, typed
 from tuitela import (
+    Fit,
     Footer,
     Gauge,
     Grid,
@@ -201,28 +203,35 @@ def system_panel(m: Monitor) -> Panel:
 # ---------------------------------------------------------------- layout
 
 
-def dashboard(m: Monitor) -> Node:
-    """Six panels, three a row, on a wide screen; four, two a row, on a medium one; a narrow one keeps CPU and
-    memory, so the process table keeps its room."""
-    if m.width < MEDIUM:
-        return col(cpu_panel(m, CHART_ROWS - 2), memory_panel(m))
-    if m.width < WIDE:
-        return Grid(cpu_panel(m, CHART_ROWS - 1), memory_panel(m), network_panel(m), disks_panel(m), columns=2,
-                    gap=(0, 1))
+def narrow(m: Monitor) -> Node:
+    """CPU and memory only, so the process table keeps its room."""
+    return col(cpu_panel(m, CHART_ROWS - 2), memory_panel(m))
+
+
+def medium(m: Monitor) -> Node:
+    return Grid(cpu_panel(m, CHART_ROWS - 1), memory_panel(m), network_panel(m), disks_panel(m), columns=2,
+                gap=(0, 1))
+
+
+def wide(m: Monitor) -> Node:
     height = max(CHART_ROWS, core_layout(len(m.cores))[1] - 1)  # as tall as the cores panel beside it
     panels = (cpu_panel(m, height), cores_panel(m), memory_panel(m), network_panel(m), disks_panel(m), system_panel(m))
     return Grid(*panels, columns=3, gap=(0, 1))
 
 
+def dashboard(m: Monitor) -> Node:
+    """Six panels, three a row, on a wide screen; four, two a row, on a medium one; two on a narrow one."""
+    return Fit({0: partial(narrow, m), MEDIUM: partial(medium, m), WIDE: partial(wide, m)})
+
+
 def processes(m: Monitor) -> Panel:
-    filter_bar = ([row(Text("/ ", style="$primary"),
-                       Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
-                             on_cancel=clear_filter, grow=1))]
-                  if m.searching or m.query.value else [])
-    table = (Table(m.procs, zebra=True, align=ALIGN, id="procs", grow=1)
-             if len(m.procs) else Text("no process matches the filter", style="$muted"))
+    filter_bar = (row(Text("/ ", style="$primary"),
+                      Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
+                            on_cancel=clear_filter, grow=1))
+                  if m.searching or m.query.value else None)
+    table = Table(m.procs, zebra=True, align=ALIGN, empty="no process matches the filter", id="procs", grow=1)
     mode = " · tree" if m.tree else ""
-    return Panel(*filter_bar, table, title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1)
+    return Panel(filter_bar, table, title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1)
 
 
 def view(m: Monitor) -> Node:

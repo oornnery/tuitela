@@ -68,8 +68,8 @@ def save_prefs(prefs: dict):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(prefs), encoding="utf-8")
         except OSError:
-            return None
-        return None
+            return
+        return
 
     return run
 
@@ -84,8 +84,8 @@ def save_prompt(prompt: str):
             with path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(prompt, ensure_ascii=False) + "\n")
         except OSError:
-            return None
-        return None
+            return
+        return
 
     return run
 
@@ -129,8 +129,8 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             tmp.replace(path)  # atomic swap: never leaves a half-written file
         except OSError:
-            return None
-        return None
+            return
+        return
 
     return run
 

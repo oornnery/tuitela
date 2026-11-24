@@ -5,20 +5,22 @@
 
 Widgets drawn inside a Scope call their callbacks (`on_submit=save`, a timer's `on_done`...) with the sub-model at
 `path`; the result (the sub-model, or (sub-model, cmd)) is written back at that path. Callbacks in the cmd
-(`confirm(on_yes=...)`, `work(on_done=...)`, `load(on_done=...)`) get the sub-model too, and `focus("draft")`,
+(`confirm(on_yes=...)`, `work(on_done=...)`) get the sub-model too, and `focus("draft")`,
 `key=` and the focus paths are relative to the scope. Scopes inside scopes add up.
+
+A callback that arrives later (a job, a dialog, a timer) is bound to the sub-model it was made for, not to the
+index: when the tuple changed meanwhile it finds that sub-model where it is now (also after edits the App made to
+it); when the sub-model left the model, the callback is dropped.
 """
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable, Hashable
-from dataclasses import dataclass, fields, is_dataclass, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from typing import Any
 
-from ..core.effects import Call, Effect, FocusOn, Reply
-from ..core.routing import is_cmd
-from ..core.wiring import call, get_path, set_path
+from ..core.effects import Effect, FocusOn, split_result
+from ..core.wiring import call, find, get_path, set_path
 from ..render.buffer import Buffer
 from ..render.node import UNSET, Child, Node, Rect, RenderContext, Widget, as_node, key_path
 
@@ -27,54 +29,50 @@ Path = tuple
 
 @dataclass(frozen=True)
 class Scoped:
-    """A callback that works on the sub-model at `path` of the model it is called with."""
+    """A callback that works on the sub-model at `path` of the model it is called with. With an `anchor` (the
+    sub-model it was made for) it works on that sub-model wherever it is now, or does nothing once it is gone."""
 
     fn: Callable
     path: Path
+    anchor: Any = field(default=None, compare=False)
 
     def __call__(self, model: Any, value: Any = UNSET) -> Any:
-        result = call(self.fn, get_path(model, self.path), value)
-        if isinstance(result, tuple) and len(result) == 2 and is_cmd(result[1]):
-            return set_path(model, self.path, result[0]), scope_cmd(result[1], self.path)
-        return set_path(model, self.path, result)
+        path = self.path if self.anchor is None else find(model, self.path, self.anchor)
+        if path is None:  # the sub-model left the model
+            return model
+        sub, cmd = split_result(call(self.fn, get_path(model, path), value))
+        model = set_path(model, path, sub)
+        return model if cmd is None else (model, scope_cmd(cmd, path, sub))
 
 
-@dataclass(frozen=True)
-class _ScopedRun:
-    """A cmd run in a thread whose answer (a `Call`, as `load` gives) belongs to the scope."""
-
-    cmd: Callable
-    path: Path
-
-    def __call__(self) -> Any:
-        result = self.cmd()
-        return Call(Scoped(result.fn, self.path), result.value) if isinstance(result, Call) else result
+def anchored(fn: Any, model: Any) -> Any:
+    """`fn` bound to the sub-model it works on in `model` now, when it is a `Scoped` callback still unbound."""
+    if isinstance(fn, Scoped) and fn.anchor is None:
+        return replace(fn, anchor=get_path(model, fn.path))
+    return fn
 
 
-def _rescope(obj: Any, path: Path) -> Any:
-    """`obj` (an effect, a dialog, a `Reply`) with its callbacks scoped: `on_*` fields and the `Reply` it holds."""
+def _rescope(obj: Any, path: Path, anchor: Any) -> Any:
+    """`obj` (an effect: a dialog's `push`, a job...) with its `on_*` callbacks scoped."""
     if not is_dataclass(obj) or isinstance(obj, type):
-        return obj  # shortcut: a dialog that is not a dataclass keeps its callbacks unscoped; scope it if one appears
+        return obj  # shortcut: an effect that is not a dataclass keeps its callbacks unscoped; scope it if one appears
     changes = {}
     for f in fields(obj):
         value = getattr(obj, f.name)
         if f.name.startswith("on_") and callable(value) and not isinstance(value, Scoped):
-            changes[f.name] = Scoped(value, path)
-        elif isinstance(value, Reply) or (f.name == "dialog" and is_dataclass(value)):
-            changes[f.name] = _rescope(value, path)
+            changes[f.name] = Scoped(value, path, anchor)
     return replace(obj, **changes) if changes else obj
 
 
-def scope_cmd(cmd: Any, path: Path) -> Any:
-    """A cmd returned inside a scope, made to work on the sub-model at `path`."""
+def scope_cmd(cmd: Any, path: Path, anchor: Any = None) -> Any:
+    """A cmd returned inside a scope, made to work on the sub-model at `path` (`anchor`: the sub-model itself, which
+    its callbacks follow when it moves)."""
     if isinstance(cmd, list):
-        return [scope_cmd(c, path) for c in cmd]
+        return [scope_cmd(c, path, anchor) for c in cmd]
     if isinstance(cmd, FocusOn):
         return FocusOn((*path, *cmd.path)) if isinstance(cmd.path, tuple) else cmd
     if isinstance(cmd, Effect):
-        return _rescope(cmd, path)
-    if callable(cmd) and not (inspect.iscoroutinefunction(cmd) or inspect.isasyncgenfunction(cmd)):
-        return _ScopedRun(cmd, path)
+        return _rescope(cmd, path, anchor)
     return cmd
 
 

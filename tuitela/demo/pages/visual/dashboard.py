@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from .... import BarChart, Collapsible, CollapsibleState, Grid, Model, Panel, Sparkline, Table, Text, Update, col
-from ...page import Ctx, Page
+from ...page import Page
 from .charts import STEP, WEEK, wave
 
 SERVICES = (("api", "ok"), ("queue", "ok"), ("search", "slow"), ("e-mail", "ok"))
@@ -23,7 +23,7 @@ def stat(title: str, value: str, values: list[float], color: str) -> Panel:
     return Panel(Text(value, style=f"bold {color}"), Sparkline(values, maximum=1, style=color), title=title, grow=1)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     cpu, mem, req = wave(s.t, 40), wave(s.t, 40, 2.1), wave(s.t, 40, 4.2)
     services = [[n, st if st == "ok" else f"{st} ({SLOW_MS[0] + s.t % SLOW_MS[1]} ms)"] for n, st in SERVICES]
     return col(

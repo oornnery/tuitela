@@ -31,8 +31,8 @@ class Paginator(Widget):
     own_targets = True
 
     def __init__(self, page: int, total: int, *, kind: str = "dots", on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
-        super().__init__(focused=focused, key=key, value=value, on={"change": on_change}, **layout)
+                 value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
+        super().__init__(key=key, value=value, on={"change": on_change}, **layout)
         self.page, self.total, self.kind = page, total, kind
 
     def handles(self, msg: Any) -> bool:

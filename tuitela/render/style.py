@@ -58,15 +58,30 @@ def default_border() -> str:
 
 
 TOKENS = ("bg", "surface", "fg", "muted", "border", "primary", "secondary", "success", "warning", "error")
-_palette: dict[str, str] = {}
+# the token colors of the default theme (tokyo-night), in TOKENS order: tokens resolve before any theme is set
+DEFAULT_COLORS = ("#1a1b26", "#24283b", "#c0caf5", "#737aa2", "#3b4261", "#7aa2f7", "#bb9af7", "#9ece6a", "#e0af68",
+                  "#f7768e")
+DEFAULT_PALETTE = dict(zip(TOKENS, DEFAULT_COLORS, strict=True))
+_palette: dict[str, str] = dict(DEFAULT_PALETTE)
+_themed: list[Any] = []  # caches elsewhere that hold resolved colors (see `themed`)
+
+
+def themed(cache: Any) -> Any:
+    """Mark an `lru_cache` function whose results hold resolved colors: a new palette or color mode clears it."""
+    _themed.append(cache)
+    return cache
+
+
+def _clear_colors() -> None:
+    for cache in (color_sgr, cell_style, *_themed):
+        cache.cache_clear()
 
 
 def use_palette(palette: dict[str, str]) -> None:
     """Replace the token colors ($primary, ...). Use `tuitela.set_theme`, not this function."""
     global _palette
     _palette = dict(palette)
-    color_sgr.cache_clear()
-    cell_style.cache_clear()
+    _clear_colors()
 
 
 COLOR_MODES = ("truecolor", "256", "16", "none")
@@ -115,8 +130,7 @@ def set_color_mode(mode: str) -> None:
     if mode not in COLOR_MODES:
         raise ValueError(f"unknown color mode: {mode!r} (options: {', '.join(COLOR_MODES)})")
     _color_mode = mode
-    color_sgr.cache_clear()
-    cell_style.cache_clear()
+    _clear_colors()
 
 
 # default xterm colors: basis for the nearest-color lookup and the SVG export

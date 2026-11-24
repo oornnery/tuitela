@@ -6,7 +6,7 @@ import math
 from datetime import date
 
 from .... import Calendar, DateState, Diff, LineChart, Model, Panel, Text, Update, col, row
-from ...page import Ctx, Page
+from ...page import Page
 from .charts import STEP
 
 OLD = "def add(a, b):\n    return a + b\n\nprint(add(1, 2))"
@@ -24,7 +24,7 @@ def pick(s: State, day: date) -> State:
     return s.set(picked=f"{day:%Y-%m-%d}")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     t = s.t / 10
     series = ([math.sin(t + i / 4) for i in range(POINTS)], [math.cos(t / 2 + i / 6) * 0.6 for i in range(POINTS)])
     return col(

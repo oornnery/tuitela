@@ -9,9 +9,9 @@ from pathlib import Path
 
 from explorer import files
 from explorer.files import SORTS, folder_size, folders_of, is_folder, key_of, listing, scan
-from explorer.preview import preview_key
+from explorer.preview import message, preview, preview_key
 from explorer.state import Explorer, marked_at, relisted, revealed, settled
-from tuitela import Field, Key, Resize, Update, confirm, copy, find, focus, palette, prompt, run, toast, work
+from tuitela import Field, Update, confirm, copy, find, focus, focus_back, prompt, run, toast, work
 
 MAX_MATCHES = 500  # search results shown in the tree
 EXPAND_LIMIT = 200  # folders "expand all" opens, breadth first
@@ -21,15 +21,42 @@ EDITOR_MISSING = 127  # the shell's code for a command not found
 update = Update()
 
 
-@update.on(Resize)
-def resized(m: Explorer, msg: Resize) -> Explorer:
-    return m.set(width=msg.width)
+# ---------------------------------------------------------------- preview
+
+
+def previewed(result):
+    """An action's result (a model, or (model, cmds)), plus the job that previews the marked entry when that changed:
+    the mark moved (the tree calls it from `on_move`), the listing changed, or the entry itself did."""
+    m, cmd = result if isinstance(result, tuple) else (result, [])
+    if not m.preview_stale:
+        return result
+    stamp = m.stamp
+    job = partial(stamped_preview, stamp, m.root, m.path, m.hidden)  # in a job: reading files never blocks the view
+    preview = work(job, name="preview", on_done=preview_built, on_error=preview_failed)  # a new one replaces it
+    return m.set(preview=None, previewed=stamp), [*(cmd if isinstance(cmd, list) else [cmd]), preview]
+
+
+def stamped_preview(stamp: tuple, root: Path, path: Path, hidden: bool) -> tuple:
+    return stamp, preview(root, path, hidden)
+
+
+def preview_built(m: Explorer, result: tuple) -> Explorer:
+    stamp, node = result
+    return m.set(preview=node) if stamp == m.previewed else m  # the mark moved on meanwhile
+
+
+def preview_failed(m: Explorer, error: str) -> Explorer:
+    return m.set(preview=message(f"no preview: {error}", "$error"))
 
 
 # ---------------------------------------------------------------- search
 
 
-def searched(m: Explorer, text: str) -> Explorer:
+def searched(m: Explorer, text: str):
+    return previewed(filtered(m, text))
+
+
+def filtered(m: Explorer, text: str) -> Explorer:
     """Filter by name inside every folder (once the scan is done) and open the folders with matches."""
     before = m.tree.expanded if m.before is None else m.before
     text = text.lower()
@@ -47,20 +74,20 @@ def scanning(m: Explorer):
 
 
 def scanned(m: Explorer, found: tuple[str, ...]):
-    ready = searched(m.set(files=found, finder_wanted=False), m.query.value)
-    return (ready, open_finder(ready)[1]) if m.finder_wanted else ready
+    ready = filtered(m.set(files=found, finder_wanted=False), m.query.value)
+    return previewed((ready, open_finder(ready)[1]) if m.finder_wanted else ready)
 
 
 def end_search(m: Explorer):
-    return m.set(searching=False), focus("tree")
+    return m.set(searching=False), focus_back()
 
 
 def cleared(m: Explorer) -> Explorer:
-    return searched(m, "").set(searching=False, query=Field()) if m.shown is not None or m.query.value else m
+    return filtered(m, "").set(searching=False, query=Field()) if m.shown is not None or m.query.value else m
 
 
 def clear_search(m: Explorer):
-    return cleared(m), focus("tree")
+    return previewed((cleared(m), focus_back()))
 
 
 @update.key("/", help="search")
@@ -76,16 +103,21 @@ def open_finder(m: Explorer):
     return m, find(m.files, on_pick=reveal, title=f"Find in {m.root.name}", preview=partial(preview_key, m.root))
 
 
-def reveal(m: Explorer, key: str) -> Explorer:
-    return revealed(cleared(m), key)
+def reveal(m: Explorer, key: str):
+    return previewed(revealed(cleared(m), key))
 
 
 # ---------------------------------------------------------------- tree
 
 
-@update.key("+", "-", help="expand/collapse")
-def expand_or_collapse(m: Explorer, key: Key) -> Explorer:
-    return expand_all(m) if key.name == "+" else m.set(tree=m.tree.set(expanded=frozenset(), index=0))
+@update.key("-", help="collapse/expand all")
+def collapse_all(m: Explorer):
+    return previewed(m.set(tree=m.tree.set(expanded=frozenset(), index=0)))
+
+
+@update.key("+", help="collapse/expand all")
+def expand(m: Explorer):
+    return previewed(expand_all(m))
 
 
 def expand_all(m: Explorer) -> Explorer:
@@ -101,7 +133,7 @@ def expand_all(m: Explorer) -> Explorer:
 @update.key(".", help="hidden")
 def toggle_hidden(m: Explorer):
     shown = relisted(m.set(hidden=not m.hidden, files=None))  # the search index changes with it
-    return shown, toast("hidden entries shown" if shown.hidden else "hidden entries left out")
+    return previewed((shown, toast("hidden entries shown" if shown.hidden else "hidden entries left out")))
 
 
 @update.key("o", help="sort")
@@ -110,10 +142,10 @@ def next_sort(m: Explorer):
     return marked_at(shown, m.key), toast(f"sorted by {SORTS[shown.sort]}", title="Sort")
 
 
-def crumb(m: Explorer, i: int) -> Explorer:
+def crumb(m: Explorer, i: int):
     """Clicking a part of the path marks that folder."""
     parts = m.path.relative_to(m.root).parts[:i]
-    return marked_at(m, str(Path(*parts)) if parts else None)
+    return previewed(marked_at(m, str(Path(*parts)) if parts else None))
 
 
 # ---------------------------------------------------------------- bookmarks and the clipboard
@@ -137,7 +169,7 @@ def edited(m: Explorer, code: int | None):
         return m
     if code == EDITOR_MISSING:
         return m, toast("set $EDITOR to open files", "error", "No editor")
-    return relisted(m)  # the file may have changed: fresh preview and sizes
+    return previewed(relisted(m))  # the file may have changed: fresh preview and sizes
 
 
 @update.key("b", help="bookmark", when="marked")
@@ -152,7 +184,7 @@ def toggle_bookmark(m: Explorer):
 def open_bookmarks(m: Explorer):
     if not m.bookmarks:
         return m, toast("none yet: b adds the marked entry", title="Bookmarks")
-    return m, palette(m.bookmarks, title="Bookmarks", on_pick=reveal)
+    return m, find(m.bookmarks, title="Bookmarks", on_pick=reveal)
 
 
 # ---------------------------------------------------------------- sizes
@@ -178,25 +210,25 @@ def unsized(m: Explorer, error: str):
 
 def changed(m: Explorer, key: str | None, message: str):
     """After a change on disk: list again, mark `key`, forget the search index and the sizes (both are stale)."""
-    shown = relisted(m.set(files=None, sizes=(), target=None))
-    return (revealed(shown, key) if key else shown), toast(message, "success")
+    shown = relisted(m.set(files=None, sizes=()))
+    return previewed(((revealed(shown, key) if key else shown), toast(message, "success")))
 
 
 def refused(m: Explorer, action: str, error: Exception):
-    return m.set(target=None), toast(str(error.strerror if isinstance(error, OSError) and error.strerror else error),
-                                     "error", f"Could not {action}")
+    return m, toast(str(error.strerror if isinstance(error, OSError) and error.strerror else error), "error",
+                    f"Could not {action}")
 
 
 @update.key("n", help="new")
 def ask_new(m: Explorer):
     folder = key_of(m.root, m.folder) if m.folder != m.root else "."
-    return m.set(target=folder), prompt(f"New entry in {m.folder.name}/ (end with / for a folder)", title="New",
-                                        placeholder="name or folder/", on_submit=create)
+    return m, prompt(f"New entry in {m.folder.name}/ (end with / for a folder)", title="New",
+                     placeholder="name or folder/", on_submit=partial(create, folder=folder))
 
 
-def create(m: Explorer, name: str):
+def create(m: Explorer, name: str, *, folder: str):
     try:
-        path = files.create(m.root, m.root / (m.target or "."), name)
+        path = files.create(m.root, m.root / folder, name)
     except (OSError, ValueError) as e:
         return refused(m, "create", e)
     return changed(m, key_of(m.root, path), f"{path.name} created")
@@ -204,14 +236,15 @@ def create(m: Explorer, name: str):
 
 @update.key("r", help="rename", when="marked")
 def ask_rename(m: Explorer):
-    return m.set(target=m.key), prompt(f"Rename {m.path.name} to", title="Rename", value=m.path.name, on_submit=renamed)
+    return m, prompt(f"Rename {m.path.name} to", title="Rename", text=m.path.name,
+                     on_submit=partial(renamed, key=m.key))
 
 
-def renamed(m: Explorer, name: str):
-    if m.target is None or name.strip() == Path(m.target).name:
-        return m.set(target=None)
+def renamed(m: Explorer, name: str, *, key: str):
+    if name.strip() == Path(key).name:
+        return m
     try:
-        path = files.rename(m.root, m.root / m.target, name)
+        path = files.rename(m.root, m.root / key, name)
     except (OSError, ValueError) as e:
         return refused(m, "rename", e)
     return changed(m, key_of(m.root, path), f"renamed to {path.name}")
@@ -221,19 +254,13 @@ def renamed(m: Explorer, name: str):
 def ask_delete(m: Explorer):
     path = m.path
     what = f"the folder {path.name} and everything in it" if is_folder(path) else path.name
-    return m.set(target=m.key), confirm(f"Delete {what}? This cannot be undone.", title="Delete", yes="Delete",
-                                        danger=True, on_yes=deleted, on_no=kept)
+    return m, confirm(f"Delete {what}? This cannot be undone.", title="Delete", yes="Delete", danger=True,
+                      on_yes=partial(deleted, key=m.key))
 
 
-def deleted(m: Explorer):
-    if m.target is None:
-        return m
+def deleted(m: Explorer, *, key: str):
     try:
-        files.delete(m.root, m.root / m.target)
+        files.delete(m.root, m.root / key)
     except (OSError, ValueError) as e:
         return refused(m, "delete", e)
-    return changed(m, None, f"{Path(m.target).name} deleted")
-
-
-def kept(m: Explorer) -> Explorer:
-    return m.set(target=None)
+    return changed(m, None, f"{Path(key).name} deleted")

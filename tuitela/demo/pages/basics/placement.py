@@ -1,4 +1,4 @@
-"""More layout: Wrap, Padding, Align, a sliding drawer (Overlay slide) and a Table with draggable rows."""
+"""More layout: wrap, padding, Align, a sliding drawer (Align slide) and a Table with draggable rows."""
 
 from __future__ import annotations
 
@@ -22,12 +22,11 @@ from .... import (
     layers,
     reorder,
     row,
+    wrap,
 )
-from ....layout.box import Padding
-from ....layout.overlay import Overlay
-from ....layout.stack import Align, Wrap
+from ....layout.stack import Align
 from ....widgets.data.table import Table
-from ...page import Ctx, Page
+from ...page import Page
 
 TAGS = ("python", "terminal", "tui", "elm", "layout", "wrap", "chips", "fast", "pure", "no deps", "themes")
 COLUMNS = ("task", "owner", "days")
@@ -45,19 +44,19 @@ class State(Model):
     slide: Tween = Tween(0.0, 0.0)  # 0 closed, 1 open: it moves by itself (`started`)
 
 
-def drawer(s: State) -> Overlay:
-    """Drawn while it slides or stays open; at 0 the Overlay draws nothing."""
+def drawer(s: State) -> Align:
+    """Drawn while it slides or stays open; at 0 the Align draws nothing."""
     items = List(s.places, on_select=pick_place)
     menu = Panel(items, title="drawer", style="on $surface", width=DRAWER_WIDTH)
-    return Overlay(menu, align="left", valign="top", margin=0, slide=s.slide, shadow=True)
+    return Align(menu, "left", "top", slide=s.slide, shadow=True)
 
 
-def view(s: State, ctx: Ctx):
-    chips = Wrap(*(Text(f" {t} ", style="$bg on $primary", wrap=False) for t in TAGS), gap=1, line_gap=1)
+def view(s: State):
+    chips = wrap(*(Text(f" {t} ", style="$bg on $primary", wrap=False) for t in TAGS), gap=1, line_gap=1)
     page = col(
         row(
-            Panel(chips, title="Wrap", width=WRAP_WIDTH),
-            Panel(Box(Padding(Text("padded (1, 2)"), (1, 2)), style="on $surface"), title="Padding"),
+            Panel(chips, title="wrap", width=WRAP_WIDTH),
+            Panel(Box(Text("padded (1, 2)"), padding=(1, 2), style="on $surface"), title="Padding"),
             Panel(Align(Text("right, bottom", style="$primary"), "right", "bottom"), title="Align", grow=1),
             gap=1,
         ),
@@ -101,8 +100,8 @@ def shift_row(s: State, key: Key) -> State:
     return s.set(tasks=tasks.set(rows=reorder(tasks.rows, tasks.index, dst), sort=None, index=dst))
 
 
-PAGE = Page("Layout extras", "Basics", "Wrap, Padding, Align, a sliding drawer and draggable table rows", view, '''
-Wrap(*chips, gap=1)      Padding(child, (1, 2))      Align(child, "right", "bottom")
-Overlay(menu, align="left", slide=m.slide)   # Tween(0, 1, frames=12).started()
+PAGE = Page("Layout extras", "Basics", "wrap, padding, Align, a sliding drawer and draggable table rows", view, '''
+wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
+layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ''', State(), update)

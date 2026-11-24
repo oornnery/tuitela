@@ -12,7 +12,6 @@ from tuitela.core.keys import Click, Key, MouseMove, Release
 from tuitela.core.pilot import find_target
 from tuitela.core.state import Model
 from tuitela.core.update import Update
-from tuitela.demo.page import Ctx
 from tuitela.demo.pages.visual.nodes import PAGE
 from tuitela.graphics.graph import layout_graph
 from tuitela.graphics.nodes import (
@@ -293,7 +292,7 @@ def test_selected_box_and_ports_are_drawn():
 
 
 def test_demo_page_renders():
-    text = render_to_string(PAGE.view(PAGE.state, Ctx()), 96, 24)
+    text = render_to_string(PAGE.view(PAGE.state), 96, 24)
     assert "Read CSV" in text and "Bar chart" in text and "last change" in text
 
 

@@ -1,7 +1,7 @@
 """Your shell inside a tuitela panel: the title comes from the shell (OSC), ctrl+\\ quits (twice: it asks first),
 f12 switches the theme, the wheel and shift+pgup/pgdn scroll back. Quits when the shell exits."""
 
-from tuitela import App, Footer, Header, Model, Panel, Update, col, confirm, quit
+from tuitela import App, Footer, Header, Model, Panel, col
 from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState
 
 THEME_KEY = "f12"  # every other key belongs to the shell; programs in it rarely use f12
@@ -11,13 +11,8 @@ class Shell(Model):
     term: TerminalState
 
 
-update = Update()
-
-
-@update.key(*DEFAULT_ESCAPE, help="quit")
-def leave(m: Shell):
-    return m, confirm("Quit? The shell will be closed.", title="Quit", yes="Quit", danger=True, on_yes=quit,
-                      also=DEFAULT_ESCAPE)
+def quit_question(_m: Shell) -> str:
+    return "Quit? The shell will be closed."
 
 
 def exited(m: Shell):
@@ -34,8 +29,8 @@ def view(m: Shell):
 
 if __name__ == "__main__":
     model = Shell(term=TerminalState())
-    # every key belongs to the shell (ctrl+c and ctrl+z too): no default quit key, the theme key is f12
-    final = App(model, update, view, init=model.term.start(), quit_on_ctrl_c=False, suspend=False, quit_key=None,
-                theme_key=THEME_KEY).run()
+    # every key belongs to the shell (ctrl+c and ctrl+z too): ctrl+\ quits, the theme key is f12
+    final = App(model, view, init=model.term.start(), suspend=False, quit_keys=DEFAULT_ESCAPE,
+                confirm_quit=quit_question, theme_key=THEME_KEY).run()
     if final.term.exited:
         print(f"shell exited with status {final.term.status}")

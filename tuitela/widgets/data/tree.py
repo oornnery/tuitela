@@ -2,30 +2,34 @@
 
     Tree(roots, on_select=show, on_toggle=opened)          # plain roots: the App keeps the mark and what is open
     tree: TreeState = TreeState(roots, expanded={"src"})   # in the model, when the app needs them
-    Tree(m.tree, on_select=show)                           # ↑/↓, ←/→ close/open, enter, clicks, wheel
-    Tree.files(Path("."), on_pick=open_file)               # the file system: folders load when they open
+    Tree(m.tree, on_select=show, on_move=marked)           # ↑/↓, ←/→ close/open, enter, clicks, wheel
+    Tree(file_roots("."), on_select=open_node)             # the file system: folders load when they open
+    Tree(json_tree(data)) / Tree(ast_tree(source))         # a JSON value, Python source
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 
-from ...core.keys import PICK_KEYS, ROW_STEPS, Click, Scroll
+from ...core.keys import PICK_KEYS, Click, row_step
 from ...core.state import Model, clamp
-from ...core.wiring import call
 from ...render.buffer import Buffer
-from ...render.node import UNSET, Rect, Text, Widget, split_events
+from ...render.node import UNSET, Node, Rect, Text, Widget, split_events
 from ...render.style import StyleLike
+from ...render.text import str_width
+from ..common import empty_node
 from .list import Rows
 
 OPEN_KEYS = ("right", "l")
 CLOSE_KEYS = ("left", "h")
 ROW_TARGET = 2  # a row's click target: (tag, row)
-TREE_KEYS = (*ROW_STEPS, "home", "end", *OPEN_KEYS, *CLOSE_KEYS, *PICK_KEYS)
+TREE_KEYS = (*OPEN_KEYS, *CLOSE_KEYS, *PICK_KEYS)  # besides the list keys (`row_step`)
+WIDTH_CACHE = 8  # rows tuples whose widest row is kept
+LEAD_CACHE = 1024  # guides + icon strings whose width is kept
 
 Events = tuple[tuple[str, Any], ...]
 
@@ -119,10 +123,6 @@ def file_roots(root: Path | str, hidden: bool = False) -> tuple[TreeNode, ...]:
     return tuple(_file_node(p, hidden) for p in _entries(Path(root), hidden))
 
 
-def _pick_path(on_pick: Callable, model: Any, node: TreeNode) -> Any:
-    return call(on_pick, model, node.data)
-
-
 # ---------------------------------------------------------------- state
 
 
@@ -131,7 +131,7 @@ class TreeState(Model):
 
         tree: TreeState = TreeState(roots, expanded={"src"})     # in the model
         m.tree.current                                          # the marked TreeNode (None when empty)
-        TreeState.files(Path("."))                              # the file system
+        TreeState(file_roots(Path(".")))                        # the file system
 
     Keys (routed by the App to the focused `Tree`): ↑/↓ (k/j), pgup/pgdn, home/end move; → (l) opens or goes to the
     first child, ← (h) closes or goes to the parent; enter or space opens/closes a folder ("toggle", node) and
@@ -143,17 +143,18 @@ class TreeState(Model):
     expanded: frozenset = frozenset()
     loaded: dict = field(default_factory=dict, compare=False, repr=False)  # node id -> children; never changed in place
     rows: tuple = field(default=(), compare=False, repr=False)
+    flattened_for: Any = field(default=None, compare=False, repr=False)  # (roots, expanded, loaded) `rows` show
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "roots", tuple(self.roots))
-        object.__setattr__(self, "expanded", frozenset(self.expanded))
-        object.__setattr__(self, "rows", tuple(flatten_tree(self.roots, self.expanded, self.loaded)))
+        roots, expanded = tuple(self.roots), frozenset(self.expanded)
+        object.__setattr__(self, "roots", roots)
+        object.__setattr__(self, "expanded", expanded)
+        made = self.flattened_for
+        # moving the mark keeps the rows: flattening a big open tree on every key costs more than the frame
+        if made is None or made[0] is not roots or made[1] is not expanded or made[2] is not self.loaded:
+            object.__setattr__(self, "rows", tuple(flatten_tree(roots, expanded, self.loaded)))
+            object.__setattr__(self, "flattened_for", (roots, expanded, self.loaded))
         object.__setattr__(self, "index", clamp(self.index, 0, max(0, len(self.rows) - 1)))
-
-    @classmethod
-    def files(cls, root: Path | str, *, hidden: bool = False, **kwargs: Any) -> TreeState:
-        """A tree over folder `root`: folders load their entries when they open."""
-        return cls(file_roots(root, hidden), **kwargs)
 
     hints = (("↑/↓", "move"), ("←/→", "close/open"), ("enter", "select"))
 
@@ -200,11 +201,9 @@ class TreeState(Model):
         return self.index
 
     def handles(self, msg: Any) -> bool:
-        return getattr(msg, "name", None) in TREE_KEYS or isinstance(msg, Scroll)
+        return getattr(msg, "name", None) in TREE_KEYS or row_step(msg, 0, 0) is not None
 
     def handle(self, msg: Any) -> TreeState | tuple[TreeState, Events]:
-        if isinstance(msg, Scroll):
-            return self.move(msg.delta)
         name = getattr(msg, "name", None)
         node = self.current
         if node is None:
@@ -216,11 +215,8 @@ class TreeState(Model):
             return self.move(1) if opened else (self.toggle(), (("toggle", node),))
         if name in CLOSE_KEYS:
             return (self.toggle(), (("toggle", node),)) if opened else self.to(self._parent())
-        if name == "home":
-            return self.to(0)
-        if name == "end":
-            return self.to(len(self.rows) - 1)
-        return self.move(ROW_STEPS.get(name, 0))
+        step = row_step(msg, self.index, len(self.rows))
+        return self if step is None else self.to(step)
 
     def pick(self) -> tuple[TreeState, Events]:
         """enter on the marked node: a folder opens or closes ("toggle"), a leaf is chosen ("select")."""
@@ -239,36 +235,30 @@ class Tree(Widget):
     """Tree with expandable/collapsible nodes.
 
         Tree(roots, on_select=show, on_toggle=opened)      # plain roots: the App keeps the mark and the open nodes
-        Tree(m.tree, on_select=show)                       # m.tree: a TreeState
-        Tree.files(Path("."), on_pick=open_file)           # open_file(m, path)
+        Tree(m.tree, on_select=show, on_move=marked)       # m.tree: a TreeState
+        Tree(file_roots("."), on_select=open_node)         # node.data: the Path
+        Tree(json_tree(data)) / Tree(ast_tree(source))     # node.key: "$.users[0]"; node.data: the line span
 
     enter, space or a click on the marked row opens/closes a folder (`on_toggle(model, node)`) or chooses a leaf
-    (`on_select(model, node)`); a click on another row marks it. The wheel moves the mark. Plain roots in a
-    layout that does not give the tree its height (no `grow`, no `height`) need an `id` or `key`, so the App
-    finds what is open before it measures the tree.
+    (`on_select(model, node)`); a click on another row marks it. The wheel moves the mark. Each time the mark
+    moves to another row (keys, wheel, click) `on_move(model, node)` is called. With no rows it shows `empty`.
+    Plain roots in a layout that does not give the tree its height (no `grow`, no `height`) need an `id` or
+    `key`, so the App finds what is open before it measures the tree.
     """
 
-    __slots__ = ("_view",)
+    __slots__ = ("_view", "empty")
     own_targets = True
 
     def __init__(self, roots: TreeState | Sequence[TreeNode], *, on_select: Callable | None = None,
-                 on_toggle: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
-                 focused: bool | None = None, style: StyleLike = None, **layout) -> None:
+                 on_toggle: Callable | None = None, on_move: Callable | None = None, empty: str | Node = "",
+                 value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
         state = roots if isinstance(roots, TreeState) else TreeState(tuple(roots))
         if not isinstance(roots, TreeState) and key is None:
             key = layout.get("id")  # kept by the App: with an id it is found before it is measured
-        super().__init__(style, state=state, focused=focused, key=key, value=value,
-                         on={"select": on_select, "toggle": on_toggle}, **layout)
+        super().__init__(style, state=state, key=key, value=value,
+                         on={"select": on_select, "toggle": on_toggle, "move": on_move}, **layout)
+        self.empty = empty
         self._view: Rows | None = None
-
-    @classmethod
-    def files(cls, root: Path | str, *, hidden: bool = False, on_pick: Callable | None = None,
-              **kwargs: Any) -> Tree:
-        """A tree over folder `root`; folders load their entries when they open. Choosing a file calls
-        `on_pick(model, path)`. Keep a `TreeState.files(root)` in the model to read the marked node."""
-        if on_pick is not None:
-            kwargs["on_select"] = partial(_pick_path, on_pick)
-        return cls(file_roots(root, hidden), **kwargs)
 
     def wired(self) -> bool:
         return self.pinned is None
@@ -288,30 +278,69 @@ class Tree(Widget):
 
     def react(self, msg: Any) -> tuple[Any, Events]:
         state = self.state
-        if isinstance(msg, Click):
-            i = msg.target[1]
-            return (state.to(i), ()) if i != state.index else state.pick()
-        return split_events(state.handle(msg))
-
-    def _items(self) -> list[Text]:
-        out = []
-        state = self.state
-        for r in state.rows:
-            n = r.node
-            icon = ("▾ " if n.id in state.expanded else "▸ ") if n.expandable else "  "
-            out.append(Text((r.prefix, "$border"), (icon, "$primary"), n.label, wrap=False))
-        return out
+        if isinstance(msg, Click) and msg.target[1] == state.index:
+            return state.pick()
+        new, events = (state.to(msg.target[1]), ()) if isinstance(msg, Click) else split_events(state.handle(msg))
+        moved = (("move", new.current),) if new.index != state.index and new.current is not None else ()
+        return new, events + moved
 
     def _list(self) -> Rows:
         if self._view is None:
-            self._view = Rows(self._items(), self.state.index, style=self.style, marker=" ", focused=self.focused,
-                              id=self._tag())
+            state = self.state
+            self._view = Rows(state.rows, state.index, render=partial(_row_text, state.expanded),
+                              natural=_widest(state.rows, state.expanded), style=self.style, marker=" ",
+                              focused=self.focused, id=self._tag())
         return self._view
 
     def _measure(self, max_w: int) -> tuple[int, int]:
+        if not self.state.rows:
+            return empty_node(self.empty).measure(max_w)
         return self._list().measure(max_w)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
+        if not self.state.rows:
+            empty_node(self.empty).render(buf, rect)
+            return
         self._view = None  # the App set the focus (and maybe the state) after the measure
         self._list().render(buf, rect)
 
+
+def _icon(node: TreeNode, expanded: frozenset) -> str:
+    return ("▾ " if node.id in expanded else "▸ ") if node.expandable else "  "
+
+
+def _row_text(expanded: frozenset, row: TreeRow) -> Text:
+    """A row as drawn: only the rows on screen are built, not every row of a big open tree."""
+    n = row.node
+    return Text((row.prefix, "$border"), (_icon(n, expanded), "$primary"), n.label, wrap=False)
+
+
+def _row_width(row: TreeRow, expanded: frozenset) -> int:
+    """Columns of `_row_text(expanded, row)` (its widest line), from the plain strings."""
+    label = row.node.label
+    plain = label.plain if isinstance(label, Text) else label.expandtabs(4)
+    lead = _lead_width(row.prefix + _icon(row.node, expanded))
+    if "\n" not in plain:
+        return lead + str_width(plain)
+    first, *rest = plain.split("\n")
+    return max(lead + str_width(first), *map(str_width, rest))
+
+
+@lru_cache(maxsize=LEAD_CACHE)
+def _lead_width(lead: str) -> int:
+    """Columns of a row's guides and icon: a few strings repeated on every row, slow to measure (box drawing)."""
+    return str_width(lead)
+
+
+_WIDTHS: dict[int, tuple[tuple, int]] = {}  # id(rows) -> (rows, widest row): the rows stay while the mark moves
+
+
+def _widest(rows: tuple, expanded: frozenset) -> int:
+    found = _WIDTHS.get(id(rows))
+    if found is not None and found[0] is rows:
+        return found[1]
+    widest = max((_row_width(r, expanded) for r in rows), default=0)
+    if len(_WIDTHS) >= WIDTH_CACHE:
+        del _WIDTHS[next(iter(_WIDTHS))]
+    _WIDTHS[id(rows)] = (rows, widest)
+    return widest

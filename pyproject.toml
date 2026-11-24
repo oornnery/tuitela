@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tuitela"
-version = "0.1.1"
-description = "Python TUI with Elm architecture, chainable styles and diff rendering"
+version = "0.2.0"
+description = "Terminal UIs in pure Python: an immutable model, a view, and widgets that wire themselves"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -31,11 +31,13 @@ classifiers = [
 ]
 dependencies = []
 
-# TODO: fill in when the public repository exists (do not make up a URL).
-# [project.urls]
-# Homepage = "https://<host>/<owner>/tuitela"
-# Source = "https://<host>/<owner>/tuitela"
-# Issues = "https://<host>/<owner>/tuitela/issues"
+authors = [{ name = "Fabio Souza" }]
+
+[project.urls]
+Homepage = "https://github.com/oornnery/tuitela"
+Source = "https://github.com/oornnery/tuitela"
+Issues = "https://github.com/oornnery/tuitela/issues"
+Changelog = "https://github.com/oornnery/tuitela/blob/main/CHANGELOG.md"
 
 [project.scripts]
 tuitela = "tuitela.demo:main"
@@ -56,7 +58,18 @@ line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "PIE", "PT"]
+select = [
+    "E", "F", "W",  # pycodestyle and pyflakes
+    "I",            # import order
+    "B",            # bugbear
+    "UP",           # modern syntax for the target version
+    "SIM", "C4", "PIE", "RET", "FURB", "PERF",  # simpler, faster code
+    "RUF",          # ruff's own rules
+    "PT",           # pytest style
+    "S",            # bandit security checks
+    "BLE",          # no blind `except Exception` without a reason
+    "N",            # naming
+]
 ignore = [
     # Runtime aliases (`Event = Union[...]`, 7 cases). On 3.10 `A | B` also works at runtime,
     # so this ignore can go once the 7 are converted (after the other branches are merged).
@@ -73,15 +86,24 @@ ignore = [
     "PT018",
     # `pytest.raises(ValueError)` without `match` where the message does not matter.
     "PT011",
+    # `Quit` is an exception used as a control signal, not an error.
+    "N818",
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Tests: plain asserts, seeded random fuzzing and subprocess runs of the package are expected.
+"tests/**" = ["S101", "S311", "S603", "S607", "S108", "PERF401"]
 # These files adjust sys.path before importing the example package.
 "examples/chat/__main__.py" = ["E402"]
 "tests/examples/test_chat.py" = ["E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["tuitela"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+# subprocess is used only with argv lists built by the app (no shell): the embedded terminal and `run()`.
+skips = ["B404", "B603"]
 
 [tool.ty.environment]
 python-version = "3.10"

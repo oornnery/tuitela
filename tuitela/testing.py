@@ -4,6 +4,7 @@
     t.press("ctrl+c", "enter"); t.click("save"); assert "saved" in t.screen()
     t.click("draft")                           # a widget by the field path of its state (or its key=)
     t.tick()                                   # each active @update.every timer fires once
+    t.batch(Key("a"), Key("b"))                # messages read together, as from one terminal read
     assert_snapshot(t.app, 60, 12, Path(__file__).parent / "snapshots" / "todo.txt")
 
 To rewrite the snapshots: TUITELA_UPDATE_SNAPSHOTS=1 pytest
@@ -15,17 +16,17 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .core.app import App
-from .core.effects import Call
+from .core.app import App, Resize, _Tick
 from .core.keys import Click, Key, MouseMove, Paste, Release, Scroll
 from .core.pilot import find_target
+from .core.terminal import HeadlessTerminal
 from .render.buffer import diff
 from .render.export import save_frame
 from .render.node import Node, render
 
 
 def assert_snapshot(node: Node | App, width: int, height: int, path: str | Path, *, colors: bool = False) -> None:
-    """Compare the rendered text with the file. Create the file if it does not exist.
+    """Compare the rendered text with the file. A missing file fails: TUITELA_UPDATE_SNAPSHOTS=1 writes it.
 
     `node` is a node, or an App (its whole frame: focus, footer, dialogs). `colors=True` writes the frame with
     the ANSI sequences (also catches color and style changes).
@@ -33,10 +34,12 @@ def assert_snapshot(node: Node | App, width: int, height: int, path: str | Path,
     path = Path(path)
     buf = node.frame((width, height)) if isinstance(node, App) else render(node, width, height)
     got = (diff(None, buf) if colors else "\n".join(buf.lines()).rstrip("\n")) + "\n"
-    if os.environ.get("TUITELA_UPDATE_SNAPSHOTS") or not path.exists():
+    if os.environ.get("TUITELA_UPDATE_SNAPSHOTS"):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(got, encoding="utf-8")
         return
+    if not path.exists():
+        raise AssertionError(f"snapshot missing: {path} (TUITELA_UPDATE_SNAPSHOTS=1 writes it)\n--- got\n{got}")
     expected = path.read_text(encoding="utf-8")
     if got != expected:
         raise AssertionError(f"snapshot differs: {path}\n--- expected\n{expected}--- got\n{got}")
@@ -54,15 +57,22 @@ class Tester:
         self.running = True
         app._sync = True
         app._run_cmds = cmds  # True: function cmds and workers run inline, to the end, and their messages are applied
-        self._redraw()
+        app._size = size
+        app._spawn(app.init)  # as `run()` starts: the init cmd, then the size, then the first frame
+        self.send(Resize(*size))
 
     @property
     def model(self) -> Any:
-        return self.app.model
+        """The model of the screen on top, under any dialog (`dialog` is the dialog's own model)."""
+        app = self.app
+        if not app._modal:
+            return app.model
+        return next(s.model for s in reversed(app._screens) if not s.modal)
 
     @property
     def dialog(self) -> Any:
-        return self.app._dialog
+        """The model of the dialog on top (a modal screen), or None."""
+        return self.app.model if self.app._modal else None
 
     @property
     def toasts(self) -> list[str]:
@@ -77,7 +87,7 @@ class Tester:
         """Fire each `@update.every` timer active now, once (timers do not run on their own in the Tester)."""
         timers = getattr(self.app.update, "timers", None)
         for timer in (timers(self.app.model) if callable(timers) else ()):
-            self.send(Call(timer.fn))
+            self.send(_Tick(timer, self.app._token))
         return self
 
     def _queued(self) -> list[Any]:
@@ -99,6 +109,17 @@ class Tester:
 
     def send(self, msg: Any) -> Tester:
         self._apply_all([msg])
+        return self
+
+    def batch(self, *msgs: Any) -> Tester:
+        """Apply messages read together, as the App does with one terminal read (`App._handle_batch`): no frame is
+        drawn between them (the routing builds one only when it must), then one frame. What they queued (a pop, a
+        dialog's answer) runs after, as in `send`."""
+        term = HeadlessTerminal(self.size)
+        _, self.running = self.app._handle_batch(term, list(msgs))
+        self.size = self.app._size
+        if self.running:
+            self._redraw()
         return self
 
     def press(self, *keys: str) -> Tester:
@@ -132,9 +153,9 @@ class Tester:
         return self.send(Paste(text))
 
     def resize(self, width: int, height: int) -> Tester:
-        self.size = (width, height)
-        self._redraw()
-        return self
+        """A new terminal size: the app gets `Resize(width, height)` and the frame is drawn at that size."""
+        self.size = self.app._size = (width, height)
+        return self.send(Resize(width, height))
 
     def screenshot(self, path: str | Path) -> Path:
         """Save the current frame: .svg, .ans (ANSI colors) or plain text."""

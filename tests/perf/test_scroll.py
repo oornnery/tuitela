@@ -34,7 +34,8 @@ def replay(frames: list[Buffer], step) -> tuple[Screen, int]:
 
 
 def check_same_screen(frames: list[Buffer]) -> tuple[int, int]:
-    """Replay with both diffs, comparing the screens after every frame. The bytes each one sent."""
+    """Replay with both diffs, comparing the screens after every frame with each other and with a fresh full
+    redraw of that frame (so both diffs cannot be wrong the same way). The bytes each one sent."""
     plain, scrolled = Screen(frames[0].w, frames[0].h), Screen(frames[0].w, frames[0].h)
     plain_bytes = scrolled_bytes = 0
     prev = None
@@ -43,7 +44,9 @@ def check_same_screen(frames: list[Buffer]) -> tuple[int, int]:
         plain.feed(a)
         scrolled.feed(b)
         plain_bytes, scrolled_bytes = plain_bytes + len(a.encode()), scrolled_bytes + len(b.encode())
-        assert scrolled.cells() == plain.cells()
+        fresh = Screen(buf.w, buf.h)
+        fresh.feed(diff(None, buf))
+        assert scrolled.cells() == plain.cells() == fresh.cells()
         prev = buf
     return plain_bytes, scrolled_bytes
 

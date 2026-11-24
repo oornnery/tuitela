@@ -1,0 +1,895 @@
+# tuitela
+
+[![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[English](README.md) · Português (Brasil)
+
+Interfaces de terminal em Python puro. Seu app é um modelo imutável, um `update` que transforma mensagens no
+próximo modelo e uma `view` que desenha o modelo como uma árvore de widgets. Python 3.10+, sem dependências,
+Linux, macOS e Windows 10+.
+
+![O demo: passando pelas páginas e abrindo um diálogo](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo.svg)
+
+## A ideia
+
+- **O estado é um valor só.** Um `Model` é uma dataclass congelada. `.set(...)` devolve uma cópia alterada; nada
+  muda no lugar, então cada frame sai de um valor que você pode imprimir, comparar e testar.
+- **`update` e `view` são funções comuns.** Uma tecla, um clique, um timer ou um job que terminou vira uma
+  mensagem; o `update` devolve o próximo modelo (e talvez um efeito, como abrir um diálogo); a `view` desenha.
+- **Os widgets se ligam sozinhos.** `Input(m.draft)` recebe o estado direto do modelo. O App descobre onde esse
+  estado mora, entrega as teclas para ele e grava o novo estado de volta. Não existe código de ligação.
+- **Um jeito de fazer cada coisa.** Callback é função com nome. Ação por item usa `value=`. Condição é o nome de
+  um campo ou propriedade. Diálogo é um efeito que chama você de volta.
+
+Ele é bom no que um app de terminal precisa no dia a dia: formulários, listas e tabelas que continuam rápidas com
+100.000 linhas, diálogos que se empilham, jobs em segundo plano que informam o progresso, mouse e temas prontos,
+e um driver de testes que roda o app inteiro sem terminal. Só as células que mudaram chegam ao terminal.
+
+## Instalação
+
+```bash
+pip install tuitela
+# ou
+uv add tuitela
+```
+
+A partir do código-fonte:
+
+```bash
+git clone https://github.com/oornnery/tuitela
+cd tuitela
+uv sync              # ou: pip install .
+uv run tuitela       # o demo
+```
+
+## Um primeiro app
+
+`examples/counter.py`:
+
+```python
+"""Counter: the smallest tuitela app. + and - (or the buttons) change the value; ctrl+t themes; q quits."""
+
+from tuitela import App, Button, Footer, Model, Panel, center, col, markup, row
+
+
+class Counter(Model):
+    count: int = 0
+
+
+def inc(m: Counter) -> Counter:
+    """add"""
+    return m.set(count=m.count + 1)
+
+
+def dec(m: Counter) -> Counter:
+    """subtract"""
+    return m.set(count=m.count - 1)
+
+
+def view(m: Counter):
+    color = "$success" if m.count >= 0 else "$error"
+    buttons = row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
+    card = Panel(col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
+    return col(center(card, grow=1), Footer())
+
+
+if __name__ == "__main__":
+    final = App(Counter(), {"+": inc, "-": dec}, view).run()
+    print(f"ended at {final.count}")
+```
+
+![O contador](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/counter.svg)
+
+`+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter, espaço ou um clique aperta o botão.
+`Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da função. `q` sai, `ctrl+t` abre o
+seletor de temas e `run()` devolve o modelo final.
+
+## Como funciona
+
+### O ciclo
+
+Tudo o que acontece vira mensagem. O `update` recebe a mensagem e o modelo atual e devolve o próximo modelo. A
+`view` desenha esse modelo; o App compara o frame novo com o anterior e escreve só as células que mudaram.
+
+```mermaid
+flowchart LR
+    events["tecla, clique, colar, resize,<br/>timer, resultado de job"] -->|mensagem| update
+    update -->|próximo modelo| model[("modelo")]
+    update -.->|"efeito: diálogo, job, toast, foco"| app["App"]
+    app -.->|"callback com a resposta"| update
+    model --> view
+    view -->|árvore de widgets| diff["render + diff"]
+    diff -->|células alteradas| terminal
+```
+
+### Para onde vai uma tecla
+
+A tecla vai para o primeiro lugar que a aceita.
+
+```mermaid
+flowchart TD
+    key["tecla"] --> appkeys{"tecla do App?<br/>(ctrl+t)"}
+    appkeys -->|sim| picker["seletor de temas"]
+    appkeys -->|não| screen["a tela do topo<br/>(um diálogo é uma tela)"]
+    screen --> widget{"o widget focado<br/>aceita?"}
+    widget -->|sim| callback["o estado do widget muda,<br/>o callback dele roda"]
+    widget -->|não| tab{"tab ou shift+tab?"}
+    tab -->|sim| focus["o foco anda"]
+    tab -->|não| update{"update: algum<br/>@update.key ou handler ativo?"}
+    update -->|sim| handler["sua função"]
+    update -->|não| quit["q ou ctrl+c saem;<br/>esc fecha um diálogo"]
+```
+
+Um dropdown aberto fica com todas as teclas até fechar. O texto colado vai para o widget focado; a roda do mouse
+vai para o widget que está sob o ponteiro.
+
+### Os módulos
+
+Seu código importa nomes de `tuitela`. Cada nome carrega o próprio módulo no primeiro uso, então
+`import tuitela` sai barato.
+
+```mermaid
+flowchart TB
+    app["seu app: from tuitela import ..."] --> api["tuitela (a API pública)"]
+    api --> core["core<br/>App, Model, Update, efeitos,<br/>workers, teclas, roteamento do foco, pilot"]
+    api --> render["render<br/>Node, Text, Style, temas,<br/>buffer e diff, markup, animação, SVG"]
+    api --> layout["layout<br/>row, col, Grid, Dock, Fit, Box, Panel,<br/>Viewport, SplitPane, Modal, Scope"]
+    api --> widgets["widgets<br/>input, data, feedback, frame,<br/>dialogs, effects, editor, terminal"]
+    api --> graphics["graphics<br/>Canvas, Plot, Image, QRCode,<br/>diagramas, editor de nós"]
+```
+
+## Conceitos
+
+Os trechos abaixo rodam em sequência: um trecho pode usar o que um anterior definiu. O `docs/check_readme.py`
+roda todos eles sem terminal.
+
+### O modelo e o `.set`
+
+```python
+from tuitela import Field, ListState, Model
+
+
+class Task(Model):
+    title: str
+    done: bool = False
+
+
+class Tasks(Model):
+    tasks: ListState = ListState((Task("learn tuitela"), Task("write an app", done=True)))
+    draft: Field = Field()
+
+    @property
+    def done(self) -> int:
+        return sum(t.done for t in self.tasks.items)
+
+
+before = Tasks()
+after = before.set(draft=Field("buy milk"))
+assert before.draft.value == "" and after.draft.value == "buy milk"  # `before` did not change
+assert after.done == 1
+```
+
+Use tuplas, nunca listas. Os estados dos widgets (`Field`, `ListState`, `TableState`, `SelectState`...) também
+são modelos. `set_at`, `insert_at`, `remove_at`, `move` e `clamp` ajudam com tuplas.
+
+### `update`, teclas e handlers
+
+Um App recebe um modelo, um update e uma view. O update pode ser um `Update`, um dict de atalhos, ou nada quando
+os callbacks dos widgets fazem todo o trabalho:
+
+```python
+from tuitela import App, Footer, Input, Model, Panel, Resize, Text, Update, col, toast
+
+
+class Note(Model):
+    text: Field = Field()
+    saved: str = ""
+    width: int = 0
+
+    @property
+    def dirty(self) -> bool:
+        return self.text.value != self.saved
+
+
+notes = Update()
+
+
+@notes.key("ctrl+s", help="save", when="dirty")
+def save(m: Note):
+    return m.set(saved=m.text.value), toast("saved", "success")
+
+
+@notes.on(Resize)
+def resized(m: Note, msg: Resize) -> Note:
+    return m.set(width=msg.width)
+
+
+def note_view(m: Note):
+    title = "note *" if m.dirty else "note"
+    return col(Panel(Input(m.text, placeholder="write something"), title=title), Text(f"{m.width} columns"),
+               Footer())
+
+
+App(Note(), notes, note_view).run()
+App(Counter(), {"+": inc, "-": dec}, view).run()  # a dict of shortcuts
+```
+
+- `@update.key(*keys, help=..., when=..., unless=...)` é um atalho. `help` é o rótulo dele no `Footer()`; teclas
+  com o mesmo `help` aparecem numa entrada só (`+/- zoom`).
+- `@update.on(MsgType, attr=pattern, when=..., unless=...)` aceita qualquer mensagem.
+  `@update.on(Click, target="reset")` roda quando alguém clica no nó desenhado com `id="reset"`.
+- `@update.every(seconds, when=...)` é um timer (veja [Timers](#timers)).
+- `update.fallback(fn)` recebe o que ninguém pegou.
+- `when=` e `unless=` dão o nome de um campo ou propriedade do modelo. Uma condição complexa vira uma
+  `@property` com nome. Um atalho inativo também some do rodapé.
+
+Um handler recebe `(model)` ou `(model, msg)` e devolve o próximo modelo ou `(model, cmd)`. O primeiro handler
+que casa ganha; um que devolve `None` passa a mensagem adiante. Um cmd é um efeito, uma função comum (roda numa
+thread), uma função async, um gerador async (cada `yield` vira uma mensagem) ou uma lista disso.
+
+### `view` e layout
+
+`view(model)` devolve uma árvore de nós. O layout se resolve com poucos contêineres:
+
+```python
+from tuitela import Box, Dock, Fit, Grid, Header, Panel, Text, Viewport, col, row, span
+
+
+def cards():
+    return Grid(span(Panel("over two columns", title="span"), cols=2), Panel("a"), Panel("b"), Panel("c"),
+                Panel("d"), columns="1fr 1fr 16")
+
+
+def lines():
+    return Viewport(col(*(Text(f"line {i}") for i in range(200))), grow=1)  # scrolls with the wheel
+
+
+def layout_view(m: Note):
+    narrow = col(cards(), lines(), grow=1)
+    wide = row(Box(cards(), padding=(1, 2), width="40%"), lines(), gap=1, grow=1)
+    return Dock(Fit({0: narrow, 100: wide}), top=Header("layout", "a demo"), bottom=Footer())
+
+
+App(Note(), layout_view).run()
+```
+
+- `row(...)` e `col(...)` põem os filhos lado a lado ou empilhados; `grow=` divide o espaço livre, `width=` aceita
+  células ou porcentagem, `gap=` dá espaço entre eles. Um filho `None` fica de fora: `col(header if m.header else
+  None, body)`.
+- `Grid(columns="20 1fr 2fr")` define as colunas por quantidade, largura e fração; `Grid(*cards, min_cell=24)`
+  encaixa quantas colunas couberem; `span(child, cols=2)` ocupa várias células.
+- `Dock(body, top=, bottom=, left=, right=)` dá às bordas o tamanho delas e ao corpo o resto.
+- `Fit({0: narrow, 80: medium, 120: wide})` desenha o filho certo para a largura disponível.
+- `Box` põe borda, padding e título; `Panel` é uma caixa cuja borda acende quando o foco está dentro.
+- `Viewport` rola o filho e acompanha o widget focado.
+- `center`, `Align`, `spacer`, `wrap`, `layers`, `SplitPane`, `Collapsible` e `Tooltip` cobrem o resto.
+
+### Widgets: estado, callbacks e `value=`
+
+Um widget recebe o estado do modelo: `Input(m.draft)`, `List(m.tasks)`, `Select(m.mode)`. Os eventos vão para
+callbacks com nome no widget (`on_submit`, `on_click`, `on_change`, `on_select`, `on_pick`...). Um callback é
+`(model)` ou `(model, value)`, escolhido pelo número de parâmetros, e devolve o modelo ou `(model, cmd)`.
+
+```python
+from tuitela import Button, Checkbox, Input, Panel, Text, col, row, toast
+
+
+class Signup(Model):
+    name: Field = Field()
+    agree: bool = False
+    saved: tuple[str, ...] = ()
+
+
+def set_agree(m: Signup, agree: bool) -> Signup:
+    return m.set(agree=agree)
+
+
+def add(m: Signup, name: str):
+    if not name.strip():
+        return m
+    return m.set(saved=(*m.saved, name.strip()), name=Field()), toast("saved", "success")
+
+
+def remove(m: Signup, i: int) -> Signup:
+    return m.set(saved=m.saved[:i] + m.saved[i + 1:])
+
+
+def saved_row(i: int, name: str):
+    return row(Text(name, grow=1), Button("Remove", on_click=remove, value=i))
+
+
+def signup_view(m: Signup):
+    return col(
+        Panel(Input(m.name, placeholder="your name", on_submit=add), title="name"),
+        Checkbox(m.agree, "I accept the terms", on_change=set_agree),
+        *(saved_row(i, name) for i, name in enumerate(m.saved)),
+        Footer(),
+    )
+
+
+App(Signup(), signup_view).run()
+```
+
+- Cada objeto de estado aparece uma vez só no modelo; o App o encontra pela identidade.
+- Valores simples (`bool`, `int`, `float`, `str`) não dá para achar pela identidade, então os widgets deles
+  recebem o valor e um callback `on_change`: `Checkbox`, `Switch`, `Slider`, `RadioGroup`, `Tabs`, `Paginator`.
+- `value=` substitui o valor do evento: `Button("Remove", on_click=remove, value=i)` chama `remove(m, i)`. É
+  assim que ações por item funcionam sem lambdas.
+- `Clickable(node, on_click=fn, value=i, tip="...")` transforma qualquer nó em alvo de clique.
+- `List`, `Table` e `Tree` também aceitam uma sequência simples; aí o App guarda a linha marcada. Use
+  `ListState`, `TableState` ou `TreeState` quando o modelo precisa do índice.
+
+### Foco
+
+O foco mora no App, não no seu modelo. O primeiro widget desenhado começa com ele; tab e shift+tab seguem a
+ordem da view; um clique foca o widget sob o ponteiro; `focusable=False` tira um widget da ordem do tab. No
+código, `focus("path")` foca o widget cujo estado está nesse caminho de campos, e `focus_back()` devolve o foco
+para onde ele estava:
+
+```python
+from tuitela import List, focus, focus_back
+
+
+class Search(Model):
+    items: ListState = ListState(("apple", "banana", "cherry"))
+    query: Field = Field()
+    searching: bool = False
+
+
+search = Update()
+
+
+@search.key("/", help="search", unless="searching")
+def start_search(m: Search):
+    return m.set(searching=True), focus("query")
+
+
+def stop_search(m: Search):
+    return m.set(searching=False), focus_back()
+
+
+def search_view(m: Search):
+    field = Input(m.query, placeholder="search", on_submit=stop_search, on_cancel=stop_search) if m.searching else None
+    shown = tuple(i for i in m.items.items if m.query.value in i)
+    return col(field, List(shown), Footer())
+
+
+App(Search(), search, search_view).run()
+```
+
+Um `Panel` acende a borda quando o widget focado está dentro dele. Se o widget focado some, o foco vai para o
+mais próximo.
+
+### Diálogos e efeitos
+
+O efeito é devolvido como cmd. Os diálogos chamam seus callbacks com a resposta. Cada um é uma tela modal feita
+de widgets de verdade, então mouse, roda e colar funcionam nele, e os diálogos se empilham.
+
+```python
+from functools import partial
+
+from tuitela import Change, Setting, confirm, find, prompt, remove_at, settings, work
+
+
+class Doc(Model):
+    title: str = "untitled"
+    lines: tuple[str, ...] = ("one", "two", "three")
+    wrap: bool = False
+    words: int = 0
+
+
+def rename(m: Doc, title: str) -> Doc:
+    return m.set(title=title)
+
+
+def delete_line(m: Doc, *, line: int) -> Doc:
+    return m.set(lines=remove_at(m.lines, line))
+
+
+def changed(m: Doc, change: Change) -> Doc:
+    return m.set(**{change.key: change.value})
+
+
+def counted(m: Doc, words: int) -> Doc:
+    return m.set(words=words)
+
+
+def count_words(text: str) -> int:
+    return len(text.split())
+
+
+def picked(m: Doc, command: str):
+    return m, toast(f"picked {command}")
+
+
+doc = Update()
+
+
+@doc.key("r", help="rename")
+def ask_title(m: Doc):
+    return m, prompt("New title?", text=m.title, on_submit=rename)
+
+
+@doc.key("x", help="delete line")
+def ask_delete(m: Doc):
+    return m, confirm("Delete the first line?", yes="Delete", danger=True, on_yes=partial(delete_line, line=0))
+
+
+@doc.key("p", help="commands")
+def commands(m: Doc):
+    return m, find([("Save", "save", "ctrl+s"), ("Export", "export", "")], title="Commands", on_pick=picked)
+
+
+@doc.key("s", help="settings")
+def options(m: Doc):
+    return m, settings([Setting("wrap", "Wrap lines", m.wrap)], on_change=changed)
+
+
+@doc.key("w", help="count")
+def count(m: Doc):
+    return m, work(partial(count_words, " ".join(m.lines)), on_done=counted, name="count")
+
+
+def doc_view(m: Doc):
+    return col(Text(f"{m.title}: {len(m.lines)} lines, {m.words} words"), *(Text(line) for line in m.lines),
+               Footer())
+
+
+App(Doc(), doc, doc_view).run()
+```
+
+Quando um callback precisa de mais do que o modelo e a resposta, passe isso com `functools.partial`, como
+argumentos nomeados depois do modelo: `on_yes=partial(delete_line, line=0)` chama `delete_line(m, line=0)`. Não
+estacione esse contexto no modelo enquanto o diálogo está aberto.
+
+| Efeito | Callbacks |
+|---|---|
+| `confirm(question, yes=, no=, danger=)` | `on_yes(m)`, `on_no(m)` |
+| `prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
+| `choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
+| `alert(*body, title=)` | `on_close(m)` |
+| `find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
+| `menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
+| `pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
+| `pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
+| `pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
+| `pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
+| `settings([Setting(...)])` | `on_change(m, change)` a cada mudança, `on_close(m)` |
+| `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
+
+Outros efeitos: `toast(message, kind, title)`, `copy(text)` (área de transferência via OSC 52), `focus(path)`,
+`focus_back()`, `push(...)`, `pop(value)`, `send(msg)` e `cancel(name)` para um job em andamento.
+
+`work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada
+`yield` chama `on_progress`. Um job novo com o nome de um que está rodando toma o lugar dele. Um job sem
+`on_error` mostra o erro num toast, então nenhuma falha passa em silêncio.
+
+### Telas e seus próprios diálogos
+
+`push(model, view, update=None, on_close=fn)` abre uma tela com modelo, view e update próprios. `pop(value)`
+fecha a tela e chama `on_close(parent_model, value)`. Com `modal=True` a tela é um diálogo: esc, ctrl+c ou um
+clique fora do `Modal` fecham com `pop()`. Os diálogos prontos são escritos assim.
+
+```python
+from tuitela import Modal, pop, push
+
+
+class Rename(Model):
+    name: Field
+
+
+def submitted(r: Rename, text: str):
+    return r, pop(text)
+
+
+def rename_view(r: Rename):
+    return Modal(Text("New name:"), Input(r.name, on_submit=submitted), title="Rename", width=40)
+
+
+def renamed(m: Doc, text: str | None) -> Doc:
+    return m if text is None else m.set(title=text)
+
+
+@doc.key("f2", help="rename")
+def open_rename(m: Doc):
+    return m, push(Rename(Field(m.title)), rename_view, on_close=renamed, modal=True)
+```
+
+### Timers
+
+```python
+class Stopwatch(Model):
+    seconds: int = 0
+    running: bool = True
+
+
+ticks = Update()
+
+
+@ticks.every(1, when="running")
+def second(m: Stopwatch) -> Stopwatch:
+    return m.set(seconds=m.seconds + 1)
+
+
+@ticks.key("p", help="pause")
+def pause(m: Stopwatch) -> Stopwatch:
+    return m.set(running=not m.running)
+
+
+def clock_view(m: Stopwatch):
+    return col(Text(f"{m.seconds}s"), Footer())
+
+
+App(Stopwatch(), ticks, clock_view).run()
+```
+
+O App liga o timer quando `when=` fica verdadeiro e desliga quando fica falso. Não precisa de classe de mensagem
+nem de thread.
+
+### Submodelos: `mount` e `Scope`
+
+Um app grande se divide em partes, cada uma com modelo, update e view. `update.mount(path, sub_update)` manda as
+mensagens para o submodelo em `path`: os atalhos dele (no rodapé também), os timers e os callbacks trabalham
+sobre ele. `Scope(child, path)` faz os widgets desenhados dentro dele trabalharem sobre esse submodelo.
+
+```python
+class Player(Model):
+    volume: int = 5
+    muted: bool = False
+
+
+class Page(Model):
+    draft: Field = Field()
+    sent: tuple[str, ...] = ()
+
+
+class Main(Model):
+    player: Player = Player()
+    left: Page = Page()
+    right: Page = Page()
+
+
+player = Update()
+
+
+@player.key("+", help="louder", unless="muted")
+def louder(p: Player) -> Player:
+    return p.set(volume=p.volume + 1)
+
+
+main = Update()
+main.mount("player", player)  # `+` reaches m.player through `player`
+
+
+def send_text(p: Page, text: str):  # works on a Page, not on Main
+    return p.set(sent=(*p.sent, text), draft=Field()), focus("draft")
+
+
+def page_view(p: Page):
+    return col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send_text))
+
+
+def main_view(m: Main):
+    pages = row(Scope(page_view(m.left), "left", grow=1), Scope(page_view(m.right), "right", grow=1), gap=2)
+    return col(Text(f"volume {m.player.volume}"), pages, Footer())
+
+
+App(Main(), main, main_view).run()
+```
+
+O caminho é um nome de campo, um caminho com pontos (`"pages.1"`) ou uma tupla (`("pages", 1)`). Também pode
+ser uma propriedade do modelo, e assim a página aberta de uma galeria pode ser montada:
+`update.mount(Shell.path, Shell.page_update)`. `update.mount(other)` junta outro `Update` no mesmo modelo, para
+dividir um update grande por tela.
+
+### Animação
+
+Os widgets animados leem o relógio do App e pedem o próximo frame. Seu modelo não precisa de contador de frames
+nem de mensagem de tick.
+
+```python
+from tuitela import Node, Spinner, frame_now
+
+
+class Blink(Node):
+    """A dot that blinks twice a second, with no code in update."""
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return 1, 1
+
+    def _render(self, buf, rect) -> None:
+        dot = "●" if frame_now(buf, 2) % 2 == 0 else " "
+        buf.put(rect.x, rect.y, dot, self.style.cell, rect)
+
+
+def busy_view(m: Stopwatch):
+    return row(Spinner(), Text(" working "), Blink(style="$warning"))
+
+
+App(Stopwatch(), busy_view).run()
+```
+
+`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` e `Timer` funcionam assim. `Tween`,
+`ease_in`, `ease_out`, `pulse`, `blend` e `gradient` ajudam com valores e cores.
+
+### Temas
+
+As cores são tokens do tema: `$primary`, `$secondary`, `$success`, `$warning`, `$error`, `$fg`, `$muted`, `$bg`,
+`$surface` e `$border`. Um estilo é uma string (`"bold $primary on $surface"`) ou um `Style`.
+
+```python
+from tuitela import Style, Theme
+
+
+ember = Theme("ember", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#808080", border="#303030",
+              primary="#ff8800", secondary="#00aaff", success="#00c060", warning="#e0b000", error="#e04040")
+
+
+def themed_view(m: Stopwatch):
+    link = Text(("docs", Style(link="https://github.com/oornnery/tuitela")))  # a clickable link (OSC 8)
+    return col(Text("ember", style="bold $primary"), link)
+
+
+App(Stopwatch(), themed_view, theme=ember).run()
+App(Stopwatch(), themed_view, theme="nord").run()
+```
+
+São 13 temas prontos: `tokyo-night` (o padrão), `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `everforest`,
+`gruvbox`, `kanagawa`, `light`, `nord`, `one-dark`, `rose-pine`, `solarized-dark` e `solarized-light`. `ctrl+t`
+abre o seletor de temas com prévia ao vivo; `pick_theme()` faz o mesmo pelo código e `set_theme(name)` troca na
+hora. O modo de cor (truecolor, 256, 16, nenhum) é detectado e o `NO_COLOR` é respeitado.
+
+### Testes
+
+`tuitela.testing.Tester` dirige o App inteiro sem terminal: foco, widgets, diálogos e toasts.
+
+```python
+from tuitela.testing import Tester, assert_snapshot
+
+t = Tester(App(Signup(), signup_view), (60, 12))
+t.click("name").type("Ada").press("enter")  # click a widget by the field path of its state
+assert t.model.saved == ("Ada",) and "saved" in t.toasts
+t.press("tab", "tab", "enter")  # the Remove button
+assert t.model.saved == ()
+assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
+```
+
+- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
+  `batch(*msgs)` aplica mensagens lidas juntas, como numa leitura só do terminal.
+- `t.model`, `t.dialog` (o modelo do diálogo aberto), `t.screen()`, `t.focus` e `t.toasts` leem o estado.
+- `t.tick()` dispara uma vez cada timer `@update.every` ativo; os timers não rodam sozinhos.
+- `Tester(app, cmds=True)` roda os cmds de thread, o `work` e o `init` do App na hora, até o fim.
+
+`assert_snapshot(node_or_app, width, height, path)` compara o frame com um arquivo. Um arquivo que falta é
+falha; para escrever ou reescrever os snapshots, use `TUITELA_UPDATE_SNAPSHOTS=1`.
+
+O pilot dirige o event loop de verdade, sem terminal ou num terminal:
+
+```python
+async def script(pilot):
+    await pilot.press("+")
+    await pilot.press("+")
+    await pilot.wait_for("value: 2")
+
+
+final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
+assert final.count == 2
+```
+
+### Desempenho
+
+Só as células que mudaram são escritas, dentro de uma atualização sincronizada. Quando uma faixa de linhas
+rola, o terminal move a faixa e só as linhas novas são enviadas. Uma enxurrada de mensagens de um worker é
+desenhada no máximo 30 vezes por segundo, enquanto as teclas continuam desenhando na hora.
+
+Para listas longas, `each(items, fn, *shared)` monta uma subárvore por item e a reaproveita enquanto o item (e
+o `shared`) não mudam; `lazy(fn, *args)` faz o mesmo para uma parte cara da view:
+
+```python
+from tuitela import each, lazy
+
+
+class Feed(Model):
+    lines: tuple[str, ...] = tuple(f"message {i}" for i in range(10_000))
+    compact: bool = False
+
+
+def line_view(line: str, compact: bool):
+    return Text(line if compact else f"· {line}")
+
+
+def summary(count: int):
+    return Text(f"{count:,} messages", style="$muted")
+
+
+def feed_view(m: Feed):
+    return col(lazy(summary, len(m.lines)), Viewport(col(*each(m.lines, line_view, m.compact)), grow=1))
+
+
+App(Feed(), feed_view).run()
+```
+
+`List`, `Table`, `Tree` e `Log` desenham só as linhas visíveis; o editor modal e o `TextArea` leem só as linhas
+na tela; o Markdown é processado por bloco e guardado em cache; um `Viewport` desenha só a sua janela. Um nó
+montado nunca muda, e é isso que deixa esses caches seguros.
+
+Para ver para onde vai o tempo, rode qualquer app com `TUITELA_PROFILE=1`: ele imprime o tempo de cada frame por
+fase (view, render, diff, write) quando o app termina. `App(meter=True)` com um `FrameMeter()` na view mostra os
+mesmos números ao vivo, e `uv run python bench.py` mede o custo por frame.
+
+![O exemplo stress: todas as cargas ao mesmo tempo, com o medidor de frames](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/stress.svg)
+
+## Catálogo
+
+Todos os nomes públicos, importados de `tuitela`. O demo (`uv run tuitela`) mostra cada widget ao vivo, com o
+código.
+
+**App e modelo**
+
+- `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `run_inline`: um app pequeno logo
+  abaixo do prompt.
+- `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
+  desfazer.
+- `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
+- `Quit`, `quit`: encerram o app (`quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
+  terminal.
+- Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `Copies`,
+  `SetTheme`.
+- Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`, `approach`.
+- Arrastar e soltar: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`, `reorder`.
+
+**Efeitos e diálogos**
+
+- `toast`, `Toast`, `Toasts`; `copy`; `focus`, `focus_back`; `send`; `push`, `pop`; `run`.
+- `work`, `cancel`: jobs em segundo plano.
+- `confirm`, `prompt`, `choose`, `alert`, `find`, `menu`: perguntas e seletores.
+- `pick_file`, `pick_date`, `pick_color`, `pick_theme`, `settings` com `Setting` e `Change`; `ThemePicker`.
+
+**Layout**
+
+- `row`, `col`, `Stack`: lado a lado ou empilhado. `wrap`: quebra em linhas novas. `Grid`, `span`: células.
+- `Dock`: bordas em volta de um corpo. `Fit`: o filho certo para a largura. `Align`, `center`, `spacer`:
+  posicionamento.
+- `Box`, `Panel`, `Rule`: bordas, títulos, padding. `Viewport`: rolagem. `SplitPane`, `SplitState`: dois painéis.
+- `Collapsible`, `CollapsibleState`; `Tooltip`; `layers`, `Modal`: desenhar por cima.
+- `Menu`, `MenuItem`, `MenuState`: barra de menu ou lista com submenus. `Scope`: uma view sobre um submodelo.
+
+**Entrada**
+
+- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
+- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider` (`slide`), `RadioGroup`.
+- `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
+- `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação.
+- `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: linhas chave-valor editáveis.
+- `ModalEditor`, `ModalEditorState`, `EditorCommand`: um editor no estilo do Vim.
+
+**Dados**
+
+- `List`, `ListState` (`multi=True` para caixas de seleção); `Table`, `TableState` (ordena, edita, arrasta
+  linhas).
+- `Tree`, `TreeNode`, `TreeState`, com `file_roots`, `json_tree` e `ast_tree`.
+- `Tabs`; `Finder`, `FinderState`, `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code`.
+
+**Feedback**
+
+- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`, `Heatmap`.
+- `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
+- `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
+
+**Moldura**
+
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+
+**Efeitos visuais**
+
+- `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`.
+
+**Gráficos**
+
+- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`, `decode_png`, `decode_ppm`; `QRCode`.
+- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
+- `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
+
+**Terminal**
+
+- `Terminal`, `TerminalState`: um shell ou qualquer programa dentro de um widget (Linux e macOS).
+
+**Desenho e estilos**
+
+- `Node`, `Widget`, `Component`: bases para seus próprios widgets. `Text`, `markup`: texto com estilo.
+- `each`, `lazy`: subárvores em cache. `render`, `render_to_string`, `save_frame`, `area_text`, `Buffer`, `Rect`.
+- `Style`, `color_mode`, `set_color_mode`, `default_border`, `set_border`.
+- `Theme`, `THEMES`, `current_theme`, `set_theme`.
+- `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `frame_now`.
+- `Pilot`: dirige um App rodando (veja [Testes](#testes)).
+
+## Exemplos
+
+Rode a partir de um clone do repositório.
+
+**Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
+mudando de lugar.
+
+![Todo: adicionando uma tarefa, marcando e limpando as concluídas](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/todo-demo.svg)
+
+**Monitor** (`uv run python examples/monitor`): um gráfico por métrica (núcleos, memória, rede, discos) e uma
+tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros sistemas.
+
+![Monitor](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/monitor.svg)
+
+**Explorer** (`uv run python examples/explorer [pasta]`): uma árvore de arquivos com prévia de imagem, código,
+Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
+
+![Explorer](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/explorer.svg)
+
+**Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
+busca de arquivos e busca no projeto.
+
+![Editor: uma edição, a árvore de arquivos e uma substituição](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/editor-demo.svg)
+
+**Stress** (`uv run python examples/stress.py`): uma tabela de 100.000 linhas, um log recebendo milhares de
+linhas por segundo, gráficos a 60 fps e um documento Markdown longo, tudo ao mesmo tempo, com o medidor de
+frames.
+
+**Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
+arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
+`OPENROUTER_API_KEY`; as ferramentas de arquivo e de shell ficam dentro da pasta atual.
+
+![Chat: o logo de abertura](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/chat.svg)
+
+Os outros:
+
+```bash
+uv run python examples/counter.py             # o primeiro app, lá em cima
+uv run python examples/pomodoro.py            # @update.every, BigText, Progress com gradiente, Slider
+uv run python examples/countdown.py           # vários timers, dígitos ou arco, fogos no final
+uv run python examples/pipeline.py            # fluxo de dados no editor de nós
+uv run python examples/terminal.py            # seu shell dentro de um painel (Linux e macOS)
+uv run python examples/mux.py                 # um multiplexador de terminal: divisões, abas, zoom
+uv run python -m examples.inline [nome]       # UIs pequenas dentro de um script comum: confirmar, listas, senha
+```
+
+As imagens deste README saem do `docs/shots.py`, que roda esses apps sem terminal e salva os frames.
+
+## O demo
+
+`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 49 páginas: cada widget e
+suas opções, ao vivo, ao lado do código que o desenha. `ctrl+p` busca as páginas, `ctrl+t` troca o tema e `f12`
+salva um SVG da tela.
+
+| | |
+|---|---|
+| ![Texto e estilos](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-text.svg) | ![Layout](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-layout.svg) |
+| ![Formulário](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-form.svg) | ![Tabela](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-table.svg) |
+| ![Gráficos](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-charts.svg) | ![Desenho](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-graphics.svg) |
+| ![Painel](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dashboard.svg) | ![Um diálogo de confirmação sobre uma página](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dialog.svg) |
+
+## Situação
+
+O tuitela é novo: versão 0.0.x, e a API ainda pode mudar. O que existe: o núcleo Elm, a ligação automática e o
+foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
+snapshots e os exemplos acima. O que falta ou tem limites:
+
+- regiões de rolagem, o teclado e as imagens do kitty, eventos de foco, suspender e a área de transferência OSC
+  52 foram testados no tmux e contra um emulador VT, ainda não no kitty, WezTerm, iTerm2 ou GNOME Terminal;
+- o driver do console do Windows precisa de testes em terminais Windows de verdade, e o `Terminal` embutido só
+  roda no Linux e no macOS;
+- digitar num arquivo enorme copia o texto a cada tecla, e uma linha enorme com `wrap=True` é quebrada a cada
+  frame;
+- tours gravados (uma execução do autopilot em ritmo humano, com ponteiro visível, exportada como GIF ou vídeo)
+  estão nos planos.
+
+O [ROADMAP.md](ROADMAP.md) tem a lista completa.
+
+## Como contribuir
+
+Veja o [CONTRIBUTING.md](CONTRIBUTING.md) para preparar o ambiente, rodar as verificações e seguir as
+convenções. Agentes de IA começam pelo [AGENTS.md](AGENTS.md).
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

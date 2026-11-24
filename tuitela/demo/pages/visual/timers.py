@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Button, Gauge, Heatmap, Model, Panel, Text, Timer, TimerState, Update, col, row, toast
-from ...page import Ctx, Page
+from .... import Button, Gauge, Heatmap, Model, Panel, Text, Timer, TimerState, Update, col, row, toast, wrap
+from ...page import Page
 
 COUNTDOWN = 10.0
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -37,20 +37,20 @@ def ring(s: State):
     return s.set(rings=s.rings + 1), toast("time is up", "success", "Countdown")
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     running = "running" if s.watch.running else "stopped"
     done = s.timer.finished()
     return col(
         row(
             Panel(Timer(s.watch, big=True, colors=("$primary", "$secondary")), Text(running, style="$muted"),
-                  row(Button("Start/Pause (space)", on_click=toggle_watch), Text(" "),
-                      Button("Reset (r)", on_click=reset)),
+                  wrap(Button("Start/Pause (space)", on_click=toggle_watch),
+                       Button("Reset (r)", on_click=reset)),
                   title="Stopwatch: TimerState()", grow=1),
             Panel(Timer(s.timer, on_done=ring, style="bold"),
                   Gauge(s.timer.ratio(), label="elapsed", style="$error" if done else "$warning"),
                   Text(f"on_done called {s.rings} time(s)", style="$muted"),
                   Button("Countdown (c)", on_click=toggle_timer),
-                  title=f"Countdown: TimerState({COUNTDOWN:.0f})", width=34),
+                  title=f"Countdown: TimerState({COUNTDOWN:.0f})", width="40%"),
             gap=1,
         ),
         Panel(row(Text("\n".join(WEEKDAYS), style="$muted"), Text(" "), Heatmap(HEAT)),

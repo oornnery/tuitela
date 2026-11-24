@@ -4,7 +4,7 @@
         term: TerminalState = TerminalState()                    # TerminalState(argv=("htop",))
 
     m = Shell()
-    App(m, view, init=m.term.start(), quit_on_ctrl_c=False, suspend=False)   # spawning the child is a cmd
+    App(m, view, init=m.term.start(), suspend=False)   # spawning the child is a cmd; ctrl+c reaches it
     Terminal(m.term, on_exit=ended, on_title=renamed, grow=1)    # ended(m, status), renamed(m, title)
 
 With the focus, keys (tab too), pastes, the wheel and the mouse go to the child, except the `escape` keys (ctrl+\
@@ -221,7 +221,8 @@ class TerminalSession:
             yield _Exited(None, str(e))
             return
         loop, fd = asyncio.get_running_loop(), self.process.fd
-        assert fd is not None
+        if fd is None:
+            raise RuntimeError("Terminal: the process has no terminal to read")
         self._loop, self._wake = loop, asyncio.Queue()
         loop.add_reader(fd, self._on_readable)
         try:
@@ -416,9 +417,9 @@ class Terminal(Widget):
     __slots__ = ()
 
     def __init__(self, state: TerminalState, *, on_exit: Callable | None = None, on_title: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None,
+                 value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        super().__init__(style, state=state, focused=focused, key=key, value=value,
+        super().__init__(style, state=state, key=key, value=value,
                          on={"exit": on_exit, "title": on_title}, **layout)
 
     def wired(self) -> bool:

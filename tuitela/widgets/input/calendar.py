@@ -44,8 +44,11 @@ class DateState(Model):
     hints = (("←↑↓→", "day"), ("pgup/pgdn", "month"), ("{ }", "year"), ("enter", "pick"))
 
     def move(self, *, days: int = 0, months: int = 0, years: int = 0) -> DateState:
-        value = self.value + timedelta(days=days) if days else self.value
-        return self.set(value=add_months(value, months + years * MONTHS_IN_YEAR))
+        try:
+            value = self.value + timedelta(days=days) if days else self.value
+            return self.set(value=add_months(value, months + years * MONTHS_IN_YEAR))
+        except (OverflowError, ValueError):  # before year 1 or after 9999: stop at the edge
+            return self.set(value=date.max if days + months + years > 0 else date.min)
 
     def handles(self, key) -> bool:
         return getattr(key, "name", None) in _DATE_KEYS or getattr(key, "name", None) == "t"
@@ -88,9 +91,9 @@ class Calendar(Widget):
 
     def __init__(self, year: int | DateState, month: int | None = None, *, selected: int | None = None,
                  today: date | None = None, nav: bool | None = None, on_pick: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
+                 value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
         state = year if isinstance(year, DateState) else None
-        super().__init__(state=state, focused=focused, key=key, value=value, on={"pick": on_pick}, **layout)
+        super().__init__(state=state, key=key, value=value, on={"pick": on_pick}, **layout)
         if state is not None:
             year, month, selected = state.value.year, state.value.month, state.value.day
             nav = True if nav is None else nav

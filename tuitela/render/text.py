@@ -13,9 +13,7 @@ _ZERO_WIDTH = {0x200B, 0x200C, 0x200D, 0xFE0E, 0xFE0F}
 def char_width(ch: str) -> int:
     """How many columns a character takes (0, 1 or 2)."""
     o = ord(ch)
-    if o < 0x20 or 0x7F <= o < 0xA0:
-        return 0
-    if o < 0x300:
+    if o < 0x300:  # control characters included: `Buffer.put` draws them as a visible one-column picture
         return 1
     if o in _ZERO_WIDTH or unicodedata.combining(ch):
         return 0

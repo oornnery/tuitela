@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .... import Field, KeyValueEditor, KeyValueRow, KeyValueState, Model, Panel, Text, col, row
-from ...page import Ctx, Page
+from ...page import Page
 
 HEADERS = KeyValueState((
     KeyValueRow(True, Field("Accept"), Field("application/json")),
@@ -21,7 +21,7 @@ def changed(s: State, pairs: tuple[tuple[str, str], ...]) -> State:
     return s.set(changes=s.changes + 1)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     sent = [Text((f"{k}: ", "$primary"), v) for k, v in s.headers.pairs()] or [Text("nothing", style="$muted")]
     return col(
         Panel(KeyValueEditor(s.headers, on_change=changed), title="KeyValueEditor"),

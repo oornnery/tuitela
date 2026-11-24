@@ -27,7 +27,7 @@ from ....render.anim import again, elapsed
 from ....render.buffer import Buffer
 from ....render.node import Node, Rect
 from ....widgets.effects.reveal import Reveal
-from ...page import Ctx, Page
+from ...page import Page
 
 EASES = (("linear", linear), ("ease_in", ease_in), ("ease_out", ease_out), ("ease_in_out", ease_in_out),
          ("bounce", bounce))
@@ -78,7 +78,7 @@ def label(text: str) -> Text:
     return Text(text, style="$muted", width=12)
 
 
-def view(s: State, ctx: Ctx):
+def view(s: State):
     rows = [row(label(name), Eased(ease, ("ease", name, s.plays), grow=1)) for name, ease in EASES]
     return col(
         *rows,
