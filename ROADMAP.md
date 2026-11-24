@@ -50,8 +50,8 @@ similar widget already exists, extend it with an option instead of creating anot
   reuse unchanged subtrees; `Tree`, `List`, `Table` and `Log` draw only the visible rows (Tree keeps its rows between
   frames); `Viewport` measures its content once per frame and draws only its window; Markdown is parsed by block and
   cached; the modal editor and `TextArea` keep a line index and read only the lines on screen; with `hover=True` a
-  mouse move redraws only when a widget on screen reads the pointer. Measured and rejected: mypyc (small or negative
-  gain, fragile build), integer style table (conversion costs more than the diff saves).
+  mouse move redraws only when a widget on screen reads the pointer. Measured and rejected: an integer style
+  table (conversion costs more than the diff saves). mypyc: see "Compiled wheels" below.
 - **Fixes from the last review round:** callbacks bound to their screen and `Scope`, double `pop`, inline keys,
   cancel before start, timers, one frame per key burst (`Tester.batch`), escape injection in terminal output, chat
   secrets, split key reads, previews off the UI thread, chart gaps for NaN, field limits, stale drags, missing
@@ -106,6 +106,34 @@ asciicast of the whole run. What is missing to make a tour you can publish:
 ### 4. Windows
 
 - The terminal driver and the embedded terminal on Windows.
+
+### 5. Compiled wheels (mypyc)
+
+Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
+pure Python until this is decided.
+
+| Scenario (ms per frame) | Pure | `buffer`, `text`, `geometry` | plus `node` |
+|---|---|---|---|
+| table, 5000 rows | 2.13 | 1.52 | 1.53 |
+| form, 24 fields | 2.35 | 1.73 | 1.46 |
+| wrapped text | 0.50 | 0.30 | 0.23 |
+| viewport, 550 messages | 9.56 | 8.96 | 6.49 |
+| 50 rows, all change | 4.00 | 2.64 | 2.09 |
+| 2000 rows, all change | 35.2 | 32.7 | 21.1 |
+| 2000 rows with `each`, one changes | 6.97 | 5.92 | 5.72 |
+
+- **Three modules work.** `render/buffer.py`, `render/text.py` and `render/geometry.py` compile as they are and pass
+  every test, after one change: `CellStyle` must be `tuple[Any, ...]`. With its four typed fields mypyc unpacks the
+  tuple and builds a new one for every cell, so cells stop sharing styles and `Buffer.put` gets 4.6 times slower
+  (the first measurement, which showed text three times slower, hit this).
+- **`render/node.py` does not work yet.** It is faster, but 21 tests fail and it needs: `mypy_extensions` at run
+  time (a dependency) to let interpreted classes subclass `Node` and `Widget`; class-level defaults declared as
+  `ClassVar`; every `super().__init__(style, **layout)` written as `Base.__init__(self, ...)` (mypyc passes the
+  dictionary in place of an argument); `Viewport` with one parent instead of two; and `copy()` of a subclass that
+  adds attributes (`Canvas`) loses them. `render/style.py` compiled breaks `deepcopy` of its frozen dataclass.
+- **`layout/box.py` and `layout/stack.py` add nothing** over `node`.
+- **What adopting it costs:** a wheel for each system and Python version next to the pure one, a build matrix in
+  the publish workflow, and a less exact `CellStyle` type.
 
 ## Out of scope
 
