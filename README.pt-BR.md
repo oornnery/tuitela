@@ -11,7 +11,7 @@ Interfaces de terminal em Python puro. Seu app é um modelo imutável, um `updat
 próximo modelo e uma `view` que desenha o modelo como uma árvore de widgets. Python 3.10+, sem dependências,
 Linux, macOS e Windows 10+.
 
-![O demo: passando pelas páginas e abrindo um diálogo](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo.svg)
+![O demo: passando pelas páginas e abrindo um diálogo](docs/images/demo.svg)
 
 ## A ideia
 
@@ -81,7 +81,7 @@ if __name__ == "__main__":
     print(f"ended at {final.count}")
 ```
 
-![O contador](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/counter.svg)
+![O contador](docs/images/counter.svg)
 
 `+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter, espaço ou um clique aperta o botão.
 `Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da função. `q` sai, `ctrl+t` abre o
@@ -721,7 +721,7 @@ Para ver para onde vai o tempo, rode qualquer app com `TUITELA_PROFILE=1`: ele i
 fase (view, render, diff, write) quando o app termina. `App(meter=True)` com um `FrameMeter()` na view mostra os
 mesmos números ao vivo, e `uv run python bench.py` mede o custo por frame.
 
-![O exemplo stress: todas as cargas ao mesmo tempo, com o medidor de frames](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/stress.svg)
+![O exemplo stress: todas as cargas ao mesmo tempo, com o medidor de frames](docs/images/stress.svg)
 
 ## Catálogo
 
@@ -814,22 +814,22 @@ Rode a partir de um clone do repositório.
 **Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
 mudando de lugar.
 
-![Todo: adicionando uma tarefa, marcando e limpando as concluídas](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/todo-demo.svg)
+![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.svg)
 
 **Monitor** (`uv run python examples/monitor`): um gráfico por métrica (núcleos, memória, rede, discos) e uma
 tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros sistemas.
 
-![Monitor](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/monitor.svg)
+![Monitor](docs/images/monitor.svg)
 
 **Explorer** (`uv run python examples/explorer [pasta]`): uma árvore de arquivos com prévia de imagem, código,
 Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
 
-![Explorer](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/explorer.svg)
+![Explorer](docs/images/explorer.svg)
 
 **Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
 busca de arquivos e busca no projeto.
 
-![Editor: uma edição, a árvore de arquivos e uma substituição](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/editor-demo.svg)
+![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.svg)
 
 **Stress** (`uv run python examples/stress.py`): uma tabela de 100.000 linhas, um log recebendo milhares de
 linhas por segundo, gráficos a 60 fps e um documento Markdown longo, tudo ao mesmo tempo, com o medidor de
@@ -839,7 +839,7 @@ frames.
 arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
 `OPENROUTER_API_KEY`; as ferramentas de arquivo e de shell ficam dentro da pasta atual.
 
-![Chat: o logo de abertura](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/chat.svg)
+![Chat: o logo de abertura](docs/images/chat.svg)
 
 Os outros:
 
@@ -863,10 +863,10 @@ salva um SVG da tela.
 
 | | |
 |---|---|
-| ![Texto e estilos](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-text.svg) | ![Layout](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-layout.svg) |
-| ![Formulário](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-form.svg) | ![Tabela](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-table.svg) |
-| ![Gráficos](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-charts.svg) | ![Desenho](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-graphics.svg) |
-| ![Painel](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dashboard.svg) | ![Um diálogo de confirmação sobre uma página](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dialog.svg) |
+| ![Texto e estilos](docs/images/demo-text.svg) | ![Layout](docs/images/demo-layout.svg) |
+| ![Formulário](docs/images/demo-form.svg) | ![Tabela](docs/images/demo-table.svg) |
+| ![Gráficos](docs/images/demo-charts.svg) | ![Desenho](docs/images/demo-graphics.svg) |
+| ![Painel](docs/images/demo-dashboard.svg) | ![Um diálogo de confirmação sobre uma página](docs/images/demo-dialog.svg) |
 
 ## Situação
 

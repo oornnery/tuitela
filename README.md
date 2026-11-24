@@ -11,7 +11,7 @@ Terminal UIs in pure Python. Your app is one immutable model, an `update` that t
 model, and a `view` that draws the model as a tree of widgets. Python 3.10+, no dependencies, Linux, macOS and
 Windows 10+.
 
-![The demo: moving through the pages and opening a dialog](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo.svg)
+![The demo: moving through the pages and opening a dialog](docs/images/demo.svg)
 
 ## The idea
 
@@ -81,7 +81,7 @@ if __name__ == "__main__":
     print(f"ended at {final.count}")
 ```
 
-![The counter](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/counter.svg)
+![The counter](docs/images/counter.svg)
 
 `+` and `-` call `inc` and `dec`. Tab moves between the two buttons; enter, space or a click presses one.
 `Footer()` lists the keys, and each label is the first line of the function's docstring. `q` quits, `ctrl+t`
@@ -721,7 +721,7 @@ To see where the time goes, run any app with `TUITELA_PROFILE=1`: it prints per-
 render, diff, write) when the app ends. `App(meter=True)` with a `FrameMeter()` in the view shows the same
 numbers live, and `uv run python bench.py` measures the cost per frame.
 
-![The stress example: every load at once with the frame meter](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/stress.svg)
+![The stress example: every load at once with the frame meter](docs/images/stress.svg)
 
 ## Catalog
 
@@ -809,22 +809,22 @@ Run them from a clone of the repository.
 
 **Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
 
-![Todo: adding a task, checking it and clearing the done ones](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/todo-demo.svg)
+![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.svg)
 
 **Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
 table or tree, read from `/proc` on Linux and simulated elsewhere.
 
-![Monitor](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/monitor.svg)
+![Monitor](docs/images/monitor.svg)
 
 **Explorer** (`uv run python examples/explorer [folder]`): a file tree with image, code, Markdown and hex
 previews, bookmarks, sizes and guarded file actions.
 
-![Explorer](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/explorer.svg)
+![Explorer](docs/images/explorer.svg)
 
 **Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
 project search.
 
-![Editor: a change, the file tree and a substitution](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/editor-demo.svg)
+![Editor: a change, the file tree and a substitution](docs/images/editor-demo.svg)
 
 **Stress** (`uv run python examples/stress.py`): a 100,000-row table, a log fed thousands of lines a second,
 charts at 60 fps and a long Markdown document, all at once, with the frame meter.
@@ -833,7 +833,7 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 `@`, runs `/commands` and asks before writing files or running commands. It needs `OPENROUTER_API_KEY`; the
 file and shell tools stay inside the current folder.
 
-![Chat: the opening logo](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/chat.svg)
+![Chat: the opening logo](docs/images/chat.svg)
 
 The others:
 
@@ -857,10 +857,10 @@ options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctr
 
 | | |
 |---|---|
-| ![Text and styles](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-text.svg) | ![Layout](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-layout.svg) |
-| ![Form](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-form.svg) | ![Table](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-table.svg) |
-| ![Charts](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-charts.svg) | ![Graphics](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-graphics.svg) |
-| ![Dashboard](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dashboard.svg) | ![A confirm dialog over a page](https://raw.githubusercontent.com/oornnery/tuitela/main/docs/images/demo-dialog.svg) |
+| ![Text and styles](docs/images/demo-text.svg) | ![Layout](docs/images/demo-layout.svg) |
+| ![Form](docs/images/demo-form.svg) | ![Table](docs/images/demo-table.svg) |
+| ![Charts](docs/images/demo-charts.svg) | ![Graphics](docs/images/demo-graphics.svg) |
+| ![Dashboard](docs/images/demo-dashboard.svg) | ![A confirm dialog over a page](docs/images/demo-dialog.svg) |
 
 ## Status
 
