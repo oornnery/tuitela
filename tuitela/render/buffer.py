@@ -21,6 +21,8 @@ CONT = ""  # second half of a wide character
 SHADE = 0.5  # how much `shade` darkens by default (0 nothing, 1 black)
 SHADOW = 0.6  # shadow of modals and dropdowns
 LINK_OPEN, LINK_CLOSE = "\x1b]8;;{}\x1b\\", "\x1b]8;;\x1b\\"
+SCROLL_MIN_ROWS = 4  # rows a shift must explain before `scroll_diff` asks the terminal to scroll
+SCROLL_PROBES = 4  # changed rows looked up in the previous frame: at 1/4, 2/4 and 3/4 of them
 
 
 def mix_sgr(code: str | None, rgb: tuple[int, int, int], t: float) -> str | None:
@@ -40,10 +42,18 @@ def shade_cell(cs: CellStyle, amount: float) -> CellStyle:
     return new_fg or fg, new_bg or bg, fl if new_fg else fl | DIM, link
 
 
-class Buffer:
-    __slots__ = ("areas", "chars", "cursor", "floats", "h", "overlays", "refresh", "regions", "styles", "w")
+@lru_cache(maxsize=4096)
+def _over(cs: CellStyle, old: CellStyle) -> CellStyle:
+    """`cs` drawn over `old`: a None color inherits. Cached so equal cells share one tuple (the diff compares
+    them by identity first)."""
+    return cs[0] if cs[0] is not None else old[0], cs[1] if cs[1] is not None else old[1], cs[2], cs[3]
 
-    def __init__(self, w: int, h: int, base: CellStyle = DEFAULT) -> None:
+
+class Buffer:
+    __slots__ = ("areas", "chars", "ctx", "cursor", "floats", "h", "overlays", "refresh", "regions", "styles", "w",
+                 "widgets")
+
+    def __init__(self, w: int, h: int, base: CellStyle = DEFAULT, ctx: Any = None) -> None:
         self.w = max(0, w)
         self.h = max(0, h)
         n = self.w * self.h
@@ -63,6 +73,14 @@ class Buffer:
         self.cursor: tuple | None = None
         # raw escape sequences written after the frame with the cursor at (x, y): (x, y, payload), e.g. kitty images
         self.overlays: list[tuple[int, int, str]] = []
+        # the App's render context (focus, where each state lives, time); None when drawn without an App
+        self.ctx = ctx
+        # wired widgets in drawing order: (key, node, rect, path); path is where the state lives in the model
+        self.widgets: list[tuple[Any, Any, Rect, Any]] = []
+
+    def sub(self, w: int, h: int) -> Buffer:
+        """An off-screen buffer that shares the render context; `blit` brings its content back."""
+        return Buffer(w, h, ctx=self.ctx)
 
     def float(self, node: object, rect: Rect) -> None:
         """Schedule `node` to be drawn in `rect` after the tree (it goes on top)."""
@@ -71,7 +89,7 @@ class Buffer:
     def target_at(self, x: int, y: int) -> Hashable | None:
         """id of the node drawn last at position (x, y)."""
         for target, r in reversed(self.regions):
-            if r.x <= x < r.x + r.w and r.y <= y < r.y + r.h:
+            if r.contains(x, y):
                 return target
         return None
 
@@ -89,8 +107,7 @@ class Buffer:
             si, di = sy * src.w + left - x, dy * self.w + left
             self.chars[di : di + n] = src.chars[si : si + n]
             self.styles[di : di + n] = [
-                cs if cs[0] is not None and cs[1] is not None
-                else (cs[0] if cs[0] is not None else old[0], cs[1] if cs[1] is not None else old[1], cs[2], cs[3])
+                cs if cs[0] is not None and cs[1] is not None else _over(cs, old)
                 for cs, old in zip(src.styles[si : si + n], self.styles[di : di + n], strict=True)
             ]
         dy0 = y - src_y
@@ -99,11 +116,11 @@ class Buffer:
             self.floats.append((node, Rect(r.x + x, r.y + dy0, r.w, r.h)))
         if src.cursor is not None:
             cx, cy = src.cursor[0] + x, src.cursor[1] + dy0
-            if _inside(cx, cy, view):
+            if view.contains(cx, cy):
                 self.cursor = (cx, cy, *src.cursor[2:])
         for ox, oy, payload in src.overlays:
             # shortcut: an overlay is kept or dropped by its top-left cell, not clipped; enough for images
-            if _inside(ox + x, oy + dy0, view):
+            if view.contains(ox + x, oy + dy0):
                 self.overlays.append((ox + x, oy + dy0, payload))
         first = len(self.regions)
         kept = [first]  # kept[i]: where src.regions[i] would land (for the areas' indices)
@@ -112,6 +129,8 @@ class Buffer:
             if moved is not None:
                 self.regions.append((target, moved))
             kept.append(len(self.regions))
+        for key, node, r, path in src.widgets:  # widgets scrolled out of view stay: tab reaches them
+            self.widgets.append((key, node, Rect(r.x + x, r.y + dy0, r.w, r.h), path))
         for r, index in src.areas:
             moved = _moved(r, x, dy0, view)
             if moved is not None:
@@ -159,7 +178,7 @@ class Buffer:
             return x
         if s.isascii():
             return self._put_ascii(x, y, s, cs, x0, x1)
-        fg, bg, fl, link = cs
+        fg, bg = cs[0], cs[1]
         opaque = fg is not None and bg is not None
         row = y * self.w
         chars, styles = self.chars, self.styles
@@ -174,7 +193,7 @@ class Buffer:
                 old = styles[i]
                 if not opaque and old is not last_old:  # neighbors usually share the style: reuse it
                     last_old = old
-                    st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
+                    st = _over(cs, old)
                 self._fix_wide(i, row)
                 chars[i] = c
                 styles[i] = st
@@ -199,7 +218,7 @@ class Buffer:
         if j < row + self.w and chars[j] == CONT:
             chars[j] = " "
         chars[i:j] = s[a - x : b - x]
-        fg, bg, fl, link = cs
+        fg, bg = cs[0], cs[1]
         if fg is not None and bg is not None:
             styles[i:j] = [cs] * (j - i)
             return end
@@ -208,7 +227,7 @@ class Buffer:
             old = styles[k]
             if old is not last_old:  # neighbors usually share the style: reuse it
                 last_old = old
-                st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
+                st = _over(cs, old)
             styles[k] = st
         return end
 
@@ -217,7 +236,7 @@ class Buffer:
         if x0 >= x1 or y0 >= y1:
             return
         n = x1 - x0
-        fg, bg, fl, link = cs
+        fg, bg = cs[0], cs[1]
         chars, styles = self.chars, self.styles
         opaque = fg is not None and bg is not None
         for y in range(y0, y1):
@@ -233,11 +252,11 @@ class Buffer:
                 continue
             first = styles[a]
             if styles[a:b].count(first) == n:  # span with a single style (the common case): one assignment
-                styles[a:b] = [(fg if fg is not None else first[0], bg if bg is not None else first[1], fl, link)] * n
+                styles[a:b] = [_over(cs, first)] * n
                 continue
             for i in range(a, b):
                 old = styles[i]
-                styles[i] = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
+                styles[i] = _over(cs, old)
 
     def lines(self) -> list[str]:
         """Plain text, without styles (useful in tests)."""
@@ -246,10 +265,6 @@ class Buffer:
             row = self.chars[y * self.w : (y + 1) * self.w]
             out.append("".join(row).rstrip())
         return out
-
-
-def _inside(x: int, y: int, view: Rect) -> bool:
-    return view.x <= x < view.x + view.w and view.y <= y < view.y + view.h
 
 
 def _moved(r: Rect, dx: int, dy: int, view: Rect) -> Rect | None:
@@ -272,8 +287,9 @@ def _switch(prev: CellStyle | None, cur: CellStyle) -> str:
     return close + sgr(cur) + (LINK_OPEN.format(link) if link else "")
 
 
-def diff(prev: Buffer | None, cur: Buffer) -> str:
-    """ANSI sequence that turns `prev` into `cur` (full frame if prev is None)."""
+def diff(prev: Buffer | None, cur: Buffer, rows: list[int] | None = None) -> str:
+    """ANSI sequence that turns `prev` into `cur` (full frame if prev is None). `rows`: the rows known to
+    differ, when the caller already compared them."""
     w = cur.w
     if prev is not None and (prev.w != cur.w or prev.h != cur.h):
         prev = None
@@ -284,11 +300,12 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
     full = prev is None  # no previous frame: draw everything
     pc = [] if prev is None else prev.chars
     pst = [] if prev is None else prev.styles
-    for y in range(cur.h):
+    if full:
+        rows = list(range(cur.h))
+    elif rows is None:
+        rows = changed_rows(pc, pst, cur)
+    for y in rows:
         a = y * w
-        b = a + w
-        if not full and pc[a:b] == cc[a:b] and pst[a:b] == cst[a:b]:
-            continue
         x = 0
         while x < w:
             i = a + x
@@ -323,3 +340,82 @@ def diff(prev: Buffer | None, cur: Buffer) -> str:
             out.append(LINK_CLOSE)
         out.append("\x1b[0m")
     return "".join(out)
+
+
+def changed_rows(pc: list[str], pst: list[CellStyle], cur: Buffer) -> list[int]:
+    """Rows of `cur` that differ from the previous chars `pc` and styles `pst` (whole-row slice compares)."""
+    w, cc, cst = cur.w, cur.chars, cur.styles
+    return [y for y in range(cur.h)
+            if pc[y * w:y * w + w] != cc[y * w:y * w + w] or pst[y * w:y * w + w] != cst[y * w:y * w + w]]
+
+
+def scroll_diff(prev: Buffer | None, cur: Buffer) -> str:
+    """`diff`, but when a band of full-width rows moved up or down (a scrolled Viewport), the terminal moves
+    them itself (DECSTBM + CSI S/T) and only the rows that are new or still differ are sent. The screen ends up
+    the same as with `diff`; anything that is not such a shift is a plain diff. Not for inline mode: the
+    scroll region uses absolute rows."""
+    if prev is None or (prev.w, prev.h) != (cur.w, cur.h):
+        return diff(None, cur)
+    rows = changed_rows(prev.chars, prev.styles, cur)
+    shift = find_shift(prev, cur, rows)
+    if shift is None:
+        return diff(prev, cur, rows)
+    top, bottom, k = shift
+    # SGR reset first: the rows the terminal opens are blank with the current background
+    move = f"\x1b[0m\x1b[{top + 1};{bottom}r" + (f"\x1b[{k}S" if k > 0 else f"\x1b[{-k}T") + "\x1b[r"
+    return move + diff(shifted(prev, top, bottom, k), cur)
+
+
+def _nearest_first(y: int, h: int):
+    """0..h-1 in order of distance from y (a wheel scroll moves a few rows: found at once)."""
+    for d in range(1, h):
+        if y - d >= 0:
+            yield y - d
+        if y + d < h:
+            yield y + d
+
+
+def find_shift(prev: Buffer, cur: Buffer, rows: list[int]) -> tuple[int, int, int] | None:
+    """(top, bottom, k): rows top..bottom-1 of `prev` moved up by k (down when k < 0) to make at least
+    SCROLL_MIN_ROWS of the changed `rows` of `cur` (by their text). None when no shift does."""
+    if len(rows) < SCROLL_MIN_ROWS:
+        return None
+    w, h, pc, cc = cur.w, cur.h, prev.chars, cur.chars
+    probes = dict.fromkeys(rows[len(rows) * i // SCROLL_PROBES] for i in range(1, SCROLL_PROBES))
+    for y in probes:
+        text = cc[y * w:y * w + w]
+        if text.count(text[0]) == w:  # a uniform row (blank, a rule) matches anywhere: says nothing
+            continue
+        # a column where the row changed: a cheap one-cell test before comparing whole rows
+        x = next((i for i, (a, b) in enumerate(zip(pc[y * w:y * w + w], text, strict=True)) if a != b), None)
+        if x is None:  # only the colors changed: not a moved row
+            continue
+        c = text[x]
+        py = next((p for p in _nearest_first(y, h) if pc[p * w + x] == c and pc[p * w:p * w + w] == text), None)
+        if py is None:
+            continue
+        k = py - y
+        moved = [r for r in rows if 0 <= r + k < h and pc[(r + k) * w:(r + k) * w + w] == cc[r * w:r * w + w]]
+        if len(moved) < SCROLL_MIN_ROWS:
+            continue
+        if k > 0:
+            return moved[0], moved[-1] + 1 + k, k
+        return moved[0] + k, moved[-1] + 1, k
+    return None
+
+
+def shifted(prev: Buffer, top: int, bottom: int, k: int) -> Buffer:
+    """What the terminal shows after scrolling rows top..bottom-1 of `prev` up by k (down if k < 0): the rows
+    it opens are blank."""
+    out = Buffer(prev.w, prev.h)
+    out.chars, out.styles = prev.chars[:], prev.styles[:]
+    w, n = prev.w, abs(k)
+    a, b = top * w, bottom * w
+    blank_chars, blank_styles = [" "] * (n * w), [DEFAULT] * (n * w)
+    if k > 0:
+        out.chars[a:b] = prev.chars[a + n * w:b] + blank_chars
+        out.styles[a:b] = prev.styles[a + n * w:b] + blank_styles
+    else:
+        out.chars[a:b] = blank_chars + prev.chars[a:b - n * w]
+        out.styles[a:b] = blank_styles + prev.styles[a:b - n * w]
+    return out

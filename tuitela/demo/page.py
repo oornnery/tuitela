@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import Code, Node, Panel, Update
+from .. import Code, Model, Node, Panel, Update
 
 GROUPS = ("Basics", "Input", "Data", "Visual", "App")
 
@@ -23,16 +23,9 @@ class Searched:
 
 
 @dataclass(frozen=True)
-class Tick:
-    """One animation step (the shell sends it to the visible page)."""
-
-
-@dataclass(frozen=True)
 class Ctx:
     """What the shell passes to the page view."""
 
-    frame: int
-    focused: bool  # the page has the focus (not the sidebar)
     query: str = ""  # search text (/), for `searchable` pages
     events: tuple[str, ...] = ()  # latest keys and clicks (for the Events page)
 
@@ -51,9 +44,11 @@ class Page:
     state: Any = None  # the page's initial model (None if it keeps nothing)
     update: Update = field(default_factory=Update)  # handlers receive (page state, message)
     searchable: bool = False
-    typing: Callable[[Any], bool] = lambda s: False  # in a text field? (q and t become text)
-    subscriptions: Callable[[Any], list] = lambda s: []
-    background: bool = False  # True: worker messages reach the page even when another page is open
+    typing: str | Callable[[Any], bool] | None = None  # a field/property name: in a text field (q and t become text)
+
+
+class Blank(Model):
+    """The state of a page that keeps nothing (every page has a state, so the App can find their widgets)."""
 
 
 def code_box(code: str) -> Panel:

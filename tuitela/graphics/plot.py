@@ -21,7 +21,7 @@ from ..render.geometry import Rect
 from ..render.node import Node
 from ..render.style import Color, Style, cell_style, check_color
 from ..render.text import str_width
-from ..widgets.charts import BLOCKS
+from ..widgets.feedback.charts import BLOCKS
 from .canvas import Canvas, line_points
 
 PLOT_HEIGHT = 12

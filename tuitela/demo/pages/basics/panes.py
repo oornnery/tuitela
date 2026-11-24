@@ -4,22 +4,19 @@ from __future__ import annotations
 
 from .... import (
     Button,
-    Cancelled,
-    Click,
-    Key,
-    ListView,
+    List,
     Menu,
     MenuState,
     Model,
     MouseMove,
     Panel,
-    Picked,
     SplitPane,
     SplitState,
     Text,
     Tooltip,
     Update,
     col,
+    focus,
     menu,
     row,
 )
@@ -36,87 +33,62 @@ TIP = "opens the context menu (m or click)"
 
 
 class State(Model):
-    bar: MenuState = MenuState(items=BAR, horizontal=True, id="bar")
-    split: SplitState = SplitState(ratio=0.4, id="split")
-    hover: bool = False
+    bar: MenuState = MenuState(items=BAR, horizontal=True)
+    split: SplitState = SplitState(ratio=0.4)
     pointer: tuple[int, int] = MENU_AT
     picked: str = "—"
 
+    @property
+    def bar_closed(self) -> bool:
+        return self.bar.sub is None
 
-def view(s: State, ctx: Ctx):
-    left = Panel(ListView(FRUITS, 0, focused=False), title="fruits", grow=1)
-    right = Panel(Text("drag the │ bar with the mouse", style="$muted"),
-                  Text("or use ctrl+← and ctrl+→", style="$muted"), Text(""),
-                  Text(f"ratio: {s.split.ratio:.0%}", style="bold"), title="detail", grow=1)
-    button = Tooltip(Button("Actions", variant="primary", focused=s.hover, id="context"), TIP, show=s.hover)
-    return col(
-        Menu(s.bar, focused=False, style="on $surface"),
-        SplitPane(left, right, ratio=s.split.ratio, dragging=s.split.dragging, id="split", height=8),
-        row(button, Text(f"  picked from the menu: {s.picked}", style="$muted")),
-        Text("b or click: menu bar (arrows, enter, esc) · m or the button: context menu", style="$muted"),
-        gap=1,
-    )
+
+def picked(s: State, label: str) -> State:
+    return s.set(picked=label)
+
+
+def cancelled(s: State) -> State:
+    return s.set(picked="(cancelled)")
 
 
 update = Update()
 
 
-@update.on((Key, Click), when=lambda s: s.bar.sub is not None)
-def bar_picked(s: State, ev):
-    """Before the bind: enter or a click on an item without a submenu is the pick."""
-    item = s.bar.picked(ev)
-    return s.set(bar=s.bar.close(), picked=item.label) if item else None
+@update.key("b", help="menu bar", when="bar_closed")
+def open_bar(s: State):
+    return s.set(bar=s.bar.expand()), focus("bar")
 
 
-update.bind("bar", when=lambda s: s.bar.sub is not None)  # arrows, enter, esc, click and mouse hover
-
-
-def bar_closed(s: State) -> bool:
-    return s.bar.sub is None
-
-
-@update.key("b", help="menu bar", when=bar_closed)
-def open_bar(s: State) -> State:
-    return s.set(bar=s.bar.open())
-
-
-@update.on(Click, target=("bar", int))
-def click_bar(s: State, msg: Click) -> State:
-    return s.set(bar=s.bar.handle(msg))
-
-
-update.bind("split")  # ctrl+←/→, click on the divider, drag and release
-
-
-@update.key("m", help="menu", when=bar_closed)
-def open_by_key(s: State):
-    return s, menu(ACTIONS, tag="actions", at=s.pointer)
-
-
-@update.on(Click, target="context")
-def open_by_click(s: State, msg: Click):
-    return s, menu(ACTIONS, tag="actions", at=(msg.x, msg.y + 1))
-
-
-@update.on(Picked, tag="actions")
-def picked(s: State, msg: Picked) -> State:
-    return s.set(picked=msg.value)
-
-
-@update.on(Cancelled, tag="actions")
-def cancelled(s: State) -> State:
-    return s.set(picked="(cancelled)")
+@update.key("m", help="menu", when="bar_closed")
+def open_menu(s: State):
+    return s, menu(ACTIONS, on_pick=picked, on_cancel=cancelled, at=s.pointer)
 
 
 @update.on(MouseMove)
-def hover(s: State, msg: MouseMove) -> State:
-    return s.set(hover=msg.target == "context", pointer=(msg.x, msg.y))
+def pointer(s: State, msg: MouseMove) -> State:
+    """The context menu opens where the mouse is."""
+    return s.set(pointer=(msg.x, msg.y + 1))
+
+
+def view(s: State, ctx: Ctx):
+    left = Panel(List(FRUITS), title="fruits", grow=1)
+    right = Panel(Text("drag the │ bar with the mouse", style="$muted"),
+                  Text("or use ctrl+← and ctrl+→ with the focus inside", style="$muted"), Text(""),
+                  Text(f"ratio: {s.split.ratio:.0%}", style="bold"), title="detail", grow=1)
+    return col(
+        Menu(s.bar, on_pick=picked, style="on $surface"),
+        SplitPane(left, right, s.split, height=8),
+        row(Tooltip(Button("Actions", variant="primary", on_click=open_menu), TIP),
+            Text(f"  picked from the menu: {s.picked}", style="$muted")),
+        Text("b or click: menu bar (arrows, enter, esc) · m or the button: context menu", style="$muted"),
+        gap=1,
+    )
 
 
 PAGE = Page("Panes", "Basics", "menu bar, SplitPane, Tooltip and context menu", view, '''
-bar = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True, id="bar")
-Menu(m.bar)         item = m.bar.picked(ev)      # update.bind("bar") does the rest
-SplitPane(a, b, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
-Tooltip(Button("Actions", id="actions"), "opens the menu", show=m.hover)
-return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], at=(x, y))
+bar: MenuState = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True)
+Menu(m.bar, on_pick=run)          # run(m, label)
+SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
+Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
+return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], on_pick=run, at=(x, y))
 ''', State(), update)

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Click, Code, Key, Model, Text, Update, col, toast
-from ....widgets.finder import Finder, FinderState
+from .... import Code, Model, Text, Update, col, toast
+from ....widgets.data.finder import Finder, FinderState
 from ...page import Ctx, Page
 
 FOLDERS = ("src", "tests", "docs", "tuitela/core", "tuitela/render", "tuitela/widgets", "examples", "scripts")
@@ -29,37 +29,35 @@ def preview(path: str):
 
 
 class State(Model):
-    files: FinderState = FinderState(fake_paths(), id="finder")
+    files: FinderState = FinderState(fake_paths())
     opened: str = ""
+
+    @property
+    def searching(self) -> bool:
+        return bool(self.files.query.value)
+
+
+def opened(s: State, path: str):
+    return s.set(opened=path), toast(path, "success", "Opened")
 
 
 def view(s: State, ctx: Ctx):
     status = Text(("opened ", "$muted"), (s.opened, "bold $success")) if s.opened else \
         Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
-    return col(Finder(s.files, preview=preview, focused=ctx.focused, grow=1), status, gap=1)
+    return col(Finder(s.files, preview=preview, on_pick=opened, grow=1), status, gap=1)
 
 
 update = Update()
 
 
-@update.on((Key, Click))
-def chose(s: State, msg):
-    path = s.files.picked(msg)
-    return (s.set(opened=path), toast(path, "success", "Opened")) if path is not None else None
-
-
-@update.key("esc", help="clear", when=lambda s: bool(s.files.query.value))
+@update.key("esc", help="clear", when="searching")
 def clear(s: State) -> State:
     """esc clears the search; with nothing typed it is left to the gallery (back to the menu)."""
     return s.set(files=s.files.search(""))
 
 
-update.bind("files")
-
-
 PAGE = Page("Finder", "Data", "Fuzzy finder with ranked matches and a preview", view, '''
-files: FinderState = FinderState(paths, id="files")   # str or (text, value) items
-update.bind("files")                                  # typing, arrows, clicks, wheel
-path = m.files.picked(msg)                            # enter, or click the marked row
-Finder(m.files, preview=lambda p: Code(read(p)))      # or: find(paths, tag="open")
-''', State(), update, typing=lambda s: True)
+files: FinderState = FinderState(paths)     # str or (text, value) items
+Finder(m.files, preview=show, on_pick=open_file)   # open_file(m, value)
+# typing, arrows, clicks and the wheel need no code   (or: find(paths, on_pick=...))
+''', State(), update)

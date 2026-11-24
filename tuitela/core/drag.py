@@ -18,7 +18,7 @@ drops at the end). Kanban example, moving cards between two lists:
         lists = move_between({"todo": m.todo, "done": m.done}, *drag.dropped) if drag.dropped else {}
         return m.set(drag=drag, **lists)
 
-    layers(row(ListView(m.todo, drag=m.drag, id="todo"), Box(ListView(m.done, drag=m.drag, id="done"),
+    layers(row(List(m.todo, drag=m.drag, id="todo"), Box(List(m.done, drag=m.drag, id="done"),
                id="done")), drag_ghost(m.drag, "moving"))     # in the view
 
 A file dragged from the file manager onto the terminal arrives as pasted text (`Paste`):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Click, Model, Panel, Text, Update, col, default_border, row, set_border, toast
+from .... import Button, Model, Panel, Text, Update, col, default_border, row, set_border, toast
 from ...page import Ctx, Page
 
 BORDERS = ("square", "rounded", "double", "heavy")
@@ -23,7 +23,7 @@ class State(Model):
 def view(s: State, ctx: Ctx):
     keys = [Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
             for key, name, what in ROWS]
-    borders = row(*(Button(name, variant="primary" if name == s.border else "default", id=("border", name))
+    borders = row(*(Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
                     for name in BORDERS), gap=2)
     return col(
         Panel(*keys, title="always on in this gallery", selectable=True),
@@ -47,11 +47,6 @@ def use(s: State, name: str):
 @update.key("b", help="next border")
 def next_border(s: State):
     return use(s, BORDERS[(BORDERS.index(s.border) + 1) % len(BORDERS)])
-
-
-@update.on(Click, target=("border", str))
-def click_border(s: State, msg: Click):
-    return use(s, msg.target[1])
 
 
 PAGE = Page("Tools", "App", "capture, recording, automation, inline mode and the default border", view, '''

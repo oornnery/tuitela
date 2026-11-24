@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date
+from pathlib import Path
+
 from .... import (
     Button,
-    Cancelled,
-    Click,
     Model,
     Panel,
-    Picked,
     Style,
     Text,
     Update,
@@ -46,7 +46,8 @@ def answer(label: str, value: str) -> Text:
 
 
 def view(s: State, ctx: Ctx):
-    buttons = [Button(f"{label} ({key})", variant="primary", id=tag) for tag, (label, key) in DIALOGS.items()]
+    buttons = [Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
+               for tag, (label, key) in DIALOGS.items()]
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
     return col(
         row(*buttons, gap=2),
@@ -58,17 +59,41 @@ def view(s: State, ctx: Ctx):
     )
 
 
+def file_picked(s: State, path: Path) -> State:
+    return s.set(file=path.name, last="on_pick(m, Path)")
+
+
+def save_picked(s: State, path: Path) -> State:
+    return s.set(saved=f"{path.parent.name}/{path.name} (the demo writes nothing)", last="on_pick(m, Path)")
+
+
+def folder_picked(s: State, path: Path) -> State:
+    return s.set(folder=str(path), last="on_pick(m, Path)")
+
+
+def date_picked(s: State, day: date) -> State:
+    return s.set(day=f"{day:%Y-%m-%d}", last="on_pick(m, date)")
+
+
+def color_picked(s: State, color: str) -> State:
+    return s.set(color=color, last="on_pick(m, '#rrggbb')")
+
+
+def cancelled(s: State) -> State:
+    return s.set(last="on_cancel(m): nothing changed")
+
+
 def open_dialog(s: State, tag: str):
     match tag:
         case "file":
-            return s, pick_file(".", tag="file")
+            return s, pick_file(".", on_pick=file_picked, on_cancel=cancelled)
         case "save":
-            return s, pick_file(".", tag="save", save=True, name="notes.txt")
+            return s, pick_file(".", save=True, name="notes.txt", on_pick=save_picked, on_cancel=cancelled)
         case "folder":
-            return s, pick_file(".", tag="folder", only_dirs=True)
+            return s, pick_file(".", only_dirs=True, on_pick=folder_picked, on_cancel=cancelled)
         case "date":
-            return s, pick_date(tag="date")
-    return s, pick_color(s.color, tag="color")
+            return s, pick_date(on_pick=date_picked, on_cancel=cancelled)
+    return s, pick_color(s.color, on_pick=color_picked, on_cancel=cancelled)
 
 
 update = Update()
@@ -79,35 +104,9 @@ def by_key(s: State, key):
     return open_dialog(s, next(tag for tag, (_, k) in DIALOGS.items() if k == key.name))
 
 
-@update.on(Click, target=lambda t: t in DIALOGS)
-def by_click(s: State, msg: Click):
-    return open_dialog(s, msg.target)
-
-
-@update.on(Picked, tag=lambda t: t in DIALOGS)
-def picked(s: State, msg: Picked) -> State:
-    match msg.tag:
-        case "file":
-            s = s.set(file=msg.value.name)
-        case "save":
-            s = s.set(saved=f"{msg.value.parent.name}/{msg.value.name} (the demo writes nothing)")
-        case "folder":
-            s = s.set(folder=str(msg.value))
-        case "date":
-            s = s.set(day=f"{msg.value:%Y-%m-%d}")
-        case "color":
-            s = s.set(color=msg.value)
-    return s.set(last=f"Picked({msg.tag!r}, …)")
-
-
-@update.on(Cancelled, tag=lambda t: t in DIALOGS)
-def cancelled(s: State, msg: Cancelled) -> State:
-    return s.set(last=f"Cancelled({msg.tag!r}): nothing changed")
-
-
 PAGE = Page("Pickers", "Input", "dialogs to pick a file, folder, date and color", view, '''
-return m, pick_file(".", tag="file")          # Picked("file", Path); only_dirs=True
-return m, pick_file(".", save=True, name="notes.txt")   # asks before overwriting
-return m, pick_date(tag="date")               # Picked("date", date)
-return m, pick_color("#7aa2f7", tag="color")  # Picked("color", "#rrggbb")
+return m, pick_file(".", on_pick=opened)          # opened(m, Path); only_dirs=True
+return m, pick_file(".", save=True, name="notes.txt", on_pick=saved)   # asks first
+return m, pick_date(on_pick=dated, on_cancel=cancelled)     # dated(m, date)
+return m, pick_color("#7aa2f7", on_pick=colored)            # colored(m, "#rrggbb")
 ''', State(), update)

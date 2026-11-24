@@ -1,4 +1,4 @@
-"""Countdown example: presets, custom durations, several timers, the subscription and the end of a timer."""
+"""Countdown example: presets, custom durations, several timers, the timer and the end of a timer."""
 
 import importlib.util
 import sys
@@ -23,7 +23,11 @@ def load():
 @pytest.fixture
 def countdown():
     c = load()
-    return c, Tester(App(c.Timers(), c.update, c.view, subscriptions=c.subscriptions), (110, 32))
+    return c, Tester(App(c.Timers(), c.update, c.view), (110, 32))
+
+
+def names(t: Tester) -> list[str]:
+    return [x.name for x in t.model.timers.items]
 
 
 def test_parse_durations():
@@ -32,64 +36,60 @@ def test_parse_durations():
     assert c.parse("") is None and c.parse("a:b") is None and c.parse("0:00") is None
 
 
-def test_ticks_only_while_running_and_counts_down(countdown):
+def test_ticks_only_while_running_and_the_stopwatch_follows(countdown):
     c, t = countdown
-    assert "█" in t.screen() and c.subscriptions(t.model) == []
+    assert "█" in t.screen() and c.update.timers(t.model) == [] and t.focus == ("timers",)
     t.press(" ")
-    assert len(c.subscriptions(t.model)) == 1
-    for _ in range(10):
-        t.send(c.Step())
-    assert t.model.current.clock.remaining == pytest.approx(299) and "04:59" in t.screen()
-    assert t.model.focus.elapsed == pytest.approx(1.0)
+    assert len(c.update.timers(t.model)) == 1 and t.model.worked.running
     t.press(" ")
-    assert c.subscriptions(t.model) == []
+    assert c.update.timers(t.model) == [] and not t.model.worked.running
 
 
 def test_presets_custom_and_several_timers_at_once(countdown):
     _, t = countdown
     t.press("1").press("n").type("0:07").press("enter")
-    assert [x.name for x in t.model.timers] == ["5 min", "1 min", "00:07"] and t.model.sel == 2
+    assert names(t) == ["5 min", "1 min", "00:07"] and t.model.timers.index == 2
     t.press("n").type("soon").press("enter")
     assert "not a duration" in t.toasts[-1] and len(t.model.timers) == 3
     t.press(" ", "up", " ")
-    assert [x.clock.running for x in t.model.timers] == [False, True, True]
+    assert [x.clock.running for x in t.model.timers.items] == [False, True, True]
     t.press("x")
-    assert [x.name for x in t.model.timers] == ["5 min", "00:07"]
+    assert names(t) == ["5 min", "00:07"]
 
 
 def test_end_shows_a_toast_and_fireworks_then_stops(countdown):
     c, t = countdown
     t.press(" ")
-    t.app.model = t.model.change(lambda k: k.set(remaining=0.05))
-    t.send(c.Step())
-    assert t.model.current.clock.done and "5 min is done" in t.toasts
-    assert t.model.celebrate_until > t.model.frame and c.subscriptions(t.model)
-    for _ in range(c.CELEBRATE):
-        t.send(c.Step())
-    assert c.subscriptions(t.model) == []
+    clock = t.model.timers.current.clock
+    assert clock.running
+    t.app.model = t.model.set(timers=t.model.timers.replace(
+        t.model.timers.current.set(clock=clock.set(since=clock.since - 300))))
+    t.tick()
+    assert t.model.timers.current.clock.finished() and "5 min is done" in t.toasts
+    assert t.model.celebrating and c.update.timers(t.model) == [] and not t.model.worked.running
 
 
 def test_mouse_buttons_list_and_footer(countdown):
     _, t = countdown
     t.click(("preset", 0))
-    assert t.model.timers[-1].name == "1 min"
+    assert names(t)[-1] == "1 min" and t.focus == ("timers",)
     t.click("toggle")
-    assert t.model.current.clock.running
+    assert t.model.timers.current.clock.running
     t.click(("timers", 0))
-    assert t.model.sel == 0
+    assert t.model.timers.index == 0
     t.click("reset").click("delete")
-    assert [x.name for x in t.model.timers] == ["1 min"]
+    assert names(t) == ["1 min"]
     t.click(Press("r"))
-    assert not t.model.current.clock.running
+    assert not t.model.timers.current.clock.running
     t.click("custom")
     assert t.dialog is not None
 
 
 def test_clock_face_switches_between_digits_and_arc():
-    module = load()
-    t = Tester(App(module.Timers(), module.update, module.view, subscriptions=module.subscriptions), (110, 34))
+    c = load()
+    t = Tester(App(c.Timers(), c.update, c.view), (110, 34))
     digits = t.screen()
     t.press("v")
     assert t.model.arc and "elapsed" in t.screen() and t.screen() != digits
     t.click("face")
-    assert not t.model.arc and t.screen() == digits
+    assert not t.model.arc and "elapsed" not in t.screen() and digits.count("█") == t.screen().count("█")

@@ -1,36 +1,21 @@
-"""Workers: background jobs with progress and cancel. They keep running while you visit other pages."""
+"""Workers: background jobs with progress, errors and cancel. They keep running while you visit other pages."""
 
 from __future__ import annotations
 
 import time
 
-from .... import (
-    Button,
-    Click,
-    Model,
-    Panel,
-    Progress,
-    Text,
-    Update,
-    WorkCancelled,
-    WorkDone,
-    WorkFailed,
-    WorkProgress,
-    cancel,
-    col,
-    row,
-    work,
-)
+from .... import Button, Model, Panel, Progress, Text, Update, cancel, col, row, work
 from ...page import Ctx, Page
 
 STEPS = 40
 STEP_SECONDS = 0.15
 PRIME_LIMIT = 60_000
-JOBS = ("download", "primes")
+FAIL_AFTER = 8  # steps the failing job takes before it raises
+JOBS = ("download", "primes", "flaky")
 
 
 def download():
-    """A slow job that reports progress: every `yield` becomes a WorkProgress message."""
+    """A slow job that reports progress: every `yield` calls `on_progress`."""
     for step in range(1, STEPS + 1):
         time.sleep(STEP_SECONDS)
         yield step / STEPS
@@ -43,47 +28,79 @@ def primes() -> str:
     return f"{len(found):,} primes below {PRIME_LIMIT:,}"
 
 
-WORK = {"download": download, "primes": primes}
+def flaky():
+    """A job that fails half way: its exception calls `on_error` and the app keeps running."""
+    for step in range(1, FAIL_AFTER + 1):
+        time.sleep(STEP_SECONDS)
+        yield step / STEPS
+    raise ConnectionError("the server went away (failing on purpose)")
 
 
 class State(Model):
     progress: float = 0.0
-    status: tuple[tuple[str, str], ...] = (("download", "idle"), ("primes", "idle"))
+    status: tuple[tuple[str, str], ...] = tuple((job, "idle") for job in JOBS)
 
     def say(self, job: str, text: str) -> State:
         return self.set(status=tuple((name, text if name == job else old) for name, old in self.status))
 
 
-def view(s: State, ctx: Ctx):
-    status = dict(s.status)
-    return col(
-        Panel(row(Text("download ", style="bold"), Progress(s.progress, label=True, grow=1)),
-              Text(status["download"], style="$muted"), title="generator job: progress"),
-        Panel(Text(status["primes"], style="$muted"), title="thread job: heavy computation"),
-        row(Button("Download (d)", variant="primary", id="download"), Button("Primes (p)", id="primes"),
-            Button("Cancel (c)", variant="error", id="cancel"), gap=2),
-        Text("start a job and open another page: it keeps running, and the result is here when you come back",
-             style="$muted"),
-        gap=1,
-    )
+def progressed(s: State, value: float) -> State:
+    return s.set(progress=value)
+
+
+def downloaded(s: State, result: str) -> State:
+    return s.say("download", f"done: {result}")
+
+
+def counted(s: State, result: str) -> State:
+    return s.say("primes", f"done: {result}")
+
+
+def failed(s: State, error: str) -> State:
+    return s.say("flaky", f"failed: {error}")
+
+
+def download_cancelled(s: State) -> State:
+    return s.say("download", "cancelled")
+
+
+def primes_cancelled(s: State) -> State:
+    return s.say("primes", "cancelled")
+
+
+def flaky_cancelled(s: State) -> State:
+    return s.say("flaky", "cancelled")
+
+
+def start(s: State, job: str):
+    """Starting a job that is running replaces it (exclusive, the default)."""
+    match job:
+        case "download":
+            cmd = work(download, name=job, on_progress=progressed, on_done=downloaded,
+                       on_cancel=download_cancelled)
+        case "primes":
+            cmd = work(primes, name=job, on_done=counted, on_cancel=primes_cancelled)
+        case _:
+            cmd = work(flaky, name=job, on_progress=progressed, on_error=failed, on_cancel=flaky_cancelled)
+    return s.set(progress=0.0 if job != "primes" else s.progress).say(job, "running…"), cmd
 
 
 update = Update()
 
 
-def start(s: State, job: str):
-    fresh = s.set(progress=0.0) if job == "download" else s
-    return fresh.say(job, "running…"), work(WORK[job], name=job)
+@update.key("d", help="download")
+def start_download(s: State):
+    return start(s, "download")
 
 
-@update.key("d", "p", help="start a job")
-def by_key(s: State, key):
-    return start(s, "download" if key.name == "d" else "primes")
+@update.key("p", help="primes")
+def start_primes(s: State):
+    return start(s, "primes")
 
 
-@update.on(Click, target=lambda t: t in JOBS)
-def by_click(s: State, msg: Click):
-    return start(s, msg.target)
+@update.key("f", help="failing job")
+def start_flaky(s: State):
+    return start(s, "flaky")
 
 
 @update.key("c", help="cancel")
@@ -91,31 +108,26 @@ def cancel_all(s: State):
     return s, [cancel(job) for job in JOBS]
 
 
-update.on(Click, target="cancel")(cancel_all)
+def view(s: State, ctx: Ctx):
+    status = dict(s.status)
+    return col(
+        Panel(row(Text("progress ", style="bold"), Progress(s.progress, label=True, grow=1)),
+              Text(f"download: {status['download']}", style="$muted"),
+              Text(f"flaky: {status['flaky']}", style="$muted"), title="generator jobs: on_progress, on_error"),
+        Panel(Text(status["primes"], style="$muted"), title="thread job: heavy computation, on_done"),
+        row(Button("Download (d)", variant="primary", on_click=start, value="download"),
+            Button("Primes (p)", on_click=start, value="primes"),
+            Button("Failing job (f)", variant="warning", on_click=start, value="flaky"),
+            Button("Cancel (c)", variant="error", on_click=cancel_all), gap=2),
+        Text("start a job and open another page: it keeps running, and the result is here when you come back",
+             style="$muted"),
+        gap=1,
+    )
 
 
-@update.on(WorkProgress, name="download")
-def progressed(s: State, msg: WorkProgress) -> State:
-    return s.set(progress=msg.value)
-
-
-@update.on(WorkDone, name=lambda n: n in JOBS)
-def done(s: State, msg: WorkDone) -> State:
-    return s.say(msg.name, f"done: {msg.result}")
-
-
-@update.on(WorkFailed, name=lambda n: n in JOBS)
-def failed(s: State, msg: WorkFailed) -> State:
-    return s.say(msg.name, f"failed: {msg.error}")
-
-
-@update.on(WorkCancelled, name=lambda n: n in JOBS)
-def cancelled(s: State, msg: WorkCancelled) -> State:
-    return s.say(msg.name, "cancelled")
-
-
-PAGE = Page("Workers", "App", "background jobs with progress and cancel", view, '''
-return m, work(download, name="download")   # a function, generator or async one
-@update.on(WorkProgress, name="download")   # each yield; then WorkDone or WorkFailed
-return m, cancel("download")                # then WorkCancelled("download") arrives
-''', State(), update, background=True)
+PAGE = Page("Workers", "App", "background jobs with progress, errors and cancel", view, '''
+return m, work(download, name="download", on_progress=step,  # each yield
+               on_done=done, on_error=failed, on_cancel=stopped)
+def step(m, value): ...        def failed(m, error): ...    # "Type: message"
+return m, cancel("download")   # on_cancel runs; the same name again replaces the job
+''', State(), update)

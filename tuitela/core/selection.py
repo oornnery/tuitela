@@ -51,10 +51,6 @@ class MouseSelection:
     clicks: int = 1  # 2 or 3: a word or a line was picked by the press; moves do not change it
 
 
-def _inside(r: Rect, x: int, y: int) -> bool:
-    return r.x <= x < r.x + r.w and r.y <= y < r.y + r.h
-
-
 def _covers(outer: Rect, inner: Rect) -> bool:
     return outer.x <= inner.x and outer.y <= inner.y and \
         inner.x + inner.w <= outer.x + outer.w and inner.y + inner.h <= outer.y + outer.h
@@ -63,12 +59,12 @@ def _covers(outer: Rect, inner: Rect) -> bool:
 def area_at(buf: Buffer, x: int, y: int) -> Rect | None:
     """Innermost selectable area at (x, y), clipped to the screen; None outside one or on a click target
     drawn inside it (a target that covers the whole area, like a scrolling Viewport, does not count)."""
-    found = next(((r, first) for r, first in reversed(buf.areas) if _inside(r, x, y)), None)
+    found = next(((r, first) for r, first in reversed(buf.areas) if r.contains(x, y)), None)
     if found is None:
         return None
     area, first = found
     for _, r in buf.regions[first:]:
-        if _inside(r, x, y) and not _covers(r, area):
+        if r.contains(x, y) and not _covers(r, area):
             return None
     left, top = max(area.x, 0), max(area.y, 0)
     return Rect(left, top, min(area.x + area.w, buf.w) - left, min(area.y + area.h, buf.h) - top)

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from functools import partial
 
 import pytest
 
@@ -16,10 +17,6 @@ from tuitela import (
     Press,
     Text,
     Update,
-    WorkCancelled,
-    WorkDone,
-    WorkFailed,
-    WorkProgress,
     cancel,
     col,
     quit,
@@ -52,16 +49,26 @@ def endless():
         yield "tick"
 
 
+def logged(name: str, kind: str, m: Jobs, value=None) -> Jobs:
+    """A worker callback: logs (kind, job name, value)."""
+    return m.set(log=(*m.log, (kind, name, value)))
+
+
+def job(fn, name: str):
+    """A job whose every callback logs what it was told."""
+    return work(fn, name=name, on_progress=partial(logged, name, "progress"), on_done=partial(logged, name, "done"),
+                on_error=partial(logged, name, "failed"), on_cancel=partial(logged, name, "cancelled"))
+
+
 def make_update() -> Update:
     update = Update()
-    update.key("s")(lambda m: (m, work(steps, name="steps")))
-    update.key("b")(lambda m: (m, work(boom, name="boom")))
-    update.key("l")(lambda m: (m, work(slow, name="slow")))
-    update.key("e")(lambda m: (m, work(endless, name="endless")))
+    update.key("s")(lambda m: (m, job(steps, "steps")))
+    update.key("b")(lambda m: (m, job(boom, "boom")))
+    update.key("l")(lambda m: (m, job(slow, "slow")))
+    update.key("e")(lambda m: (m, job(endless, "endless")))
     update.key("x")(lambda m: (m, [cancel("slow"), cancel("endless")]))
     update.key("+")(lambda m: m.set(count=m.count + 1))
     update.key("q")(quit)
-    update.on((WorkProgress, WorkDone, WorkFailed, WorkCancelled))(lambda m, msg: m.set(log=(*m.log, msg)))
     return update
 
 
@@ -75,9 +82,9 @@ def test_worker_reports_progress_result_and_failure_without_stopping_the_app():
         await pilot.wait_for("5 messages")
 
     final = App(Jobs(), make_update(), view).run(autopilot=script, headless=True)
-    assert [m for m in final.log if m.name == "steps"] == [
-        WorkProgress("steps", 0), WorkProgress("steps", 1), WorkProgress("steps", 2), WorkDone("steps", "end")]
-    assert WorkFailed("boom", "RuntimeError: broken") in final.log
+    assert [e for e in final.log if e[1] == "steps"] == [
+        ("progress", "steps", 0), ("progress", "steps", 1), ("progress", "steps", 2), ("done", "steps", "end")]
+    assert ("failed", "boom", "RuntimeError: broken") in final.log
 
 
 def test_worker_cancel_stops_async_and_generator_jobs_and_restart_replaces_quietly():
@@ -89,9 +96,9 @@ def test_worker_cancel_stops_async_and_generator_jobs_and_restart_replaces_quiet
         await pilot.pause(0.1)
 
     final = App(Jobs(), make_update(), view).run(autopilot=script, headless=True)
-    cancelled = [m.name for m in final.log if isinstance(m, WorkCancelled)]
+    cancelled = [name for kind, name, _ in final.log if kind == "cancelled"]
     assert sorted(cancelled) == ["endless", "slow"]
-    assert not any(isinstance(m, WorkDone) for m in final.log)
+    assert not any(kind == "done" for kind, _, _ in final.log)
 
 
 def test_autopilot_clicks_types_and_takes_screenshots(tmp_path):
@@ -146,7 +153,7 @@ def test_tester_runs_cmds_and_workers_inline_when_asked():
     update.key("c")(lambda m: (m, [later, lambda: Key("+")]))
     t = Tester(App(Jobs(), update, view), (40, 5), cmds=True)
     t.press("c", "s")
-    assert t.model.count == 2 and t.model.log[-1] == WorkDone("steps", "end")
+    assert t.model.count == 2 and t.model.log[-1] == ("done", "steps", "end")
     assert Tester(App(Jobs(), update, view), (40, 5)).press("c", "s").model == Jobs()  # default: cmds do not run
     t.hover("count").scroll(1, "count").paste("x").resize(20, 3)
     assert len(t.screen().split("\n")) == 3

@@ -2,8 +2,9 @@
 
     uv run python examples/monitor.py
 
-Shows: a cmd in a thread reading /proc on a timer, LineChart, Sparkline, Progress, Grid, a sortable
-and filterable Table, a confirm dialog before ending a process, and a pause switch that stops the timer.
+Shows: a cmd in a thread reading /proc on an `@update.every` timer, LineChart, Sparkline, Progress, Grid, a
+sortable and filterable Table over a TableState, a confirm dialog before ending a process, and a pause switch that
+stops the timer.
 Outside Linux (no /proc) the numbers are simulated.
 """
 
@@ -19,8 +20,6 @@ from pathlib import Path
 
 from tuitela import (
     App,
-    Click,
-    Confirmed,
     Field,
     Footer,
     Grid,
@@ -31,27 +30,26 @@ from tuitela import (
     Model,
     Panel,
     Progress,
-    Selection,
     Sparkline,
     Table,
+    TableState,
     Text,
     Update,
     col,
     confirm,
-    every,
-    quit,
+    focus,
     row,
     toast,
 )
 
 HISTORY = 120
-TOP = 60
 COLUMNS = ("pid", "name", "cpu %", "mem MB", "threads", "state")
 ALIGN = ("right", "left", "right", "right", "right", "left")
 NAME, CPU, MEM = 1, 2, 3  # column indexes
 PROC = Path("/proc")
 KB = 1024
 INTERVALS = (0.5, 1.0, 2.0, 5.0)  # seconds between readings
+TICK = INTERVALS[0]  # how often the timer checks whether a reading is due
 STAT_AFTER_NAME = 2  # /proc/<pid>/stat: fields after "(name)" start at the state
 UTIME, STIME = 11, 12  # positions of utime and stime among those fields
 
@@ -79,11 +77,6 @@ class Sample:
     disk: tuple[float, float]  # (used 0..1, total GB)
     uptime: float  # seconds
     processes: tuple[Proc, ...]
-
-
-@dataclass(frozen=True)
-class Refresh:
-    pass
 
 
 def _busy_total(fields: list[str]) -> tuple[int, int]:
@@ -153,29 +146,17 @@ class Monitor(Model):
     cores: tuple[float, ...] = ()
     last: Sample | None = None
     at: float = 0.0  # when `last` arrived
-    rows: tuple[tuple[str, ...], ...] = ()
-    row: Selection = Selection()
-    sort: tuple[int, bool] = (CPU, True)  # CPU, descending
+    rows: tuple[tuple[str, ...], ...] = ()  # every process; `procs` shows the ones that match the filter
+    procs: TableState = TableState(COLUMNS, sort=(CPU, True))  # CPU, descending
     query: Field = Field()
     searching: bool = False
+    ending: int | None = None  # the pid the "end process" dialog asks about
     paused: bool = False
     interval: int = 1  # index into INTERVALS
 
     @property
-    def shown(self) -> list[tuple[str, ...]]:
-        """The rows that match the filter, sorted, limited to TOP."""
-        column, desc = self.sort
-        text = self.query.value.lower()
-        rows = [r for r in self.rows if text in r[NAME].lower()]
-
-        def key(r: tuple[str, ...]):
-            value = r[column]
-            try:
-                return (0, float(value), "")  # numbers before text
-            except ValueError:
-                return (1, 0.0, value.lower())
-
-        return sorted(rows, key=key, reverse=desc)[:TOP]
+    def due(self) -> bool:
+        return time.monotonic() - self.at >= INTERVALS[self.interval] - TICK / 2
 
 
 def usage(now: tuple[int, int], before: tuple[int, int]) -> float:
@@ -193,12 +174,18 @@ def process_rows(s: Sample, last: Sample | None) -> tuple[tuple[str, ...], ...]:
     return tuple(rows)
 
 
+def filtered(m: Monitor) -> Monitor:
+    """The table shows the rows whose name holds the filter text."""
+    text = m.query.value.lower()
+    return m.set(procs=m.procs.with_rows(tuple(r for r in m.rows if text in r[NAME].lower())))
+
+
 update = Update()
 
 
-@update.on(Refresh)
+@update.every(TICK, unless="paused")
 def refresh(m: Monitor):
-    return m, sample
+    return (m, sample) if m.due else m
 
 
 @update.on(Sample)
@@ -207,68 +194,50 @@ def on_sample(m: Monitor, s: Sample) -> Monitor:
     seconds = max(now - m.at, 1e-6)
     rates = ((s.net[0] - last.net[0]) / seconds, (s.net[1] - last.net[1]) / seconds) if last else (0.0, 0.0)
     cores = tuple(usage(c, b) for c, b in zip(s.cores, last.cores, strict=False)) if last else ()
-    rows = process_rows(s, last)
-    fresh = m.set(cpu=(*m.cpu, usage(s.cpu, last.cpu) if last else 0.0)[-HISTORY:],
-                  mem=(*m.mem, s.mem_used)[-HISTORY:], received=(*m.received, max(0.0, rates[0]))[-HISTORY:],
-                  sent=(*m.sent, max(0.0, rates[1]))[-HISTORY:], cores=cores, last=s, at=now, rows=rows)
-    return fresh.set(row=m.row.resize(len(fresh.shown)))
+    return filtered(m.set(cpu=(*m.cpu, usage(s.cpu, last.cpu) if last else 0.0)[-HISTORY:],
+                          mem=(*m.mem, s.mem_used)[-HISTORY:], received=(*m.received, max(0.0, rates[0]))[-HISTORY:],
+                          sent=(*m.sent, max(0.0, rates[1]))[-HISTORY:], cores=cores, last=s, at=now,
+                          rows=process_rows(s, last)))
 
 
 # ---------------------------------------------------------------- filter
 
 
-@update.on(Key, when=lambda m: m.searching)
-def typing(m: Monitor, key: Key) -> Monitor:
-    if key.name in ("enter", "esc"):
-        m = m.set(searching=False, query=m.query if key.name == "enter" else Field())
-    else:
-        m = m.set(query=m.query.handle(key))
-    return m.set(row=m.row.resize(len(m.shown)))
+def typed(m: Monitor) -> Monitor:
+    return filtered(m)
+
+
+def done_filtering(m: Monitor):
+    return m.set(searching=False), focus("procs")
+
+
+def clear_filter(m: Monitor):
+    return filtered(m.set(searching=False, query=Field())), focus("procs")
 
 
 @update.key("/", help="filter")
-def start_search(m: Monitor) -> Monitor:
-    return m.set(searching=True)
+def start_search(m: Monitor):
+    return m.set(searching=True), focus("query")
 
 
 # ---------------------------------------------------------------- table
 
 
-@update.key("up", "k", "down", "j", "pgup", "pgdn", "home", "end", help="move")
-def move(m: Monitor, key: Key) -> Monitor:
-    return m.set(row=m.row.handle(key))
-
-
 @update.key("s", help="sort")
 def sort_next(m: Monitor) -> Monitor:
-    column = (m.sort[0] + 1) % len(COLUMNS)
-    return m.set(sort=(column, column not in (NAME, len(COLUMNS) - 1)))  # text columns start ascending
+    column = (m.procs.sort[0] + 1) % len(COLUMNS) if m.procs.sort else CPU
+    return m.set(procs=m.procs.set(sort=(column, column not in (NAME, len(COLUMNS) - 1))))  # text: ascending
 
 
-@update.on(Click, target=("procs", "header", int))
-def click_header(m: Monitor, msg: Click) -> Monitor:
-    column = msg.target[2]
-    return m.set(sort=(column, not m.sort[1] if m.sort[0] == column else column != NAME))
-
-
-@update.on(Click, target=("procs", int))
-def click_row(m: Monitor, msg: Click) -> Monitor:
-    return m.set(row=m.row.to(msg.target[1]))
-
-
-@update.key("x", help="end process")
+@update.key("x", help="end process", when="procs")
 def ask_end(m: Monitor):
-    rows = m.shown
-    if not rows:
-        return m
-    pid, name = rows[min(m.row.index, len(rows) - 1)][:2]
-    return m, confirm(f"End {name} (pid {pid})? It receives SIGTERM.", title="End process", yes="End",
-                      danger=True, tag=("end", int(pid)))
+    pid, name = m.procs.current[:2]
+    return m.set(ending=int(pid)), confirm(f"End {name} (pid {pid})? It receives SIGTERM.", title="End process",
+                                           yes="End", danger=True, on_yes=end_process)
 
 
-@update.on(Confirmed, tag=("end", int))
-def end_process(m: Monitor, msg: Confirmed):
-    pid = msg.tag[1]
+def end_process(m: Monitor):
+    pid = m.ending
     try:
         os.kill(pid, signal.SIGTERM)
     except OSError as e:
@@ -288,13 +257,6 @@ def pause(m: Monitor) -> Monitor:
 def change_interval(m: Monitor, key: Key) -> Monitor:
     step = 1 if key.name == "+" else -1
     return m.set(interval=min(len(INTERVALS) - 1, max(0, m.interval + step)))
-
-
-update.key("q", help="quit")(quit)
-
-
-def subscriptions(m: Monitor):
-    return [] if m.paused else [every(INTERVALS[m.interval], Refresh())]
 
 
 # ---------------------------------------------------------------- view
@@ -347,15 +309,13 @@ def gauges(m: Monitor) -> Grid:
 
 
 def processes(m: Monitor) -> Panel:
-    rows = m.shown
-    filter_bar = (row(Text("/ ", style="$primary"), Input(m.query, placeholder="filter by name…",
-                                                         focused=m.searching, grow=1))
-                  if m.searching or m.query.value else None)
-    table = (Table(COLUMNS, rows, min(m.row.index, max(0, len(rows) - 1)), zebra=True, sorted_by=m.sort,
-                   align=ALIGN, id="procs", grow=1)
-             if rows else Text("no process matches the filter", style="$muted"))
-    title = f"processes · {len(rows)} of {len(m.rows)}"
-    return Panel(*(n for n in (filter_bar, table) if n is not None), title=title, focused=True, grow=1)
+    filter_bar = ([row(Text("/ ", style="$primary"),
+                       Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
+                             on_cancel=clear_filter, grow=1))]
+                  if m.searching or m.query.value else [])
+    table = (Table(m.procs, zebra=True, align=ALIGN, id="procs", grow=1)
+             if len(m.procs) else Text("no process matches the filter", style="$muted"))
+    return Panel(*filter_bar, table, title=f"processes · {len(m.procs)} of {len(m.rows)}", grow=1)
 
 
 def view(m: Monitor):
@@ -369,11 +329,10 @@ def view(m: Monitor):
         gauges(m),
         Panel(chart, title="CPU and memory, recent history"),
         processes(m),
-        Footer(update, model=m),
+        Footer(),
         gap=1,
     )
 
 
 if __name__ == "__main__":
-    App(Monitor(), update, view, init=sample, subscriptions=subscriptions, theme_key="ctrl+t",
-        border="square").run()
+    App(Monitor(), update, view, init=sample, border="square").run()

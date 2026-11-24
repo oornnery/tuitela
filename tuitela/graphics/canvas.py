@@ -21,7 +21,7 @@ from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node
 from ..render.style import Color, Style, StyleLike, as_style, cell_style, check_color
-from ..widgets.visual import BrailleCanvas
+from ..widgets.feedback.charts import BrailleCanvas
 
 MODES = ("braille", "block", "char")
 DEFAULT_CHAR = "•"

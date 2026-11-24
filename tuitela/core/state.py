@@ -1,9 +1,12 @@
-"""Helpers for an immutable model: base class with `.set()` and tuple operations (focus lives in `focus.py`)."""
+"""Helpers for an immutable model: base class with `.set()` and tuple operations."""
 
 from __future__ import annotations
 
+import inspect
 import re
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .keys import Paste
@@ -34,10 +37,19 @@ class Model:
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        for name in inspect.get_annotations(cls):
+            default = cls.__dict__.get(name)
+            if _owns_states(default):  # each instance gets its own copy: the App wires states by identity
+                setattr(cls, name, field(default_factory=partial(deepcopy, default)))
         dataclass(frozen=True)(cls)
 
     def set(self: M, **changes: Any) -> M:
         return replace(self, **changes)  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]
+
+
+def _owns_states(value: Any) -> bool:
+    """A default that is a widget state (has `handle`) or a Model: shared between instances it would be wired twice."""
+    return isinstance(value, Model) or callable(getattr(type(value), "handle", None))
 
 
 def clamp(value: int, low: int, high: int) -> int:
@@ -68,9 +80,6 @@ def move(items: tuple[T, ...], i: int, delta: int) -> tuple[tuple[T, ...], int]:
 
 # ---------------------------------------------------------------- widget state
 
-_PAGE = 10
-
-
 HISTORY_LIMIT = 200  # undo steps kept per field
 TAB = "    "  # tab in a multiline field
 _MOVES = frozenset({"left", "right", "home", "end", "ctrl+e", "ctrl+left", "ctrl+right"})
@@ -100,7 +109,7 @@ def _word_right(text: str, i: int) -> int:
     return i
 
 
-def _line_bounds(text: str, i: int) -> tuple[int, int]:
+def line_bounds(text: str, i: int) -> tuple[int, int]:
     start = text.rfind("\n", 0, i) + 1
     end = text.find("\n", i)
     return start, len(text) if end < 0 else end
@@ -137,6 +146,11 @@ class Field(Model):
             object.__setattr__(self, "cursor", len(self.value))
         if self.anchor is not None:
             object.__setattr__(self, "anchor", clamp(self.anchor, 0, len(self.value)))
+
+    @property
+    def keeps(self) -> tuple[str, ...]:
+        """Keys the field keeps from the App: a multiline field indents with tab instead of moving the focus."""
+        return ("tab",) if self.multiline else ()
 
     @property
     def text(self) -> str:
@@ -264,7 +278,7 @@ class Field(Model):
     def _target(self, base: str) -> int:
         """Where the cursor goes with the movement key `base` (without shift)."""
         c, text = self.cursor, self.value
-        start, end = _line_bounds(text, c) if self.multiline else (0, len(text))
+        start, end = line_bounds(text, c) if self.multiline else (0, len(text))
         match base:
             case "left":
                 return max(0, c - 1)
@@ -285,7 +299,7 @@ class Field(Model):
             return 0
         if not up and end == len(self.value):
             return len(self.value)
-        ls, le = _line_bounds(self.value, start - 1 if up else end + 1)
+        ls, le = line_bounds(self.value, start - 1 if up else end + 1)
         return min(ls + self.cursor - start, le)
 
     def _move(self, target: int, *, select: bool) -> Field:
@@ -311,7 +325,7 @@ class Field(Model):
             case "ctrl+delete":
                 return self._splice(c, _word_right(text, c), "")
             case "ctrl+u":
-                return self._splice(_line_bounds(text, c)[0] if self.multiline else 0, c, "")
+                return self._splice(line_bounds(text, c)[0] if self.multiline else 0, c, "")
             case "ctrl+a":
                 return self.select_all()
             case "ctrl+z":
@@ -323,46 +337,6 @@ class Field(Model):
             case "tab" if self.multiline:
                 return self._splice(*self._span(), TAB)
         return self
-
-
-class Selection(Model):
-    """Selected index in a list of `count` items. Handles ↑/↓, j/k, home/end and pgup/pgdn.
-
-        sel = Selection(count=len(items))
-        m.set(sel=m.sel.handle(key))
-        ListView(items, m.sel.index)
-    """
-
-    index: int = 0
-    count: int = 0
-    wrap: bool = False
-
-    def move(self, delta: int) -> Selection:
-        if self.count <= 0:
-            return self.set(index=0)
-        if self.wrap:
-            return self.set(index=(self.index + delta) % self.count)
-        return self.set(index=clamp(self.index + delta, 0, self.count - 1))
-
-    def to(self, index: int) -> Selection:
-        return self.set(index=clamp(index, 0, max(0, self.count - 1)))
-
-    def resize(self, count: int) -> Selection:
-        return self.set(count=count, index=clamp(self.index, 0, max(0, count - 1)))
-
-    def handle(self, key) -> Selection:
-        name = getattr(key, "name", None)  # a Paste has no name: the selection ignores it
-        step = {"up": -1, "k": -1, "down": 1, "j": 1, "pgup": -_PAGE, "pgdn": _PAGE}.get(name)
-        if step is not None:
-            return self.move(step)
-        if name == "home":
-            return self.to(0)
-        if name == "end":
-            return self.to(self.count - 1)
-        return self
-
-    def handles(self, key) -> bool:
-        return getattr(key, "name", None) in ("up", "k", "down", "j", "pgup", "pgdn", "home", "end")
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:

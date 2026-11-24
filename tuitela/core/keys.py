@@ -10,6 +10,13 @@ import codecs
 from dataclasses import dataclass
 from typing import Any, Union
 
+# key tables the widgets share
+ROW_STEPS = {"up": -1, "k": -1, "down": 1, "j": 1, "pgup": -10, "pgdn": 10}  # rows moved in a list, tree or table
+SIDE_STEPS = {"left": -1, "h": -1, "right": 1, "l": 1}  # items moved in a row: tabs, pages, steps, columns
+PICK_KEYS = ("enter", " ")  # pick, press or toggle the focused item
+TAB_KEYS = {"tab": 1, "shift+tab": -1}  # focus steps
+WHEEL_LINES = 3  # lines one wheel notch scrolls
+
 
 @dataclass(frozen=True, slots=True)
 class Key:

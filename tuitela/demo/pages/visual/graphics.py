@@ -7,7 +7,6 @@ import math
 from .... import (
     Bitmap,
     Canvas,
-    Click,
     Field,
     Image,
     Input,
@@ -26,7 +25,8 @@ from ...page import Ctx, Page
 SECTIONS = ("Canvas", "Plot", "QR Code", "Pixels")
 CANVAS_COLS, CANVAS_ROWS = 40, 10
 ORBIT = 12  # orbit radius, in braille dots
-SPEED = 0.15  # radians per frame
+SPEED = 0.15  # radians per step
+STEP = 0.08  # seconds between two steps of the ball
 QR_MAX = 40  # characters: the code still fits on the page
 WEEK = ("mon", "tue", "wed", "thu", "fri")
 SALES = (3, 7, 5, 9, 4)
@@ -55,15 +55,20 @@ BITMAP = tiny_bitmap()
 class State(Model):
     section: int = 0
     text: Field = Field("https://example.com", max_length=QR_MAX)
+    t: int = 0  # steps of the ball on the canvas
+
+    @property
+    def on_canvas(self) -> bool:
+        return SECTIONS[self.section] == "Canvas"
 
 
-def canvas(frame: int) -> Canvas:
+def canvas(t: int) -> Canvas:
     w, h = CANVAS_COLS * 2, CANVAS_ROWS * 4
-    angle = frame * SPEED
+    angle = t * SPEED
     x, y = w // 2 + ORBIT * 2 * math.cos(angle), h // 2 + ORBIT * math.sin(angle)
     return (Canvas(CANVAS_COLS, CANVAS_ROWS).rect(0, 0, w, h, "$border")
             .circle(w // 2, h // 2, ORBIT, "$muted").line(w // 2, h // 2, x, y, "$secondary")
-            .circle(x, y, 3, "$warning").text(1, 0, f"frame {frame}", "$muted"))
+            .circle(x, y, 3, "$warning").text(1, 0, f"step {t}", "$muted"))
 
 
 def plots() -> list:
@@ -73,42 +78,37 @@ def plots() -> list:
     return [row(curve, Plot("sales", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
 
 
-def section(s: State, ctx: Ctx) -> list:
+def section(s: State) -> list:
     match SECTIONS[s.section]:
         case "Canvas":
-            return [canvas(ctx.frame), Text("each method returns a new Canvas; the frame moves the ball",
-                                            style="$muted")]
+            return [canvas(s.t), Text("each method returns a new Canvas; a timer moves the ball", style="$muted")]
         case "Plot":
             return plots()
         case "QR Code":
-            return [row(Text("text ", style="$muted"), Input(s.text, focused=ctx.focused, id="qr", grow=1)),
+            return [row(Text("text ", style="$muted"), Input(s.text, grow=1)),
                     QRCode(s.text.value, level="L", quiet_zone=1)]
     return [row(Pixels(HEART, {"r": "$error"}), Text("   "), Image(BITMAP, width=GRADIENT_SIZE),
                 Text("  Pixels (text + colors) and Image from a Bitmap.from_rows", style="$muted"))]
 
 
+def set_section(s: State, index: int) -> State:
+    return s.set(section=index)
+
+
 def view(s: State, ctx: Ctx):
-    return col(Tabs(SECTIONS, s.section, id="section"), *section(s, ctx), gap=1)
+    return col(Tabs(SECTIONS, s.section, on_change=set_section), *section(s), gap=1)
 
 
 update = Update()
 
 
-@update.key("tab", "shift+tab", help="next section")
-def next_section(s: State, key) -> State:
-    return s.set(section=(s.section + (-1 if key.name == "shift+tab" else 1)) % len(SECTIONS))
-
-
-@update.on(Click, target=("section", int))
-def click_section(s: State, msg: Click) -> State:
-    return s.set(section=msg.target[1])
-
-
-update.bind("text", when=lambda s: s.section == SECTIONS.index("QR Code"))
+@update.every(STEP, when="on_canvas")
+def move_ball(s: State) -> State:
+    return s.set(t=s.t + 1)
 
 
 PAGE = Page("Graphics", "Visual", "Canvas, Plot, QRCode, Pixels and Image", view, '''
 Canvas(40, 10).circle(40, 20, 12, "$muted").line(0, 0, 79, 39, "$primary")
 Plot().line(xs, ys, label="sin").scatter(xs, zs)   Plot().bars(values, names)
 QRCode(m.text.value)    Pixels("#.#", {"#": "$error", ".": None})   Image(bmp)
-''', State(), update, typing=lambda s: s.section == SECTIONS.index("QR Code"))
+''', State(), update)

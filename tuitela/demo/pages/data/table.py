@@ -1,8 +1,8 @@
-"""Table: stripes, selected row, sorting by column and search."""
+"""Table: a TableState with stripes, the marked row, sorting by column, cell editing and search."""
 
 from __future__ import annotations
 
-from .... import Click, Key, Model, Panel, Selection, Table, Update
+from .... import Model, Panel, Table, TableState, Text, Update, col, set_at
 from ...page import Ctx, Page, Searched
 
 COLUMNS = ("language", "year", "paradigm", "typing")
@@ -15,16 +15,40 @@ LANGS = (
 )
 
 
+ALIGN = ("left", "right", "left", "left")
+
+
 class State(Model):
-    row: Selection = Selection(count=len(LANGS))
-    sort: tuple[int, bool] = (0, False)  # (column, descending)
+    langs: tuple[tuple[str, ...], ...] = LANGS  # every row; the table shows the ones the search finds
+    shown: tuple[int, ...] = tuple(range(len(LANGS)))  # position in `langs` of each row of the table
+    table: TableState = TableState(COLUMNS, LANGS, sort=(0, False))
+    note: str = "space selects · ←/→ pick a column, enter edits the cell · a click on a header sorts"
+
+
+def selected(s: State, row: tuple[str, ...]) -> State:
+    return s.set(note=f"on_select: {row[0]} ({row[1]})")
+
+
+def sorted_by(s: State, sort: tuple[int, bool]) -> State:
+    column, descending = sort
+    return s.set(note=f"on_sort: {COLUMNS[column]} {'descending' if descending else 'ascending'}")
+
+
+def edited(s: State, cell: tuple[int, int, str]) -> State:
+    """The table already holds the new text; the full list (the search may hide rows) follows it."""
+    row, column, text = cell
+    langs = set_at(s.langs, s.shown[row], s.table.rows[row])
+    return s.set(langs=langs, note=f"on_edit: {COLUMNS[column]} of row {row} = {text!r}")
 
 
 def view(s: State, ctx: Ctx):
-    column, desc = s.sort
-    rows = sorted((r for r in LANGS if ctx.matches(*r)), key=lambda r: r[column], reverse=desc)
-    return Panel(Table(COLUMNS, rows, min(s.row.index, max(0, len(rows) - 1)), zebra=True, sorted_by=s.sort,
-                       id="table"), title=f"{len(rows)} of {len(LANGS)} languages", grow=1)
+    return col(
+        Panel(Table(s.table, editable=True, zebra=True, align=ALIGN, on_select=selected, on_sort=sorted_by,
+                    on_edit=edited), title=f"{len(s.table)} of {len(s.langs)} languages", grow=1),
+        Text(s.note, style="$muted"),
+        gap=1,
+        grow=1,
+    )
 
 
 update = Update()
@@ -32,36 +56,19 @@ update = Update()
 
 @update.on(Searched)
 def searched(s: State, msg: Searched) -> State:
-    return s.set(row=s.row.resize(sum(msg.matches(*r) for r in LANGS)))
+    shown = tuple(i for i, r in enumerate(s.langs) if msg.matches(*r))
+    return s.set(shown=shown, table=s.table.with_rows(tuple(s.langs[i] for i in shown)))
 
 
 @update.key("s", help="sort by next column")
 def sort_next(s: State) -> State:
-    return s.set(sort=((s.sort[0] + 1) % len(COLUMNS), False))
+    column = 0 if s.table.sort is None else (s.table.sort[0] + 1) % len(COLUMNS)
+    return s.set(table=s.table.sort_by(column))
 
 
-@update.key("r", help="reverse")
-def sort_reverse(s: State) -> State:
-    return s.set(sort=(s.sort[0], not s.sort[1]))
-
-
-@update.on(Key)
-def move(s: State, key: Key):
-    return s.set(row=s.row.handle(key)) if s.row.handles(key) else None
-
-
-@update.on(Click, target=("table", "header", int))
-def click_header(s: State, msg: Click) -> State:
-    column = msg.target[2]
-    return s.set(sort=(column, not s.sort[1] if s.sort[0] == column else False))
-
-
-@update.on(Click, target=("table", int))
-def click_row(s: State, msg: Click) -> State:
-    return s.set(row=s.row.to(msg.target[1]))
-
-
-PAGE = Page("Table", "Data", "Table with stripes, sorting and search", view, '''
-Table(columns, rows, m.sel.index, zebra=True, sorted_by=(column, descending))
-@update.on(Click, target=("table", "header", int))    # click on the header
+PAGE = Page("Table", "Data", "TableState: stripes, sorting, selection, cell editing and search", view, '''
+rows: TableState = TableState(("name", "year"), ROWS)      # in the model
+Table(m.rows, editable=True, zebra=True, on_select=show, on_sort=sorted_by,
+      on_edit=save_cell)        # save_cell(m, (row, column, text))
+m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ''', State(), update, searchable=True)

@@ -10,9 +10,9 @@ Layout (grow, width, height, id, selectable) is a node argument; appearance live
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from functools import lru_cache
-from typing import Union
+from typing import Any, Union
 
 from .buffer import Buffer, CellStyle
 from .geometry import Rect
@@ -127,6 +127,175 @@ class Component(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self.tree().render(buf, rect)
+
+
+class _Unset:
+    """Marker for "no value given" where None is a valid value."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "UNSET"
+
+
+UNSET: Any = _Unset()
+
+
+def key_path(key: Hashable) -> Hashable:
+    """A focus key as a path: "page.form" -> ("page", "form"), "items.2" -> ("items", 2); other keys as they are."""
+    if isinstance(key, str):
+        return tuple(int(p) if p.isdigit() else p for p in key.split("."))
+    return key
+
+
+FRAME_COUNT = ("#", "frames")  # key of the frame counter in the views
+
+
+class RenderContext:
+    """What the App tells the widgets while it draws: which widget has the focus, where each state lives in the
+    model (`paths`: id(state) -> path), the view state the App keeps for widgets (`views`: key -> state), the
+    App's clock (`now`, monotonic seconds), the shortcuts to show (`hints()`), the callbacks widgets report
+    while drawing (`calls`: a timer that ran out, an animation that ended), which the App runs after the frame,
+    and where the mouse pointer is (`pointer`: (x, y) or None, for widgets that react to hovering, like `Tooltip`)."""
+
+    __slots__ = ("calls", "count", "focus", "focused", "frame", "hints", "now", "paths", "pointer", "scope", "views")
+    active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
+
+    def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
+                 now: float = 0.0, hints: Callable[[], list[tuple[str, str]]] | None = None,
+                 pointer: tuple[int, int] | None = None) -> None:
+        self.paths = paths
+        self.pointer = pointer
+        self.focus = focus
+        self.views = {} if views is None else views
+        self.now = now
+        self.hints = hints
+        self.count = 0  # widgets drawn without a state in the model, so far: their key is ("#", n)
+        self.focused: Widget | None = None  # the focused widget, once it is drawn
+        self.calls: list[tuple[Callable, Any]] = []  # (callback, value) to run after the frame
+        self.frame: int = self.views.get(FRAME_COUNT, 0) + 1  # frames drawn with these views: tells an animation
+        self.views[FRAME_COUNT] = self.frame  # whether it was drawn in the frame before (else it starts over)
+        self.scope: tuple = ()  # path of the sub-model the widgets drawn now belong to (set by `Scope`)
+
+    def key_of(self, key: Hashable) -> Hashable:
+        """The focus key of a widget's `key=`: a path, relative to the scope being drawn."""
+        path = key_path(key)
+        return (*self.scope, *path) if self.scope and isinstance(path, tuple) else path
+
+    def claim(self, buf: Buffer, node: Widget, rect: Rect) -> bool:
+        """Register a wired widget in drawing order and say whether it has the focus. A widget whose state is not
+        in the model gets the state the App kept for it (`views`), if any."""
+        state = node.state
+        path = self.paths.get(id(state)) if state is not None else None
+        if path is not None:
+            key: Hashable = path
+        elif node.key is not None:
+            key = self.key_of(node.key)
+        else:
+            key = ("#", self.count)
+            self.count += 1
+        node.focus_key = key
+        if path is None and key in self.views:
+            node.adopt(self.views[key])
+        buf.widgets.append((key, node, rect, path))
+        if key != self.focus:
+            return False
+        self.focused = node
+        return True
+
+    def keep(self, key: Hashable, state: Any) -> None:
+        """A widget corrects the state the App keeps for it while it draws (a clamped or followed scroll)."""
+        self.views[key] = state
+
+
+class Widget(Node):
+    """Base of the widgets that take part in focus and callbacks.
+
+    `state` is the widget's state object (a `Field`, `ListState`...) or None; `on` maps event names to callbacks
+    (`{"submit": save}` from `on_submit=save`); `value` (when given) is passed to the callbacks instead of the
+    event's value; `key` names a widget without state for focus. `focused=` fixes the look and leaves the widget
+    out of the App's focus: for a widget drawn as part of another one (a form field, a dialog's button); left
+    out, the App decides.
+    """
+
+    __slots__ = ("focus_key", "focused", "key", "on", "pinned", "state", "value")
+    default_focus = False  # how it looks when drawn without an App
+    focusable = True  # False: wired (it gets the wheel, or keys while the focus is inside it) but never focused
+
+    def __init__(self, style: StyleLike = None, *, state: Any = None, focused: bool | None = None,
+                 key: Hashable | None = None, value: Any = UNSET, on: dict[str, Callable | None] | None = None,
+                 **layout) -> None:
+        super().__init__(style, **layout)
+        self.state = state
+        self.pinned = focused
+        self.focused = self.default_focus if focused is None else focused
+        self.key = key
+        self.value = value
+        self.on = {name: fn for name, fn in (on or {}).items() if fn is not None}
+        self.focus_key: Hashable = None  # set by the App while drawing: the path of its state, its key or ("#", n)
+
+    def wired(self) -> bool:
+        """True when the App routes keys and clicks to it: it has a state or a callback, and no pinned focus."""
+        return self.pinned is None and (self.state is not None or bool(self.on))
+
+    def _tag(self) -> Hashable:
+        """The first item of this widget's click targets `(tag, ...)`: its `id`, else the widget itself."""
+        return self.id if self.id is not None else self
+
+    def _mine(self, target: Any, size: int = 2) -> bool:
+        """True when a click `target` is one of this widget's `(tag, ...)` targets with `size` items."""
+        return isinstance(target, tuple) and len(target) == size and target[0] == self._tag()
+
+    def _clicked_row(self, target: Any) -> int | None:
+        """The row of a click target `(tag, row)` of this widget, or None."""
+        return row_of(target, self._tag())
+
+    def measure(self, max_w: int) -> tuple[int, int]:
+        ctx = RenderContext.active
+        if ctx is not None and self.key is not None and self.wired():
+            self._adopt_kept(ctx)  # a widget with a key gets its kept state before it is measured
+        return super().measure(max_w)
+
+    def _adopt_kept(self, ctx: RenderContext) -> None:
+        state = self.state
+        if state is None or id(state) not in ctx.paths:
+            kept = ctx.views.get(ctx.key_of(self.key))
+            if kept is not None:
+                self.adopt(kept)
+
+    def render(self, buf: Buffer, rect: Rect) -> None:
+        if buf.ctx is not None and rect.w > 0 and rect.h > 0 and self.wired():
+            self.focused = buf.ctx.claim(buf, self, rect)
+        super().render(buf, rect)
+
+    def adopt(self, state: Any) -> None:
+        """Take the state the App kept for this widget (it is not in the model)."""
+        if type(state) is type(self.state):
+            self.state = state
+
+    def handles(self, msg: Any) -> bool:
+        """True when the widget takes `msg` (a key, paste, click or wheel), before the app's shortcuts.
+        The App sets `state` to the current one (from the model) before it asks."""
+        return self.state is not None and self.state.handles(msg)
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        """Apply `msg`: the new state (None for a widget without state) and the events, `(name, value)` pairs
+        that call `on_<name>`."""
+        return split_events(self.state.handle(msg))
+
+
+def row_of(target: Any, tag: Hashable) -> int | None:
+    """The row of a click target `(tag, row)`, or None."""
+    mine = isinstance(target, tuple) and len(target) == 2 and target[0] == tag
+    return target[1] if mine and isinstance(target[1], int) else None
+
+
+def split_events(result: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+    """A state's `handle` returns the new state, or (new state, events): always give the pair."""
+    if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], tuple) \
+            and all(isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str) for e in result[1]):
+        return result[0], result[1]
+    return result, ()
 
 
 Span = tuple[str, Style]
@@ -254,12 +423,39 @@ def as_node(x: Child) -> Node:
     raise TypeError(f"expected a node or str, got {type(x).__name__}")
 
 
-def render(node: Node, w: int, h: int, base: CellStyle | None = None) -> Buffer:
-    buf = Buffer(w, h) if base is None else Buffer(w, h, base)
-    node.render(buf, Rect(0, 0, w, h))
-    while buf.floats:  # a float may register another; draw until empty
-        floating, rect = buf.floats.pop(0)
-        floating.render(buf, place_float(rect, w, h))
+LAZY_SLOTS = 4096  # (fn, key) pairs whose last subtree is kept between frames
+_lazy: dict[tuple[Callable, Hashable], tuple[tuple, Node]] = {}
+
+
+def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
+    """`fn(*args)`, called only when `args` changed (by equality) since the last call for this `fn` and `key`;
+    otherwise the subtree built last time is used again. For a part of a big view that rarely changes:
+
+        col(header(m.title), *(lazy(message_view, msg, key=msg.id) for msg in m.messages))
+
+    `fn` must depend only on `args`. Give each call of the same `fn` in one view its own `key` (an item's id),
+    or they take turns in one slot and every call builds again."""
+    slot = (fn, key)
+    cached = _lazy.get(slot)
+    if cached is not None and cached[0] == args:
+        return cached[1]
+    node = as_node(fn(*args))
+    if cached is None and len(_lazy) >= LAZY_SLOTS:
+        del _lazy[next(iter(_lazy))]  # shortcut: drops the oldest slot, not the least used; fine for one view
+    _lazy[slot] = (args, node)
+    return node
+
+
+def render(node: Node, w: int, h: int, base: CellStyle | None = None, ctx: RenderContext | None = None) -> Buffer:
+    buf = Buffer(w, h, ctx=ctx) if base is None else Buffer(w, h, base, ctx)
+    outer, RenderContext.active = RenderContext.active, ctx
+    try:
+        node.render(buf, Rect(0, 0, w, h))
+        while buf.floats:  # a float may register another; draw until empty
+            floating, rect = buf.floats.pop(0)
+            floating.render(buf, place_float(rect, w, h))
+    finally:
+        RenderContext.active = outer
     return buf
 
 

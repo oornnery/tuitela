@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from itertools import pairwise
+from typing import Any
 
+from ..core.keys import PICK_KEYS, Click
+from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Node
+from ..render.node import UNSET, Widget
 from ..render.style import BORDERS, Style, as_style
 from ..render.text import str_width
 from .graph import EdgeRoute, Graph, GraphNode, layout_graph
@@ -46,6 +49,8 @@ EDGE_STYLE = Style(fg="$muted")
 LABEL_STYLE = Style(fg="$fg", italic=True)
 BORDER_STYLE = Style(fg="$border")
 SELECTED_STYLE = Style(fg="$primary", bold=True)
+MARKED_STYLE = Style(fg="$secondary", bold=True)  # the node the keys are on, while the drawing has the focus
+PICK_STEPS = {"left": -1, "up": -1, "right": 1, "down": 1, "shift+tab": -1}
 
 
 def _direction(a: tuple[int, int], b: tuple[int, int]) -> int:
@@ -73,7 +78,7 @@ def _centered(buf: Buffer, rect: Rect, lines: list[str], cell: tuple, clip: Rect
         buf.put(rect.x + (rect.w - str_width(line)) // 2, top + i, line, cell, clip)
 
 
-class _Lines:
+class Lines:
     """Line sketch: collects the directions of each cell and picks the junction character at the end."""
 
     def __init__(self) -> None:
@@ -101,26 +106,108 @@ class _Lines:
         return table.get(self.masks[cell], "┼")
 
 
+# ---------------------------------------------------------------- picking nodes
+
+
+class NodePick(Model):
+    """The node the keys are on in a drawing with `on_select` (kept by the App, not in the model).
+    ←/→ (or ↑/↓) move it, enter or space select it."""
+
+    ids: tuple[str, ...] = ()
+    index: int = 0
+
+    hints = (("←/→", "move"), ("enter", "select"))
+
+    @property
+    def current(self) -> str | None:
+        return self.ids[self.index] if self.ids else None
+
+    def handles(self, msg: Any) -> bool:
+        name = getattr(msg, "name", None)
+        return bool(self.ids) and (name in PICK_STEPS or name in PICK_KEYS)
+
+    def handle(self, msg: Any) -> NodePick | tuple[NodePick, tuple[tuple[str, Any], ...]]:
+        name = getattr(msg, "name", None)
+        if not self.ids:
+            return self
+        if name in PICK_KEYS:
+            return self, (("select", self.current),)
+        return self.set(index=(self.index + PICK_STEPS.get(name, 0)) % len(self.ids))
+
+    def on(self, ids: tuple[str, ...]) -> NodePick:
+        """The same pick over the nodes `ids`: it stays on its node if it is still there, else in place."""
+        if ids == self.ids:
+            return self
+        current = self.current
+        index = ids.index(current) if current in ids else min(self.index, max(0, len(ids) - 1))
+        return NodePick(ids, index)
+
+
+class Pickable(Widget):
+    """Base of the drawings whose nodes can be picked: with `on_select`, a click on a node (or enter on the
+    node the keys are on) calls `on_select(model, node_id)`. Without it, a plain drawing (no focus)."""
+
+    __slots__ = ("selected",)
+    own_targets = True
+
+    def __init__(self, ids: tuple[str, ...], *, selected: str | None, on_select: Callable | None, value: Any,
+                 key: Hashable | None, **layout) -> None:
+        super().__init__(state=NodePick(ids), key=key, value=value, on={"select": on_select}, **layout)
+        self.selected = selected
+
+    def wired(self) -> bool:
+        return self.pinned is None and bool(self.on)
+
+    def adopt(self, state: Any) -> None:
+        if isinstance(state, NodePick):
+            self.state = state.on(self.state.ids)
+
+    def handles(self, msg: Any) -> bool:
+        if isinstance(msg, Click):
+            return self._mine(msg.target) and msg.target[1] in self.state.ids
+        return self.state.handles(msg)
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        if isinstance(msg, Click):
+            node = msg.target[1]
+            return self.state.set(index=self.state.ids.index(node)), (("select", node),)
+        return super().react(msg)
+
+    def _target(self, buf: Buffer, node_id: str, area: Rect) -> None:
+        if self.id is not None or self.wired():
+            buf.regions.append(((self._tag(), node_id), area))
+
+    def _look(self, node_id: str) -> Style | None:
+        """The highlight of a node: selected by the app, or marked by the keys while focused."""
+        if node_id == self.selected:
+            return SELECTED_STYLE
+        if self.focused and self.wired() and node_id == self.state.current:
+            return MARKED_STYLE
+        return None
+
+
 # ---------------------------------------------------------------- GraphView
 
 
-class GraphView(Node):
+class GraphView(Pickable):
     """Drawing of a `Graph`: boxes, orthogonal edges with junctions, arrows and labels.
 
-        GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")), selected="a", id="g")
+        GraphView(graph, selected=m.node, on_select=show)        # show(m, node_id)
 
-    Each node is a click target `(id, node_id)`; `selected` is highlighted with `$primary`. It does not scroll
-    on its own: for graphs larger than the screen, use `Viewport`.
+    `selected` is highlighted with `$primary`. With `on_select` a click on a node, or ←/→ and enter while it
+    has the focus, calls `on_select(model, node_id)`. With `id`, each node is a click target `(id, node_id)`.
+    It does not scroll on its own: for graphs larger than the screen, use `Viewport`.
     """
 
-    __slots__ = ("graph", "selected")
+    __slots__ = ("graph",)
 
-    def __init__(self, graph: Graph, *, selected: str | None = None, id: Hashable | None = None, **layout) -> None:
-        super().__init__(id=id, **layout)
+    def __init__(self, graph: Graph, *, selected: str | None = None, on_select: Callable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, id: Hashable | None = None, **layout) -> None:
         if not isinstance(graph, Graph):
             raise TypeError(f"GraphView: expected a Graph, got {type(graph).__name__}")
+        super().__init__(tuple(n.id for n in graph.nodes), selected=selected, on_select=on_select, value=value,
+                         key=key, id=id, **layout)
         self.graph = graph
-        self.selected = selected
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         lay = layout_graph(self.graph)
@@ -129,7 +216,7 @@ class GraphView(Node):
     def _render(self, buf: Buffer, rect: Rect) -> None:
         lay = layout_graph(self.graph)
         ox, oy = rect.x, rect.y
-        lines = _Lines()
+        lines = Lines()
         for route in lay.routes:
             style = (EDGE_STYLE | route.edge.style).cell
             pts = [(x + ox, y + oy) for x, y in route.points]
@@ -163,9 +250,9 @@ class GraphView(Node):
 
     def _box(self, buf: Buffer, clip: Rect, node: GraphNode, box: Rect) -> None:
         tl, tr, bl, br, hz, vt = SHAPE_BORDERS[node.shape]
-        selected = node.id == self.selected
-        border = (BORDER_STYLE | node.style | (SELECTED_STYLE if selected else None)).cell
-        text = (as_style(node.style) | (SELECTED_STYLE if selected else None)).cell
+        look = self._look(node.id)
+        border = (BORDER_STYLE | node.style | look).cell
+        text = (as_style(node.style) | look).cell
         x, y, w, h = clip.x + box.x, clip.y + box.y, box.w, box.h
         area = Rect(x, y, w, h)
         buf.fill(Rect(x + 1, y + 1, w - 2, h - 2), " ", Style().cell)
@@ -175,8 +262,7 @@ class GraphView(Node):
             buf.put(x, yy, vt, border, clip)
             buf.put(x + w - 1, yy, vt, border, clip)
         _centered(buf, area.inset(1, 1, 1, 1), list(node.lines), text, clip)
-        if self.id is not None:
-            buf.regions.append(((self.id, node.id), area))
+        self._target(buf, node.id, area)
 
     def _ends(self, buf: Buffer, clip: Rect, nodes: dict[str, GraphNode], boxes: dict[str, Rect],
               route: EdgeRoute) -> None:
@@ -190,6 +276,5 @@ class GraphView(Node):
             if side is None:
                 continue
             table = DOUBLE_JUNCTIONS if node.shape == "circle" else JUNCTIONS
-            selected = node.id == self.selected
-            border = (BORDER_STYLE | node.style | (SELECTED_STYLE if selected else None)).cell
+            border = (BORDER_STYLE | node.style | self._look(node.id)).cell
             buf.put(clip.x + x, clip.y + y, table[side], border, clip)

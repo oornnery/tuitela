@@ -1,25 +1,24 @@
 """Embedded terminal: a child process (a shell, `less`, `top`...) in a pseudo-terminal, drawn as a widget.
 
-    class App_(Model):
-        term: TerminalState                                      # TerminalState(argv=("htop",), id="top")
+    class Shell(Model):
+        term: TerminalState = TerminalState()                    # TerminalState(argv=("htop",))
 
-    m = App_(term=TerminalState())
-    App(m, update, view, init=m.term.start(), quit_on_ctrl_c=False, suspend=False)
+    m = Shell()
+    App(m, view, init=m.term.start(), quit_on_ctrl_c=False, suspend=False)   # spawning the child is a cmd
+    Terminal(m.term, on_exit=ended, on_title=renamed, grow=1)    # ended(m, status), renamed(m, title)
 
-    update.bind("term")                                          # keys, paste, wheel and mouse go to the child
-    @update.on((TerminalOutput, TerminalExited))                 # output arrived / the child ended
-    def output(m, msg): return m.set(term=m.term.handle(msg))
-
-    Terminal(m.term, focused=True, grow=1)                       # draws the screen; resizes the child
+With the focus, keys (tab too), pastes, the wheel and the mouse go to the child, except the `escape` keys (ctrl+\
+by default), which go to the app's update so it keeps a way out. Output redraws by itself.
 
 POSIX only (Linux, macOS): elsewhere the widget shows a "not supported" message and `start()` does nothing.
 A basic VT100/xterm subset, enough for a shell, CLI tools and simple full-screen programs; not a full xterm.
 
 Design: the screen (`tuitela.core.pty.TerminalScreen`) is mutable and lives in the immutable `TerminalState` through a
 `TerminalSession` holder. The reader task feeds the screen as bytes arrive (on the event loop thread, the
-same one `update` and `view` run on, so there is no race) and sends one `TerminalOutput` at a time; handling
-it bumps `version`, so the model changes and the frame is redrawn. Output is never lost when the app does
-not route the message (a hidden page or tab), and a flood of output becomes one redraw per frame.
+same one `update` and `view` run on, so there is no race) and sends one output call at a time; it finds the
+`TerminalState` in the model by its session and bumps `version`, so the model changes and the frame is
+redrawn. Output is never lost while the terminal is not drawn (a hidden page or tab), and a flood of output
+becomes one redraw per frame.
 
 Size: the widget cannot change state while drawing, so it only records the area it was given on the
 session; the reader task applies it (screen resize + TIOCSWINSZ) and asks for a redraw. The app does nothing.
@@ -29,23 +28,38 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Hashable, Mapping
+from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
-from ..core.keys import ALT, CTRL, PASTE_END, PASTE_START, SHIFT, Click, Key, MouseMove, Paste, Release, Scroll
+from ..core.effects import Call
+from ..core.keys import (
+    ALT,
+    CTRL,
+    PASTE_END,
+    PASTE_START,
+    SHIFT,
+    WHEEL_LINES,
+    Click,
+    Key,
+    MouseMove,
+    Paste,
+    Release,
+    Scroll,
+)
 from ..core.pty import DEFAULT_PEN, SUPPORTED, Pen, PtyProcess, TerminalScreen
 from ..core.state import Model, clamp
+from ..core.wiring import call, get_path, index, set_path
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Node
+from ..render.node import UNSET, Widget
 from ..render.style import Style, StyleLike, cell_style
 
 TERM = "xterm-256color"  # what the child is told it runs in: the subset here covers what it uses most
 NOT_SUPPORTED = "embedded terminals are not supported on this platform (Linux and macOS only)"
 DEFAULT_ESCAPE = ("ctrl+\\", "ctrl+|")  # ctrl+\ (kitty keyboard protocol / legacy encoding names)
 SCROLL_KEYS = ("shift+pgup", "shift+pgdn")
-WHEEL_LINES = 3
 
 
 # ---------------------------------------------------------------- keys
@@ -116,18 +130,15 @@ def _mouse_bytes(screen: TerminalScreen, button: int, x: int, y: int, pressed: b
 
 
 @dataclass(frozen=True)
-class TerminalOutput:
-    """The child of terminal `id` wrote something (already on its screen): draw again."""
-
-    id: Hashable
+class _Output:
+    """The child wrote something (already on its screen): draw again."""
 
 
 @dataclass(frozen=True)
-class TerminalExited:
-    """The child of terminal `id` ended. `status` is its exit code (negative: killed by that signal),
-    None when it could not start (`error` says why)."""
+class _Exited:
+    """The child ended. `status` is its exit code (negative: killed by that signal), None when it could not
+    start (`error` says why)."""
 
-    id: Hashable
     status: int | None
     error: str = ""
 
@@ -148,6 +159,8 @@ class TerminalSession:
         self._wake: asyncio.Queue | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._queued = False  # an output message is waiting: do not queue another
+        self.widget: Terminal | None = None  # the wired Terminal that drew it last: its callbacks
+        self.title = ""  # the title on_title was last called with
 
     def request_size(self, cols: int, rows: int) -> None:
         """Called by the widget while drawing: the reader task applies it, outside the render."""
@@ -192,8 +205,12 @@ class TerminalSession:
             self._queued = True
             wake.put_nowait(_OUTPUT)
 
-    async def run(self, id: Hashable, argv: tuple[str, ...], env: dict[str, str], cwd: str | None):
-        """Async generator cmd: spawn the child, then yield TerminalOutput / TerminalExited for it."""
+    async def run(self, argv: tuple[str, ...], env: dict[str, str], cwd: str | None):
+        """Async generator cmd: spawn the child, then yield a call for each output and for its exit."""
+        async for event in self._events(argv, env, cwd):
+            yield Call(partial(_deliver, self), event)
+
+    async def _events(self, argv: tuple[str, ...], env: dict[str, str], cwd: str | None):
         if self.process.started:
             return
         self._apply_size()
@@ -201,7 +218,7 @@ class TerminalSession:
             self.process.spawn(argv, env=env, cwd=cwd, size=(self.screen.cols, self.screen.rows))
         except OSError as e:
             self.screen.feed(f"tuitela: cannot start {argv[0]}: {e.strerror or e}\r\n")
-            yield TerminalExited(id, None, str(e))
+            yield _Exited(None, str(e))
             return
         loop, fd = asyncio.get_running_loop(), self.process.fd
         assert fd is not None
@@ -212,10 +229,10 @@ class TerminalSession:
                 if item == _RESIZE:
                     self._apply_size()
                 self._queued = False
-                yield TerminalOutput(id)
+                yield _Output()
             while self.process.returncode is None:
                 await asyncio.sleep(EXIT_POLL)
-            yield TerminalExited(id, self.process.returncode)
+            yield _Exited(self.process.returncode)
         finally:
             loop.remove_reader(fd)
             loop.remove_writer(fd)
@@ -232,18 +249,17 @@ def _child_env(env: Mapping[str, str] | None) -> dict[str, str]:
 
 
 class TerminalState(Model):
-    """An embedded terminal for `update.bind(...)`: keys, pastes, wheel and mouse go to the child.
+    """An embedded terminal, drawn by `Terminal`: keys, pastes, wheel and mouse go to the child.
 
-        term = TerminalState(argv=("/bin/sh",), id="sh")    # argv None: the user's $SHELL (else /bin/sh)
+        term = TerminalState(argv=("/bin/sh",))             # argv None: the user's $SHELL (else /bin/sh)
         return m, m.term.start()                            # spawning is a side effect: a cmd
-        @update.on((TerminalOutput, TerminalExited)) def out(m, msg): return m.set(term=m.term.handle(msg))
 
-    `escape` keys never reach the child, so the app keeps a way out (focus another pane, quit...).
+    `escape` keys never reach the child, so the app keeps a way out (focus another pane, quit...); tab does.
     shift+pgup / shift+pgdn and the wheel scroll back on the primary screen. Writing to the child happens
     in `handle` (like any terminal input); the screen is updated by the reader task.
     """
 
-    id: Hashable = "terminal"
+    id: Hashable = "terminal"  # a name for the app (e.g. to tell several terminals apart)
     argv: tuple[str, ...] | None = None
     env: Mapping[str, str] | None = None  # None: ours, with TERM set; given: used as is (TERM added if missing)
     cwd: str | None = None
@@ -254,6 +270,9 @@ class TerminalState(Model):
     exited: bool = False
     status: int | None = None  # exit status once `exited`
     error: str = ""  # why the child could not start
+
+    keeps = ("tab",)  # tab completes in the shell
+    hints = (("shift+pgup/pgdn", "scroll back"), ("wheel", "scroll"))  # for Footer()
 
     @property
     def screen(self) -> TerminalScreen:
@@ -272,29 +291,21 @@ class TerminalState(Model):
         if not SUPPORTED:
             return None
         argv = self.argv or (os.environ.get("SHELL") or "/bin/sh",)
-        env, session, cwd, id = _child_env(self.env), self.session, self.cwd, self.id
-
-        async def run():
-            async for msg in session.run(id, argv, env, cwd):
-                yield msg
-
-        return run
+        return partial(self.session.run, argv, _child_env(self.env), self.cwd)
 
     def send(self, data: bytes | str) -> None:
         """Write raw input to the child (e.g. a command the app types for the user)."""
         self.session.send(data.encode() if isinstance(data, str) else data)
 
     def hangup(self) -> None:
-        """Ask the child to end (SIGHUP); TerminalExited follows."""
+        """Ask the child to end (SIGHUP); the `on_exit` of its Terminal follows."""
         self.session.process.hangup()
 
     def _inside(self, msg: Any) -> bool:
         area = self.session.area
-        return area is not None and area.x <= msg.x < area.x + area.w and area.y <= msg.y < area.y + area.h
+        return area is not None and area.contains(msg.x, msg.y)
 
     def handles(self, msg: Any) -> bool:
-        if isinstance(msg, (TerminalOutput, TerminalExited)):
-            return msg.id == self.id
         if isinstance(msg, Key):
             if msg.name in self.escape:
                 return False
@@ -307,12 +318,13 @@ class TerminalState(Model):
             return self.running and self.screen.mouse != 0 and self._inside(msg)
         return False
 
+    def _received(self, event: _Output | _Exited) -> TerminalState:
+        if isinstance(event, _Exited):
+            return self.set(version=self.version + 1, exited=True, status=event.status, error=event.error)
+        return self.set(version=self.version + 1)
+
     def handle(self, msg: Any) -> TerminalState:
         match msg:
-            case TerminalOutput(id=id) if id == self.id:
-                return self.set(version=self.version + 1)
-            case TerminalExited(id=id) if id == self.id:
-                return self.set(version=self.version + 1, exited=True, status=msg.status, error=msg.error)
             case Key(name=name) if name in SCROLL_KEYS and not self.screen.alt:
                 page = max(1, self.screen.rows - 1)
                 return self._scrolled(page if name == "shift+pgup" else -page)
@@ -366,18 +378,49 @@ class TerminalState(Model):
 # ---------------------------------------------------------------- widget
 
 
-class Terminal(Node):
-    """Draws a `TerminalState`: the screen with the child's colors (default colors come from the theme),
-    the cursor while `focused`, and a marker while scrolled back. It asks the child to take its size.
+def _deliver(session: TerminalSession, model: Any, msg: _Output | _Exited) -> Any:
+    """Apply output or the exit to the `TerminalState` of `session` (found in the model by its session) and
+    call the `on_exit` / `on_title` of the Terminal that drew it."""
+    path = next((p for p in index(model).values()
+                 if getattr(get_path(model, p), "session", None) is session), None)
+    if path is None:  # the terminal left the model
+        return model
+    state = get_path(model, path)
+    model = set_path(model, path, state._received(msg))
+    if isinstance(msg, _Exited):
+        event, value = "exit", msg.status
+    elif state.title != session.title:
+        session.title = state.title
+        event, value = "title", state.title
+    else:
+        return model
+    widget = session.widget
+    fn = widget.on.get(event) if widget is not None else None
+    if widget is None or fn is None:
+        return model
+    return call(fn, model, value if widget.value is UNSET else widget.value)
 
-        Terminal(m.term, focused=m.focus == "term", grow=1)
+
+class Terminal(Widget):
+    """Draws a `TerminalState`: the screen with the child's colors (default colors come from the theme),
+    the cursor while it has the focus, and a marker while scrolled back. It asks the child to take its size.
+
+        Terminal(m.term, on_exit=ended, on_title=renamed, grow=1)    # ended(m, status), renamed(m, title)
+
+    `on_exit(model, status)`: the child ended (`status` None when it could not start: `state.error` says why).
+    `on_title(model, title)`: the child set its window title.
     """
 
-    __slots__ = ("focused", "state")
+    __slots__ = ()
 
-    def __init__(self, state: TerminalState, *, focused: bool = False, style: StyleLike = None, **layout) -> None:
-        super().__init__(style, **layout)
-        self.state, self.focused = state, focused
+    def __init__(self, state: TerminalState, *, on_exit: Callable | None = None, on_title: Callable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None,
+                 style: StyleLike = None, **layout) -> None:
+        super().__init__(style, state=state, focused=focused, key=key, value=value,
+                         on={"exit": on_exit, "title": on_title}, **layout)
+
+    def wired(self) -> bool:
+        return self.pinned is None  # always: keys go to the child even without callbacks
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, self.state.screen.rows
@@ -391,6 +434,8 @@ class Terminal(Node):
             return
         session = self.state.session
         session.area = rect
+        if self.wired():
+            session.widget = self
         session.request_size(rect.w, rect.h)
         screen, scroll = self.state.screen, self.state.scroll
         for y, (chars, pens) in enumerate(screen.visible(scroll)[: rect.h]):

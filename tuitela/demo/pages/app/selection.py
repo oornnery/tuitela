@@ -32,8 +32,7 @@ def view(s: State, ctx: Ctx):
             Panel(Code(SNIPPET.strip("\n"), "python"), title="code", selectable=True, grow=1),
             gap=1,
         ),
-        Panel(Viewport(log, s.scroll, id="selection-log", selectable=True), title="log (scrolls)",
-              focused=ctx.focused, grow=1),
+        Panel(Viewport(log, s.scroll, selectable=True), title="log (scrolls: ↑/↓ or the wheel)", grow=1),
         gap=1,
     )
 

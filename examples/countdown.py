@@ -2,8 +2,8 @@
 
     uv run python examples/countdown.py
 
-Shows: Countdown and Stopwatch, an every() subscription that only runs while something moves, two clock
-faces (BigText with a Progress in a gradient, or the arc Gauge; v switches), a prompt for a custom duration,
+Shows: TimerState on the App's clock, an `@update.every` that only runs while a timer moves, two clock faces
+(BigText digits with a Progress in a gradient, or the arc Gauge; v switches), a prompt for a custom duration,
 toasts and the Fireworks effect behind the clock.
 Keyboard and mouse: every button and every key in the footer can be clicked.
 """
@@ -11,78 +11,60 @@ Keyboard and mouse: every button and every key in the footer can be clicked.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
 from tuitela import (
     App,
-    BigText,
     Button,
-    Click,
-    Countdown,
+    Fireworks,
     Footer,
     Gauge,
     Header,
     Key,
-    ListView,
+    List,
+    ListState,
     Model,
     Panel,
     Progress,
-    Prompted,
-    Stopwatch,
     Text,
+    Timer,
+    TimerState,
     Update,
     center,
     col,
-    every,
+    focus,
     format_duration,
     prompt,
-    quit,
     row,
     toast,
 )
-from tuitela.widgets.fx import Fireworks
 
-TICK = 0.1  # seconds per step
-CELEBRATE = 50  # steps of fireworks after a timer ends
+TICK = 0.1  # seconds between two checks for a timer that ended
+CELEBRATE = 5  # seconds of fireworks after a timer ends
+DENSITY = 0.8
 PRESETS = (("1 min", 60), ("5 min", 300), ("10 min", 600), ("25 min", 1500))
 COLORS = ("$primary", "$secondary")
 HALF, WARN = 0.5, 0.85  # share of the time gone at which the arc turns yellow, then red
 GAUGE_WIDTH = 30
 
 
-@dataclass(frozen=True)
-class Step:
-    """One TICK of time."""
-
-
-class Timer(Model):
+class Alarm(Model):
     name: str
-    clock: Countdown
+    clock: TimerState
 
 
 class Timers(Model):
-    timers: tuple[Timer, ...] = (Timer("5 min", Countdown(300)),)
-    sel: int = 0
-    frame: int = 0
-    celebrate_until: int = 0  # fireworks play while frame < this
-    focus: Stopwatch = Stopwatch()  # time spent with at least one timer running
+    timers: ListState = ListState((Alarm("5 min", TimerState(300)),))
+    party: TimerState = TimerState(CELEBRATE)  # the fireworks play while it counts
+    worked: TimerState = TimerState()  # a stopwatch: time spent with at least one timer running
     arc: bool = False  # the clock face: big digits with a bar, or the arc gauge
 
     @property
-    def current(self) -> Timer | None:
-        return self.timers[min(self.sel, len(self.timers) - 1)] if self.timers else None
+    def running(self) -> bool:
+        return any(t.clock.running for t in self.timers.items)
 
     @property
-    def running(self) -> bool:
-        return any(t.clock.running for t in self.timers)
-
-    def change(self, fn) -> Timers:
-        """Apply `fn` to the selected timer's Countdown."""
-        if not self.timers:
-            return self
-        i = min(self.sel, len(self.timers) - 1)
-        timer = self.timers[i]
-        return self.set(timers=(*self.timers[:i], timer.set(clock=fn(timer.clock)), *self.timers[i + 1 :]))
+    def celebrating(self) -> bool:
+        return self.party.running and not self.party.finished()
 
 
 def parse(text: str) -> int | None:
@@ -94,53 +76,60 @@ def parse(text: str) -> int | None:
     return total or None
 
 
-def add(m: Timers, name: str, seconds: int) -> Timers:
-    return m.set(timers=(*m.timers, Timer(name, Countdown(seconds))), sel=len(m.timers))
+def synced(m: Timers) -> Timers:
+    """The stopwatch runs while some timer runs."""
+    return m.set(worked=m.worked.start() if m.running else m.worked.pause())
+
+
+def add(m: Timers, name: str, seconds: int):
+    return m.set(timers=m.timers.add(Alarm(name, TimerState(seconds)))), focus("timers")
+
+
+def finish(t: Alarm) -> Alarm:
+    return t.set(clock=t.clock.pause()) if t.clock.running and t.clock.finished() else t
 
 
 update = Update()
 
 
-def subscriptions(m: Timers):
-    return [every(TICK, Step())] if m.running or m.frame < m.celebrate_until else []
-
-
-@update.on(Step)
+@update.every(TICK, when="running")
 def step(m: Timers):
-    ticked = tuple(t.set(clock=t.clock.tick(TICK)) for t in m.timers)
-    ended = [t.name for old, t in zip(m.timers, ticked, strict=True) if old.clock.running and t.clock.done]
-    moved = m.set(timers=ticked, frame=m.frame + 1, focus=m.focus.set(running=m.running).tick(TICK))
+    items = tuple(finish(t) for t in m.timers.items)
+    ended = [new.name for old, new in zip(m.timers.items, items, strict=True) if new is not old]
     if not ended:
-        return moved
-    return moved.set(celebrate_until=moved.frame + CELEBRATE), [toast(f"{n} is done", "success", "Time!")
-                                                                  for n in ended]
+        return m
+    moved = synced(m.set(timers=m.timers.with_items(items), party=TimerState(CELEBRATE).start()))
+    return moved, [toast(f"{name} is done", "success", "Time!") for name in ended]
 
 
-@update.key(" ", help="start/pause")
+def change(m: Timers, clock: TimerState) -> Timers:
+    return synced(m.set(timers=m.timers.replace(m.timers.current.set(clock=clock))))
+
+
+@update.key(" ", help="start/pause", when="timers")
 def toggle(m: Timers) -> Timers:
-    return m.change(lambda c: c.toggle())
+    return change(m, m.timers.current.clock.toggle())
 
 
-@update.key("r", help="reset")
+@update.key("r", help="reset", when="timers")
 def reset(m: Timers) -> Timers:
-    return m.change(lambda c: c.reset())
+    return change(m, m.timers.current.clock.reset())
 
 
-@update.key("x", help="delete")
+@update.key("x", help="delete", when="timers")
 def delete(m: Timers) -> Timers:
-    i = min(m.sel, len(m.timers) - 1)
-    return m.set(timers=m.timers[:i] + m.timers[i + 1 :], sel=max(0, i - 1)) if m.timers else m
+    i, items = m.timers.index, m.timers.items
+    return synced(m.set(timers=ListState(items[:i] + items[i + 1 :], max(0, i - 1))))
 
 
-@update.key("up", "down", help="choose")
-def choose(m: Timers, key: Key) -> Timers:
-    return m.set(sel=max(0, min(len(m.timers) - 1, m.sel + (1 if key.name == "down" else -1))))
+def add_preset(m: Timers, i: int):
+    name, seconds = PRESETS[i]
+    return add(m, name, seconds)
 
 
 @update.key("1", "2", "3", "4", help="presets")
-def preset(m: Timers, key: Key) -> Timers:
-    name, seconds = PRESETS[int(key.name) - 1]
-    return add(m, name, seconds)
+def preset(m: Timers, key: Key):
+    return add_preset(m, int(key.name) - 1)
 
 
 @update.key("v", help="digits/arc")
@@ -148,78 +137,58 @@ def switch_face(m: Timers) -> Timers:
     return m.set(arc=not m.arc)
 
 
-@update.key("n", help="custom")
-def custom(m: Timers):
-    return m, prompt("Duration (minutes:seconds)", tag="custom", placeholder="mm:ss")
-
-
-@update.on(Prompted, tag="custom")
-def typed(m: Timers, msg: Prompted):
-    seconds = parse(msg.value)
+def typed(m: Timers, text: str):
+    seconds = parse(text)
     if seconds is None:
-        return m, toast(f"{msg.value!r} is not a duration: use mm:ss", "error")
+        return m, toast(f"{text!r} is not a duration: use mm:ss", "error")
     return add(m, format_duration(seconds), seconds)
 
 
-update.key("q", help="quit")(quit)
-
-CLICKS = {"toggle": toggle, "reset": reset, "delete": delete, "custom": custom, "face": switch_face}
-
-
-@update.on(Click, target=lambda t: t in CLICKS)
-def button(m: Timers, msg: Click):
-    return CLICKS[msg.target](m)
+@update.key("n", help="custom")
+def custom(m: Timers):
+    return m, prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
 
 
-@update.on(Click, target=("preset", int))
-def click_preset(m: Timers, msg: Click) -> Timers:
-    return preset(m, Key(str(msg.target[1] + 1)))
+def label(t: Alarm) -> Text:
+    icon = "▶" if t.clock.running else "✓" if t.clock.finished() else "‖"
+    return Text((f"{icon} ", "$primary"), t.name.ljust(10), (format_duration(math.ceil(t.clock.left())), "$muted"))
 
 
-@update.on(Click, target=("timers", int))
-def pick(m: Timers, msg: Click) -> Timers:
-    return m.set(sel=msg.target[1])
-
-
-def label(t: Timer) -> Text:
-    icon = "▶" if t.clock.running else "✓" if t.clock.done else "‖"
-    return Text((f"{icon} ", "$primary"), t.name.ljust(10), (format_duration(math.ceil(t.clock.remaining)), "$muted"))
+def face(m: Timers, t: Alarm) -> list:
+    ratio = t.clock.ratio()
+    if m.arc:
+        color = "$error" if ratio > WARN else "$warning" if ratio > HALF else "$success"
+        return [center(Gauge(ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
+                center(Timer(t.clock, style="bold $primary"))]
+    return [center(Timer(t.clock, big=True, colors=COLORS)),
+            Progress(ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")]
 
 
 def clock(m: Timers):
-    t = m.current
+    t = m.timers.current
     if t is None:
-        return center(Text("no timers: press 1-4 or n", style="$muted"))
-    left = format_duration(math.ceil(t.clock.remaining))
-    if m.arc:
-        color = "$error" if t.clock.ratio > WARN else "$warning" if t.clock.ratio > HALF else "$success"
-        face = [center(Gauge(t.clock.ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
-                Text(left, style="bold $primary", align="center")]
-    else:
-        face = [center(BigText(left, colors=COLORS)),
-                Progress(t.clock.ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")]
-    body = col(*face,
-               row(Button("Pause" if t.clock.running else "Start", variant="primary", id="toggle"),
-                   Button("Reset", id="reset"), Button("Delete", variant="error", id="delete"),
-                   Button("Digits" if m.arc else "Arc", id="face"), gap=2),
-               gap=1)
-    card = center(Panel(body, title=t.name, focused=t.clock.running, style="on $surface", padding=(1, 3),
+        return center(Text("no timers: press 1-4 or n", style="$muted"), grow=1)
+    buttons = row(Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle"),
+                  Button("Reset", on_click=reset, key="reset"),
+                  Button("Delete", variant="error", on_click=delete, key="delete"),
+                  Button("Digits" if m.arc else "Arc", on_click=switch_face, key="face"), gap=2)
+    card = center(Panel(col(*face(m, t), buttons, gap=1), title=t.name, style="on $surface", padding=(1, 3),
                         width=56))
-    return Fireworks(m.frame, content=card, density=0.8 if m.frame < m.celebrate_until else 0, grow=1)
+    return Fireworks(content=card, density=DENSITY if m.celebrating else 0, grow=1)
 
 
 def view(m: Timers):
-    timers = ListView([label(t) for t in m.timers], m.sel, id="timers") if m.timers else Text("")
-    presets = row(*(Button(name, id=("preset", i)) for i, (name, _) in enumerate(PRESETS)),
-                  Button("Custom…", id="custom"), gap=1)
+    presets = row(*(Button(name, on_click=add_preset, value=i, key=("preset", i))
+                    for i, (name, _) in enumerate(PRESETS)),
+                  Button("Custom…", on_click=custom, key="custom"), gap=1)
     return col(
-        Header("countdown", f"{len(m.timers)} timers", right=f"focus {format_duration(m.focus.elapsed)}"),
+        Header("countdown", f"{len(m.timers)} timers", right=f"focus {format_duration(m.worked.elapsed())}"),
+        row(Panel(List(m.timers, render=label, id="timers"), title="timers", width=30), clock(m), gap=1, grow=1),
         presets,
-        row(Panel(timers, title="timers", width=30), clock(m), gap=1, grow=1),
-        Footer(update, model=m),
+        Footer(),
         gap=1,
     )
 
 
 if __name__ == "__main__":
-    App(Timers(), update, view, subscriptions=subscriptions, theme_key="ctrl+t", border="square").run()
+    App(Timers(), update, view, border="square").run()

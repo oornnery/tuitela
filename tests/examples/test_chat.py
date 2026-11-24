@@ -10,18 +10,17 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
-from chat.ui import commands, mentions
+from chat.ui import commands, intro, mentions
 from chat.ui import view as chat_view
-from chat.ui.config import INTRO_FRAMES
-from chat.ui.state import Chat, Entry, IntroTick, Tick
-from chat.ui.update import route, subscriptions, update
+from chat.ui.state import Chat, Entry
+from chat.ui.update import answer, update
 from chat.ui.view import view
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, Changed, Key, Picked, TerminalExited
-from tuitela.testing import Tester, press
+from tuitela import App, Change, Field, Key
+from tuitela.testing import Tester
 
 
 @pytest.fixture(autouse=True)
@@ -35,12 +34,17 @@ def no_disk_writes(tmp_path, monkeypatch):
 
 
 def make_tester(**kw):
-    return Tester(App(Chat(**kw), update, view, subscriptions=subscriptions, quit_on_ctrl_c=False), (100, 32))
+    return Tester(App(Chat(**kw), update, view, quit_on_ctrl_c=False, quit_key=None), (100, 32))
+
+
+def typed(*keys: str, **kw) -> Chat:
+    """The chat after these keys, typed in the prompt (the field edits itself; update gets the rest)."""
+    return make_tester(**kw).press(*keys).model
 
 
 def send(m: Chat, text: str):
-    """Types and sends; returns (model, stream)."""
-    m, cmds = update(press(update, m, *text), Key("enter"))
+    """Sends `text` as the prompt; returns (model, stream)."""
+    m, cmds = update(m.set(draft=Field(text)), Key("enter"))
     return m, cmds[0]
 
 
@@ -55,7 +59,7 @@ def drive(m: Chat, stream, answers=()):
             m = r[0] if isinstance(r, tuple) else r
             if isinstance(msg, Ask):
                 asked.append(msg)
-                m = update(m, Picked(("ask", m.asks[-1][0]), answers.pop(0)))
+                m = answer(m.asks[-1][0], m, answers.pop(0))
         return m
 
     return asyncio.run(go(m)), asked
@@ -70,10 +74,12 @@ def tool_entry(m: Chat) -> Entry:
 
 def test_reading_tools_run_without_asking():
     m, stream = send(Chat(model=TestModel(call_tools=["list_directory"])), "hi")
-    assert m.busy and subscriptions(m)  # the spinner runs while it answers
+    t = make_tester()
+    t.app.model = m
+    assert "Thinking…" in t.resize(*t.size).screen()  # the spinner turns by itself while it answers
     m, asked = drive(m, stream)
     assert asked == [] and tool_entry(m).text == "list_directory"
-    assert m.entries[-1].role == "assistant" and not m.busy and m.history and not subscriptions(m)
+    assert m.entries[-1].role == "assistant" and not m.busy and m.history
 
 
 def test_command_asks_and_denial_reaches_the_model():
@@ -132,9 +138,9 @@ def test_stale_ask_is_answered_with_none():
 
 
 def test_slash_menu_and_submenus():
-    m = press(update, Chat(), "/")
+    m = typed("/")
     assert [i.label for i in commands.menu_items(m)][:4] == ["/help", "/clear", "/new", "/resume"]
-    m = press(update, Chat(), *"/permissions auto", "enter")
+    m = typed(*"/permissions auto", "enter")
     assert m.mode == "auto" and m.draft.value == ""
     t = make_tester()
     t.press(*"/perm", "enter")  # a command with options and no argument opens a picker
@@ -143,18 +149,18 @@ def test_slash_menu_and_submenus():
     assert t.model.mode == "full" and t.dialog is None
     t.press(*"/model", "enter", *"opus", "enter")
     assert t.model.model == "anthropic/claude-opus-5.5"
-    m = press(update, Chat(), *"/model opus", "enter")
+    m = typed(*"/model opus", "enter")
     assert m.model == "anthropic/claude-opus-5.5"
-    m = press(update, Chat(), *"/xyz", "enter")
+    m = typed(*"/xyz", "enter")
     assert "unknown command" in m.entries[-1].text
-    assert press(update, Chat(), "/", "c", "tab").draft.value == "/clear"
-    assert press(update, Chat(), "/", "esc").draft.value == ""
+    assert typed("/", "c", "tab").draft.value == "/clear"  # tab completes: it does not move the focus
+    assert typed("/", "esc").draft.value == ""
 
 
 def test_help_theme_clear_and_exit_dialogs():
     t = make_tester(entries=(Entry("user", "hi"),))
-    t.press("?")
-    assert "Help" in t.screen() and "/permissions" in t.screen()
+    t.press("?")  # typed in the empty field: opens the help instead
+    assert "Help" in t.screen() and "/permissions" in t.screen() and t.model.draft.value == ""
     t.press("esc")
     t.type("/theme").press("enter", "down")
     assert t.app.theme.name == "catppuccin-mocha"
@@ -187,7 +193,7 @@ def test_each_thinking_opens_on_its_own():
         m = update(m, msg)
     t = make_tester()
     t.app.model = m.set(busy=False)
-    t.send(Tick())
+    t.resize(*t.size)
     assert "musing" not in t.screen() and "click to view" in t.screen()
     t.press("ctrl+o")
     assert "musing 2" in t.screen() and "musing 1" not in t.screen()
@@ -196,7 +202,7 @@ def test_each_thinking_opens_on_its_own():
 
 
 def test_without_key_shows_error():
-    m = press(update, Chat(api_key=None), "x", "enter")
+    m = typed("x", "enter", api_key=None)
     assert m.entries[-1].role == "error" and "OPENROUTER_API_KEY" in m.entries[-1].text
 
 
@@ -211,22 +217,22 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
     monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
     try:
-        m = press(update, Chat(), *"see @ap")
-        assert [i.label for i in commands.menu_items(m)] == ["@src/app.py"]
-        assert press(update, m, "enter").draft.value == "see @src/app.py "
+        t = make_tester().press(*"see @ap")
+        assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
+        assert t.press("enter").model.draft.value == "see @src/app.py "
         full, read = mentions.attach_files("@src/app.py @.env @key.pem @../outside @nothing")
         assert read == [("src/app.py", 3)] and "SECRET" not in full
-        m = press(update, Chat(), *"@ap", "esc")
+        m = typed(*"@ap", "esc")
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:
         mentions.refresh_files()
 
 
 def test_prompt_history_and_sessions():
-    m = press(update, Chat(prompts=("first", "second")), "up", "up")
-    assert m.draft.value == "first"
-    assert press(update, m, "down", "down").draft.value == ""
-    assert press(update, Chat(prompts=("x",)), "a", "up").draft.value == "a"
+    t = make_tester(prompts=("first", "second")).press("up", "up")
+    assert t.model.draft.value == "first"
+    assert t.press("down", "down").model.draft.value == ""
+    assert typed("a", "up", prompts=("x",)).draft.value == "a"
 
     from pydantic_ai.messages import ModelRequest, UserPromptPart
 
@@ -248,7 +254,7 @@ def test_model_list_from_api_is_validated():
     assert models._model_entry({**good, "supported_parameters": []}) is None
     assert models._model_entry("junk") is None
     m = update(Chat(), models.ModelsLoaded((("a/one", "1k"), ("b/two", "2k"))))
-    assert [i.value for i in commands.menu_items(press(update, m, *"/model tw"))] == ["b/two"]
+    assert [i.value for i in commands.menu_items(m.set(draft=Field("/model tw")))] == ["b/two"]
 
 
 def test_view_renders_every_entry_kind():
@@ -279,7 +285,7 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     assert not t.model.prefs.thinking and not t.model.prefs.tools
     screen = t.screen()
     assert "click to view" not in screen and "lookup(" not in screen and "│ b" in screen and "|---|" not in screen
-    _, save = update(t.model, Changed("settings", "compact", True))  # the Tester does not run cmds: run it here
+    _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
                                   "sidebar": True, "intro": True, "compact": True}
@@ -299,7 +305,7 @@ def test_compact_glues_agent_steps_but_keeps_turns_apart():
                Entry("tool", "lookup", "y"), Entry("assistant", "second reply"))
     t = make_tester(entries=entries)
     t.app.model = t.model.set(prefs=t.model.prefs.set(compact=True))
-    lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.send(Tick()).screen().split("\n")]
+    lines = [line.split("  ╭")[0].split("  │")[0].rstrip() for line in t.resize(*t.size).screen().split("\n")]
     at = {name: next(i for i, line in enumerate(lines) if name in line)
           for name in ("first reply", "my question", "lookup(x)", "lookup(y)", "second reply")}
     assert at["my question"] - at["first reply"] == 2
@@ -318,7 +324,7 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
     assert m.context == 50_000 and m.cost == pytest.approx(0.02)
     t = make_tester()
     t.app.model = m
-    screen = t.send(Tick()).screen()
+    screen = t.resize(*t.size).screen()
     assert "first question" in screen and "25% used" in screen and "50K / 200K" in screen
     assert "spent $0.02" in screen and "README.md" in screen and "branch" in screen
     t.click(("side", "Files"))
@@ -330,7 +336,7 @@ def test_side_panel_shows_context_cost_and_collapses_sections():
 
 def test_rename_by_click_and_by_command_is_saved_with_the_session():
     t = make_tester(entries=(Entry("user", "first question"),), session="20261123-101010")
-    screen = t.send(Tick()).screen()
+    screen = t.screen()
     assert "first question" in screen and "✎" in screen and "▾ Environment" not in screen and "branch" in screen
     t.click("title")
     assert "Rename" in t.screen()
@@ -345,18 +351,15 @@ def test_rename_by_click_and_by_command_is_saved_with_the_session():
     assert commands.do_clear(t.model).name == "New conversation"
 
 
-def test_intro_plays_pixel_by_pixel_and_any_key_skips_it():
-    t = make_tester(intro=0)
-    assert subscriptions(t.model) and "press any key to skip" in t.screen()
-    early = t.send(IntroTick()).screen().count("█")
-    for _ in range(INTRO_FRAMES // 2):
-        t.send(IntroTick())
-    assert t.screen().count("█") > early
+def test_intro_plays_then_opens_the_chat_and_any_key_skips_it():
+    t = make_tester(intro=True)
+    assert "press any key to skip" in t.screen() and t.focus is None  # the logo plays by itself
     t.press("x")
     assert not t.model.playing_intro and "Welcome" in t.screen() and t.model.draft.value == ""
-    off = make_tester(intro=0)
+    assert intro.end_intro(Chat(intro=True)).intro is False  # what the Logo's on_done calls once it was read
+    off = make_tester(intro=True)
     off.app.model = off.model.set(prefs=off.model.prefs.set(intro=False))
-    assert "Welcome" in off.send(Tick()).screen() and not subscriptions(off.model)
+    assert "Welcome" in off.resize(*off.size).screen()
 
 
 def test_raw_view_shows_content_as_received_for_answers_and_tools():
@@ -366,7 +369,7 @@ def test_raw_view_shows_content_as_received_for_answers_and_tools():
     m = update(m, Delta(1, "**bold** answer"))
     t = make_tester()
     t.app.model = m.set(busy=False)
-    assert "**bold**" not in t.send(Tick()).screen() and "line two" not in t.screen()
+    assert "**bold**" not in t.resize(*t.size).screen() and "line two" not in t.screen()
     t.press("ctrl+r")
     assert "**bold** answer" in t.screen() and "raw ·" in t.screen()
     t.press("ctrl+r").click(("raw", 1))
@@ -408,7 +411,7 @@ def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(
 
 def test_answer_actions_are_visible_with_tooltips_and_copy_works():
     t = make_tester(entries=(Entry("user", "hi"), Entry("assistant", "**bold** answer")))
-    screen = t.send(Tick()).screen()
+    screen = t.screen()
     assert "≡" in screen and "⧉" in screen and "click to view raw" not in screen
     t.hover(("raw", 1))
     assert t.model.hover == ("raw", 1) and "click to view raw (ctrl+r)" in t.screen()
@@ -454,19 +457,17 @@ def test_failed_search_goes_back_to_the_model_and_failed_turns_stay_in_history(m
 
 
 def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
-    m, start = route(Chat(), Key("f3"))
-    assert m.term_open and m.term is not None and callable(start) and m.term.cwd == str(build.ROOT)
-    t = make_tester()
-    t.app.model = m
-    assert "f3 back to the chat" in t.send(Tick()).screen()
-    typed = route(m, Key("x"))
-    assert typed.draft.value == ""  # keys belong to the pane, not to the prompt behind it
-    hidden = route(m, Key("f3"))
-    assert not hidden.term_open and hidden.term is m.term  # hidden, the shell keeps running
-    assert route(hidden, Key("x")).draft.value == "x"
-    closed = route(m, TerminalExited(m.term.id, 0))
+    t = make_tester().press("f3")
+    assert t.model.term_open and t.model.term.cwd == str(build.ROOT) and t.focus == ("term",)
+    assert "f3 back to the chat" in t.screen()
+    t.press("x")
+    assert t.model.draft.value == ""  # keys belong to the pane, not to the prompt behind it
+    term = t.model.term
+    t.press("f3")
+    assert not t.model.term_open and t.model.term is term and t.focus == ("draft",)  # hidden, the shell runs on
+    assert t.press("x").model.draft.value == "x"
+    closed, _ = commands.terminal_closed(t.model.set(term_open=True), 0)
     assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
-    assert route(Chat(), TerminalExited("other", 0)) == Chat()
     t = make_tester()
     t.press(*"/terminal", "enter")
     assert t.model.term_open

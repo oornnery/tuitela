@@ -1,0 +1,129 @@
+"""The Input pages of the gallery, each run on its own: keyboard and mouse reach every widget."""
+
+from datetime import date
+
+from tuitela.demo.pages.input import (
+    autocomplete,
+    choices,
+    controls,
+    declarative,
+    editing,
+    fields,
+    form,
+    modal,
+    pairs,
+    pickers,
+    validation,
+)
+
+
+def test_form_types_q_selects_and_saves_with_a_toast(open_page):
+    t = open_page(form.PAGE)
+    t.type("Ana q")
+    assert t.model.name.value == "Ana q"  # q in the field is text
+    t.press("tab").type("notes").press("esc")  # tab indents in the notes; esc leaves them
+    assert t.model.notes.value == "notes" and t.focus == ("active",)
+    t.press(" ", "tab", "enter", "down", "enter")
+    assert not t.model.active and t.model.mode.value == "manual"
+    t.press("tab", "tab", "enter")
+    assert t.toasts[-1] == "accept the terms" and t.focus == ("save",)
+    t.press("shift+tab", " ", "tab", "enter")
+    assert t.model.agree and t.toasts[-1] == "Ana q saved (manual)"
+
+
+def test_fields_mask_formats_and_unmask_gives_the_digits(open_page):
+    t = open_page(fields.PAGE)
+    t.type("hi").press("tab").type("x").press("tab").type("11987654321")
+    assert t.model.fields[0].value == "hi" and t.model.fields[1].value == "secretx"
+    assert t.model.phone.value == "(11) 98765-4321" and "unmask: 11987654321" in t.screen()
+    t.press("tab", "tab").type("q").press("esc")  # a TextArea keeps tab; esc moves on
+    assert t.model.fields[2].value.endswith("    q") and t.focus == ("fields", 3)
+
+
+def test_validation_filters_and_errors(open_page):
+    t = open_page(validation.PAGE)
+    t.press("tab").type("12a345678999")
+    assert t.model.fields[1].value == "12345678" and "8/8" in t.screen()  # digits only, up to 8
+    assert "invalid e-mail" in t.screen()
+
+
+def test_editing_find_selects_and_copy_sends_to_clipboard(open_page):
+    t = open_page(editing.PAGE)
+    t.press("esc", "enter")
+    assert t.focus == ("query",) and t.model.text.selected_text == "study"
+    t.press("alt+c")
+    assert t.app.copied == "study" and "copied" in t.toasts[-1]
+    t.press("shift+enter")
+    assert t.model.text.selected_text == "study" and t.model.text.selection[0] > len(editing.SAMPLE) // 2  # wraps
+
+
+def test_modal_editor_commands_registers_marks_macros_and_block(open_page):
+    t = open_page(modal.PAGE, (100, 30))
+    t.press("d", "w")
+    assert t.model.editor.text.startswith("greet(name")
+    t.type(":w").press("enter")
+    assert "would write the buffer to disk" in t.screen()
+    t.type(":q!").press("enter")
+    assert "(forced)" in t.screen()
+    t.type('"byy').type("mc")
+    assert '"b ' in t.screen() and "'c line 1" in t.screen()
+    t.type("qd")
+    assert "recording @d" in t.screen()
+    t.type("jq").press("ctrl+v")
+    assert "recording" not in t.screen() and "visual-block" in t.screen()
+
+
+def test_autocomplete_picks_by_key_and_by_click(open_page):
+    t = open_page(autocomplete.PAGE)
+    t.type("Acc").press("down", "enter")
+    assert t.model.header.value == "Accept-Charset" and t.model.picked == "Accept-Charset"
+    t.press("tab").type("pyt").press("enter")
+    assert t.model.lang.value == "Python" and "last picked: Python" in t.screen()
+
+
+def test_controls_slider_tags_and_breadcrumbs(open_page):
+    t = open_page(controls.PAGE)
+    t.press("right", "tab", "left", "tab").type("go").press("enter", "tab", "left", "enter")
+    assert t.model.volume == 45 and t.model.brightness == 0.65
+    assert t.model.tags.tags == ("python", "tui", "go") and t.model.crumb == 2
+    t.press("r")
+    assert t.model.crumb == len(controls.PATH) - 1
+
+
+def test_choices_radio_multi_stepper_and_tabs(open_page):
+    t = open_page(choices.PAGE)
+    t.press("down", "tab", "down", " ", "tab", "right")
+    assert t.model.size == "medium" and t.model.langs.chosen == {0, 1} and t.model.step == 1
+    t.press("tab", "enter", "tab", "tab", "delete")
+    assert t.model.step == 0 and t.model.tabs == choices.FILES[1:]
+    t.press("r")
+    assert t.model.tabs == choices.FILES
+
+
+def test_key_value_editor_turns_rows_off_and_reports_changes(open_page):
+    t = open_page(pairs.PAGE)
+    assert "Authorization" not in dict(t.model.headers.pairs())
+    t.press("shift+tab", " ")  # from the first value cell back to the check box
+    assert ("Accept", "application/json") not in t.model.headers.pairs() and t.model.changes == 1
+
+
+def test_pickers_answer_through_callbacks(open_page):
+    t = open_page(pickers.PAGE)
+    t.press("d")
+    assert t.dialog is not None
+    t.press("enter")
+    assert t.model.day == f"{date.today():%Y-%m-%d}" and t.model.day in t.screen()
+    t.press("c", "esc")
+    assert t.model.last == "on_cancel(m): nothing changed"
+    t.press("enter")  # the focused button (File) opens its dialog
+    assert t.dialog is not None
+
+
+def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
+    t = open_page(declarative.PAGE, (112, 34))
+    t.type("Ada").press("tab").type("ada@example.com").press("tab", "right", "tab", " ", "tab", "enter")
+    assert t.model.sent == "name=Ada, email=ada@example.com, plan=pro, terms=True"
+    assert t.toasts[-1] == "welcome, Ada"
+    t = open_page(declarative.PAGE, (112, 34))
+    t.press("shift+tab", "down", "right", "down", "right", "down", "down", "enter")  # out of the form: the tree
+    assert t.model.lines == (5, 5) and "▌" in t.screen()  # a leaf picked: its line is marked

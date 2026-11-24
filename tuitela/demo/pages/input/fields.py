@@ -1,10 +1,11 @@
-"""Fields: variations of Input and TextArea, including a code editor with highlighting."""
+"""Fields: variations of Input and TextArea, a masked Input and a code editor with highlighting."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from .... import Click, Field, Input, Key, Model, Panel, TextArea, Update, col, row, set_at
+from .... import Field, Input, Model, Panel, Text, TextArea, col, focus, row
+from ....widgets.input.mask import unmask
 from ...page import Ctx, Page
 
 CODE = '''from dataclasses import dataclass
@@ -28,55 +29,41 @@ KINDS: tuple[tuple[str, bool, dict[str, Any], str], ...] = (
     ('TextArea(language="python", line_numbers=True)', True, {"language": "python", "line_numbers": True}, CODE),
 )
 EDITOR = len(KINDS) - 1
+PHONE = "(00) 00000-0000"  # 0 a digit; the rest is typed for you
 
 
 class State(Model):
     fields: tuple[Field, ...] = tuple(Field(v, 0 if i == EDITOR else -1, multiline=multi)
                                       for i, (_, multi, _, v) in enumerate(KINDS))
-    sel: int = 0
+    phone: Field = Field()  # masked: it holds the formatted text; `unmask` gives the digits
+
+
+def leave(s: State, i: int):
+    """esc leaves a TextArea (there tab indents): the focus goes to the next field."""
+    return s, focus(f"fields.{(i + 1) % len(KINDS)}")
 
 
 def view(s: State, ctx: Ctx):
     def panel(i: int, **layout):
         title, multi, kwargs, _ = KINDS[i]
-        on = ctx.focused and s.sel == i
-        return Panel((TextArea if multi else Input)(s.fields[i], focused=on, **kwargs), title=title, focused=on,
-                     id=("field", i), **layout)
+        if multi:
+            return Panel(TextArea(s.fields[i], on_cancel=leave, value=i, **kwargs), title=title, **layout)
+        return Panel(Input(s.fields[i], **kwargs), title=title, **layout)
 
+    digits = unmask(s.phone.value, PHONE) or "—"
     return col(
         row(panel(0, grow=1), panel(1, grow=1), gap=1),
+        row(Panel(Input(s.phone, mask=PHONE, placeholder=PHONE), title=f'Input(mask="{PHONE}")', grow=1),
+            Panel(Text(f"unmask: {digits}", style="$muted"), title="unmask(text, mask)", grow=1), gap=1),
         row(panel(2, grow=1, height=5), panel(3, grow=1, height=5), gap=1),
         panel(EDITOR, grow=1),
         grow=1,
     )
 
 
-update = Update()
-
-
-@update.key("tab", help="next field")
-def next_field(s: State) -> State:
-    return s.set(sel=(s.sel + 1) % len(KINDS))
-
-
-@update.key("shift+tab")
-def prev_field(s: State) -> State:
-    return s.set(sel=(s.sel - 1) % len(KINDS))
-
-
-@update.on(Key)
-def type_key(s: State, key: Key):
-    f = s.fields[s.sel]
-    return s.set(fields=set_at(s.fields, s.sel, f.handle(key))) if f.handles(key) else None
-
-
-@update.on(Click, target=("field", int))
-def click(s: State, msg: Click) -> State:
-    return s.set(sel=msg.target[1])
-
-
-PAGE = Page("Fields", "Input", "variations of Input and TextArea, with a code editor", view, '''
+PAGE = Page("Fields", "Input", "variations of Input and TextArea, a masked input and a code editor", view, '''
 Input(m.text, placeholder="type something…")    Input(m.password, password=True)
-TextArea(m.notes)                               TextArea(m.notes, line_numbers=True)
-TextArea(m.code, language="python", line_numbers=True)     # editor with highlighting
-''', State(), update, typing=lambda s: True)
+Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
+TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
+TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
+''', State())

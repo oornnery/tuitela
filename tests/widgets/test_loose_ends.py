@@ -3,24 +3,27 @@
 from pathlib import Path
 
 from tuitela.core.app import App
-from tuitela.core.effects import Cancelled, Picked
 from tuitela.core.keys import Click
 from tuitela.core.state import Model
 from tuitela.core.update import Update
 from tuitela.graphics.sequence import Sequence, SequenceView, sequence_layout
 from tuitela.render.node import Text, render, render_to_string
 from tuitela.testing import Tester
-from tuitela.widgets.dialogs import pick_file
-from tuitela.widgets.suggest import Autocomplete, Suggest
+from tuitela.widgets.dialogs.file import pick_file
+from tuitela.widgets.input.autocomplete import Autocomplete, Suggest
 
 # ---------------------------------------------------------------- save dialog
 
 
 def save_dialog(tmp_path: Path, name: str):
     got: list = []
+
+    def picked(m, path):
+        got.append(path)
+        return m
+
     update = Update()
-    update.key("o")(lambda m: (m, pick_file(tmp_path, tag="save", save=True, name=name)))
-    update.on((Picked, Cancelled))(lambda m, msg: got.append(msg) or m)
+    update.key("o")(lambda m: (m, pick_file(tmp_path, save=True, name=name, on_pick=picked)))
     t = Tester(App(0, update, lambda m: Text("background")), (80, 24))
     return t.press("o"), got
 
@@ -39,7 +42,7 @@ def test_save_dialog_arrows_move_the_name_cursor_until_tab_focuses_the_folders(t
     t.press("right", "shift+tab", "left").type("!")  # → opened docs again; back in the field, ← moves the cursor
     assert t.dialog.field.value == "note!s.txt"
     t.press("enter")
-    assert got == [Picked("save", tmp_path / "docs" / "note!s.txt")]
+    assert got == [tmp_path / "docs" / "note!s.txt"]
 
 
 def test_save_dialog_shows_which_part_has_the_focus(tmp_path: Path):
@@ -54,10 +57,8 @@ def test_save_dialog_shows_which_part_has_the_focus(tmp_path: Path):
 
 def test_open_dialog_keeps_arrows_on_the_folders(tmp_path: Path):
     (tmp_path / "docs").mkdir()
-    got: list = []
     update = Update()
-    update.key("o")(lambda m: (m, pick_file(tmp_path, tag="open")))
-    update.on((Picked, Cancelled))(lambda m, msg: got.append(msg) or m)
+    update.key("o")(lambda m: (m, pick_file(tmp_path)))
     t = Tester(App(0, update, lambda m: Text("background")), (80, 24)).press("o", "right")
     assert t.dialog.expanded == {tmp_path / "docs"}
 
@@ -68,13 +69,11 @@ ITEMS = tuple(f"item{i:02}" for i in range(20))
 
 
 class M(Model):
-    field: Suggest = Suggest(id="ac")
+    field: Suggest = Suggest()
 
 
 def autocomplete(max_rows: int) -> Tester:
-    update = Update()
-    update.bind("field", args=lambda m: (ITEMS,))
-    return Tester(App(M(), update, lambda m: Autocomplete(m.field, ITEMS, max_rows=max_rows)), (40, 20))
+    return Tester(App(M(), Update(), lambda m: Autocomplete(m.field, ITEMS, max_rows=max_rows)), (40, 20))
 
 
 def click_row(t: Tester, label: str) -> Tester:
@@ -98,10 +97,11 @@ def test_click_picks_the_row_shown_when_the_list_is_scrolled():
 
 
 def test_row_targets_carry_the_index_in_all_the_rows():
-    s = Suggest(id="ac", field=Suggest().field.set(value="item", cursor=4), index=9)
-    buf = render(Autocomplete(s, ITEMS, max_rows=4), 30, 10)
+    s = Suggest(field=Suggest().field.set(value="item", cursor=4), index=9)
+    widget = Autocomplete(s, ITEMS, max_rows=4, id="ac")
+    buf = render(widget, 30, 10)
     assert sorted(t[1] for t, _ in buf.regions if isinstance(t, tuple)) == [6, 7, 8, 9]
-    assert s.handle(Click(0, 0, target=("ac", 7)), ITEMS).value == "item07"
+    assert widget.react(Click(0, 0, target=("ac", 7)))[0].value == "item07"
 
 
 # ---------------------------------------------------------------- nested sequence frames

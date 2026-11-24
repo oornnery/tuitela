@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 import pytest
 
-from tuitela import App, Click, Model, Text, Update, layers
-from tuitela.demo.page import Ctx, Tick
-from tuitela.demo.pages.basics.layout_extra import PAGE, SLIDE_FRAMES
+from tuitela import App, Click, List, ListState, Model, Text, Tween, Update, layers
+from tuitela.demo.page import Ctx
+from tuitela.demo.pages.basics.placement import PAGE
 from tuitela.layout.box import Box, Padding
 from tuitela.layout.menu import Menu, MenuState
 from tuitela.layout.overlay import Overlay
@@ -115,8 +117,8 @@ def test_overlay_slide_from_the_right_and_from_the_bottom():
 
 
 def menu_at(align: str) -> list[str]:
-    state = MenuState(items=[("Export", ["PNG", "SVG"]), "Quit"], id="m").open()
-    return lines(Align(Box(Menu(state), border=True), align), 30, 6)
+    state = MenuState(items=[("Export", ["PNG", "SVG"]), "Quit"]).expand()
+    return lines(Align(Box(Menu(state, id="m"), border=True), align), 30, 6)
 
 
 def test_submenu_opens_right_when_it_fits():
@@ -132,8 +134,8 @@ def test_submenu_opens_left_near_the_right_edge():
 
 
 def test_submenu_click_targets_follow_the_left_side():
-    state = MenuState(items=[("Export", ["PNG", "SVG"]), "Quit"], id="m").open()
-    buf = render(Align(Box(Menu(state), border=True), "right"), 30, 6)
+    state = MenuState(items=[("Export", ["PNG", "SVG"]), "Quit"]).expand()
+    buf = render(Align(Box(Menu(state, id="m"), border=True), "right"), 30, 6)
     assert buf.target_at(11, 1) == ("m", 0, 0)
 
 
@@ -141,7 +143,11 @@ def test_submenu_click_targets_follow_the_left_side():
 
 
 def page_tester() -> Tester:
-    return Tester(App(PAGE.state, PAGE.update, lambda s: PAGE.view(s, Ctx(0, True))), (90, 30))
+    return Tester(App(PAGE.state, PAGE.update, page_view), (90, 30))
+
+
+def page_view(s):
+    return PAGE.view(s, Ctx())
 
 
 def test_layout_extra_page_shows_wrap_padding_align_and_table():
@@ -150,21 +156,37 @@ def test_layout_extra_page_shows_wrap_padding_align_and_table():
         assert text in screen
 
 
-def test_layout_extra_drawer_slides_in_with_ticks_and_out_again():
-    t = page_tester().click("drawer")
-    assert "Inbox" not in t.screen()
-    for _ in range(SLIDE_FRAMES):
-        t.send(Tick())
-    assert "│ › Inbox" in t.screen()
-    t.press("d")
-    for _ in range(SLIDE_FRAMES):
-        t.send(Tick())
-    assert "Inbox" not in t.screen()
+def test_layout_extra_drawer_opens_with_the_focus_and_closes():
+    t = page_tester().press("d")
+    assert t.model.drawer and t.focus == ("places",)
+    t.press("esc")
+    assert not t.model.drawer and t.focus == ("tasks",)
+
+
+def test_overlay_with_a_tween_slides_by_itself_and_its_widgets_take_the_focus_while_it_opens():
+    opening = Tween(0.0, 1.0, frames=10**9).started()  # stays near 0 for the whole test
+    t = Tester(App(M(), update_none, partial(slid_list, opening)), (30, 6))
+    assert any(key == ("items",) for key, *_ in t.app._last.widgets) and "apple" not in t.screen()
+    assert "apple" in render_to_string(slid_list(Tween(0.0, 1.0).started(), M()), 30, 6)  # no App: the end value
+    closed = Tween(1.0, 0.0, frames=1)
+    assert "apple" not in render_to_string(slid_list(closed, M()), 30, 6)
+
+
+class M(Model):
+    items: ListState = ListState(("apple", "pear"))
+
+
+def update_none(m: M, msg) -> M:
+    return m
+
+
+def slid_list(slide: Tween, m: M):
+    return layers(Text("base"), Overlay(Box(List(m.items), border=True), align="left", slide=slide))
 
 
 def test_layout_extra_table_rows_reorder_by_drag():
     t = page_tester().drag(("tasks", 0), ("tasks", 2))
-    assert [r[0] for r in t.model.rows] == ["fix the bug", "ship it", "write docs", "celebrate"]
+    assert [r[0] for r in t.model.tasks.rows] == ["fix the bug", "ship it", "write docs", "celebrate"]
 
 
 def test_overlay_slide_in_an_app_click_reaches_the_slid_child():

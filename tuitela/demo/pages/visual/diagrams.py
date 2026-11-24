@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Click, Diagram, Field, Model, Panel, Tabs, Text, TextArea, Update, col, row
+from .... import Diagram, Field, Model, Panel, Tabs, Text, TextArea, Update, col, row
 from ...page import Ctx, Page
 
 SAMPLES = (
@@ -33,12 +33,19 @@ class State(Model):
         return self.set(sample=sample, source=Field(SAMPLES[sample][1], multiline=True), selected=None)
 
 
+def show_sample(s: State, sample: int) -> State:
+    return s.show(sample)
+
+
+def mark(s: State, node: str) -> State:
+    return s.set(selected=node)
+
+
 def view(s: State, ctx: Ctx):
-    editor = Panel(TextArea(s.source, focused=ctx.focused, id="source"), title="text", focused=ctx.focused,
-                   width=EDITOR_WIDTH)
-    drawing = Panel(Diagram(s.source.value, selected=s.selected, id="drawing"), title="drawing", grow=1)
+    editor = Panel(TextArea(s.source), title="text", width=EDITOR_WIDTH)
+    drawing = Panel(Diagram(s.source.value, selected=s.selected, on_select=mark), title="drawing", grow=1)
     return col(
-        Tabs(NAMES, s.sample, id="sample"),
+        Tabs(NAMES, s.sample, on_change=show_sample),
         row(editor, drawing, gap=1, height=HEIGHT),
         Text("edit the text: the drawing follows · click a node to mark it · f2 switches the sample", style="$muted"),
         gap=1,
@@ -53,25 +60,12 @@ def next_sample(s: State) -> State:
     return s.show((s.sample + 1) % len(SAMPLES))
 
 
-@update.on(Click, target=("sample", int))
-def click_sample(s: State, msg: Click) -> State:
-    return s.show(msg.target[1])
-
-
-@update.on(Click, target=("drawing", str))
-def click_node(s: State, msg: Click) -> State:
-    return s.set(selected=msg.target[1])
-
-
-update.bind("source")
-
-
 PAGE = Page("Diagrams", "Visual", "flowchart and sequence as text", view, '''
 Diagram("""
 flow right
   A[Start] --> B{Decision}
   B -->|yes| C(Process)
-""", selected=m.node, id="drawing")            # click: Click(target=("drawing", "B"))
+""", selected=m.node, on_select=mark)     # mark(m, "B"): a click or ←/→ and enter
 Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b"))   # the same, in code
 Sequence(("Client", "API")).message("Client", "API", "GET")
-''', State(), update, typing=lambda s: True)
+''', State(), update)

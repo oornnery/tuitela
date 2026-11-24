@@ -9,87 +9,62 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Done
 
-- **Core:** `Model`, `Update` with decorators (`on`, `key`, `bind`, `mount`, `focus`), effects and dialogs
-  (`toast`, `confirm`, `choose`, `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`,
-  `pick_date`, `pick_color`, `settings`, `find`), subscriptions (`every`), `Resource` for async data, workers
-  (`work`, `cancel`) with progress and cancellation.
-- **Ready-made state:** `Field` (undo, selection, word moves, search), `Selection`, `SelectState`, `Suggest`,
-  `TagsState`, `DateState`, `Focus`, `Drag`, `MenuState`, `FormState`, `FinderState`, `ModalEditorState`,
-  `NodeEditorState`.
-- **Widgets:** all of them are classes; `Component` to build your own.
-  - Layout: `Row`, `Col`, `Grid`, `Wrap`, `Padding`, `Align`, `Viewport` (windowed, scrolls both ways), `SplitPane`,
-    `Overlay` (with a slide-in animation), `Modal`.
-  - Forms: `Input`, `TextArea`, `Autocomplete`, `Select`, declarative `Form`, the modal (Vim-like) editor.
-  - Navigation and data: `ListView`, `Table` (records, CSV, alignment, draggable rows), `Tree` (children on demand),
-    `Tabs`, `Menu` (submenus, menu bar), `Finder` (fuzzy, with preview), `AstView`, `Markdown` (with tables).
-  - Graphics: `Canvas`, `Image` (half blocks or the kitty protocol), `QRCode`, `Plot`, `Diagram` (flowchart and
-    sequence, with `loop`/`alt`/`opt` blocks), `GraphView`, the node editor, frame effects (`Reveal`, `Rain`,
-    `Snow`, `Fireworks`).
-  - Frame: `Header` (with a clock), `Footer`/`Help` (every shortcut shown is clickable), `Tooltip`, toasts.
-- **Look:** 13 themes with tested contrast, shadows, fallback to 256/16 colors and `NO_COLOR`, links (OSC 8),
-  configurable default border, syntax highlighting (Python, JS/TS, Rust, Go, C, C++, Java, SQL, YAML, Bash, JSON,
-  TOML).
-- **Input:** mouse with release and drag, text selection inside a block copied on release (`App(select=True)`),
-  bracketed paste, files dropped on the terminal, clipboard, the kitty keyboard protocol, window focus events.
-- **Terminal:** full screen or inline (`App(inline=True)`, `run_inline`), suspend with `ctrl+z`, a hook for the
-  real cursor (`Buffer.cursor`), kitty images.
-- **Performance:** unchanged frames are skipped, text wrapping is cached, a `Viewport` draws only what is
-  visible, `blit` and `put` copy whole rows.
-- **Automation:** the pilot (`App.run(autopilot=..., headless=True)`) for automated flows and pytest, `Tester`,
-  snapshots, asciicast recording (`record=`, `record_key=`), frame capture as SVG, ANSI or text.
-- **Examples:** todo, counter, pomodoro, countdown, explorer (finder, search that opens folders), monitor, pipeline
-  (node editor), editor (modal, several buffers), inline (prompts in a normal script), chat (agent with tools,
-  permissions, sessions, compact).
-- **Tooling:** clean lint and types (`ty`) in CI (Linux, macOS, Windows), package with the demo, hot reload,
-  bench with four scenarios, a fuzz test and an interaction test for every gallery page.
+- **Core (Elm):** immutable `Model` with `.set()`, `update` and `view` as functions; `App(model, view, keys={...})`
+  with `Update` optional; `Update` decorators (`on`, `key` with `when=`/`unless=` by field or property name,
+  `every(seconds)`, `mount("field", sub_update)`); effects and dialogs with callbacks (`toast`, `confirm`, `choose`,
+  `prompt`, `palette`, `alert`, `menu`, `copy`, `pick_theme`, `pick_file`, `pick_date`, `pick_color`, `settings`,
+  `find`); workers (`work(fn, on_done=, on_error=, on_progress=)`, `cancel`) and `load(fn, on_done=)`; screens
+  (`push(model, view, on_close=)` / `pop(value)`); `Scope(child, path)` to reuse a view on a part of the model.
+- **Automatic wiring:** widgets receive their state from the model and the App wires it by identity; the App owns
+  the focus (tab order follows the view, a click focuses, `focus("path")`/`blur()`); the focused widget gets keys
+  before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on the widget (`on_submit`,
+  `on_click`, `on_select`, `on_change`, `on_pick`...) with `value=` for per-item actions: no lambdas needed.
+- **App defaults:** `ctrl+t` themes, `q` quits when not typing, `Footer()` with no arguments shows the focused
+  widget's keys and the app shortcuts, `confirm_quit=True`.
+- **Widgets:** all classes, in folders (`input`, `data`, `feedback`, `frame`, `dialogs`, `effects`, `editor`),
+  one per file.
+  - Layout: `Row`, `Col`, `Grid`, `Wrap`, `Padding`, `Align`, `Viewport`, `SplitPane`, `Overlay`, `Modal`,
+    `Collapsible`, `Tooltip`, a loading overlay on `Box`/`Panel` (`loading=`).
+  - Input: `Input` (with `mask=`), `TextArea`, `Autocomplete`, `Select`, `Checkbox`, `Switch`, `Slider`,
+    `RadioGroup`, `MultiSelect`, `Tags`, `Calendar`, `KeyValueEditor`, declarative `Form`, the modal (Vim-like)
+    editor with registers, marks, macros and block visual.
+  - Data: `List`, `Table` (sorting, marking, cell editing, draggable rows), `Tree` (children on demand, file trees
+    with `file_roots`), `Log` (levels, follow), `Tabs`, `Menu`, `Finder`, `JsonView`, `AstView`, `Markdown`.
+  - Feedback and effects: `Timer` (stopwatch and countdown), `Spinner`, `Progress`, `Gauge`, charts, `BigText`,
+    `Logo`, `Reveal`, `Rain`, `Snow`, `Fireworks`, toasts — every animation drives itself.
+  - Graphics: `Canvas`, `Image` (half blocks or kitty), `QRCode`, `Plot`, `Diagram`, `GraphView`, the node editor.
+- **Look:** 13 themes with tested contrast, square borders by default, 256/16 colors and `NO_COLOR`, OSC 8 links,
+  syntax highlighting for 12 languages, copy buttons on code and Markdown, hover highlight and tooltips.
+- **Input and terminal:** mouse with drag, text selection, bracketed paste, dropped files, clipboard, kitty keyboard,
+  focus events, full screen or inline, suspend, kitty images, an embedded terminal.
+- **Performance:** frame skip, cached wrapping, windowed `Viewport`, `lazy(fn, *args, key=)` subtrees, terminal
+  scroll regions when content shifts, a 30 fps cap under message floods (keys still draw at once), shared merged
+  styles, lazy imports (`import tuitela` ~18 ms), `TUITELA_PROFILE=1` frame meter. Measured and rejected: mypyc
+  (small or negative gain, fragile build), integer style table (conversion costs more than the diff saves).
+- **Automation:** the pilot, `Tester` (runs timers and animation callbacks like the App), snapshots, asciicast
+  recording, SVG/ANSI/text capture.
+- **Examples:** todo, counter, pomodoro, countdown, explorer, monitor, pipeline, editor, terminal, mux, inline, chat.
+- **Demo:** about 50 pages covering every widget and its options, with a fuzz test over all of them.
 
 ## Next steps
 
-### 1. Simpler API (decided: A + B, the core stays Elm)
+### 1. Try it for real
 
-- **A, automatic wiring:** every widget state in the model (Field, SelectState, FormState, FinderState, MenuState,
-  TerminalState, ModalEditorState, NodeEditorState...) gets keys, clicks and paste when it has the focus, with no
-  `update.bind`. Tab order comes from the order widgets appear in the view; a click focuses. No `Focus`, no manual
-  ids, no `update.focus`. An open dropdown keeps the keys until it closes; a click outside closes it.
-- **B, callbacks on the widget:** `Input(m.draft, on_submit=add)`, `Button("Save", on_click=save)`,
-  `List(..., on_select=...)`, `Select(..., on_change=...)`, `Form(..., on_submit=...)`, `Finder(..., on_pick=...)`,
-  `Menu(..., on_pick=...)`; a callback is `(model) -> model` or `(model, value) -> model`, and may return
-  `(model, cmd)`. `picked(msg)`, `submitted(msg)` and `.change` go away.
-- One name per widget where it makes sense; functional screens: `push(model, view, on_close=...)` / `pop(value)`;
-  `Footer()` with no arguments; `tuitela/widgets` in subfolders, one widget per file; every example and demo
-  page migrated, the old API removed; `examples/todo.py` in 60 to 80 lines.
+- Run the examples and the gallery in real terminals (kitty, WezTerm, iTerm2, GNOME Terminal, tmux): scroll
+  regions, kitty keyboard and images, focus events, suspend/resume and the OSC 52 clipboard were only tested
+  against escape sequences and a VT emulator.
+- The chat against a real model (OpenRouter), not only the test model.
 
-### 2. After the new API
+### 2. Rough edges seen during the migration
 
-- Widgets: `Log`, `DirectoryTree`, masked input, cell editing in `Table`, a loading indicator over an area.
-- The gallery covers everything the library offers, flags and options included.
+- Tab inside a `TextArea` indents, so keyboard users leave it with esc (where there is `on_cancel`) or a click;
+  consider a key that always leaves (e.g. ctrl+tab or esc everywhere).
+- The chat footer and a few click targets (icons, rows) still use explicit key pairs and `id=` click targets.
+- `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
-### 3. Performance, after the new API (measure each item with bench.py and the import time; keep only what wins)
+### 3. Windows
 
-- `lazy(fn, *args)` in the view: rebuild and redraw a part only when its args change (identity), reusing its cells.
-- Scroll with the terminal: when a `Viewport` scrolls N lines, use the scroll region (DECSTBM + CSI S/T) and write
-  only the new lines; fall back to the normal repaint when it does not apply.
-- Cap at about 30 frames per second while many messages arrive in a row (chat stream, embedded terminal output),
-  without delaying the answer to keys.
-- Styles as numbers: an index into a style table instead of a tuple per cell; byte-for-byte identical output.
-- Optional mypyc build of the hot modules (buffer, diff, text), with the pure-Python fallback; still no required
-  dependencies.
-- Built-in meter: `TUITELA_PROFILE=1` shows the time of each frame (view, layout, drawing, diff) and the bytes
-  written.
-
-### 4. Loose ends
-
-- Modal editor: macros, marks, named registers, block visual.
-
-### 5. Final cleanup
-
-- Review the whole codebase for repeated code, dead code, legacy from the old API and things in the wrong place
-  (e.g. `BigText` still has its own copy of the small pixel font from `tuitela/render/font.py`).
-
-### 6. Not verified on real hardware
-
-- kitty keyboard, kitty images, focus events, suspend/resume and the OSC 52 clipboard were tested against the
-  escape sequences, not on real terminals. Windows: later.
+- The terminal driver and the embedded terminal on Windows.
 
 ## Out of scope
 

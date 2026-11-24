@@ -2,64 +2,86 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from tuitela import Click, Scroll
-from tuitela.testing import assert_snapshot, press
+from tuitela import App, Click
+from tuitela.testing import Tester, assert_snapshot
 
 _spec = importlib.util.spec_from_file_location("todo", Path(__file__).parents[2] / "examples" / "todo.py")
 todo = importlib.util.module_from_spec(_spec)
 sys.modules["todo"] = todo
 _spec.loader.exec_module(todo)
 
-Todo, Todos = todo.Todo, todo.Todos
+Todos = todo.Todos
 
 
-def test_add_toggle_edit_delete_and_clear():
-    m = press(todo.update, Todos(todos=()), "a", *"milk", "enter")
-    assert m.todos == (Todo("milk"),) and m.mode == "list"
-
-    m = press(todo.update, m, " ")
-    assert m.todos[0].done
-
-    m = press(todo.update, m, "e", *["backspace"] * 4, *"bread", "enter")
-    assert m.todos == (Todo("bread", done=True),)
-
-    m = press(todo.update, m, "a", "x", "enter")
-    m = todo.update(m, todo.Confirmed("clear"))  # "c" asks for confirmation; here we confirm directly
-    assert m.todos == (Todo("x"),) and m.sel.index == 0
-
-    m = press(todo.update, m, "d")
-    assert m.todos == () and m.sel.index == 0
+def _tester(model=None) -> Tester:
+    return Tester(App(model or Todos(), todo.update, todo.view), (60, 16))
 
 
-def test_esc_cancels_and_empty_draft_is_ignored():
-    m = press(todo.update, Todos(todos=()), "a", "enter", "esc")
-    assert m.todos == () and m.mode == "list"
+def titles(t: Tester) -> list[str]:
+    return [item.title for item in t.model.todos.items]
 
 
-def test_q_types_while_editing_and_quits_in_list():
-    m = press(todo.update, Todos(todos=()), "a", "q")
-    assert m.draft.value == "q"
-    assert press(todo.update, Todos(), "q", "d") == Todos()
+def test_the_list_has_the_focus_and_enter_checks_the_marked_task():
+    t = _tester()
+    assert t.focus == ("todos",)
+    t.press("enter")
+    assert t.model.todos.items[0].done
+    t.press("down", " ")
+    assert not t.model.todos.items[1].done
 
 
-def test_mouse_selects_then_toggles():
-    m = todo.update(Todos(), Click(0, 0, target=("todos", 1)))
-    assert m.sel.index == 1 and m.todos[1].done
-    m = todo.update(m, Click(0, 0, target=("todos", 1)))
-    assert not m.todos[1].done
-    assert todo.update(m, Scroll(0, 0, -1)).sel.index == 0
+def test_tab_to_the_field_type_and_enter_adds_a_task_with_a_toast():
+    t = _tester()
+    t.press("tab").type("milk").press("enter")
+    assert titles(t) == ["learn tuitela", "write a todo app", "milk"]
+    assert t.model.draft.value == "" and t.toasts == ["task added"]
+    t.press("enter")  # an empty draft is ignored
+    assert len(t.model.todos) == 3
 
 
-def test_view_snapshot():
-    assert_snapshot(todo.view(Todos()), 60, 14, Path(__file__).parents[1] / "snapshots" / "todo.txt")
+def test_rename_fills_the_field_moves_the_focus_and_enter_saves():
+    t = _tester()
+    t.press("e")
+    assert t.focus == ("draft",) and t.model.draft.value == "learn tuitela" and "rename" in t.screen()
+    t.press(*["backspace"] * 7).type("python").press("enter")
+    assert titles(t)[0] == "learn python" and not t.model.editing and t.focus == ("todos",)
 
 
-def test_clear_done_asks_confirmation_through_the_app():
-    from tuitela import App
-    from tuitela.testing import Tester
+def test_esc_cancels_the_rename():
+    t = _tester()
+    t.press("e", "x", "esc")
+    assert titles(t)[0] == "learn tuitela" and t.focus == ("todos",) and t.model.draft.value == ""
 
-    t = Tester(App(Todos(), todo.update, todo.view), (60, 16))
+
+def test_q_types_in_the_field_and_quits_from_the_list():
+    t = _tester()
+    t.press("tab", "q")
+    assert t.model.draft.value == "q" and t.running
+    t.press("shift+tab", "q")
+    assert not t.running
+
+
+def test_clear_done_asks_first_and_only_when_something_is_done():
+    t = _tester()
     t.press("c")
     assert "Remove 1 done task(s)?" in t.screen()
     t.press("left", "enter")
-    assert t.model.todos == (Todo("learn tuitela"),)
+    assert titles(t) == ["learn tuitela"]
+    t.press("c")
+    assert t.dialog is None  # nothing is done: the shortcut is off (and not in the footer)
+    assert "clear done" not in t.screen()
+
+
+def test_a_click_marks_a_task_and_a_second_click_checks_it():
+    t = _tester()
+    t.press("tab")  # the focus is on the field: the click moves it back to the list
+    second = next(rect for target, rect in t.app._last.regions if isinstance(target, tuple) and target[1:] == (1,))
+    t.send(Click(second.x + 2, second.y))
+    assert t.focus == ("todos",) and t.model.todos.index == 1 and t.model.todos.items[1].done is True
+    t.send(Click(second.x + 2, second.y))
+    assert t.model.todos.items[1].done is False
+
+
+def test_the_frame_snapshot():
+    assert_snapshot(App(Todos(), todo.update, todo.view), 60, 14,
+                    Path(__file__).parents[1] / "snapshots" / "todo.txt")

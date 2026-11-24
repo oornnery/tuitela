@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `chat` 
 from chat.agent.models import fetch_models
 from chat.agent.store import load_prefs, load_prompts, new_session_id
 from chat.ui.state import Chat, Prefs
-from chat.ui.update import route, subscriptions
+from chat.ui.update import update
 from chat.ui.view import view
 from tuitela import App
 
@@ -25,9 +25,9 @@ def main() -> None:
     known = Prefs.__dataclass_fields__
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
-                 prefs=prefs, intro=0)
-    App(model, route, view, init=fetch_models, subscriptions=subscriptions, quit_on_ctrl_c=False, hover=True,
-        select=True, theme_key="ctrl+t", border="square").run()
+                 prefs=prefs, intro=True)
+    App(model, update, view, init=fetch_models, quit_on_ctrl_c=False, quit_key=None, hover=True, select=True,
+        border="square").run()
 
 
 if __name__ == "__main__":

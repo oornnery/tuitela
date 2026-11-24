@@ -1,20 +1,22 @@
-"""Dashboard: a Grid of cards with animated data and sections that open and close."""
+"""Dashboard: a Grid of cards with live data and sections that open and close."""
 
 from __future__ import annotations
 
 import math
 
-from .... import BarChart, Click, Collapsible, Grid, Model, Panel, Sparkline, Table, Text, Update, col
+from .... import BarChart, Collapsible, CollapsibleState, Grid, Model, Panel, Sparkline, Table, Text, Update, col
 from ...page import Ctx, Page
-from .charts import WEEK, wave
+from .charts import STEP, WEEK, wave
 
 SERVICES = (("api", "ok"), ("queue", "ok"), ("search", "slow"), ("e-mail", "ok"))
-SECTIONS = ("Summary", "Services", "Load per day")
+SLOW_MS = (120, 80)  # base and spread of the slow service's response time
 
 
 class State(Model):
-    open: frozenset = frozenset({"Summary"})
-    sel: int = 0  # the marked section (↑/↓)
+    t: int = 0  # samples so far: the fake data is a function of it
+    summary: CollapsibleState = CollapsibleState(open=True)
+    services: CollapsibleState = CollapsibleState()
+    load: CollapsibleState = CollapsibleState()
 
 
 def stat(title: str, value: str, values: list[float], color: str) -> Panel:
@@ -22,25 +24,20 @@ def stat(title: str, value: str, values: list[float], color: str) -> Panel:
 
 
 def view(s: State, ctx: Ctx):
-    cpu, mem, req = wave(ctx.frame, 40), wave(ctx.frame, 40, 2.1), wave(ctx.frame, 40, 4.2)
-    services = [[n, st if st == "ok" else f"{st} ({120 + ctx.frame % 80} ms)"] for n, st in SERVICES]
-
-    def section(name: str, summary: str, *body):
-        marked = ctx.focused and SECTIONS[s.sel] == name
-        title = Text(f" {name} ", style="bold $bg on $primary" if marked else "bold")
-        return Collapsible(title, *body, open=name in s.open, summary=summary, id=("section", name))
-
+    cpu, mem, req = wave(s.t, 40), wave(s.t, 40, 2.1), wave(s.t, 40, 4.2)
+    services = [[n, st if st == "ok" else f"{st} ({SLOW_MS[0] + s.t % SLOW_MS[1]} ms)"] for n, st in SERVICES]
     return col(
         Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
              stat("Memory", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
              stat("Requests/s", f"{int(300 + req[-1] * 900)}", req, "$success"),
              stat("Errors", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error"), columns=4, gap=1),
-        section("Summary", "4 services, 1 slow",
-                Text("Search is slower than usual; the other services respond well.", style="$muted")),
-        section("Services", f"{len(SERVICES)} items", Table(["service", "status"], services, zebra=True)),
-        section("Load per day", "7 days",
-                BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)], maximum=100)),
-        Text("↑/↓ marks a section · enter or a click opens it · a opens/closes all", style="$muted"),
+        Collapsible("Summary", Text("Search is slower than usual; the other services respond well.",
+                                    style="$muted"), open=s.summary, summary="4 services, 1 slow"),
+        Collapsible("Services", Table(services, columns=("service", "status"), zebra=True), open=s.services,
+                    summary=f"{len(SERVICES)} items"),
+        Collapsible("Load per day", BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)],
+                                             maximum=100), open=s.load, summary="7 days"),
+        Text("tab marks a section · enter or a click opens it · a opens/closes all", style="$muted"),
         gap=1,
     )
 
@@ -48,28 +45,19 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.key("up", "k", "down", "j", help="section")
-def move(s: State, key) -> State:
-    step = -1 if key.name in ("up", "k") else 1
-    return s.set(sel=(s.sel + step) % len(SECTIONS))
-
-
-@update.key("enter", " ", help="open/close")
-def toggle_marked(s: State) -> State:
-    return s.set(open=s.open ^ {SECTIONS[s.sel]})
+@update.every(STEP)
+def sample(s: State) -> State:
+    return s.set(t=s.t + 1)
 
 
 @update.key("a", help="open/close all")
 def toggle_all(s: State) -> State:
-    return s.set(open=frozenset() if s.open else frozenset(SECTIONS))
+    is_open = not (s.summary.open or s.services.open or s.load.open)
+    return s.set(summary=CollapsibleState(is_open), services=CollapsibleState(is_open), load=CollapsibleState(is_open))
 
 
-@update.on(Click, target=("section", str))
-def toggle(s: State, msg: Click) -> State:
-    return s.set(open=s.open ^ {msg.target[1]}, sel=SECTIONS.index(msg.target[1]))
-
-
-PAGE = Page("Dashboard", "Visual", "Grid of cards, animated data and sections that open and close", view, '''
+PAGE = Page("Dashboard", "Visual", "Grid of cards, live data and sections that open and close", view, '''
 Grid(*cards, columns=4, gap=1)
-Collapsible("Services", table, open=is_open, summary="4 items", id="services")
+Collapsible("Services", table, open=m.services, summary="4 items")  # CollapsibleState
+@update.every(0.08)       # new samples for the sparklines
 ''', State(), update)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Field, Focus, Help, Input, Model, Panel, Text, TextArea, Update, col, copy, row, toast
+from .... import Field, Help, Input, Model, Panel, Text, TextArea, Update, col, copy, focus, row, toast
 from ...page import Ctx, Page
 
 SAMPLE = """Monday: buy apples and bananas.
@@ -10,11 +10,10 @@ Tuesday: study Python and Rust.
 Wednesday: review the file notes.txt.
 Thursday: study Go; Friday: rest."""
 KEYS = (("ctrl+z / ctrl+y", "undo / redo"), ("shift+arrows", "select"), ("ctrl+←/→", "word"),
-        ("ctrl+a", "all"), ("ctrl+w", "delete word"), ("alt+c", "copy"), ("tab", "search"))
+        ("ctrl+a", "all"), ("ctrl+w", "delete word"), ("alt+c", "copy"), ("esc", "search"))
 
 
 class State(Model):
-    focus: Focus = Focus(("text", "search"))
     text: Field = Field(SAMPLE, cursor=0, multiline=True)
     query: Field = Field("study")
     copied: str = ""
@@ -24,10 +23,8 @@ def view(s: State, ctx: Ctx):
     sel = s.text.selection
     status = f"selection {sel[0]}–{sel[1]}: {s.text.selected_text!r}" if sel else f"cursor at {s.text.cursor}"
     return col(
-        Panel(TextArea(s.text, focused=ctx.focused and s.focus.is_on("text"), line_numbers=True, id="text"),
-              title="TextArea", focused=ctx.focused and s.focus.is_on("text")),
-        row(Text("find ", style="$muted"),
-            Input(s.query, placeholder="text…", focused=ctx.focused and s.focus.is_on("search"), id="search", grow=1),
+        Panel(TextArea(s.text, line_numbers=True, on_cancel=to_search), title="TextArea (esc: search)"),
+        row(Text("find ", style="$muted"), Input(s.query, placeholder="text…", on_submit=find_next, grow=1),
             Text("  enter: next · shift+enter: previous", style="$muted")),
         Text(status, style="$muted", wrap=False),
         Text(f"copied: {s.copied!r}" if s.copied else "select some text and press alt+c", style="$muted"),
@@ -36,8 +33,20 @@ def view(s: State, ctx: Ctx):
     )
 
 
+def to_search(s: State):
+    return s, focus("query")
+
+
+def find_next(s: State) -> State:
+    return s.set(text=s.text.find(s.query.value))
+
+
 update = Update()
-update.focus("focus", help="text/search")
+
+
+@update.key("shift+enter", help="previous match")
+def find_previous(s: State) -> State:
+    return s.set(text=s.text.find(s.query.value, backwards=True))
 
 
 @update.key("alt+c", help="copy selection")
@@ -48,17 +57,9 @@ def copy_selection(s: State):
     return s.set(copied=text), [copy(text), toast(f"{len(text)} characters copied", "success")]
 
 
-@update.key("enter", "shift+enter", when=lambda s: s.focus.is_on("search"))
-def find(s: State, key) -> State:
-    return s.set(text=s.text.find(s.query.value, backwards=key.name == "shift+enter"))
-
-
-update.bind("text", when=lambda s: s.focus.is_on("text"))
-update.bind("query", when=lambda s: s.focus.is_on("search"))
-
-
 PAGE = Page("Editing", "Input", "TextArea with undo, selection, search and copy", view, '''
-text: Field = Field("...", multiline=True)     update.bind("text")
-m.set(text=m.text.find("study"))              # selects the next match
+TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
+Input(m.query, on_submit=find_next)
+m.set(text=m.text.find(m.query.value))       # selects the next match
 return m, [copy(m.text.copy()), toast("copied")]
-''', State(), update, typing=lambda s: True)
+''', State(), update)

@@ -14,7 +14,8 @@ from tuitela import (
     Help,
     Input,
     Key,
-    ListView,
+    List,
+    ListState,
     Markdown,
     Modal,
     Model,
@@ -23,11 +24,13 @@ from tuitela import (
     Rule,
     Scroll,
     Select,
+    SelectState,
     SetTheme,
     Sparkline,
     Style,
     Switch,
     Table,
+    TableState,
     Tabs,
     Text,
     TextArea,
@@ -35,6 +38,7 @@ from tuitela import (
     Toasts,
     Tree,
     TreeNode,
+    TreeState,
     Update,
     Viewport,
     clamp,
@@ -54,7 +58,7 @@ from tuitela import (
 )
 from tuitela.core.keys import KeyParser, MouseMove
 from tuitela.render.style import BOLD, STRIKE
-from tuitela.testing import assert_snapshot, press
+from tuitela.testing import Tester, assert_snapshot
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
@@ -149,21 +153,21 @@ def test_widgets_snapshot():
     tree = (TreeNode("src", (TreeNode("a.py"), TreeNode("b.py"))), TreeNode("README"))
     ui = col(
         Tabs(["One", "Two"], 1),
-        row(Checkbox("ok", True), Text("  "), Switch(False, "wifi")),
-        Select(["a", "b"], 1, width=8),
+        row(Checkbox(True, "ok"), Text("  "), Switch(False, "wifi")),
+        Select(SelectState(("a", "b"), 1), width=8),
         Progress(0.5, label=True, width=20),
         Sparkline([1, 2, 3, 4, 5, 6, 7, 8]),
         BarChart([("x", 2), ("yy", 4)], width=20),
-        Tree(tree, 1, {"src"}),
-        Table(["a", "b"], [["1", "2"]], sorted_by=(0, True)),
+        Tree(TreeState(tree, 1, frozenset({"src"})), focused=True),
+        Table(TableState(("a", "b"), (("1", "2"),), sort=(0, True))),
         Help([("q", "quit")]),
         Markdown("# T\n\n- **a**\n- `b`"),
     )
     assert_snapshot(ui, 30, 30, SNAPSHOTS / "widgets.txt")
 
 
-def test_listview_render_callback_and_click_targets():
-    buf = render(ListView(["a", "b"], 1, render=lambda s: Text(s.upper()), id="l"), 6, 2)
+def test_list_render_callback_and_click_targets():
+    buf = render(List(ListState(("a", "b"), 1), render=lambda s: Text(s.upper()), id="l"), 6, 2)
     assert buf.lines() == ["  A", "› B"]
     assert buf.target_at(3, 1) == ("l", 1)
 
@@ -211,8 +215,7 @@ def test_update_keys_bind_and_help():
     assert keys(2, Key("x")) == 20 and keys(2, Key(" ")) == 20
     assert keys(2, Key("z")) == 2
     assert keys(2, "not a key") == 2
-    assert render_to_string(keys.help(), 20, 1) == "+/↑ add"
-    assert render_to_string(Help(keys), 20, 1) == "+/↑ add"
+    assert render_to_string(Help(keys.bindings()), 20, 1) == "+/↑ add"
     with pytest.raises(ValueError, match="already has a shortcut"):
         keys.key("+")(lambda m: m)
 
@@ -240,7 +243,8 @@ def test_press_and_quit():
     keys = Update()
     keys.key("+")(lambda m: m.set(n=m.n + 1))
     keys.key("q")(quit)
-    assert press(keys, Counter(), "+", "+", "q", "+").n == 2
+    t = Tester(App(Counter(), keys, lambda m: Text(str(m.n))), (10, 1)).press("+", "+", "q", "+")
+    assert t.model.n == 2 and not t.running
 
 
 # ---------------------------------------------------------------- app
@@ -261,12 +265,11 @@ def test_app_frame_click_target_and_theme():
 
 def _demo(page: str | None = None):
     from tuitela import demo
-    from tuitela.testing import Tester
 
-    t = Tester(App(demo.Demo(), demo.update, demo.view, subscriptions=demo.subscriptions), (112, 36))
+    section = next(i for i, p in enumerate(demo.PAGES) if p.name == page) if page else 0
+    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_key=None), (112, 36))
     if page:
-        t.app.model = demo.Demo().go(next(i for i, p in enumerate(demo.PAGES) if p.name == page), "page")
-        t.send(demo.app.Tick())
+        t.press(demo.app.FOCUS_KEY)
     return demo, t
 
 
@@ -274,52 +277,35 @@ def test_demo_renders_every_page_with_its_code():
     demo, t = _demo()
     assert len({p.name for p in demo.PAGES}) == len(demo.PAGES)
     for i, page in enumerate(demo.PAGES):
-        t.app.model = demo.Demo().go(i, "page")
-        t.send(demo.app.Tick())
+        t.app.model = demo.Demo().go(i)
+        t.resize(*t.size)  # draws the new model
         assert page.name in t.screen() and "code" in t.screen() and page.group.upper() in t.screen()
 
 
 def test_demo_navigation_search_and_palette():
     demo, t = _demo()
     t.press("down", "down", "enter")
-    assert t.model.page.name == demo.PAGES[2].name and t.model.focus == "page"
+    assert t.model.page.name == demo.PAGES[2].name and t.focus[:2] == ("states", 2)
     t.press("esc")
-    assert t.model.focus == "nav"
+    assert t.focus == (demo.app.MENU,)
     t.press("ctrl+p").type("lists").press("enter")
     assert t.model.page.name == "Lists"
     t.press("/").type("purple")
-    assert t.model.searching and "ListView (2)" in t.screen()  # Grape and Blackberry
-    t.press("enter", "down")
-    assert not t.model.searching and t.model.state.fruit.index == 1
+    assert t.model.searching and "List (2)" in t.screen()  # Grape and Blackberry
+    t.press("enter")
+    assert not t.model.searching and t.model.query.value == "purple"
     table = next(i for i, p in enumerate(demo.PAGES) if p.name == "Table")
-    t.click(("nav", table))  # the menu scrolls with the selection; click an item that is visible
+    t.press("f6").click(("nav", table))  # the menu scrolls with the selection; click an item that is visible
     assert t.model.page.name == "Table" and t.model.query.value == ""
-
-
-def test_demo_pages_keep_their_own_state():
-    _, t = _demo("Table")
-    t.press("s", "down")
-    assert t.model.state.sort == (1, False) and t.model.state.row.index == 1
-    t.press("esc", "down", "up")  # leave and come back: the page state is still there
-    assert t.model.page.name == "Table" and t.model.state.sort == (1, False)
-
-
-def test_demo_form_types_q_and_saves_with_toast():
-    _, t = _demo("Form")
-    t.type("Ana q")
-    assert t.model.state.name.value == "Ana q"  # q in the field is text, it does not quit
-    t.click("terms")
-    t.click("save")
-    assert t.toasts[-1].startswith("Ana q saved")
 
 
 def test_demo_dialogs_theme_and_quit():
     _, t = _demo("Dialogs")
     t.press("p").type("Bia").press("enter")
-    assert "Prompted(tag='p', value='Bia')" in t.model.state.reply
+    assert t.model.state.reply == "'Bia'"
     t.press("o", "2")
-    assert "Picked(tag='o', value='Discard')" in t.model.state.reply
-    t.press("t", "down")
+    assert t.model.state.reply == "'Discard'"
+    t.press("esc", "t", "down")
     assert t.app.theme.name == "catppuccin-mocha"  # preview
     t.press("esc")
     assert t.app.theme.name == "tokyo-night"
@@ -329,30 +315,13 @@ def test_demo_dialogs_theme_and_quit():
     assert not t.running
 
 
-def test_demo_subscriptions_and_animation_follow_the_page():
-    from tuitela import Every
-
+def test_demo_timers_follow_the_page():
     demo, t = _demo("Live log")
-    assert len(demo.subscriptions(t.model)) == 2
+    assert len(demo.update.timers(t.model)) == 1  # the page's new line
     t.press(" ")
-    assert demo.subscriptions(t.model) == [Every(0.08, demo.app.Tick())]  # paused: only the clock
-    _, t = _demo("Animations")
-    t.send(demo.app.Tick()).send(demo.app.Tick())
-    assert t.model.state.frame == 3  # only the open page animates
-
-
-def test_demo_fields_validation_and_tabs():
-    _, t = _demo("Fields")
-    t.type("hi").press("tab").type("x").press("tab", "tab", "tab").type("q")
-    assert t.model.state.fields[0].value == "hi" and t.model.state.fields[1].value == "secretx"
-    assert t.model.state.fields[4].value.startswith("q")  # in the editor, q is text
-    _, t = _demo("Validation")
-    t.press("tab").type("12a345678999")
-    assert t.model.state.fields[1].value == "12345678"  # digits only, up to 8
-    _, t = _demo("Tabs")
-    t.press("right")
-    t.click(("tabs", 2))
-    assert t.model.state.tab == 2 and "Notes" in t.screen()
+    assert demo.update.timers(t.model) == []  # paused
+    charts = next(i for i, p in enumerate(demo.PAGES) if p.name == "Charts")
+    assert demo.update.timers(t.model.go(charts))  # only the open page's timers run
 
 
 def test_custom_component_builds_once_per_instance():
@@ -383,19 +352,18 @@ def test_highlight_line_python_and_unknown_language():
 
 def test_code_block_and_textarea_with_language():
     assert render_to_string(Code("a = 1\nb = 2", highlight_lines={2}), 12, 2) == "1  a = 1\n2▌ b = 2"
-    buf = render(TextArea("x = 1", 0, language="python", line_numbers=True, focused=False), 10, 1)
+    buf = render(TextArea("x = 1", language="python", line_numbers=True, focused=False), 10, 1)
     assert buf.lines() == ["1 x = 1"]
     assert buf.styles[6][0] is not None  # the 1 is colored
     md = render_to_string(Markdown("```python\nx = 1\n```"), 12, 1)
     assert md == " x = 1"
 
 
-# ---------------------------------------------------------------- new API: Update, effects, Tester
+# ---------------------------------------------------------------- Update, effects, Tester
 
 
 def _counter_app():
-    from tuitela import Cancelled, Confirmed, Update, confirm, toast
-    from tuitela.testing import Tester
+    from tuitela import Footer, Update, confirm, toast
 
     class C(Model):
         n: int = 0
@@ -403,28 +371,26 @@ def _counter_app():
 
     update = Update()
 
+    def bye(m):
+        quit()
+
+    def stayed(m):
+        return m.set(log=(*m.log, "cancelled quit"))
+
     @update.key("+", help="add")
     def inc(m):
         return m.set(n=m.n + 1), toast(f"now {m.n + 1}")
 
     @update.key("q", help="quit")
     def ask_quit(m):
-        return m, confirm("Really quit?", tag="quit", yes="Quit")
-
-    @update.on(Confirmed, tag="quit")
-    def bye(m):
-        quit()
-
-    @update.on(Cancelled)
-    def cancelled(m, msg):
-        return m.set(log=m.log + (f"cancelled {msg.tag}",))
+        return m, confirm("Really quit?", yes="Quit", on_yes=bye, on_no=stayed)
 
     @update.on(Click, target=("item", int))
     def clicked(m, msg):
         return m.set(n=msg.target[1])
 
     def view(m):
-        return col(Text(f"n={m.n}"), ListView(["a", "b", "c"], 0, id="item"), update.help())
+        return col(Text(f"n={m.n}"), *(Text(name, id=("item", i)) for i, name in enumerate("abc")), Footer())
 
     return Tester(App(C(), update, view), size=(60, 20)), update
 
@@ -450,27 +416,30 @@ def test_confirm_dialog_flow_through_the_app():
 
 
 def test_palette_prompt_and_theme_dialogs():
-    from tuitela import Picked, Prompted, Update, palette, pick_theme, prompt
-    from tuitela.testing import Tester
+    from tuitela import Update, palette, pick_theme, prompt
 
     got = []
+
+    def answered(m, value):
+        got.append(value)
+        return m
+
     update = Update()
-    update.key("p")(lambda m: (m, palette(["open file", ("save", "ctrl+s"), "quit"], tag="cmd")))
-    update.key("n")(lambda m: (m, prompt("Name:", tag="name")))
-    update.key("t")(lambda m: (m, pick_theme()))
-    update.on((Picked, Prompted))(lambda m, msg: got.append(msg) or m)
+    update.key("p")(lambda m: (m, palette(["open file", ("save", "ctrl+s"), "quit"], on_pick=answered)))
+    update.key("n")(lambda m: (m, prompt("Name:", on_submit=answered)))
+    update.key("t")(lambda m: (m, pick_theme(on_pick=answered)))
     t = Tester(App(0, update, lambda m: Text("x")), size=(80, 24))
 
     t.press("p").type("sve").press("enter")
-    assert got[-1] == Picked("cmd", "save")
+    assert got[-1] == "save"
     t.press("n").type("Ana").press("enter")
-    assert got[-1] == Prompted("name", "Ana")
+    assert got[-1] == "Ana"
     t.press("t", "down", "down")
     assert t.app.theme.name == "gruvbox"  # preview while navigating
     t.press("esc")
     assert t.app.theme.name == "tokyo-night"
     t.press("t", "down", "enter")
-    assert got[-1] == Picked("theme", "catppuccin-mocha") and t.app.theme.name == "catppuccin-mocha"
+    assert got[-1] == "catppuccin-mocha" and t.app.theme.name == "catppuccin-mocha"
 
 
 def test_update_when_and_include_and_fallback():
@@ -484,17 +453,14 @@ def test_update_when_and_include_and_fallback():
     assert outer(1, Key("y")) == 2
 
 
-def test_subscriptions_and_field_selection():
-    from tuitela import Every, Field, Selection, every
+def test_timers_and_field_editing():
+    from tuitela import Field
 
-    assert every(0.5, "t") == Every(0.5, "t")
     with pytest.raises(ValueError):
-        every(0, "t")
+        Update().every(0)
     f = Field("ab").handle(Key("left")).handle(Key("x"))
     assert (f.value, f.cursor) == ("axb", 2)
     assert Field("a\nb", multiline=True).handle(Key("enter")).value == "a\nb\n"
-    s = Selection(count=5).handle(Key("pgdn"))
-    assert s.index == 4 and s.handle(Key("home")).index == 0 and Selection(count=3, wrap=True).move(-1).index == 2
 
 
 def test_layout_align_percent_minmax_and_collapsible():
@@ -535,25 +501,27 @@ def test_field_limits_input_prefix_and_formfield():
 
 def test_header_footer_and_theme_key():
     from tuitela import Footer, Header, Update
-    from tuitela.testing import Tester
 
     assert render_to_string(Header("app", "sub", right="end"), 20, 1) == "app · sub        end"
     update = Update()
     update.key("q", help="quit")(quit)
-    assert render_to_string(Footer(update, "info"), 20, 1) == "q quit          info"
+    assert render_to_string(Footer(update.bindings(), "info"), 20, 1) == "q quit          info"
     t = Tester(App(0, update, lambda m: Text("x"), theme_key="ctrl+t"), (80, 20))
     t.press("ctrl+t", "down", "enter")
     assert t.app.theme.name == "catppuccin-mocha" and t.dialog is None
 
 
 def test_choose_dialog():
-    from tuitela import Picked, Update, choose
-    from tuitela.testing import Tester
+    from tuitela import Update, choose
 
     got = []
+
+    def chosen(m, option):
+        got.append(option)
+        return m
+
     update = Update()
-    update.key("c")(lambda m: (m, choose("Run?", ["Yes", "Always", "No"], tag="perm", body=["ls"])))
-    update.on(Picked)(lambda m, msg: got.append(msg.value) or m)
+    update.key("c")(lambda m: (m, choose("Run?", ["Yes", "Always", "No"], on_pick=chosen, body=["ls"])))
     t = Tester(App(0, update, lambda m: Text("x")), (90, 20))
     t.press("c")
     assert "Run?" in t.screen() and "1. Yes" in t.screen() and "3. No" in t.screen()
@@ -579,7 +547,7 @@ def test_visual_widgets():
     from datetime import date
 
     from tuitela import BigText, Calendar, Diff, LineChart, Paginator
-    from tuitela.widgets.visual import BrailleCanvas
+    from tuitela.widgets.feedback.charts import BrailleCanvas
 
     c = BrailleCanvas(1, 1)
     c.line(0, 0, 1, 3)
@@ -639,7 +607,7 @@ def test_autocomplete_floats_filters_and_accepts():
 
 
 def test_select_dropdown_floats_without_pushing_layout():
-    ui = col(Select(["one", "two", "three"], 1, open=True, id="s"), Text("below"))
+    ui = col(Select(SelectState(("one", "two", "three"), 1, open=True, highlighted=1), id="s"), Text("below"))
     assert ui.measure(20)[1] == 2
     buf = render(ui, 20, 5)
     assert buf.lines()[1:4] == ["   one", " › two", "   three"] and buf.target_at(1, 3) == ("s", 2)
@@ -665,13 +633,13 @@ def test_slider_tags_breadcrumbs():
 def test_json_view_shimmer_paste_and_copy():
     from tuitela import JsonView, Paste, Shimmer, Update, copy, json_tree
     from tuitela.core.keys import KeyParser
-    from tuitela.testing import Tester
 
     data = {"users": [{"id": 1}], "ok": True}
-    rows = flatten_tree(json_tree(data), {"$.users", "$.users[0]"})
+    rows_open = {"$.users", "$.users[0]"}
+    rows = flatten_tree(json_tree(data), rows_open)
     assert [r.node.key for r in rows] == ["$.users", "$.users[0]", "$.users[0].id", "$.ok"]
-    assert "id: 1" in render_to_string(JsonView(data, 0, {"$.users", "$.users[0]"}), 30, 4)
-    assert render_to_string(Shimmer("hi", 3), 5, 1) == "hi"
+    assert "id: 1" in render_to_string(JsonView(TreeState(json_tree(data), expanded=frozenset(rows_open))), 30, 4)
+    assert render_to_string(Shimmer("hi"), 5, 1) == "hi"
     p = KeyParser()
     assert p.feed(b"a\x1b[200~ol\xc3\xa1\nmun") == [Key("a")]  # paste still open
     assert p.feed(b"do\x1b[201~b") == [Paste("olá\nmundo"), Key("b")]

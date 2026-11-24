@@ -169,7 +169,7 @@ def test_inline_fixed_height_and_redraw_in_place_after_resize():
 
 def test_inline_dialog_grows_the_area_and_the_answer_ends_the_app():
     update = lines_update()
-    update.key("d")(lambda m: (m, confirm("Delete?", tag="del")))
+    update.key("d")(lambda m: (m, confirm("Delete?")))
 
     async def script(pilot):
         await pilot.press("d")
@@ -546,6 +546,11 @@ def test_inline_example_confirm_pick_and_progress():
 
     assert run(ex.Confirm(question="Install?"), ex.confirm_update, ex.confirm_view, answer_no).answer is False
 
+    async def tab_to_no_and_back(pilot):
+        await pilot.press("tab", "shift+tab", "enter")
+
+    assert run(ex.Confirm(question="Install?"), ex.confirm_update, ex.confirm_view, tab_to_no_and_back).answer
+
     async def pick_third(pilot):
         await pilot.press("down", "down", "enter")
 
@@ -555,7 +560,7 @@ def test_inline_example_confirm_pick_and_progress():
     async def wait(pilot):
         await pilot.wait_for("done")
 
-    job = run(ex.Job(), ex.job_update, ex.job_view, wait, init=ex.work(ex.download))
+    job = run(ex.Job(), Update(), ex.job_view, wait, init=ex.fetch())
     assert job.result == f"{ex.STEPS} files" and job.done == 1.0
 
 

@@ -2,23 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import field
 from typing import Any
 
 from tuitela import Field, Model
 
 from ..agent.config import MODEL, MODELS
-from .config import INTRO_FRAMES
-
-
-@dataclass(frozen=True)
-class Tick:
-    pass
-
-
-@dataclass(frozen=True)
-class IntroTick:
-    pass
 
 
 class Entry(Model):
@@ -62,9 +51,9 @@ class Chat(Model):
     context: int = 0  # tokens the conversation takes in the model's window
     cost: float = 0.0  # dollars spent in this conversation
     limits: Any = field(default_factory=dict)  # model -> (window, input price, output price), from the API
-    hover: Any = None  # id of the node under the mouse (for tooltips)
+    hover: Any = None  # id of the node under the mouse (lights the icon under it)
     term: Any = None  # TerminalState of the shell pane; None until it is first opened
-    term_open: bool = False  # the pane is showing and has the keys
+    term_open: bool = False  # the pane is showing
     closed: frozenset = frozenset()  # collapsed side panel sections
     # text field, menu and prompt history
     draft: Field = Field()
@@ -75,10 +64,9 @@ class Chat(Model):
     busy: bool = False
     run: int = 0
     token: Any = None
-    frame: int = 0
-    started: int = 0
+    started: float = 0.0  # time.monotonic() when the answer started (the status line counts the seconds)
     scroll: int = 0
-    intro: int = INTRO_FRAMES  # frames of the opening animation already shown (0 at startup: play it)
+    intro: bool = False  # the opening animation is playing (True at startup)
 
     @property
     def model_name(self) -> str:
@@ -91,7 +79,12 @@ class Chat(Model):
 
     @property
     def playing_intro(self) -> bool:
-        return self.prefs.intro and self.intro < INTRO_FRAMES
+        return self.prefs.intro and self.intro
+
+    @property
+    def idle(self) -> bool:
+        """Not answering: the commands that change the conversation are on."""
+        return not self.busy
 
     @property
     def name(self) -> str:

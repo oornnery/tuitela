@@ -1,36 +1,29 @@
 """Menus: context menus, with submenus, and a menu bar (`horizontal=True`).
 
-    bar = MenuState(items=[("File", ["Open", ("Save", "ctrl+s")]), ("Help", ["About"])],
-                    horizontal=True, id="bar")
-    Menu(m.bar)                        # draws the bar and the open submenu above the rest
-
-    @update.on((Key, Click))           # before bind: the chosen item, if any
-    def chose(m, ev):
-        item = m.bar.picked(ev)
-        return (m.set(bar=m.bar.close()), toast(item.label)) if item else None
-
-    update.bind("bar")                 # arrows, enter, esc, click and mouse hover
+    bar: MenuState = MenuState(items=[("File", ["Open", ("Save", "ctrl+s")]), ("Help", ["About"])],
+                               horizontal=True)                          # in the model
+    Menu(m.bar, on_pick=run)           # in the view: run(m, label); the open submenu floats above the rest
+    return m, menu(["Copy", "Paste"], on_pick=run, at=(x, y))            # a context menu, as a dialog
 """
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Union
 
-from ..core.effects import Cancelled, OpenDialog, Picked
-from ..core.keys import Click, Key, MouseMove
+from ..core.effects import OpenDialog, Reply, answer
+from ..core.keys import PICK_KEYS, Click, Key, MouseMove
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Node
+from ..render.node import UNSET, Node, Widget
 from ..render.style import Style, StyleLike
 from ..render.text import str_width, truncate
 from .box import Box
 
 SHORTCUT_GAP = 3  # minimum space between the label and the shortcut
 SUBMENU_MARK = "▸"
-PICK_KEYS = ("enter", " ")
 BACK_KEYS = ("left", "h")
 FORWARD_KEYS = ("right", "l")
 UP_KEYS = ("up", "k")
@@ -80,15 +73,15 @@ class MenuState(Model):
 
         ctx = MenuState(items=["Open", None, "Quit"]); ctx.handle(Key("down")).current.label == "Quit"
 
-    `horizontal=True` is a bar: ←/→ switch menus, ↓ or enter open, esc closes. With `id`, clicks and
-    mouse hover over the `(id, index, ...)` targets are handled too. `picked(ev)` tells the chosen item.
+    `horizontal=True` is a bar: ←/→ switch menus, ↓ or enter open, esc closes. `open` is true while a submenu
+    is open. Given the `tag` of the click targets `(tag, index, ...)` of the `Menu` that draws it, clicks and
+    mouse hover are handled too; `_picked(ev, tag)` tells the chosen item.
     """
 
     items: tuple = ()
     index: int = 0
     horizontal: bool = False
     sub: MenuState | None = None
-    id: Hashable | None = None
 
     def __post_init__(self) -> None:
         items = tuple(menu_item(i) for i in self.items)
@@ -108,6 +101,21 @@ class MenuState(Model):
         """The deepest open submenu (or the menu itself)."""
         return self.sub.leaf if self.sub is not None else self
 
+    @property
+    def open(self) -> bool:
+        """A submenu is open: the App gives the menu every click (one outside closes it)."""
+        return self.sub is not None
+
+    @property
+    def keeps(self) -> tuple[str, ...]:
+        return ("tab",) if self.sub is not None else ()  # tab closes the open submenu instead of moving the focus
+
+    @property
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        moves = "←/→" if self.horizontal and self.sub is None else "↑/↓"
+        return ((moves, "move"), ("enter", "open/pick"), ("esc", "close")) if self.sub else ((moves, "move"),
+                                                                                             ("enter", "open"))
+
     def move(self, delta: int) -> MenuState:
         i = self.index
         for _ in range(len(self.items)):
@@ -120,7 +128,7 @@ class MenuState(Model):
         ok = 0 <= index < len(self.items) and _enabled(self.items[index])
         return self.set(index=index, sub=None) if ok else self
 
-    def open(self) -> MenuState:
+    def expand(self) -> MenuState:
         """Open the submenu of the marked item (if it has one with enabled items)."""
         items = self.current.items
         return self.set(sub=MenuState(items=items)) if any(_enabled(i) for i in items) else self
@@ -133,14 +141,14 @@ class MenuState(Model):
         marked = self.to(path[0])
         if marked.index != path[0]:
             return self
-        opened = marked.open()
+        opened = marked.expand()
         if opened.sub is None or len(path) == 1:
             return opened
         return opened.set(sub=opened.sub.at(path[1:]))
 
-    def _path(self, target: Any) -> tuple[int, ...] | None:
-        """Index path of a target `(id, i, j, ...)` of this menu; None if the target belongs to another node."""
-        if self.id is None or not isinstance(target, tuple) or len(target) < 2 or target[0] != self.id:
+    def _path(self, target: Any, tag: Hashable | None) -> tuple[int, ...] | None:
+        """Index path of a target `(tag, i, j, ...)` of this menu; None if the target belongs to another node."""
+        if tag is None or not isinstance(target, tuple) or len(target) < 2 or target[0] != tag:
             return None
         path = target[1:]
         return path if all(isinstance(i, int) for i in path) else None
@@ -154,12 +162,13 @@ class MenuState(Model):
             items = item.items
         return item
 
-    def picked(self, ev: Any) -> MenuItem | None:
-        """The item chosen by `ev` (enter on the marked item or a click on an item without a submenu), or None."""
+    def _picked(self, ev: Any, tag: Hashable | None = None) -> MenuItem | None:
+        """The item chosen by `ev` (enter on the marked item or a click on an item without a submenu), or None.
+        `tag` names the click targets."""
         match ev:
             case Key(name=name) if name in PICK_KEYS:
                 item = self.leaf.current
-            case Click(target=target) if (path := self._path(target)):
+            case Click(target=target) if (path := self._path(target, tag)):
                 item = self._item_at(path)
             case _:
                 return None
@@ -179,14 +188,14 @@ class MenuState(Model):
             if self.sub._wants(name):
                 return self.set(sub=self.sub._key(name))
             if self.horizontal and name in back + forward:
-                return self.move(-1 if name in back else 1).open()
+                return self.move(-1 if name in back else 1).expand()
             return self.close() if name == "esc" or name in BACK_KEYS else self
         if name in back + forward:
             return self.move(-1 if name in back else 1)
         opens = PICK_KEYS + (DOWN_KEYS if self.horizontal else FORWARD_KEYS)
-        return self.open() if name in opens else self
+        return self.expand() if name in opens else self
 
-    def handles(self, ev: Any) -> bool:
+    def handles(self, ev: Any, tag: Hashable | None = None) -> bool:
         match ev:
             case Key(name=name):
                 keys = UP_KEYS + DOWN_KEYS + PICK_KEYS + FORWARD_KEYS
@@ -194,52 +203,73 @@ class MenuState(Model):
                     keys += BACK_KEYS
                 return name in keys or (name == "esc" and self.sub is not None)
             case Click(target=target):
-                return self._path(target) is not None or self.sub is not None  # a click outside closes it
+                return self._path(target, tag) is not None or self.sub is not None  # a click outside closes it
             case MouseMove(target=target):
-                return self._path(target) is not None
+                return self._path(target, tag) is not None
         return False
 
-    def handle(self, ev: Any) -> MenuState:
+    def handle(self, ev: Any, tag: Hashable | None = None) -> MenuState:
         match ev:
             case Key(name=name):
                 return self._key(name)
-            case Click(target=target) if (path := self._path(target)):
+            case Click(target=target) if (path := self._path(target, tag)):
                 again = self.horizontal and self.sub is not None and path == (self.index,)
                 return self.close() if again else self.at(path)  # clicking the open menu again closes it
             case Click():
                 return self.close()  # clicked outside an open menu
-            case MouseMove(target=target) if (path := self._path(target)):
+            case MouseMove(target=target) if (path := self._path(target, tag)):
                 closed_bar = self.horizontal and self.sub is None  # the bar only opens on a click or a key
                 return self if closed_bar else self.at(path)
         return self
 
 
-class Menu(Node):
+class Menu(Widget):
     """Menu: separators, disabled items in gray, shortcuts on the right and submenus (`▸`).
-    With `id`, each enabled item is a target `(id, index)`; submenu items, `(id, index, index, ...)`.
 
-        Menu(m.ctx.items, m.ctx.index, id="ctx")     # vertical, no open submenu
-        Menu(m.bar)                                  # a MenuState: bar or vertical, with the open submenu
+        Menu(m.bar, on_pick=run)                     # a MenuState: bar or vertical, with the open submenu
+        Menu(items, index)                           # drawn only: vertical, no open submenu
 
-    `horizontal=True` draws a one-line bar; the open submenu floats below the item.
+    The App routes the keys and clicks of the focused menu: arrows move, enter or → open a submenu, esc or ←
+    close it, a click opens or picks, a click outside closes. Picking an item without a submenu calls
+    `on_pick(model, label)` and closes the submenus. `horizontal=True` draws a one-line bar; the open
+    submenu floats below the item. Each enabled item is a click target `(tag, index)`, submenu items
+    `(tag, index, index, ...)`, where the tag is the `id` if given, else the widget.
     """
 
-    __slots__ = ("focused", "horizontal", "items", "path", "selected", "sub")
+    __slots__ = ("horizontal", "items", "path", "selected", "sub")
     own_targets = True
+    default_focus = True  # drawn without an App, the marked item is lit
 
     def __init__(self, items: Sequence[ItemLike] | MenuState, selected: int = 0, *, horizontal: bool = False,
-                 focused: bool = True, style: StyleLike = None, **layout) -> None:
+                 on_pick: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
+                 focused: bool | None = None, style: StyleLike = None, **layout) -> None:
         self.sub = None
+        state = items if isinstance(items, MenuState) else None
         if isinstance(items, MenuState):
-            state = items
-            layout.setdefault("id", state.id)
-            items, selected, horizontal, self.sub = state.items, state.index, state.horizontal, state.sub
-        super().__init__(style, **layout)
-        self.items = tuple(menu_item(i) for i in items)
+            names, selected, horizontal, self.sub = items.items, items.index, items.horizontal, items.sub
+        else:
+            names = items
+        super().__init__(style, state=state, focused=focused, key=key, value=value, on={"pick": on_pick},
+                         **layout)
+        self.items = tuple(menu_item(i) for i in names)
         self.selected = selected
         self.horizontal = horizontal
-        self.focused = focused
         self.path: tuple[int, ...] = ()  # indices of the parent menus (filled in submenus)
+
+    def handles(self, msg: Any) -> bool:
+        state = self.state
+        if state is None:
+            return False
+        return (getattr(msg, "name", None) == "tab" and state.sub is not None) or state.handles(msg, self._tag())
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        state, tag = self.state, self._tag()
+        item = state._picked(msg, tag)
+        if item is not None:
+            return state.close(), (("pick", item.label),)
+        if getattr(msg, "name", None) == "tab":
+            return state.close(), ()
+        return state.handle(msg, tag), ()
 
     def _hint(self, item: MenuItem) -> str:
         return item.shortcut or (SUBMENU_MARK if item.items else "")
@@ -252,19 +282,18 @@ class Menu(Node):
         return min(max_w, max(widths, default=0) + 2), len(self.items)
 
     def _target(self, buf: Buffer, index: int, item: MenuItem, rect: Rect) -> None:
-        if self.id is not None and not item.disabled:
-            buf.regions.append(((self.id, *self.path, index), rect))
+        if not item.disabled:
+            buf.regions.append(((self._tag(), *self.path, index), rect))
 
     def _float_sub(self, buf: Buffer, sub: MenuState, x: int, y: int, left: int | None = None) -> None:
         """Submenu box at (x, y); when it does not fit on the right, it ends at column `left` instead."""
-        child = Menu(sub.items, sub.index, style=self.style, id=self.id)
+        child = Menu(sub.items, sub.index, style=self.style, id=self._tag())
         child.sub, child.path = sub.sub, (*self.path, self.selected)
         box = Box(child, border=True, border_style="$primary", style=Style(fg="$fg", bg="$surface"))
         w, h = box.measure(buf.w)
         if x + w > buf.w and left is not None and left - w >= 0:
             x = left - w
         buf.float(box, Rect(x, y, w, h))
-
     def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.horizontal:
             self._bar(buf, rect)
@@ -327,33 +356,39 @@ class _FloatAt(Node):
         buf.float(self.child, Rect(self.at[0], self.at[1], w, h))
 
 
+MENU_TAG = "menu"  # the click targets of the context menu
+
+
 @dataclass(frozen=True)
 class MenuDialog:
     state: MenuState
-    tag: Hashable
+    reply: Reply
     at: tuple[int, int]
 
     def handle(self, ev: Any):
         match ev:
             case Key(name="esc") if self.state.sub is None:
-                return None, [Cancelled(self.tag)]
+                return None, answer(self.reply, "cancel")
             case Click(target=("menu", "backdrop")):
-                return None, [Cancelled(self.tag)]
-        item = self.state.picked(ev)
+                return None, answer(self.reply, "cancel")
+        item = self.state._picked(ev, MENU_TAG)
         if item is not None:
-            return None, [Picked(self.tag, item.label)]
-        if self.state.handles(ev):
-            return replace(self, state=self.state.handle(ev)), []
+            return None, answer(self.reply, "pick", item.label)
+        if self.state.handles(ev, MENU_TAG):
+            return replace(self, state=self.state.handle(ev, MENU_TAG)), []
         return self, []
 
     def view(self) -> Node:
-        box = Box(Menu(self.state), border=True, border_style="$primary", style=Style(fg="$fg", bg="$surface"))
+        box = Box(Menu(self.state, id=MENU_TAG), border=True, border_style="$primary",
+                  style=Style(fg="$fg", bg="$surface"))
         return _FloatAt(box, self.at, id=("menu", "backdrop"))
 
 
-def menu(items: Sequence[ItemLike], *, tag: Hashable = "menu", at: tuple[int, int] = (0, 0)) -> OpenDialog:
+def menu(items: Sequence[ItemLike], *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
+         at: tuple[int, int] = (0, 0)) -> OpenDialog:
     """Context menu floating at `at` (x, y), with submenus if the items have `items`.
-    Replies Picked(tag, label) or Cancelled(tag)."""
+    Calls `on_pick(model, label)` or `on_cancel(model)`."""
     if len(at) != 2 or any(not isinstance(v, int) or v < 0 for v in at):
         raise ValueError(f"menu: at must be (x, y) with integers >= 0 (got {at!r})")
-    return OpenDialog(MenuDialog(MenuState(items=tuple(items), id="menu"), tag, tuple(at)))
+    reply = Reply(on_pick=on_pick, on_cancel=on_cancel)
+    return OpenDialog(MenuDialog(MenuState(items=tuple(items)), reply, tuple(at)))

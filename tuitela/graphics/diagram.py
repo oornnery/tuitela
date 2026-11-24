@@ -12,11 +12,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from functools import lru_cache
-from typing import Union
+from typing import Any, Union
 
-from ..render.node import Component, Node, Text
+from ..render.node import UNSET, Component, Node, Text
 from .graph import Graph, GraphEdge, GraphNode
 from .graphview import GraphView
 from .sequence import BLOCK_KINDS, MARKER_KINDS, Sequence, SequenceView
@@ -249,18 +249,22 @@ class Diagram(Component):
           A[Start] --> B{Decision}
           B -->|yes| C(Process)
           B -.->|no| D((End))
-        ''', selected="B", id="diagram")
+        ''', selected=m.node, on_select=show)          # show(m, node_id)
 
-    See `parse_diagram` for the grammar. Good for text typed live: the result is cached.
+    `on_select` makes the nodes (or the participants) pickable with a click or ←/→ and enter; with `id`, each
+    one is a click target `(id, node_id)`. See `parse_diagram` for the grammar. Good for text typed live: the
+    result is cached.
     """
 
-    __slots__ = ("diagram_id", "selected", "source")
+    __slots__ = ("diagram_id", "key", "on_select", "selected", "source", "value")
 
-    def __init__(self, source: str, *, selected: str | None = None, id: Hashable | None = None, **layout) -> None:
+    def __init__(self, source: str, *, selected: str | None = None, on_select: Callable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, id: Hashable | None = None, **layout) -> None:
         super().__init__(**layout)
         if not isinstance(source, str):
             raise TypeError(f"Diagram: expected a text, got {type(source).__name__}")
         self.source, self.selected, self.diagram_id = source, selected, id
+        self.on_select, self.value, self.key = on_select, value, key
 
     def build(self) -> Node:
         try:
@@ -268,5 +272,7 @@ class Diagram(Component):
         except ValueError as e:
             return Text(str(e), style="$error")
         if isinstance(model, Graph):
-            return GraphView(model, selected=self.selected, id=self.diagram_id)
-        return SequenceView(model, id=self.diagram_id)
+            return GraphView(model, selected=self.selected, on_select=self.on_select, value=self.value, key=self.key,
+                             id=self.diagram_id)
+        return SequenceView(model, selected=self.selected, on_select=self.on_select, value=self.value, key=self.key,
+                            id=self.diagram_id)

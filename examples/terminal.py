@@ -2,13 +2,7 @@
 shift+pgup/pgdn scroll back. Quits when the shell exits."""
 
 from tuitela import App, Footer, Header, Model, Panel, Update, col, quit
-from tuitela.widgets.terminal import (
-    DEFAULT_ESCAPE,
-    Terminal,
-    TerminalExited,
-    TerminalOutput,
-    TerminalState,
-)
+from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState
 
 
 class Shell(Model):
@@ -16,32 +10,25 @@ class Shell(Model):
 
 
 update = Update()
-update.key(*DEFAULT_ESCAPE)(quit)
-update.bind("term")
+update.key(*DEFAULT_ESCAPE, help="quit")(quit)
 
 
-@update.on(TerminalOutput)
-def output(m: Shell, msg: TerminalOutput) -> Shell:
-    return m.set(term=m.term.handle(msg))
-
-
-@update.on(TerminalExited)
-def exited(m: Shell, msg: TerminalExited) -> Shell:
-    raise App.Quit(m.set(term=m.term.handle(msg)))
+def exited(m: Shell):
+    raise App.Quit(m)
 
 
 def view(m: Shell):
-    keys = [("ctrl+\\", "quit"), ("shift+pgup/pgdn", "scroll back"), ("wheel", "scroll")]
     return col(
         Header("tuitela terminal", m.term.title or "shell"),
-        Panel(Terminal(m.term, focused=True), title=m.term.title or "shell", focused=True, padding=0, grow=1),
-        Footer(keys),
+        Panel(Terminal(m.term, on_exit=exited), title=m.term.title or "shell", padding=0, grow=1),
+        Footer(),
     )
 
 
 if __name__ == "__main__":
     model = Shell(term=TerminalState())
-    # ctrl+c and ctrl+z belong to the shell, not to the app
-    final = App(model, update, view, init=model.term.start(), quit_on_ctrl_c=False, suspend=False).run()
+    # every key belongs to the shell (ctrl+c and ctrl+z too): no default quit or theme key
+    final = App(model, update, view, init=model.term.start(), quit_on_ctrl_c=False, suspend=False, quit_key=None,
+                theme_key=None).run()
     if final.term.exited:
         print(f"shell exited with status {final.term.status}")

@@ -8,26 +8,38 @@ import os
 import random
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 from tuitela.core.app import App
+from tuitela.core.effects import Call
 from tuitela.core.keys import Click, Key, Paste, Scroll
 from tuitela.core.pty import DEFAULT_PEN, PtyProcess, TerminalScreen
 from tuitela.core.state import Model
 from tuitela.core.update import Update
-from tuitela.demo.page import Ctx, Tick
+from tuitela.demo.page import Ctx
 from tuitela.demo.pages.app import terminal as page
 from tuitela.render.node import render, render_to_string
 from tuitela.render.style import BOLD, ITALIC, REVERSE, STRIKE, UNDERLINE
 from tuitela.testing import Tester
 from tuitela.widgets import terminal as widget
-from tuitela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState, key_bytes
+from tuitela.widgets.terminal import Terminal, TerminalState, _deliver, _Exited, _Output, key_bytes
 
 POSIX = os.name == "posix"
 needs_pty = pytest.mark.skipif(not POSIX, reason="pseudo-terminals are POSIX only")
 CLEAN_ENV = {"PATH": "/usr/bin:/bin", "PS1": "$ ", "HOME": "/tmp", "LANG": "C"}
+
+
+def output(session) -> Call:
+    """What the reader task of `session` sends when the child wrote something."""
+    return Call(partial(_deliver, session), _Output())
+
+
+def exited(session, status: int | None) -> Call:
+    """What the reader task of `session` sends when the child ended."""
+    return Call(partial(_deliver, session), _Exited(status))
 EXAMPLES = Path(__file__).parents[2] / "examples"
 
 
@@ -332,12 +344,12 @@ def test_wheel_sends_arrows_on_the_alternate_screen_and_reports_when_the_child_a
     assert fake.written == b"\x1b[M" + bytes((32, 33, 33))
 
 
-def test_output_and_exit_messages_change_the_model_so_the_frame_redraws():
+def test_output_and_exit_change_the_model_so_the_frame_redraws():
     state, _ = fake_state(id="t")
-    assert state.handles(TerminalOutput("t")) and not state.handles(TerminalOutput("other"))
-    after = state.handle(TerminalOutput("t"))
+    model = Host(term=state)
+    after = output(state.session).fn(model, _Output()).term
     assert after != state and after.version == 1 and after.session is state.session
-    done = after.handle(TerminalExited("t", 3))
+    done = exited(state.session, 3).fn(Host(term=after), _Exited(3)).term
     assert done.exited and done.status == 3
 
 
@@ -372,17 +384,9 @@ class Host(Model):
     term: TerminalState
 
 
-def host_update() -> Update:
-    update = Update()
-    update.bind("term")
-    update.on((TerminalOutput, TerminalExited))(lambda m, msg: m.set(term=m.term.handle(msg)))
-    return update
-
-
 def run_terminal(term: TerminalState, script, size=(60, 12)) -> Host:
     model = Host(term=term)
-    app = App(model, host_update(), lambda m: Terminal(m.term, focused=True), init=term.start(),
-              quit_on_ctrl_c=False)
+    app = App(model, Update(), lambda m: Terminal(m.term), init=term.start(), quit_on_ctrl_c=False)
     return app.run(autopilot=script, headless=True, size=size)
 
 
@@ -472,22 +476,22 @@ def test_pty_process_close_kills_a_child_that_ignores_hangup():
 
 
 def page_tester(state: page.State) -> Tester:
-    return Tester(App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx(0, True))), (60, 24))
+    return Tester(App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx())), (60, 24))
 
 
 def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
     t = page_tester(page.State())
     t.model.term.screen.feed(b"\x1b]0;demo shell\x07hello from the screen")
-    t.send(TerminalOutput(t.model.term.id))
-    assert "hello from the screen" in t.screen() and "demo shell" in t.screen()
-    assert page.PAGE.typing(t.model) is False and not t.model.started
-    t.send(Tick())
+    t.send(output(t.model.term.session))
+    assert "hello from the screen" in t.screen() and "demo shell" in t.screen()  # on_title renamed the panel
+    assert not t.model.started
+    t.tick()
     assert t.model.started
 
 
 def test_demo_page_offers_a_restart_after_the_shell_ended():
     t = page_tester(page.State(started=True))
-    t.send(TerminalExited(t.model.term.id, 0))
+    t.send(exited(t.model.term.session, 0))
     assert "enter starts a new one" in t.screen()
     old = t.model.term.id
     t.press("enter")
@@ -499,14 +503,12 @@ def test_demo_page_runs_a_real_shell():
     state = page.State(term=TerminalState(id="demo", argv=("/bin/sh",), env=CLEAN_ENV, escape=page.ESCAPE))
 
     async def script(pilot):
-        await pilot.send(Tick())
         await pilot.wait_for("$")
         await pilot.type("echo from-the-page")
         await pilot.press("enter")
         await pilot.wait_for("│from-the-page")
-        assert page.PAGE.typing(pilot.model)
 
-    app = App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx(0, True)), quit_on_ctrl_c=False)
+    app = App(state, page.PAGE.update, lambda s: page.PAGE.view(s, Ctx()), quit_on_ctrl_c=False)
     final = app.run(autopilot=script, headless=True, size=(60, 14))
     assert final.term.session.process.returncode is not None  # the shell was stopped with the app
 
@@ -524,22 +526,31 @@ def load(name: str):
 
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
-    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.update, ex.view), (60, 14))
-    t.model.term.screen.feed(b"\x1b]2;vim notes.txt\x07")
-    t.send(TerminalOutput("shell"))
-    assert "vim notes.txt" in t.screen() and "ctrl+\\" in t.screen()
-    t.send(TerminalExited("shell", 0))
+    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.update, ex.view, quit_key=None), (60, 14))
+    session = t.model.term.session
+    session.screen.feed(b"\x1b]2;vim notes.txt\x07")
+    t.send(output(session))
+    assert t.focus == ("term",) and "vim notes.txt" in t.screen() and "ctrl+\\" in t.screen()
+    assert "scroll back" in t.screen()  # the terminal's own keys in the footer
+    t.send(exited(session, 0))
     assert not t.running and t.model.term.exited
+
+
+def exit_of(t: Tester, id: int) -> None:
+    """The shell `id` ends: the message its reader task sends, delivered to the Terminal's on_exit."""
+    t.send(exited(t.model.term(id).session, 0))
 
 
 def test_mux_splits_moves_zooms_tabs_and_closes():
     mux = load("mux")
     first, _ = mux.new_tab(mux.Mux())
     t = Tester(App(first, mux.update, mux.view), (100, 30))
+    assert t.focus == ("terms", 0)
     t.press("ctrl+b")
-    assert t.model.prefix and "PREFIX" in t.screen()
+    assert t.model.prefix and "PREFIX" in t.screen() and t.focus is None  # the next key goes to the mux
     t.press("|")
     assert not t.model.prefix and t.model.tabs[0] == (False, 0, 1) and t.model.focus == (1,)
+    assert t.focus == ("terms", 1)
     t.press("ctrl+b", "-")
     assert t.model.tabs[0] == (False, 0, (True, 1, 2)) and t.model.focus == (2,)
     assert t.screen().count("shell") >= 3
@@ -554,12 +565,17 @@ def test_mux_splits_moves_zooms_tabs_and_closes():
     t.press("ctrl+b", "1")
     assert t.model.tab == 0
     t.click(("pane", 2))
-    assert t.model.focus == (2, 3)
+    assert t.model.focus == (2, 3) and t.focus == ("terms", 2)
+    t.press("ctrl+b", "s")
+    assert t.model.sync and t.focus is None and "SYNC 3 panes" in t.screen()  # keys go to every pane of the tab
+    t.press("ctrl+b", "s")
+    assert not t.model.sync and t.focus == ("terms", 2)
     t.press("ctrl+b", "x")
     assert t.model.tabs[0] == (False, 0, 1) and len(t.model.terms) == 3
-    t.send(TerminalExited(0, 0))  # its shell ended: the pane closes itself
-    assert t.model.tabs[0] == 1 and t.model.focus[0] == 1
-    t.send(TerminalExited(1, 0)).send(TerminalExited(3, 0))
+    exit_of(t, 0)  # its shell ended: the pane closes itself
+    assert t.model.tabs[0] == 1 and t.model.focus[0] == 1 and t.focus == ("terms", 0)
+    exit_of(t, 1)
+    exit_of(t, 3)
     assert t.running and "The last shell ended" in t.screen()  # it asks instead of vanishing
     t.click(("dialog", "yes"))
     assert not t.running
@@ -605,3 +621,62 @@ def test_mux_sync_types_into_every_pane_of_its_tab_only(monkeypatch):
     App(first, mux.update, mux.view, init=start, quit_on_ctrl_c=False, suspend=False).run(
         autopilot=script, headless=True, size=(120, 30))
     assert seen["solo"] == [2]
+
+
+# ---------------------------------------------------------------- on_exit / on_title, no update
+
+
+class Shell(Model):
+    term: TerminalState = TerminalState(env=CLEAN_ENV)
+    status: int | None = -100
+    title: str = ""
+
+
+def ended(m: Shell, status: int | None) -> Shell:
+    return m.set(status=status)
+
+
+def renamed(m: Shell, title: str) -> Shell:
+    return m.set(title=title)
+
+
+def shell_view(m: Shell):
+    return Terminal(m.term, on_exit=ended, on_title=renamed)
+
+
+def test_new_style_terminal_updates_itself_and_calls_on_exit_and_on_title():
+    t = Tester(App(Shell(term=TerminalState(env=CLEAN_ENV)), shell_view), (40, 6))
+    session = t.model.term.session
+    assert session.widget is not None and t.focus == ("term",)
+    session.screen.feed("\x1b]0;my shell\x07hello")
+    t.send(output(session))
+    assert t.model.title == "my shell" and t.model.term.version == 1 and "hello" in t.screen()
+    t.send(output(session))
+    assert t.model.term.version == 2 and t.model.title == "my shell"  # on_title only when it changes
+    t.send(exited(session, 3))
+    assert t.model.status == 3 and t.model.term.exited
+
+
+def test_new_style_terminal_keeps_tab_but_not_its_escape_key():
+    state = TerminalState()
+    assert state.keeps == ("tab",) and not state.handles(Key("ctrl+\\"))
+
+
+@needs_pty
+def test_new_style_terminal_runs_a_child_with_no_update():
+    async def script(pilot):
+        await pilot.pause(0.1)
+        await pilot.type("abc")
+        await pilot.press("enter")
+        await pilot.wait_for("abc\nabc")
+        await pilot.press("ctrl+d")
+        deadline = time.monotonic() + 5
+        while pilot.model.status == -100:
+            if time.monotonic() > deadline:
+                raise TimeoutError(pilot.screen())
+            await pilot.pause(0.02)
+
+    model = Shell(term=TerminalState(argv=("cat",), env=CLEAN_ENV))
+    final = App(model, shell_view, init=model.term.start(), quit_on_ctrl_c=False).run(
+        autopilot=script, headless=True, size=(40, 8))
+    assert final.status == 0 and final.term.exited

@@ -3,7 +3,8 @@ from tuitela import (
     Buffer,
     Field,
     Key,
-    ListView,
+    List,
+    ListState,
     Style,
     Table,
     Text,
@@ -58,14 +59,14 @@ def test_text_align():
 
 
 def test_list_scrolls_to_selection():
-    lv = ListView([f"item {i}" for i in range(10)], selected=7)
+    lv = List(ListState(tuple(f"item {i}" for i in range(10)), 7))
     lines = render_to_string(lv, 12, 3).split("\n")
     assert lines[-1].startswith("› item 7")
     assert "item 5" in lines[0]
 
 
 def test_table():
-    t = Table(["a", "bb"], [["1", "x"], ["22", "y"]])
+    t = Table([["1", "x"], ["22", "y"]], columns=["a", "bb"])
     out = render_to_string(t, 10, 4).split("\n")
     assert out[0] == "a   bb"
     assert out[2] == "1   x"

@@ -9,7 +9,6 @@ from tuitela.core.update import Update
 from tuitela.graphics.nodes import FOLLOW_MARGIN, NodeBox, NodeEditor, NodeEditorState, Wire, box_rect, wire_routes
 from tuitela.testing import Tester
 
-ID = "ed"
 SIZE = (40, 12)
 
 
@@ -19,8 +18,7 @@ class M(Model):
 
 def make(*boxes: NodeBox) -> Tester:
     update = Update()
-    update.bind("editor")
-    return Tester(App(M(NodeEditorState(boxes=boxes, id=ID)), update, lambda m: NodeEditor(m.editor)), SIZE)
+    return Tester(App(M(NodeEditorState(boxes=boxes)), update, lambda m: NodeEditor(m.editor)), SIZE)
 
 
 def visible(t: Tester, box_id: str) -> bool:
@@ -32,7 +30,7 @@ def visible(t: Tester, box_id: str) -> bool:
 
 
 def test_tab_scrolls_to_a_box_outside_the_canvas_and_back():
-    t = make(NodeBox("near", at=(1, 1)), NodeBox("far", "Far away", at=(90, 30)))
+    t = make(NodeBox("near", at=(1, 1)), NodeBox("far", "Far away", at=(90, 30)), NodeBox("end", at=(1, 6)))
     t.press("tab")
     assert t.model.editor.scroll == (0, 0)
     t.press("tab")
@@ -58,9 +56,9 @@ def test_panning_with_nothing_selected_is_not_pulled_back():
 
 
 def test_follow_before_the_first_frame_does_nothing():
-    s = NodeEditorState(boxes=(NodeBox("far", at=(200, 100)),), id=ID)
+    s = NodeEditorState(boxes=(NodeBox("far", at=(200, 100)),))
     assert s.handle(Key("tab")).scroll == (0, 0)
-    assert s == NodeEditorState(boxes=(NodeBox("far", at=(200, 100)),), id=ID)  # the drawn size is not state
+    assert s == NodeEditorState(boxes=(NodeBox("far", at=(200, 100)),))  # the drawn size is not state
 
 
 def overlapping():

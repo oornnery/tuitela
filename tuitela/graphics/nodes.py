@@ -1,41 +1,41 @@
 """Node editor: boxes with input and output ports, and wires dragged between them.
 
-    editor = NodeEditorState(boxes=(NodeBox("src", outputs=("out",)), NodeBox("sink", at=(24, 0), inputs=("in",))),
-                         id="editor")
+    editor = NodeEditorState(boxes=(NodeBox("src", outputs=("out",)), NodeBox("sink", at=(24, 0), inputs=("in",))))
     editor = editor.connect(Wire("src", "out", "sink", "in"))
-    NodeEditor(m.editor, height=20)          # in the view
-    update.bind("editor")                    # mouse and keys
+    NodeEditor(m.editor, on_connect=wired, on_remove=dropped, height=20)    # in the view: mouse and keys work
+
+Events: `on_change(model, Edit)` for every change, or one kind: `on_connect(model, wire)`,
+`on_disconnect(model, wire)`, `on_move(model, box_id)`, `on_remove(model, box_id)`, `on_refuse(model, Edit)`
+(`change.reason` says why the wire was refused).
 
 Mouse: drag a title bar to move a box, drag from an output port to an input port to wire them (releasing
 anywhere else cancels), click a box or a wire to select it, drag the empty canvas to pan, the wheel scrolls.
 Keys: tab/shift+tab select the boxes, arrows move the selected box (or pan when nothing is selected); the
 canvas scrolls to keep the box they select or move in view,
 delete/backspace removes the selection, `c` starts a wire from the selected box (`c` again picks the next
-output, tab or left/right the target box, up/down its input, enter connects, esc cancels).
-
-After each message `state.change` says what it did (a `Change`, or None), like `Drag.dropped`.
+output, tab or left/right the target box, up/down its input, enter connects, esc cancels). From the last
+box, tab moves the focus on.
 """
 
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import pairwise
 from typing import Any
 
-from ..core.keys import Click, Key, MouseMove, Release, Scroll
+from ..core.keys import WHEEL_LINES, Click, Key, MouseMove, Release, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Node
+from ..render.node import UNSET, Widget
 from ..render.style import BORDERS, Style
 from ..render.text import str_width, truncate
-from .graph import Graph, GraphEdge, GraphNode, layout_graph, simplify
-from .graphview import JUNCTIONS, _Lines
-
-Cell = tuple[int, int]
+from .graph import Graph, GraphEdge, GraphNode, layout_graph
+from .graphview import JUNCTIONS, Lines
+from .routes import RUN, Cell, band, route, span, spread
 
 # ---------------------------------------------------------------- sizes and characters
 
@@ -44,13 +44,10 @@ TITLE_PAD = 4  # "┌ " + title + " ┐"
 PORT_GAP = 2  # columns between an input name and an output name on the same row
 MIN_WIDTH = 8
 MIN_HEIGHT = 3
-RUN = 2  # columns a wire runs straight out of a port before it turns
-WHEEL_STEP = 3  # rows per wheel notch
 PAN_STEP = 4  # cells per arrow key when nothing is selected
 ARRANGE_GAP = 6  # columns between layers in `arranged()`
 ARRANGE_MARGIN = 1
 FOLLOW_MARGIN = 1  # cells kept around a box the keyboard selects or moves into view
-PARALLEL_SHIFTS = (1, -1, 2, -2)  # offsets tried for a wire stretch that would run along another wire
 CACHE = 64
 
 PORT_FREE = "○"
@@ -72,7 +69,9 @@ DELETE_KEYS = ("delete", "backspace")
 CONNECT_KEY = "c"
 CONNECT_KEYS = (*NEXT_KEYS, *PREV_KEYS, *ARROWS, "enter", "esc", CONNECT_KEY)
 PARTS = ("title", "body", "in", "out", "wire")
-CHANGES = ("connected", "disconnected", "moved", "removed", "refused")
+EVENTS = {"connected": "connect", "disconnected": "disconnect", "moved": "move", "removed": "remove",
+          "refused": "refuse"}  # Edit.kind -> the event that calls on_<event>
+HERE: Any = object()  # the click tag of a NodeEditor's parts
 
 
 # ---------------------------------------------------------------- model
@@ -127,8 +126,8 @@ class Wire:
 
 
 @dataclass(frozen=True)
-class Change:
-    """What a message did to an `NodeEditorState`: `kind` is one of "connected", "disconnected", "moved",
+class Edit:
+    """What a message did to a `NodeEditorState`: `kind` is one of "connected", "disconnected", "moved",
     "removed" (a box, with its wires) or "refused" (a wire that was not added; `reason` says why)."""
 
     kind: str
@@ -194,113 +193,6 @@ def port_cell(box: NodeBox, side: str, port: str) -> Cell:
     return r.x + r.w - 1, r.y + 1 + box.outputs.index(port)
 
 
-def _blocked(x: int, y0: int, y1: int, rects: tuple[Rect, ...]) -> bool:
-    return any(r.x <= x < r.x + r.w and r.y <= y1 and y0 < r.y + r.h for r in rects)
-
-
-def _free_column(lo: int, hi: int, y0: int, y1: int, rects: tuple[Rect, ...]) -> int:
-    """Column for the vertical stretch of a wire, nearest to the middle, that does not cross a box."""
-    mid = (lo + hi) // 2
-    near = tuple(r for r in rects if r.x <= hi and lo < r.x + r.w and r.y <= y1 and y0 < r.y + r.h)
-    if not near:
-        return mid
-    for step in range(hi - lo + 1):
-        for x in (mid - step, mid + step):
-            if lo <= x <= hi and not _blocked(x, y0, y1, near):
-                return x
-    return mid
-
-
-def _detour_row(a: Rect, b: Rect) -> int:
-    """Row a backward wire runs along: the gap between the two boxes, or below both."""
-    if b.y > a.y + a.h:
-        return (a.y + a.h + b.y - 1) // 2
-    if a.y > b.y + b.h:
-        return (b.y + b.h + a.y - 1) // 2
-    return max(a.y + a.h, b.y + b.h)
-
-
-def _crosses_row(y: int, x0: int, x1: int, rects: tuple[Rect, ...]) -> bool:
-    """Does the horizontal stretch from x0 to x1 on row y run through a box?"""
-    return any(r.y <= y < r.y + r.h and r.x <= x1 and x0 < r.x + r.w for r in rects)
-
-
-def _free_row(x0: int, x1: int, y: int, rects: tuple[Rect, ...]) -> int:
-    """Row nearest to `y` where a horizontal stretch from x0 to x1 crosses no box (just above or below one)."""
-    near = tuple(r for r in rects if r.x <= x1 and x0 < r.x + r.w)
-    rows = {y} | {r.y - 1 for r in near} | {r.y + r.h for r in near}
-    for row in sorted((r for r in rows if r >= 0), key=lambda r: (abs(r - y), r)):
-        if not _crosses_row(row, x0, x1, near):
-            return row
-    return max((r.y + r.h for r in near), default=y)
-
-
-def route(start: Cell, end: Cell, source: Rect, target: Rect, rects: tuple[Rect, ...] = ()) -> tuple[Cell, ...]:
-    """Orthogonal path from an output's border cell to an input's border cell.
-
-    Forward (target on the right): a Z with the vertical stretch in a column free of boxes; when a box sits on
-    one of its horizontal stretches, the wire goes around it along a free row. Backward: out to the right, along
-    the gap between the two boxes (or below both), and in from the left.
-    """
-    (sx, sy), (ex, ey) = start, end
-    if ex - sx < 2 * RUN:
-        y = _detour_row(source, target)
-        out, back = sx + RUN, ex - RUN
-        return simplify([start, (out, sy), (out, y), (back, y), (back, ey), end])
-    x = _free_column(sx + RUN, ex - RUN, min(sy, ey), max(sy, ey), rects)
-    if not _crosses_row(sy, sx + 1, x, rects) and not _crosses_row(ey, x, ex - 1, rects):
-        return simplify([start, (x, sy), (x, ey), end])
-    out, back = sx + RUN, ex - RUN
-    y = _free_row(out, back, (sy + ey) // 2, rects)
-    return simplify([start, (out, sy), (out, y), (back, y), (back, ey), end])
-
-
-def _band(start: Cell, end: Cell) -> tuple[Cell, ...]:
-    """Rubber band from a port to the pointer: out to the right, then a Z (or an L) to the pointer."""
-    (sx, sy), (ex, ey) = start, end
-    x = max(sx + RUN, (sx + ex) // 2)
-    return simplify([start, (x, sy), (x, ey), end])
-
-
-def _collinear(a: Cell, b: Cell, c: Cell, d: Cell) -> bool:
-    """Do stretches a-b and c-d lie on the same line and overlap (or touch)?"""
-    if a[0] == b[0] == c[0] == d[0]:
-        return max(min(a[1], b[1]), min(c[1], d[1])) <= min(max(a[1], b[1]), max(c[1], d[1]))
-    if a[1] == b[1] == c[1] == d[1]:
-        return max(min(a[0], b[0]), min(c[0], d[0])) <= min(max(a[0], b[0]), max(c[0], d[0]))
-    return False
-
-
-def _clear(points: list[Cell], rects: tuple[Rect, ...]) -> bool:
-    """Does the path leave its port to the right, come into its port from the left and cross no box?"""
-    (sx, sy), (ex, ey) = points[0], points[-1]
-    if points[1][0] <= sx or points[-2][0] >= ex:
-        return False
-    for a, b in pairwise([(sx + 1, sy), *points[1:-1], (ex - 1, ey)]):
-        r = _span(a, b)
-        if any(r.x < o.x + o.w and o.x < r.x + r.w and r.y < o.y + o.h and o.y < r.y + r.h for o in rects):
-            return False
-    return True
-
-
-def _spread(points: tuple[Cell, ...], taken: list[tuple[Cell, Cell]], rects: tuple[Rect, ...]) -> tuple[Cell, ...]:
-    """Shift each inner stretch that would run along a stretch in `taken` by a cell or two, where there is room,
-    so two wires never merge into one line (which reads as a junction)."""
-    path = list(points)
-    for k in range(1, len(path) - 2):
-        a, b = path[k], path[k + 1]
-        if not any(_collinear(a, b, c, d) for c, d in taken):
-            continue
-        dx, dy = (1, 0) if a[0] == b[0] else (0, 1)
-        for step in PARALLEL_SHIFTS:
-            moved = (a[0] + dx * step, a[1] + dy * step), (b[0] + dx * step, b[1] + dy * step)
-            tried = [*path[:k], *moved, *path[k + 2:]]
-            if _clear(tried, rects) and not any(_collinear(*moved, c, d) for c, d in taken):
-                path = tried
-                break
-    return simplify(path)
-
-
 @lru_cache(maxsize=CACHE)
 def wire_routes(boxes: tuple[NodeBox, ...], wires: tuple[Wire, ...]) -> tuple[tuple[Cell, ...], ...]:
     """Points of each wire (canvas cells), in the order of `wires`. Wires from different outputs do not share
@@ -314,7 +206,7 @@ def wire_routes(boxes: tuple[NodeBox, ...], wires: tuple[Wire, ...]) -> tuple[tu
         start, end = port_cell(src, "out", w.output), port_cell(dst, "in", w.input)
         points = route(start, end, box_rect(src), box_rect(dst), rects)
         others = [s for key, spans in taken.items() if key != (w.source, w.output) for s in spans]
-        points = _spread(points, others, rects) if others else points
+        points = spread(points, others, rects) if others else points
         taken.setdefault((w.source, w.output), []).extend(pairwise(points))
         out.append(points)
     return tuple(out)
@@ -325,7 +217,7 @@ def wire_cells(boxes: tuple[NodeBox, ...], wires: tuple[Wire, ...],
                selected: Any) -> tuple[tuple[int, int, str, tuple], ...]:
     """(x, y, character, cell style) of every wire cell on the canvas, with junctions where wires meet.
     Cached apart from the scroll, so panning does not redraw the lines from scratch."""
-    lines = _Lines()
+    lines = Lines()
     routes = wire_routes(boxes, wires)
     order = sorted(range(len(wires)), key=lambda k: wires[k] != selected)  # selected first: its style wins
     for k in order:
@@ -385,11 +277,9 @@ def _into_view(start: int, size: int, scroll: int, view: int) -> int:
 
 class NodeEditorState(Model):
     """Boxes, wires, the selection (a box id or a `Wire`), the canvas `scroll` (x, y) and the interaction
-    in progress. With `id`, the mouse works on the `NodeEditor` drawn with this state.
+    in progress, drawn by `NodeEditor` (which reports each `change` to its callbacks).
 
-        editor = NodeEditorState(boxes=(...), wires=(...), id="editor")
-        update.bind("editor")
-        editor.change            # what the last message did: Change("connected", wire=...), or None
+        editor = NodeEditorState(boxes=(...), wires=(...))
 
     An input takes one wire (a new one replaces it); an output feeds many. Wires that would close a cycle
     are refused unless `cycles=True` (the reason is in `change.reason`).
@@ -399,11 +289,10 @@ class NodeEditorState(Model):
     wires: tuple[Wire, ...] = ()
     selected: str | Wire | None = None
     scroll: Cell = (0, 0)
-    id: Hashable | None = None
     cycles: bool = False
     grab: Grab | None = None
     connecting: Connecting | None = None
-    change: Change | None = None
+    change: Edit | None = None
     drawn: DrawnSize = field(default_factory=DrawnSize, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -469,7 +358,7 @@ class NodeEditorState(Model):
         if at == box.at:
             return self
         boxes = tuple(b.set(at=at) if b.id == box_id else b for b in self.boxes)
-        return self.set(boxes=boxes, change=Change("moved", box=box_id))
+        return self.set(boxes=boxes, change=Edit("moved", box=box_id))
 
     def remove(self, box_id: str) -> NodeEditorState:
         """Remove a box and its wires."""
@@ -478,14 +367,14 @@ class NodeEditorState(Model):
         gone = self.selected == box_id or (isinstance(self.selected, Wire) and self.selected not in wires)
         selected = None if gone else self.selected
         return self.set(boxes=tuple(b for b in self.boxes if b.id != box_id), wires=wires, selected=selected,
-                        change=Change("removed", box=box_id))
+                        change=Edit("removed", box=box_id))
 
     def disconnect(self, wire: Wire) -> NodeEditorState:
         if wire not in self.wires:
             return self
         selected = None if self.selected == wire else self.selected
         return self.set(wires=tuple(w for w in self.wires if w != wire), selected=selected,
-                        change=Change("disconnected", wire=wire))
+                        change=Edit("disconnected", wire=wire))
 
     def refusal(self, wire: Wire) -> str:
         """Why `wire` cannot be added ("" when it can)."""
@@ -498,13 +387,13 @@ class NodeEditorState(Model):
 
     def connect(self, wire: Wire) -> NodeEditorState:
         """Add a wire, replacing the one already in its input. A refused wire leaves the wires as they are
-        and sets `change` to Change("refused", wire=..., reason=...)."""
+        and sets `change` to Edit("refused", wire=..., reason=...)."""
         self.set(wires=self.wires + (wire,))  # validates the boxes and ports
         reason = self.refusal(wire)
         if reason:
-            return self.set(change=Change("refused", wire=wire, reason=reason))
+            return self.set(change=Edit("refused", wire=wire, reason=reason))
         kept = tuple(w for w in self.wires if (w.target, w.input) != (wire.target, wire.input))
-        return self.set(wires=kept + (wire,), change=Change("connected", wire=wire))
+        return self.set(wires=kept + (wire,), change=Edit("connected", wire=wire))
 
     def remove_selected(self) -> NodeEditorState:
         if isinstance(self.selected, Wire):
@@ -515,13 +404,22 @@ class NodeEditorState(Model):
 
     # ------------------------------------------------------------ messages
 
+    @property
+    def keeps(self) -> tuple[str, ...]:
+        """tab walks the boxes and, from the last one, moves the focus on (also while a wire is being made)."""
+        last = self.boxes[-1].id if self.boxes else None
+        return ("tab",) if self.connecting is not None or (self.boxes and self.selected != last) else ()
+
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        if self.connecting is not None:
+            return (("c", "output"), ("tab", "target"), ("↑/↓", "input"), ("enter", "connect"), ("esc", "cancel"))
+        return (("tab", "select"), ("arrows", "move"), ("c", "connect"), ("del", "remove"), ("esc", "deselect"))
+
     def _part(self, target: Any) -> tuple | None:
         """(kind, ...) of a target drawn by this editor: ("canvas",), ("title", box), ("in", box, port)..."""
-        if self.id is None:
-            return None
-        if target == self.id:
+        if target is HERE:
             return ("canvas",)
-        if isinstance(target, tuple) and len(target) >= 3 and target[0] == self.id and target[1] in PARTS:
+        if isinstance(target, tuple) and len(target) >= 3 and target[0] is HERE and target[1] in PARTS:
             return target[1:]
         return None
 
@@ -561,7 +459,7 @@ class NodeEditorState(Model):
             case MouseMove():
                 return state._drag(msg)
             case Scroll(delta=delta):
-                return state._pan(0, delta * WHEEL_STEP)
+                return state._pan(0, delta * WHEEL_LINES)
         return state
 
     def _pan(self, dx: int, dy: int) -> NodeEditorState:
@@ -702,36 +600,50 @@ def _clipped(r: Rect, clip: Rect) -> Rect | None:
     return Rect(x0, y0, x1 - x0, y1 - y0) if x1 > x0 and y1 > y0 else None
 
 
-def _span(a: Cell, b: Cell) -> Rect:
-    x0, y0 = min(a[0], b[0]), min(a[1], b[1])
-    return Rect(x0, y0, abs(a[0] - b[0]) + 1, abs(a[1] - b[1]) + 1)
-
-
 def _bounds(points: tuple[Cell, ...]) -> Rect:
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     return Rect(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
 
 
-class NodeEditor(Node):
-    """Drawing of an `NodeEditorState`: boxes with ports, wires, the selection in `$primary` and, while a wire is
+def _event_value(change: Edit) -> Any:
+    """What the callback of a change's kind receives: the box id, the wire, or the Edit of a refused wire."""
+    if change.kind in ("moved", "removed"):
+        return change.box
+    return change if change.kind == "refused" else change.wire
+
+
+class NodeEditor(Widget):
+    """Drawing of a `NodeEditorState`: boxes with ports, wires, the selection in `$primary` and, while a wire is
     being made, a dotted line to the pointer (or to the input picked from the keyboard).
 
-        NodeEditor(m.editor, height=20)
+        NodeEditor(m.graph, on_change=changed, height=20)       # changed(m, Edit)
 
-    The id comes from the state. Targets: the canvas is `id`; each box has `(id, "title", box)` and
-    `(id, "body", box)`, each port `(id, "in"|"out", box, port)` and each wire `(id, "wire", wire)`.
-    The canvas scrolls with `state.scroll`; nothing is drawn outside the widget's rect.
+    The mouse and the keys work with no code in the app (a click focuses it); each change calls `on_change`
+    and the callback of its kind (`on_connect`, `on_disconnect`, `on_move`, `on_remove`, `on_refuse`).
+    Targets: the canvas is the state's `id`; each box has `(id, "title", box)` and `(id, "body", box)`, each
+    port `(id, "in"|"out", box, port)` and each wire `(id, "wire", wire)`. The canvas scrolls with
+    `state.scroll`; nothing is drawn outside the widget's rect.
     """
 
-    __slots__ = ("state",)
+    __slots__ = ()
     own_targets = True
 
-    def __init__(self, state: NodeEditorState, **layout) -> None:
+    def __init__(self, state: NodeEditorState, *, on_change: Callable | None = None,
+                 on_connect: Callable | None = None, on_disconnect: Callable | None = None,
+                 on_move: Callable | None = None, on_remove: Callable | None = None, on_refuse: Callable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, focused: bool | None = None, **layout) -> None:
         if not isinstance(state, NodeEditorState):
             raise TypeError(f"NodeEditor: expected an NodeEditorState, got {type(state).__name__}")
-        layout.setdefault("id", state.id)
-        super().__init__(**layout)
-        self.state = state
+        on = {"change": on_change, "connect": on_connect, "disconnect": on_disconnect, "move": on_move,
+              "remove": on_remove, "refuse": on_refuse}
+        super().__init__(state=state, focused=focused, key=key, value=value, on=on, **layout)
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        new = self.state.handle(msg)
+        change = new.change
+        if change is None:
+            return new, ()
+        return new, (("change", change), (EVENTS[change.kind], _event_value(change)))
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         bottom = max((r.y + r.h for r in map(box_rect, self.state.boxes)), default=1)
@@ -741,8 +653,7 @@ class NodeEditor(Node):
         s = self.state
         s.drawn.size = (rect.w, rect.h)
         ox, oy = rect.x - s.scroll[0], rect.y - s.scroll[1]
-        if self.id is not None:
-            buf.regions.append((self.id, rect))
+        buf.regions.append((HERE, rect))
         self._wires(buf, rect, ox, oy)
         self._preview(buf, rect, ox, oy)
         linked = {(w.source, "out", w.output) for w in s.wires} | {(w.target, "in", w.input) for w in s.wires}
@@ -755,8 +666,8 @@ class NodeEditor(Node):
 
     def _target(self, buf: Buffer, clip: Rect, target: tuple, r: Rect) -> None:
         area = _clipped(r, clip)
-        if self.id is not None and area is not None:
-            buf.regions.append(((self.id, *target), area))
+        if area is not None:
+            buf.regions.append(((HERE, *target), area))
 
     def _wires(self, buf: Buffer, clip: Rect, ox: int, oy: int) -> None:
         s = self.state
@@ -771,7 +682,7 @@ class NodeEditor(Node):
             if _clipped(_bounds(points), view) is None:
                 continue
             for a, b in pairwise(points):
-                self._target(buf, clip, ("wire", wire), _span((a[0] + ox, a[1] + oy), (b[0] + ox, b[1] + oy)))
+                self._target(buf, clip, ("wire", wire), span((a[0] + ox, a[1] + oy), (b[0] + ox, b[1] + oy)))
 
     def _preview(self, buf: Buffer, clip: Rect, ox: int, oy: int) -> None:
         """Dotted line of the wire being made: to the pointer, or to the input picked from the keyboard."""
@@ -779,7 +690,7 @@ class NodeEditor(Node):
         g, c = s.grab, s.connecting
         if g is not None and g.kind == "wire" and g.box is not None and g.port is not None:
             x, y = port_cell(s.box(g.box), "out", g.port)
-            points = _band((x + ox, y + oy), g.pointer)
+            points = band((x + ox, y + oy), g.pointer)
         elif c is not None:
             src = s.box(c.box)
             x, y = port_cell(src, "out", src.outputs[c.output])
@@ -792,7 +703,7 @@ class NodeEditor(Node):
                 points = tuple((px + ox, py + oy) for px, py in path)
         else:
             return
-        lines = _Lines()
+        lines = Lines()
         for a, b in pairwise(points):
             lines.segment(a, b, "dotted", BAND_STYLE.cell)
         for cell in lines.masks:

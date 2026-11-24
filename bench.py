@@ -12,20 +12,49 @@ Scenario 3: a 120x40 page of wrapped paragraphs (the same text every frame, only
 Scenario 4: a 160x50 Viewport over ~2000 lines of mixed content (a long chat log), scrolling one
 line per frame.
 
+Scenario 5: scenario 4 with each message built by `lazy(log_message, i, key=i)`: messages are built once.
+
+Scenario 6 (flood): a headless App showing the table while a task sends thousands of messages a second
+(a worker or a PTY); keys are pressed during the flood. Frames drawn per second and the time from a key
+to the frame that shows it.
+
     uv run python bench.py           # human-readable result
     uv run python bench.py --json    # machine-readable result (both scenarios)
 """
 
 import argparse
+import asyncio
 import json
 import time
 
-from tuitela import Button, Checkbox, Grid, Input, Panel, Switch, Table, Text, Viewport, col, diff, render, row, spacer
+from tuitela import (
+    App,
+    Button,
+    Checkbox,
+    Grid,
+    Input,
+    Key,
+    Model,
+    Panel,
+    Switch,
+    Table,
+    TableState,
+    Text,
+    Update,
+    Viewport,
+    col,
+    render,
+    row,
+    spacer,
+)
+from tuitela.render.buffer import scroll_diff
+from tuitela.render.node import lazy
 
 W, H, FRAMES = 160, 50, 300
-ROWS = [
-    [f"route-{i:05d}", f"10.0.{i % 255}.{i % 7}", f"{(i * 37) % 100}%", "ok" if i % 9 else "high"] for i in range(5000)
-]
+COLUMNS = ("route", "ip", "load", "status")
+ROWS = tuple(
+    (f"route-{i:05d}", f"10.0.{i % 255}.{i % 7}", f"{(i * 37) % 100}%", "ok" if i % 9 else "high") for i in range(5000)
+)
 
 FORM_W, FORM_H = 120, 40
 FORM_FIELDS = 24
@@ -46,7 +75,7 @@ LOG_MESSAGES = 550  # each message takes ~4 lines with its gap: about 2000 lines
 def view(sel: int):
     return col(
         row(Text("tuitela bench", style="bold $primary"), spacer(), Text(f"row {sel}")),
-        Panel(Table(["route", "ip", "load", "status"], ROWS, selected=sel, zebra=True), title="routes", grow=1),
+        Panel(Table(TableState(COLUMNS, ROWS, sel), zebra=True, focused=True), title="routes", grow=1),
         Text("footer", style="$muted"),
     )
 
@@ -61,7 +90,7 @@ def form_view(frame: int):
         for i in range(FORM_FIELDS)
     ]
     toggles = [
-        Checkbox(f"option {i}", i % 2 == frame % 2) if i % 2 else Switch(i % 3 == 0, f"notice {i}")
+        Checkbox(i % 2 == frame % 2, f"option {i}") if i % 2 else Switch(i % 3 == 0, f"notice {i}")
         for i in range(FORM_TOGGLES)
     ]
     return col(
@@ -95,6 +124,87 @@ def log_view(frame: int):
     )
 
 
+def lazy_log_view(frame: int):
+    return col(
+        row(Text("chat", style="bold $primary"), spacer(), Text(f"scroll {frame}")),
+        Viewport(col(*(lazy(log_message, i, key=i) for i in range(LOG_MESSAGES)), gap=1), frame, anchor="bottom",
+                 grow=1),
+    )
+
+
+FLOOD_BURST = 20  # messages sent between two short sleeps: ~10 thousand a second
+FLOOD_KEYS = 12
+FLOOD_KEY_GAP = 0.15  # seconds between two keys
+
+
+class Flood(Model):
+    lines: int = 0
+    keys: int = 0
+
+
+class Line:
+    """A message of the flood (one line of output from a process)."""
+
+
+def flood_update() -> Update:
+    update = Update()
+
+    @update.on(Line)
+    def line(m: Flood, _: Line) -> Flood:
+        return m.set(lines=m.lines + 1)
+
+    @update.key("k")
+    def key(m: Flood) -> Flood:
+        return m.set(keys=m.keys + 1)
+
+    return update
+
+
+async def flood_lines():
+    while True:
+        for _ in range(FLOOD_BURST):
+            yield Line()
+        await asyncio.sleep(0.001)
+
+
+def flood_view(m: Flood):
+    return col(Text(f"keys {m.keys}  lines {m.lines}"), view(m.lines % len(ROWS)))
+
+
+def measure_flood() -> dict:
+    """Run the flood and return frames per second, messages per second and key latency (ms)."""
+    app = App(Flood(), flood_update(), flood_view, init=flood_lines)
+    drawn: list[tuple[float, int]] = []  # (time, keys shown) of each frame
+    draw = app._draw
+
+    def timed_draw(term, prev, size):
+        buf = draw(term, prev, size)
+        drawn.append((time.perf_counter(), app.model.keys))
+        return buf
+
+    app._draw = timed_draw
+    pressed: list[float] = []
+
+    async def script(pilot) -> None:
+        for _ in range(FLOOD_KEYS):
+            await asyncio.sleep(FLOOD_KEY_GAP)
+            pressed.append(time.perf_counter())
+            pilot.app._queue.put_nowait(Key("k"))
+        await asyncio.sleep(FLOOD_KEY_GAP)  # the last key reaches the screen before the app quits
+
+    start = time.perf_counter()
+    model = app.run(autopilot=script, headless=True, size=(W, H))
+    seconds = time.perf_counter() - start
+    latency = [next(t for t, k in drawn if k > i) - p for i, p in enumerate(pressed)]
+    return {
+        "seconds": seconds,
+        "fps": len(drawn) / seconds,
+        "messages_per_s": model.lines / seconds,
+        "key_ms_mean": sum(latency) / len(latency) * 1000,
+        "key_ms_max": max(latency) * 1000,
+    }
+
+
 def measure(build, width: int, height: int, frames: int) -> dict:
     """Runs `frames` frames and returns the average times (the first, full one is left out)."""
     prev = None
@@ -104,7 +214,7 @@ def measure(build, width: int, height: int, frames: int) -> dict:
         t0 = time.perf_counter()
         buf = render(build(f), width, height)
         t1 = time.perf_counter()
-        out = diff(prev, buf)
+        out = scroll_diff(prev, buf)  # what the App sends (a scrolled area moves in the terminal)
         t2 = time.perf_counter()
         if f:  # skip the first (full) frame
             t_render += t1 - t0
@@ -140,9 +250,13 @@ def main() -> None:
     form = measure(form_view, FORM_W, FORM_H, FRAMES)
     text = measure(text_view, TEXT_W, TEXT_H, FRAMES)
     log = measure(log_view, LOG_W, LOG_H, FRAMES)
+    lazy_log = measure(lazy_log_view, LOG_W, LOG_H, FRAMES)
+    flood = measure_flood()
     if args.json:
         results = {"table": {**table, "rows": len(ROWS)}, "form": {**form, "fields": FORM_FIELDS},
-                   "text": {**text, "paragraphs": PARAGRAPHS}, "viewport": {**log, "messages": LOG_MESSAGES}}
+                   "text": {**text, "paragraphs": PARAGRAPHS}, "viewport": {**log, "messages": LOG_MESSAGES},
+                   "viewport_lazy": {**lazy_log, "messages": LOG_MESSAGES},
+                   "flood": flood}
         print(json.dumps(results, indent=2))
         return
     print(f"screen {W}x{H}, {len(ROWS)} rows, {table['frames']} frames")
@@ -153,6 +267,11 @@ def main() -> None:
     print_result(text)
     print(f"viewport {LOG_W}x{LOG_H}, {LOG_MESSAGES} messages, {log['frames']} frames")
     print_result(log)
+    print(f"viewport with lazy messages {LOG_W}x{LOG_H}, {LOG_MESSAGES} messages, {lazy_log['frames']} frames")
+    print_result(lazy_log)
+    print(f"flood {W}x{H}, {flood['messages_per_s']:.0f} messages/s, {FLOOD_KEYS} keys")
+    print(f"  frames drawn:       {flood['fps']:6.1f} /s")
+    print(f"  key to screen:      {flood['key_ms_mean']:6.2f} ms mean, {flood['key_ms_max']:.2f} ms max")
 
 
 if __name__ == "__main__":

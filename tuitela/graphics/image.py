@@ -27,7 +27,7 @@ from typing import Union
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node, Text
-from ..render.style import CellStyle, Color, _rgb, cell_style, check_color, color_mode
+from ..render.style import CellStyle, Color, cell_style, check_color, color_mode, hex_rgb
 from ..render.theme import current_theme
 from .canvas import half_block
 
@@ -406,7 +406,7 @@ def _image_cells(bmp: Bitmap, cols: int, rows: int, bg: str, mode: str) -> CellR
     """(character, style) cells of the fitted image; `mode` is part of the key because it changes SGR codes."""
     w, h = fit_size(bmp.width, bmp.height, cols, rows * HALVES)
     small = bmp.resize(w, h, method="box" if w < bmp.width else "nearest")
-    back = _rgb(bg)
+    back = hex_rgb(bg)
     out = []
     for r in range((h + 1) // HALVES):
         line = []

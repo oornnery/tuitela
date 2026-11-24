@@ -2,27 +2,55 @@
 
 from __future__ import annotations
 
-from .app import async_data, dialogs, dragdrop, events, log, selection, terminal, themes, tools, workers
-from .basics import component, layout, layout_extra, panes, text
-from .data import files, finder, jsonview, lists, markdown, table, tabs
+from .app import (
+    dialogs,
+    dragdrop,
+    events,
+    loading,
+    log,
+    overlay,
+    screens,
+    selection,
+    settings,
+    terminal,
+    themes,
+    tools,
+    workers,
+)
+from .basics import component, layout, panes, placement, text
+from .data import collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
 from .input import (
     autocomplete,
     choices,
     controls,
+    declarative,
     editing,
     fields,
     form,
-    forms_extra,
-    modal_editor,
+    modal,
+    pairs,
     pickers,
     validation,
 )
-from .visual import animations, charts, dashboard, diagrams, effects, graphics, nodes, timers, widgets
+from .visual import (
+    animations,
+    bigtext,
+    charts,
+    dashboard,
+    diagrams,
+    effects,
+    graphics,
+    logo,
+    nodes,
+    timers,
+    widgets,
+)
 
 PAGES = tuple(m.PAGE for m in (
-    text, layout, layout_extra, component, panes,             # Basics
-    form, forms_extra, fields, editing, modal_editor, validation, autocomplete, controls, choices, pickers,   # Input
-    lists, table, tabs, files, finder, jsonview, markdown,      # Data
-    charts, graphics, diagrams, nodes, timers, animations, effects, widgets, dashboard,     # Visual
-    dialogs, dragdrop, selection, async_data, workers, terminal, tools, themes, log, events,           # App
+    text, layout, placement, component, panes,             # Basics
+    form, declarative, fields, editing, modal, validation, autocomplete, controls, choices, pairs, pickers,   # Input
+    lists, table, tabs, files, finder, jsonview, markdown, logs, collapsible,      # Data
+    charts, graphics, diagrams, nodes, timers, animations, effects, logo, bigtext, widgets, dashboard,  # Visual
+    dialogs, settings, screens, dragdrop, selection, loading, overlay, workers, terminal, tools, themes, log,  # App
+    events,
 ))

@@ -6,82 +6,83 @@ from dataclasses import field
 
 from .... import Model, Panel, Text, Update, col
 from ....core.pty import SUPPORTED
-from ....widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
-from ...page import Ctx, Page, Tick
+from ....widgets.terminal import Terminal, TerminalState
+from ...page import Ctx, Page
 
 ESCAPE = ("f6",)  # the gallery's own key to leave the page: the shell never sees it
+FIRST_START = 0.1  # seconds after the page opens before the shell starts
+TERMINAL_HEIGHT = 18  # fixed, so the code sample below stays on screen
+
+
+def new_terminal() -> TerminalState:
+    return TerminalState(id=("demo-terminal", 0), escape=ESCAPE)
 
 
 class State(Model):
-    term: TerminalState = field(default_factory=lambda: TerminalState(id=("demo-terminal", 0), escape=ESCAPE))
+    term: TerminalState = field(default_factory=new_terminal)
     started: bool = False
     runs: int = 0  # shells started so far: part of the terminal id
+    title: str = "shell"
 
-TERMINAL_HEIGHT = 18  # fixed, so the code sample below stays on screen
+    @property
+    def waiting(self) -> bool:
+        return SUPPORTED and not self.started
+
+    @property
+    def ended(self) -> bool:
+        return self.started and not self.term.running
 
 
 def fresh(s: State) -> State:
     """A new shell (the old one ended): a new id, so a late message from the old one is ignored."""
     old, runs = s.term, s.runs + 1
     term = TerminalState(id=("demo-terminal", runs), argv=old.argv, env=old.env, escape=ESCAPE)
-    return s.set(term=term, started=False, runs=runs)
+    return s.set(term=term, started=False, runs=runs, title="shell")
 
 
-def hint(s: State, ctx: Ctx) -> Text:
-    if not SUPPORTED:
-        return Text("embedded terminals need a POSIX system (Linux or macOS)", style="$muted")
-    if s.started and not s.term.running:
-        status = s.term.error or (f"exit status {s.term.status}" if s.term.exited else "exited")
-        return Text(f"the shell ended ({status}) · enter starts a new one", style="$warning")
-    if not ctx.focused:
-        return Text("enter (or a click) focuses the shell · f6 comes back to the menu", style="$muted")
-    return Text("every key goes to the shell · f6 back to the menu · shift+pgup/pgdn or the wheel scroll back",
-                style="$muted")
-
-
-def view(s: State, ctx: Ctx):
-    title = s.term.title or "shell"
-    return col(
-        Panel(Terminal(s.term, focused=ctx.focused), title=title, focused=ctx.focused, padding=0,
-              height=TERMINAL_HEIGHT, id="terminal"),
-        hint(s, ctx),
-        gap=1,
-    )
+def renamed(s: State, title: str) -> State:
+    return s.set(title=title or "shell")
 
 
 update = Update()
 
 
-@update.on(Tick, when=lambda s: SUPPORTED and not s.started)
+@update.every(FIRST_START, when="waiting")
 def start(s: State):
     """The page was opened: start the shell (spawning is a side effect, so it is a cmd)."""
     return s.set(started=True), s.term.start()
 
 
-@update.key("enter", when=lambda s: s.started and not s.term.running)
+@update.key("enter", help="new shell", when="ended")
 def restart(s: State):
     return start(fresh(s))
 
 
-@update.on((TerminalOutput, TerminalExited))
-def from_shell(s: State, msg):
-    return s.set(term=s.term.handle(msg)) if s.term.handles(msg) else s
+def hint(s: State) -> Text:
+    if not SUPPORTED:
+        return Text("embedded terminals need a POSIX system (Linux or macOS)", style="$muted")
+    if s.ended:
+        status = s.term.error or (f"exit status {s.term.status}" if s.term.exited else "exited")
+        return Text(f"the shell ended ({status}) · enter starts a new one", style="$warning")
+    return Text("with the focus every key goes to the shell · f6 back to the menu · shift+pgup/pgdn or the wheel "
+                "scroll back", style="$muted")
 
 
-update.bind("term")
+def view(s: State, ctx: Ctx):
+    return col(
+        Panel(Terminal(s.term, on_title=renamed), title=s.title, padding=0, height=TERMINAL_HEIGHT),
+        hint(s),
+        gap=1,
+    )
 
 
 CODE = '''
 class M(Model):
     term: TerminalState = TerminalState(escape=("f6",))  # f6 never reaches the shell
 
-update.bind("term")                                       # keys, paste, wheel, mouse
-@update.on((TerminalOutput, TerminalExited))
-def out(m, msg): return m.set(term=m.term.handle(msg))
-
 return m, m.term.start()                                  # spawning is a cmd
-Panel(Terminal(m.term, focused=True), title=m.term.title, grow=1)
+Panel(Terminal(m.term, on_exit=ended, on_title=renamed), grow=1)
+def ended(m, status): ...                   # status None: it could not start
 '''
 
-PAGE = Page("Terminal", "App", "your shell in a panel (pty, POSIX)", view, CODE, State(), update,
-            typing=lambda s: s.term.running)
+PAGE = Page("Terminal", "App", "your shell in a panel (pty, POSIX)", view, CODE, State(), update)

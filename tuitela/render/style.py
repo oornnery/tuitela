@@ -166,7 +166,7 @@ def ansi16_index(code: str) -> int:
     return n % 10 + (8 if n >= 90 else 0)
 
 
-def _rgb(c: str) -> tuple[int, int, int]:
+def hex_rgb(c: str) -> tuple[int, int, int]:
     h = c[1:]
     if len(h) == 3:
         h = "".join(x * 2 for x in h)
@@ -192,7 +192,7 @@ def check_color(c: Color) -> Color:
             raise ValueError(f"unknown theme token: {c!r} (options: {', '.join('$' + t for t in TOKENS)})")
         return c
     if c.startswith("#"):
-        _rgb(c)
+        hex_rgb(c)
         return c
     if c not in _NAMED:
         raise ValueError(f"invalid color: {c!r}")
@@ -209,7 +209,7 @@ def color_sgr(c: Color, fg: bool) -> str | None:
         if c is None:
             return None
     if isinstance(c, str) and c.startswith("#"):
-        return _hex_sgr(_rgb(c), fg)
+        return _hex_sgr(hex_rgb(c), fg)
     if isinstance(c, str):
         if c not in _NAMED:
             raise ValueError(f"invalid color: {c!r}")

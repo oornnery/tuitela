@@ -1,0 +1,104 @@
+"""Footer and Help: the key shortcuts of the running app.
+
+    Footer()                                                               # the running app's shortcuts
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+from ...core.keymap import key_from_label, keys_in_label
+from ...core.keys import Press
+from ...layout.stack import Row
+from ...render.buffer import Buffer
+from ...render.node import Component, Node, Rect, Text
+from ...render.style import StyleLike
+from ...render.text import str_width
+
+
+class Help(Node):
+    """Shortcut line: "↑/k up · q quit". Accepts (key, description) pairs; with none (`Help()`), the running
+    app's active shortcuts and the focused widget's keys (one line).
+
+    With `wrap=False` it stays on one line and shows only the shortcuts that fit whole.
+    """
+
+    __slots__ = ("pairs", "wrap")
+
+    def __init__(self, pairs: Iterable[tuple[str, str]] | None = None, *, style: StyleLike = None,
+                 wrap: bool = True, **layout) -> None:
+        super().__init__(style, **layout)
+        self.pairs = None if pairs is None else list(pairs)  # None: read from the App while drawing
+        self.wrap = wrap and pairs is not None
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        if self.pairs is None:
+            return max_w, 1
+        return self._fit(max_w).measure(max_w)
+
+    def render(self, buf: Buffer, rect: Rect) -> None:
+        if self.pairs is None:  # a fresh copy with the App's shortcuts: the node itself stays reusable
+            hints = buf.ctx.hints if buf.ctx is not None else None
+            Help(hints() if hints is not None else [], style=self.style, wrap=False).render(buf, rect)
+            return
+        super().render(buf, rect)
+
+    def _text(self, max_w: int | None = None) -> Text:
+        parts: list = []
+        used = 0
+        for i, (k, desc) in enumerate(self.pairs or ()):
+            sep = " · " if i else ""
+            size = str_width(f"{sep}{k} {desc}")
+            if max_w is not None and used + size > max_w:
+                break
+            if sep:
+                parts.append((sep, "$border"))
+            parts += [(k, "bold $primary"), (f" {desc}", "$muted")]
+            used += size
+        return Text(*parts, style=self.style, wrap=max_w is None)
+
+    def _fit(self, w: int) -> Text:
+        return self._text(None if self.wrap else w)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        self._fit(rect.w).render(buf, rect)
+        x = rect.x
+        for i, (k, desc) in enumerate(self.pairs or ()):  # each shortcut on the first line is a button for its key
+            x += str_width(" · ") if i else 0
+            size = str_width(f"{k} {desc}")
+            if x + size > rect.x + rect.w:
+                break
+            buf.regions.append((Press(key_from_label(k)), Rect(x, rect.y, size, 1)))  # the description: first key
+            self._key_targets(buf, k, x, rect.y)
+            x += size
+
+    def _key_targets(self, buf: Buffer, label: str, x: int, y: int) -> None:
+        """A hint that shows several keys ("↑/k/↓/j", "←↑↓→") gets one button per key, over the first."""
+        for shown, name in keys_in_label(label):
+            at = label.find(shown, 0)
+            width = str_width(shown)
+            buf.regions.append((Press(name), Rect(x + str_width(label[:at]), y, width, 1)))
+            label = label[:at] + " " * len(shown) + label[at + len(shown):]  # the same text may repeat
+
+
+class Footer(Component):
+    """Standard footer: shortcuts on the left (only those that fit) and info on the right.
+
+        Footer()                     # the running app's active shortcuts and the focused widget's keys
+        Footer(None, "v1.2")         # the same, with info on the right
+        Footer([("ctrl+s", "send")]) # these (key, description) pairs instead
+    """
+
+    __slots__ = ("gap", "keys", "right")
+
+    def __init__(self, keys: Iterable[tuple[str, str]] | None = None, *right: Any, gap: int = 2,
+                 **layout) -> None:
+        super().__init__(**layout)
+        self.keys = keys
+        self.right = right
+        self.gap = gap
+
+    def build(self) -> Node:
+        extras = [r if isinstance(r, Node) else Text(str(r), style="$muted", wrap=False) for r in self.right if r]
+        return Row(Help(self.keys, wrap=False, grow=1), *extras, gap=self.gap)

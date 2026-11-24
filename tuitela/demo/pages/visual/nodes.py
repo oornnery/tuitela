@@ -36,14 +36,18 @@ def describe(editor: NodeEditorState) -> str:
 
 
 class State(Model):
-    editor: NodeEditorState = NodeEditorState(boxes=BOXES, wires=WIRES, id="nodes")
+    editor: NodeEditorState = NodeEditorState(boxes=BOXES, wires=WIRES)
     status: str = "no changes yet"
+
+
+def changed(s: State) -> State:
+    return s.set(status=describe(s.editor) or s.status)
 
 
 def view(s: State, ctx: Ctx):
     title = f"pipeline ({len(s.editor.boxes)} boxes, {len(s.editor.wires)} wires)"
     return col(
-        Panel(NodeEditor(s.editor, height=EDITOR_HEIGHT), title=title, focused=ctx.focused),
+        Panel(NodeEditor(s.editor, on_change=changed, height=EDITOR_HEIGHT), title=title),
         Text(f"last change: {s.status}", style="$primary"),
         Text(HINT, style="$muted"),
         gap=1,
@@ -58,19 +62,10 @@ def arrange(s: State) -> State:
     return s.set(editor=s.editor.arranged(), status="arranged")
 
 
-@update.fallback
-def edit(s: State, msg):
-    if not s.editor.handles(msg):
-        return None
-    editor = s.editor.handle(msg)
-    return s.set(editor=editor, status=describe(editor) or s.status)
-
-
 PAGE = Page("Node editor", "Visual", "boxes with ports and wires you drag", view, '''
 boxes = (NodeBox("a", outputs=("out",)), NodeBox("b", at=(20, 0), inputs=("in",)))
-editor = NodeEditorState(boxes=boxes, id="editor")
-editor = editor.connect(Wire("a", "out", "b", "in"))
-NodeEditor(m.editor, height=16)          update.bind("editor")
-m.editor.change            # Change("connected", wire=...)
+editor = NodeEditorState(boxes=boxes).connect(Wire("a", "out", "b", "in"))
+NodeEditor(m.editor, on_change=changed, height=16)     # changed(m, Edit)
+m.editor.change            # Edit("connected", wire=...)
 m.editor.order()           m.editor.arranged()
 ''', State(), update)

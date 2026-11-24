@@ -1,0 +1,68 @@
+"""Header (the title bar) and Clock."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from ...layout.stack import Row, Spacer
+from ...render.buffer import Buffer
+from ...render.node import Component, Node, Rect, Text
+from ...render.style import StyleLike
+from ...render.text import str_width
+from ..feedback.spinner import Spinner
+
+CLOCK_SECONDS, CLOCK_MINUTES = 1.0, 60.0  # how often a clock needs a new frame
+
+
+class Clock(Node):
+    """The current time, redrawn by the app as it changes: `Clock()` or `Clock("%H:%M")`."""
+
+    __slots__ = ("format",)
+
+    def __init__(self, format: str = "%H:%M:%S", *, style: StyleLike = "$muted", **layout) -> None:
+        super().__init__(style, **layout)
+        self.format = format
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        return min(max_w, str_width(time.strftime(self.format))), 1
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        buf.put(rect.x, rect.y, time.strftime(self.format), self.style.cell, rect)
+        step = CLOCK_SECONDS if "%S" in self.format else CLOCK_MINUTES
+        buf.refresh = step if buf.refresh is None else min(buf.refresh, step)
+
+
+class Header(Component):
+    """Standard header: [spinner] title · subtitle ............ right  clock.
+
+        Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)
+
+    `busy=True` shows a spinner that turns by itself; `clock=True` shows the current time (or pass a format,
+    e.g. `clock="%H:%M"`).
+    """
+
+    __slots__ = ("busy", "clock", "right", "subtitle", "title")
+
+    def __init__(self, title: str, subtitle: str | None = None, *, right: Any = None, busy: bool = False,
+                 clock: bool | str = False, **layout) -> None:
+        super().__init__(**layout)
+        self.busy = busy
+        self.clock = clock
+        self.title = title
+        self.subtitle = subtitle
+        self.right = right
+
+    def build(self) -> Node:
+        parts: list = []
+        if self.busy:
+            parts += [Spinner(), Text(" ")]
+        parts.append(Text((self.title, "bold $primary"), (f" · {self.subtitle}" if self.subtitle else "", "$muted"),
+                          wrap=False))
+        parts.append(Spacer())
+        if self.right is not None:
+            right = self.right
+            parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))
+        if self.clock:
+            parts += [Text("  "), Clock(self.clock) if isinstance(self.clock, str) else Clock()]
+        return Row(*parts)

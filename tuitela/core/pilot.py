@@ -11,7 +11,7 @@
     App(model, update, view).run(autopilot=script)                    # in the real terminal, as a demo
     final = App(model, update, view).run(autopilot=script, headless=True)   # no terminal: pytest, CI
 
-Unlike `Tester`, the app runs for real: cmds, subscriptions and workers all execute. The app quits when
+Unlike `Tester`, the app runs for real: cmds, timers and workers all execute. The app quits when
 the script returns; an exception in the script stops the app and is raised by `run()`.
 """
 
@@ -26,6 +26,7 @@ from typing import Any
 from ..render.buffer import Buffer
 from ..render.export import save_frame
 from ..render.geometry import Rect
+from ..render.node import key_path
 from .keys import Click, Key, MouseMove, Paste, Release, Scroll
 
 SETTLE_ROUNDS = 20  # how many times to wait for follow-up messages before giving up
@@ -45,9 +46,14 @@ class Stop:
 
 
 def find_target(buf: Buffer | None, target: Any) -> Rect:
-    """Where the node with this `id` was drawn. Raises if it is not on screen."""
+    """Where the node with this `id` was drawn, or else the widget with this focus key: the field path of its
+    state ("draft", "page.form") or its `key=`. Raises if it is not on screen."""
     for found, rect in (buf.regions if buf is not None else ()):
         if found == target:
+            return rect
+    path = key_path(target)
+    for key, _, rect, _ in (buf.widgets if buf is not None else ()):
+        if key == path:
             return rect
     raise AssertionError(f"target is not on screen: {target!r}")
 

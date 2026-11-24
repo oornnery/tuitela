@@ -20,5 +20,5 @@ def view(_state, ctx: Ctx):
 
 PAGE = Page("Events", "App", "keys, clicks and scrolling arrive as messages", view, '''
 @update.key("q", help="quit")         @update.on(Click, target="save")
-@update.on(Scroll)                     @update.on(Key, when=lambda m: m.typing)
+@update.on(Scroll)                     @update.on(Key, when="typing")
 ''')

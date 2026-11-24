@@ -156,7 +156,7 @@ def test_blit_keeps_target_indices_of_areas():
 
 
 def test_demo_page_selects_inside_a_panel():
-    t = make(lambda: PAGE.view(PAGE.state, Ctx(frame=0, focused=True)), size=(100, 30))
+    t = make(lambda: PAGE.view(PAGE.state, Ctx()), size=(100, 30))
     notes = t.app._last.areas[0][0]
     drag(t, (notes.x, notes.y), (notes.x + 3, notes.y))
     assert t.app.selected_text == "Drag"

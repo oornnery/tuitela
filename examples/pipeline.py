@@ -5,20 +5,22 @@ Every time a wire or a number changes, the values are recomputed in topological 
     uv run python examples/pipeline.py
 """
 
-from tuitela import App, Model, Panel, Text, Update, col, quit
-from tuitela.graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
+import operator
+
+from tuitela import App, Footer, Model, Panel, Text, Update, col
+from tuitela.graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
 OPERATIONS = {
-    "add": ("Add", ("a", "b"), lambda a, b: a + b),
-    "mul": ("Multiply", ("a", "b"), lambda a, b: a * b),
-    "neg": ("Negate", ("x",), lambda x: -x),
+    "add": ("Add", ("a", "b"), operator.add),
+    "mul": ("Multiply", ("a", "b"), operator.mul),
+    "neg": ("Negate", ("x",), operator.neg),
 }
 NEW_AT = (2, 1)  # where new boxes appear (arrange with "o")
 
 
 class Pipeline(Model):
-    editor: NodeEditorState = NodeEditorState(id="editor")
+    editor: NodeEditorState = NodeEditorState()
     numbers: tuple[tuple[str, int], ...] = ()  # (box id, value) of the number boxes
     kinds: tuple[tuple[str, str], ...] = ()  # (box id, kind)
     serial: int = 0
@@ -84,7 +86,6 @@ def starter() -> Pipeline:
 
 
 update = Update()
-update.key("q", help="quit")(quit)
 
 KEYS = {"n": "number", "a": "add", "m": "mul", "x": "neg", "r": "result"}
 
@@ -109,27 +110,22 @@ def change_number(m: Pipeline, key):
     return refresh(m.set(numbers=numbers, status=f"{selected} = {dict(numbers)[selected]}"))
 
 
-@update.fallback
-def edit(m: Pipeline, msg):
-    if not m.editor.handles(msg):
-        return None
-    editor = m.editor.handle(msg)
-    change = editor.change
-    if change is None or change.kind == "moved":
-        return m.set(editor=editor)
+def changed(m: Pipeline, change: Edit) -> Pipeline:
+    """A wire or a box changed (already applied to `m.editor`): forget removed boxes and recompute."""
+    if change.kind == "moved":
+        return m
     if change.kind == "refused":
-        return m.set(editor=editor, status=change.reason)
-    gone = {b.id for b in m.editor.boxes} - {b.id for b in editor.boxes}
-    m = m.set(editor=editor, numbers=tuple(n for n in m.numbers if n[0] not in gone),
-              kinds=tuple(k for k in m.kinds if k[0] not in gone))
+        return m.set(status=change.reason)
+    alive = {b.id for b in m.editor.boxes}
+    m = m.set(numbers=tuple(n for n in m.numbers if n[0] in alive), kinds=tuple(k for k in m.kinds if k[0] in alive))
     return refresh(m.set(status=f"{change.kind}: {change.wire or change.box}"))
 
 
 def view(m: Pipeline):
     return col(
-        Panel(NodeEditor(m.editor, grow=1), title="pipeline", focused=True, grow=1),
+        Panel(NodeEditor(m.editor, on_change=changed, grow=1), title="pipeline", grow=1),
         Text(m.status, style="$primary"),
-        update.help(),
+        Footer(),
     )
 
 

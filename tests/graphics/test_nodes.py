@@ -16,6 +16,7 @@ from tuitela.demo.page import Ctx
 from tuitela.demo.pages.visual.nodes import PAGE
 from tuitela.graphics.graph import layout_graph
 from tuitela.graphics.nodes import (
+    HERE,
     NodeBox,
     NodeEditor,
     NodeEditorState,
@@ -30,7 +31,7 @@ from tuitela.render.geometry import Rect
 from tuitela.render.node import render, render_to_string
 from tuitela.testing import Tester
 
-ID = "ed"
+ID = HERE  # the click tag of a NodeEditor
 
 
 def boxes():
@@ -42,12 +43,11 @@ def boxes():
 
 
 class M(Model):
-    editor: NodeEditorState = NodeEditorState(boxes=boxes(), id=ID)
+    editor: NodeEditorState = NodeEditorState(boxes=boxes())
 
 
 def make(editor: NodeEditorState | None = None, size=(80, 20)) -> Tester:
     update = Update()
-    update.bind("editor")
     model = M(editor=editor) if editor is not None else M()
     return Tester(App(model, update, lambda m: NodeEditor(m.editor)), size)
 
@@ -167,7 +167,7 @@ def test_backward_wire_detours_around_the_boxes():
 
 
 def test_drag_title_moves_the_box_and_wires_follow():
-    t = make(NodeEditorState(boxes=boxes(), id=ID).connect(Wire("a", "out", "b", "x")))
+    t = make(NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "b", "x")))
     x, y = at(t, "title", "b")
     t.send(Click(x + 3, y)).send(MouseMove(x + 8, y + 4, "left"))
     assert ed(t).change.kind == "moved"  # live, while dragging
@@ -203,13 +203,13 @@ def test_releasing_a_wire_elsewhere_cancels_it():
 
 
 def test_new_wire_replaces_the_inputs_wire():
-    t = make(NodeEditorState(boxes=boxes(), id=ID).connect(Wire("a", "out", "c", "in")))
+    t = make(NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "c", "in")))
     drag_to(t, at(t, "out", "b", "y"), at(t, "in", "c", "in"))
     assert ed(t).wires == (Wire("b", "y", "c", "in"),)
 
 
 def test_click_selects_wire_and_box_and_canvas_clears():
-    t = make(NodeEditorState(boxes=boxes(), id=ID).connect(Wire("a", "out", "b", "x")))
+    t = make(NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "b", "x")))
     wire = Wire("a", "out", "b", "x")
     r = find_target(t.app._last, (ID, "wire", wire))
     t.send(Click(r.x + r.w // 2, r.y)).send(Release(0, 0))
@@ -247,7 +247,7 @@ def test_tab_cycles_selection_and_arrows_move_the_box():
 
 
 def test_delete_removes_selected_box():
-    t = make(NodeEditorState(boxes=boxes(), id=ID).connect(Wire("a", "out", "b", "x")))
+    t = make(NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "b", "x")))
     t.press("tab", "tab", "backspace")
     assert [b.id for b in ed(t).boxes] == ["a", "c"] and ed(t).wires == ()
 
@@ -277,7 +277,7 @@ def test_state_tolerates_any_message():
 
 
 def test_drawing_is_clipped_to_the_rect():
-    s = NodeEditorState(boxes=boxes(), id=ID).connect(Wire("a", "out", "c", "in"))
+    s = NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "c", "in"))
     buf = Buffer(40, 8)
     NodeEditor(s).render(buf, Rect(2, 1, 30, 4))
     lines = [line.ljust(40) for line in buf.lines()]
@@ -293,7 +293,7 @@ def test_selected_box_and_ports_are_drawn():
 
 
 def test_demo_page_renders():
-    text = render_to_string(PAGE.view(PAGE.state, Ctx(0, True)), 96, 24)
+    text = render_to_string(PAGE.view(PAGE.state, Ctx()), 96, 24)
     assert "Read CSV" in text and "Bar chart" in text and "last change" in text
 
 
@@ -302,7 +302,7 @@ def test_large_editor_stays_responsive():
                 for i in range(100))
     wires = tuple(Wire(f"n{i}", "o", f"n{j}", port) for i in range(100)
                   for j, port in ((i + 1, "a"), (i + 11, "b")) if j < 100)
-    s = NodeEditorState(boxes=big, wires=wires, id=ID)
+    s = NodeEditorState(boxes=big, wires=wires)
     assert len(s.wires) >= 180
     started = time.perf_counter()
     for k in range(10):

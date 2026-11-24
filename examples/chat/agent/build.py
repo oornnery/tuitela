@@ -57,6 +57,11 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
         remembered=remembered,
         rules=[PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search")],
     )
+
+    def deferred(ctx, requests):
+        """Tool calls that need approval: the user answers in a dialog."""
+        return ask_permissions(requests, bridge.approve)
+
     return Agent(
         model,
         instructions=INSTRUCTIONS,
@@ -68,8 +73,7 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
             CurrentTime(),
             AskUser(answerer=bridge.answer),
             permissions,
-            HandleDeferredToolCalls(handler=lambda ctx, requests: ask_permissions(requests, bridge.approve),
-                                    id="permissions"),
+            HandleDeferredToolCalls(handler=deferred, id="permissions"),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
         ],
     )

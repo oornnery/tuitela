@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from .... import BarChart, Model, Panel, Progress, Sparkline, Spinner, Text, Update, approach, col, row
-from ...page import Ctx, Page, Tick
+from ...page import Ctx, Page
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TARGETS = (0.7, 0.25, 1.0, 0.5)
@@ -13,14 +13,19 @@ SPINNERS = (("$primary", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"), ("$secondary", "|/-\
 LOOP_FRAMES = 120
 
 
+STEP = 0.08  # seconds between two samples of the fake data
+SMOOTH = 0.08  # share of the way to the target the smooth bar moves each step
+
+
 class State(Model):
+    t: int = 0  # samples so far: the fake data is a function of it
     progress: float = 0.0
     target: int = 0  # index into TARGETS
 
 
-def wave(frame: int, n: int = 80, phase: float = 0.0) -> list[float]:
-    t = frame / 10 + phase
-    return [(math.sin((t + i) / 3) + 1) / 2 for i in range(n)]
+def wave(t: int, n: int = 80, phase: float = 0.0) -> list[float]:
+    x = t / 10 + phase
+    return [(math.sin((x + i) / 3) + 1) / 2 for i in range(n)]
 
 
 def label(text: str) -> Text:
@@ -28,14 +33,14 @@ def label(text: str) -> Text:
 
 
 def view(s: State, ctx: Ctx):
-    bars = [(d, round(50 + 40 * math.sin(ctx.frame / 20 + i))) for i, d in enumerate(WEEK)]
+    bars = [(d, round(50 + 40 * math.sin(s.t / 20 + i))) for i, d in enumerate(WEEK)]
     return col(
-        row(label("Progress"), Progress((ctx.frame % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),
+        row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),
         row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1)),
         row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1)),
-        Text("            space changes the smooth bar's target; approach() moves toward it each tick", style="$muted"),
-        row(label("Sparkline"), Sparkline(wave(ctx.frame), maximum=1, style="$secondary", grow=1)),
-        row(label("Spinner"), row(*(Spinner(ctx.frame, style=c, frames=f) for c, f in SPINNERS), gap=2)),
+        Text("            space changes the smooth bar's target; approach() moves toward it each step", style="$muted"),
+        row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1)),
+        row(label("Spinner"), row(*(Spinner(style=c, frames=f) for c, f in SPINNERS), gap=2)),
         Panel(BarChart(bars, maximum=100, style="$success"), title="BarChart"),
         gap=1,
     )
@@ -44,9 +49,9 @@ def view(s: State, ctx: Ctx):
 update = Update()
 
 
-@update.on(Tick)
-def animate(s: State) -> State:
-    return s.set(progress=approach(s.progress, TARGETS[s.target], 0.08))
+@update.every(STEP)
+def sample(s: State) -> State:
+    return s.set(t=s.t + 1, progress=approach(s.progress, TARGETS[s.target], SMOOTH))
 
 
 @update.key(" ", help="new target")
@@ -56,6 +61,6 @@ def new_target(s: State) -> State:
 
 PAGE = Page("Charts", "Visual", "Progress, Sparkline, BarChart and Spinner", view, '''
 Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
-m.set(value=approach(m.value, m.target))   # on each Tick: animates toward the target
-Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner(m.frame)
+@update.every(0.08)        # new data; approach(m.value, target) eases toward it
+Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
 ''', State(), update)

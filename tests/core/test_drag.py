@@ -1,10 +1,11 @@
 """Drag and drop: Release in the parser, the Drag state, reorderable lists and tabs, SplitPane and dropped files."""
 
+from functools import partial
+
 import pytest
 
 from tuitela.core.app import App
 from tuitela.core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
-from tuitela.core.effects import Cancelled, Picked
 from tuitela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scroll
 from tuitela.core.state import Model
 from tuitela.core.update import Update
@@ -15,9 +16,9 @@ from tuitela.layout.stack import Row
 from tuitela.render.node import Text, render
 from tuitela.render.style import DIM
 from tuitela.testing import Tester
-from tuitela.widgets.choices import ClosableTabs
-from tuitela.widgets.dialogs import pick_file
-from tuitela.widgets.lists import ListView, Tabs
+from tuitela.widgets.data.list import List, Rows
+from tuitela.widgets.data.tabs import ClosableTabs, Tabs
+from tuitela.widgets.dialogs.file import pick_file
 
 # ---------------------------------------------------------------- parser
 
@@ -102,8 +103,8 @@ def drag_cards(m, msg):
 
 
 def board_view(m):
-    lists = Row(ListView(m.todo, -1, drag=m.drag, id="todo", width=20, height=5),
-                Box(ListView(m.done, -1, drag=m.drag, id="done"), id="done", width=20, height=5))
+    lists = Row(List(m.todo, drag=m.drag, id="todo", width=20, height=5),
+                Box(List(m.done, drag=m.drag, id="done"), id="done", width=20, height=5))
     return layers(lists, drag_ghost(m.drag, "moving"))
 
 
@@ -130,12 +131,12 @@ def test_kanban_drag_moves_card_between_lists():
     assert t.model.todo == ("cook", "iron")
 
 
-def test_list_view_marks_dragged_row_and_drop_row():
+def test_rows_mark_the_dragged_row_and_the_drop_row():
     drag = Drag(accepts=("l",)).handle(Click(0, 0, target=("l", 0))).handle(MouseMove(0, 2, "left", target=("l", 2)))
-    buf = render(ListView(["a", "b", "c"], -1, drag=drag, id="l"), 10, 3)
+    buf = render(Rows(["a", "b", "c"], -1, drag=drag, id="l"), 10, 3)
     assert buf.styles[2][2] & DIM  # dragged row: dimmed
     assert buf.chars[20] == "▶"  # insertion marker on the row under the pointer
-    plain = render(ListView(["a", "b", "c"], -1, id="l"), 10, 3)
+    plain = render(Rows(["a", "b", "c"], -1, id="l"), 10, 3)
     assert plain.chars[20] != "▶"
 
 
@@ -183,13 +184,13 @@ def test_drag_ghost_follows_pointer_and_hides_when_idle():
 
 
 def test_split_pane_drag_ends_on_release():
-    s = SplitState(id="split").handle(Click(10, 1, target=("split", "divider")))
-    buf = render(SplitPane(Text("a"), Text("b"), ratio=s.ratio, dragging=s.dragging, id="split"), 21, 3)
-    s = s.handle(MouseMove(15, 1, "left", target=buf.target_at(15, 1)))
-    assert s.dragging and s.handles(Release(16, 1))
-    s = s.handle(Release(16, 1, target=buf.target_at(16, 1)))
+    s = SplitState().handle(Click(10, 1, target=("split", "divider")), "split")
+    buf = render(SplitPane(Text("a"), Text("b"), s, id="split"), 21, 3)
+    s = s.handle(MouseMove(15, 1, "left", target=buf.target_at(15, 1)), "split")
+    assert s.dragging and s.handles(Release(16, 1), "split")
+    s = s.handle(Release(16, 1, target=buf.target_at(16, 1)), "split")
     assert not s.dragging and s.ratio == pytest.approx(0.8)
-    assert not s.handles(Click(0, 0, target=None))  # another click no longer belongs to the divider
+    assert not s.handles(Click(0, 0, target=None), "split")  # another click no longer belongs to the divider
 
 
 # ---------------------------------------------------------------- dropped files
@@ -213,24 +214,28 @@ def test_dropped_paths_parses_quoted_escaped_urls_and_several(files):
     assert dropped_paths("'no end \x00 \"") == ()
 
 
-def run_dialog(cmd):
+def run_dialog(dialog):
     got = []
+
+    def picked(m, path):
+        got.append(path)
+        return m
+
     update = Update()
-    update.on(Click)(lambda m: (m, cmd))
-    update.on((Picked, Cancelled))(lambda m, msg: got.append(msg) or m)
+    update.on(Click)(lambda m: (m, dialog(on_pick=picked)))
     t = Tester(App(0, update, lambda m: Text("background", id="open")), size=(80, 24))
     t.click("open")
     return t, got
 
 
 def test_pick_file_picks_a_dropped_file(files):
-    t, got = run_dialog(pick_file(files, tag="open"))
+    t, got = run_dialog(partial(pick_file, files))
     t.send(Paste(f"'{files / 'façade copy.txt'}'"))
-    assert got == [Picked("open", files / "façade copy.txt")] and t.dialog is None
+    assert got == [files / "façade copy.txt"] and t.dialog is None
 
 
 def test_pick_file_navigates_to_a_dropped_folder_and_filters_plain_text(files):
-    t, got = run_dialog(pick_file(files.parent, tag="open"))
+    t, got = run_dialog(partial(pick_file, files.parent))
     t.send(Paste(str(files / "folder")))
     assert t.dialog.root == files / "folder" and got == []
     t.send(Paste("abc"))

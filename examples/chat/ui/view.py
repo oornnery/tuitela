@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from tuitela import (
     Autocomplete,
     Box,
@@ -12,6 +14,7 @@ from tuitela import (
     Markdown,
     Panel,
     Progress,
+    Spinner,
     Text,
     Tooltip,
     Viewport,
@@ -23,7 +26,7 @@ from tuitela import (
 from tuitela.widgets.terminal import Terminal
 
 from ..agent.config import BRANCH, ROOT
-from .commands import menu_items, menu_query
+from .commands import edited, menu_items, menu_query, terminal_closed
 from .config import (
     BULLET,
     COPY_ICON,
@@ -33,11 +36,9 @@ from .config import (
     PENCIL,
     RAW_ICON,
     RESULT,
-    SPINNER,
     TERMINAL_KEY,
     TERMINAL_ROWS,
     THINK_PREVIEW,
-    TICK,
 )
 from .intro import intro_view
 from .mentions import MENTIONED
@@ -170,8 +171,7 @@ def header(m: Chat):
     rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
     right = row(mode_badge(m), rest)
-    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, spinner_frame=m.frame if m.busy else None,
-                  clock="%H:%M")
+    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock="%H:%M")
 
 
 def fact(label: str, value: str) -> Text:
@@ -236,10 +236,10 @@ def sidebar(m: Chat):
 def status(m: Chat):
     if not m.busy:
         return None
-    secs = (m.frame - m.started) * TICK
+    secs = time.monotonic() - m.started  # the spinner draws again on its own, so the seconds go on
     doing = "Waiting for you…" if m.asks else "Thinking…"
     return row(
-        Text(SPINNER[m.frame % len(SPINNER)], style="$secondary"),
+        Spinner(),
         Text(f" {doing} ", style="$secondary"),
         Text(f"({secs:.0f}s · esc to stop)", style="$muted"),
     )
@@ -251,16 +251,17 @@ def prompt_field(m: Chat):
     rows = [(i.label, i.help) for i in items]
     width = min(MENU_WIDTH, max((len(a) + len(b) for a, b in rows), default=0) + MENU_PADDING)
     return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
-                        placeholder="ask something…", focused=not m.busy and not m.term_open, max_rows=MENU_ROWS,
+                        placeholder="ask something…", on_change=edited, keeps=("tab",), max_rows=MENU_ROWS,
                         dropdown_width=width, id="menu", grow=1)
 
 
 def terminal_pane(m: Chat):
-    """Your shell under the conversation while it is open (f3 hides it and gives the keys back)."""
+    """Your shell under the conversation while it is open (f3 hides it and gives the keys back). Only you see
+    and type in it: the assistant has no access to the pane."""
     if not m.term_open or m.term is None:
         return None
     title = f"{m.term.title or 'terminal'} · {TERMINAL_KEY} back to the chat"
-    return Panel(Terminal(m.term, focused=True), title=title, focused=True, padding=0, height=TERMINAL_ROWS)
+    return Panel(Terminal(m.term, on_exit=terminal_closed), title=title, padding=0, height=TERMINAL_ROWS)
 
 
 def spaced(m: Chat, last: int) -> list:
@@ -281,7 +282,7 @@ def spaced(m: Chat, last: int) -> list:
 
 def view(m: Chat):
     if m.playing_intro:
-        return intro_view(m.intro)
+        return intro_view()
     last = len(m.entries) - 1
     log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", selectable=True, grow=1)
     prompt = Panel(

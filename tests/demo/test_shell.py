@@ -1,0 +1,124 @@
+"""The gallery shell: the menu is a widget, pages are drawn in a Scope, page timers and keys."""
+
+from __future__ import annotations
+
+from tuitela import App, Click, Key, MouseMove, Release, demo
+from tuitela.testing import Tester
+
+SIZE = (120, 36)
+
+
+def section_of(name: str) -> int:
+    return next(i for i, p in enumerate(demo.PAGES) if p.name == name)
+
+
+def gallery(name: str = "Text") -> Tester:
+    return Tester(App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_key=None), SIZE)
+
+
+def open_page(name: str) -> Tester:
+    return gallery(name).press(demo.app.FOCUS_KEY)
+
+
+def click_text(t: Tester, text: str) -> Tester:
+    for y, line in enumerate(t.screen().splitlines()):
+        x = line.find(text)
+        if x >= 0:
+            return t.send(Click(x + 1, y))
+    raise AssertionError(f"not on screen: {text!r}")
+
+
+def test_the_menu_starts_with_the_focus_and_moves_through_the_pages():
+    t = gallery()
+    assert t.focus == (demo.app.MENU,)
+    t.press("down", "down")
+    assert t.model.page.name == "Layout extras" and t.focus == (demo.app.MENU,)
+    t.click(("nav", section_of("Panes")))
+    assert t.model.page.name == "Panes"
+
+
+def test_enter_focuses_the_first_widget_of_the_page_and_esc_comes_back():
+    t = gallery("Drag and drop").press("enter")
+    assert t.focus == ("states", section_of("Drag and drop"), "todo")
+    t.press("esc")
+    assert t.focus == (demo.app.MENU,)
+    t.press("f6")
+    assert t.focus[:2] == ("states", section_of("Drag and drop"))
+    t.press("f6")
+    assert t.focus == (demo.app.MENU,)
+
+
+def test_a_page_without_widgets_takes_the_keys_itself():
+    t = open_page("Events")
+    assert t.focus is None
+    t.press("x")
+    assert "Key('x')" in t.screen()
+    t.press("x").press("left")
+    assert t.focus == (demo.app.MENU,)
+
+
+def test_keys_from_the_menu_never_reach_the_page():
+    t = gallery("Workers").press("d")
+    assert dict(t.model.state.status)["download"] == "idle"
+    t.press("?")
+    assert t.dialog is not None
+
+
+def test_widget_callbacks_work_on_the_page_state():
+    t = open_page("Tools")
+    click_text(t, "rounded")
+    assert t.model.state.border == "rounded" and "default border: rounded" in t.toasts
+    click_text(t, "square")
+
+
+def test_page_timers_run_on_the_page_state_only_while_it_is_open():
+    t = open_page("Live log")
+    t.tick().tick()
+    assert len(t.model.state.log) == 2
+    t.press(" ").tick()
+    assert len(t.model.state.log) == 2  # paused: the timer is off
+    t.app.model = t.model.go(section_of("Text"))
+    assert all("new_line" not in repr(e.msg) for e in demo.update.timers(t.model))
+
+
+def test_footer_shows_the_page_keys_and_the_gallery_keys():
+    t = open_page("Workers")
+    assert "d download" in t.screen() and "ctrl+p commands" in t.screen() and "f6 menu" in t.screen()
+
+
+def test_palette_goes_to_a_page_and_q_asks_before_quitting():
+    t = gallery()
+    t.press("ctrl+p").type("go to Screens").press("enter")
+    assert t.model.page.name == "Screens"
+    t.press("esc", "q")
+    assert t.dialog is not None
+    t.press("y")
+    assert not t.running
+
+
+def test_the_wheel_scrolls_the_menu_and_a_key_makes_it_follow_again():
+    t = gallery()
+    before = t.screen()
+    t.scroll(3, ("nav", 0))
+    assert t.screen() != before and t.model.page.name == "Text"
+    t.press("down")
+    assert "› Layout" in t.screen()
+
+
+def test_dragging_the_divider_resizes_the_menu():
+    t = gallery()
+    divider = next(r for target, r in t.app._last.regions if isinstance(target, tuple) and target[1:] == ("divider",))
+    t.send(Click(divider.x, divider.y + 3)).send(MouseMove(divider.x + 15, divider.y + 3, "left"))
+    t.send(Release(divider.x + 15, divider.y + 3))
+    moved = next(r for target, r in t.app._last.regions if isinstance(target, tuple) and target[1:] == ("divider",))
+    assert moved.x > divider.x
+
+
+def test_searchable_page_search_closes_on_enter_and_clears_on_esc():
+    t = open_page("Table")
+    t.press("/")
+    assert t.model.searching and t.focus == ("query",)
+    t.type("rust").press("enter")
+    assert not t.model.searching and t.model.query.value == "rust"
+    t.press("/").send(Key("esc"))
+    assert t.model.query.value == ""

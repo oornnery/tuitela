@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tuitela"
-version = "0.0.7"
+version = "0.1.0"
 description = "Python TUI with Elm architecture, chainable styles and diff rendering"
 readme = "README.md"
 requires-python = ">=3.10"

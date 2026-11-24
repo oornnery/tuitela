@@ -28,10 +28,10 @@ from tuitela.render.style import (
 from tuitela.render.syntax import highlight_line
 from tuitela.render.theme import THEMES, set_theme
 from tuitela.testing import Tester
-from tuitela.widgets.lists import Dropdown
-from tuitela.widgets.markdown import Markdown
-from tuitela.widgets.pickers import ThemePicker
-from tuitela.widgets.visual import Calendar, DateState
+from tuitela.widgets.data.markdown import Markdown
+from tuitela.widgets.dialogs.theme import ThemePicker
+from tuitela.widgets.input.calendar import Calendar, DateState
+from tuitela.widgets.input.select import Dropdown
 
 BG = "#646464"  # 100, 100, 100
 

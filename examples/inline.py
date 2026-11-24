@@ -8,47 +8,45 @@ final model, so the script goes on with a plain `print`.
 
 import time
 
-from tuitela import Button, Model, Progress, Text, Update, WorkDone, WorkProgress, col, markup, row, work
-from tuitela.core.app import Quit, run_inline
-from tuitela.widgets.lists import ListView
+from tuitela import Button, Footer, List, Model, Progress, Quit, Text, Update, col, focus, markup, row, run_inline, work
 
 # ---------------------------------------------------------------- confirm
 
 
 class Confirm(Model):
     question: str = ""
-    yes: bool = True
     answer: bool | None = None
 
 
 confirm_update = Update()
 
 
-@confirm_update.key("left", "right", "tab", "shift+tab", help="switch")
-def switch(m: Confirm) -> Confirm:
-    return m.set(yes=not m.yes)
-
-
-@confirm_update.key("enter", help="answer")
-def answer(m: Confirm) -> Confirm:
-    raise Quit(m.set(answer=m.yes))
-
-
 @confirm_update.key("y")
 def say_yes(m: Confirm) -> Confirm:
-    raise Quit(m.set(yes=True, answer=True))
+    raise Quit(m.set(answer=True))
 
 
 @confirm_update.key("n", "esc")
 def say_no(m: Confirm) -> Confirm:
-    raise Quit(m.set(yes=False, answer=False))
+    raise Quit(m.set(answer=False))
+
+
+@confirm_update.key("left")
+def to_yes(m: Confirm):
+    return m, focus("yes")
+
+
+@confirm_update.key("right")
+def to_no(m: Confirm):
+    return m, focus("no")
 
 
 def confirm_view(m: Confirm):
     if m.answer is not None:
         return markup(f"[bold]?[/] {m.question} [$primary]{'yes' if m.answer else 'no'}[/]")
-    return row(markup(f"[bold $primary]?[/] {m.question}  "), Button("Yes", focused=m.yes, variant="primary"),
-               Text(" "), Button("No", focused=not m.yes))
+    return row(markup(f"[bold $primary]?[/] {m.question}  "),
+               Button("Yes", on_click=say_yes, variant="primary", key="yes"), Text(" "),
+               Button("No", on_click=say_no, key="no"))
 
 
 # ---------------------------------------------------------------- picker
@@ -57,26 +55,14 @@ def confirm_view(m: Confirm):
 class Pick(Model):
     question: str = ""
     options: tuple = ()
-    index: int = 0
     chosen: str | None = None
 
 
 pick_update = Update()
 
 
-@pick_update.key("up", "k", help="up")
-def pick_up(m: Pick) -> Pick:
-    return m.set(index=max(0, m.index - 1))
-
-
-@pick_update.key("down", "j", help="down")
-def pick_down(m: Pick) -> Pick:
-    return m.set(index=min(len(m.options) - 1, m.index + 1))
-
-
-@pick_update.key("enter", help="choose")
-def choose(m: Pick) -> Pick:
-    raise Quit(m.set(chosen=m.options[m.index]))
+def choose(m: Pick, option: str) -> Pick:
+    raise Quit(m.set(chosen=option))
 
 
 @pick_update.key("esc", help="cancel")
@@ -87,8 +73,7 @@ def give_up(m: Pick) -> Pick:
 def pick_view(m: Pick):
     if m.chosen is not None:
         return markup(f"[bold]?[/] {m.question} [$primary]{m.chosen}[/]")
-    return col(markup(f"[bold $primary]?[/] {m.question}"), ListView(m.options, m.index),
-               pick_update.help())
+    return col(markup(f"[bold $primary]?[/] {m.question}"), List(m.options, on_select=choose), Footer())
 
 
 # ---------------------------------------------------------------- progress
@@ -109,17 +94,17 @@ def download():
     return f"{STEPS} files"
 
 
-job_update = Update()
+def progressed(m: Job, done: float) -> Job:
+    return m.set(done=done)
 
 
-@job_update.on(WorkProgress)
-def progressed(m: Job, msg: WorkProgress) -> Job:
-    return m.set(done=msg.value)
+def finished(m: Job, result: str) -> Job:
+    raise Quit(m.set(done=1.0, result=result))
 
 
-@job_update.on(WorkDone)
-def finished(m: Job, msg: WorkDone) -> Job:
-    raise Quit(m.set(done=1.0, result=msg.result))
+def fetch():
+    """The download as a background job (a generator: each `yield` is its progress)."""
+    return work(download, on_progress=progressed, on_done=finished)
 
 
 def job_view(m: Job):
@@ -134,5 +119,5 @@ if __name__ == "__main__":
     flavor = run_inline(Pick(question="Pick a theme", options=("tokyo-night", "nord", "gruvbox", "dracula")),
                         pick_update, pick_view)
     print(f"picked: {flavor.chosen}")
-    job = run_inline(Job(), job_update, job_view, init=work(download))
+    job = run_inline(Job(), Update(), job_view, init=fetch())
     print(f"downloaded: {job.result}")

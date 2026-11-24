@@ -22,7 +22,7 @@ def view(_state, ctx: Ctx):
             row(tag("end", "$border"), dot, align="end", height=3, grow=1), gap=1),
         Rule("Grid with borders"),
         Grid(*[Box(Text(name, align="center"), border=name, border_style="$border") for name in BORDERS],
-             Panel("Panel with a title", title="title", focused=True), columns=3, gap=1),
+             Panel("Panel with a title", title="title"), columns=3, gap=1),
         gap=1,
     )
 

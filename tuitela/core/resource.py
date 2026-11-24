@@ -3,20 +3,19 @@
     class Screen(Model):
         users: Resource = Resource.loading()
 
-    return m, load(fetch_users, "users")           # runs in a thread; Loaded("users", resource) arrives
+    return m, load(fetch_users, on_done=arrived)   # runs in a thread; then arrived(m, resource)
 
-    @update.on(Loaded, tag="users")
-    def arrived(m, msg): return m.set(users=msg.resource)
+    def arrived(m, users: Resource): return m.set(users=users)
 
     m.users.is_loading / m.users.value / m.users.error   # in the view
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
-from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 
+from .effects import Call
 from .state import Model
 
 LOADING = "loading"
@@ -61,26 +60,19 @@ class Resource(Model):
         return self.reason if self.status == FAILED else None
 
 
-@dataclass(frozen=True)
-class Loaded:
-    """Message delivered when `load` finishes, successfully or not."""
-
-    tag: Hashable
-    resource: Resource
-
-
-def load(fn: Callable[[], Any], tag: Hashable) -> Callable[[], Loaded]:
-    """Cmd that runs `fn` (a plain function: the App runs it in a thread) and delivers `Loaded(tag, resource)`.
+def load(fn: Callable[[], Any], *, on_done: Callable) -> Callable[[], Any]:
+    """Cmd that runs `fn` (a plain function: the App runs it in a thread) and calls `on_done(model, resource)`.
 
     An exception in `fn` does not bring the app down: it becomes `Resource.failed(message)`.
     """
     if not callable(fn):
         raise ValueError(f"load: pass a function with no arguments, not {type(fn).__name__}")
 
-    def run() -> Loaded:
+    def run() -> Any:
         try:
-            return Loaded(tag, Resource.ready(fn()))
+            resource = Resource.ready(fn())
         except Exception as e:
-            return Loaded(tag, Resource.failed(str(e) or type(e).__name__))
+            resource = Resource.failed(str(e) or type(e).__name__)
+        return Call(on_done, resource)
 
     return run

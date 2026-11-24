@@ -2,42 +2,16 @@
 
     uv run python examples/pomodoro.py
 
-Shows: an every() subscription that only runs while the clock is on, BigText, Progress with a gradient,
+Shows: a timer that only runs while the clock is on (`@update.every`), BigText, Progress with a gradient,
 a Slider to set the length and a toast at the end of each cycle.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from tuitela import (
-    App,
-    BigText,
-    Footer,
-    Header,
-    Key,
-    Model,
-    Panel,
-    Progress,
-    Slider,
-    Text,
-    Update,
-    center,
-    col,
-    every,
-    quit,
-    row,
-    slide,
-    toast,
-)
+from tuitela import App, BigText, Footer, Header, Model, Panel, Progress, Slider, Text, Update, center, col, row, toast
 
 MIN_MINUTES, MAX_MINUTES = 1, 60
 PAUSE_MINUTES = 5
-
-
-@dataclass(frozen=True)
-class Second:
-    pass
 
 
 class Pomodoro(Model):
@@ -51,15 +25,15 @@ class Pomodoro(Model):
     def total(self) -> int:
         return int((PAUSE_MINUTES if self.resting else self.minutes) * 60)
 
+    @property
+    def idle(self) -> bool:
+        return not self.running and not self.resting
+
 
 update = Update()
 
 
-def subscriptions(m: Pomodoro):
-    return [every(1, Second())] if m.running else []
-
-
-@update.on(Second)
+@update.every(1, when="running")
 def second(m: Pomodoro):
     if m.left > 1:
         return m.set(left=m.left - 1)
@@ -79,13 +53,8 @@ def reset(m: Pomodoro) -> Pomodoro:
     return m.set(left=m.total, running=False)
 
 
-@update.key("left", "right", "h", "l", help="length", when=lambda m: not m.running and not m.resting)
-def duration(m: Pomodoro, key: Key) -> Pomodoro:
-    minutes = slide(m.minutes, key, minimum=MIN_MINUTES, maximum=MAX_MINUTES)
-    return m.set(minutes=minutes, left=int(minutes * 60))
-
-
-update.key("q", help="quit")(quit)
+def set_length(m: Pomodoro, minutes: float) -> Pomodoro:
+    return m.set(minutes=minutes, left=int(minutes * 60)) if m.idle else m
 
 
 def view(m: Pomodoro):
@@ -96,7 +65,7 @@ def view(m: Pomodoro):
         center(BigText(clock, colors=colors)),
         Progress(1 - m.left / m.total, gradient=colors, fill="█", empty="░"),
         row(Text("length ", style="$muted"),
-            Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, focused=not m.running, grow=1),
+            Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, on_change=set_length, grow=1),
             Text(" min", style="$muted")),
         Text(f"{'running' if m.running else 'stopped'} · {state} · cycles done: {m.done}", style="$muted",
              align="center"),
@@ -104,11 +73,11 @@ def view(m: Pomodoro):
     )
     return col(
         Header("pomodoro", state, right=f"{m.done} cycles"),
-        center(Panel(body, title=state.capitalize(), focused=m.running, padding=(1, 3), width=60), grow=1),
-        Footer(update, model=m),
+        center(Panel(body, title=state.capitalize(), padding=(1, 3), width=60), grow=1),
+        Footer(),
         gap=1,
     )
 
 
 if __name__ == "__main__":
-    App(Pomodoro(), update, view, subscriptions=subscriptions, theme_key="ctrl+t", border="square").run()
+    App(Pomodoro(), update, view, border="square").run()

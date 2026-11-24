@@ -2,10 +2,7 @@
 
     update = Update()
 
-    @update.on(Tick)
-    def tick(m): ...
-
-    @update.on(Click, target="save")
+    @update.on(Click, target="save")               # a node drawn with id="save" was clicked
     def save(m): ...
 
     @update.on(Click, target=("todos", int))      # types match by isinstance
@@ -14,22 +11,21 @@
     @update.key("up", "k", help="up")
     def up(m): ...
 
-    @update.on(Key, when=lambda m: m.typing)      # `when` looks at the model
-    def type_key(m, msg): ...
+    @update.key("c", help="clear", when="done")    # `when`/`unless`: a field or property name (truthy),
+    def clear(m): ...                              # or a function of the model
 
-    App(Model(), update, view)                     # Update is callable: update(m, msg)
-    update.help()                                  # footer with the shortcuts (help=...)
+    @update.every(1, when="running")               # a timer, on while `when` holds: tick(m) every second
+    def tick(m): ...
+
+    App(Model(), update, view)                     # Update is callable: update(m, msg); Footer() shows the shortcuts
 
 The first matching handler wins; if it returns None, the message moves on to the next one.
 With no handler, the model comes back unchanged.
 `update.include(other)` adds another Update (useful to split by screen).
 
-Widget state and sub-models without a hand-written handler:
+Sub-models with their own Update:
 
-    update.bind("name")                            # Field/Selection/TagsState handle their own keys
-    update.bind("city", args=lambda m: (CITIES,))  # Suggest receives the items
-    update.focus("focus")                          # tab/shift+tab and a click on the id move a Focus
-    update.mount(lambda m: m.list, lambda m, s: m.set(list=s), list_update)
+    update.mount("settings", settings_update)      # messages go to m.settings through settings_update
 """
 
 from __future__ import annotations
@@ -37,15 +33,14 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Union
 
-from ..widgets.lists import Help
 from .keymap import key_label, key_names
-from .keys import Click, Key, MouseMove, Paste, Release, Scroll
+from .keys import Key
 
 Handler = Callable[..., Any]
 When = Callable[[Any], bool]
-_INPUT = (Key, Paste, Click, MouseMove, Release, Scroll)  # what `bind` offers to the state
+Condition = Union[str, When, None]  # a field/property name of the model, a function of it, or None
 UNHANDLED = object()  # returned by `dispatch` when no handler matched
 _MIN_ARGS_WITH_MSG = 2  # handler (model, msg) instead of (model)
 
@@ -98,6 +93,7 @@ class KeyRule:
     help: str | None
     when: When | None
     wants_msg: bool
+    given: tuple = (None, None)  # the when=/unless= as written: two rules may share a key under other conditions
 
     @property
     def label(self) -> str:
@@ -108,6 +104,60 @@ class KeyRule:
 
     def __call__(self, model: Any, key: Key) -> Any:
         return self.fn(model, key) if self.wants_msg else self.fn(model)
+
+
+def _attr_true(name: str) -> When:
+    def check(model: Any) -> bool:
+        return bool(getattr(model, name))
+
+    return check
+
+
+def condition(when: Condition = None, unless: Condition = None) -> When | None:
+    """One predicate from `when=` and `unless=` (each a field/property name or a function of the model)."""
+    yes = _attr_true(when) if isinstance(when, str) else when
+    no = _attr_true(unless) if isinstance(unless, str) else unless
+    if no is None:
+        return yes
+    if yes is None:
+        def not_no(model: Any) -> bool:
+            return not no(model)
+
+        return not_no
+
+    def both(model: Any) -> bool:
+        return bool(yes(model)) and not no(model)
+
+    return both
+
+
+def describe(fn: Handler) -> str:
+    """Footer label of a shortcut function: the first line of its docstring, else its name."""
+    doc = (fn.__doc__ or "").strip()
+    return doc.splitlines()[0] if doc else getattr(fn, "__name__", "action").replace("_", " ")
+
+
+@dataclass(frozen=True)
+class Timer:
+    """`@update.every(seconds)`: calls `fn(model)` every `seconds` while its condition holds."""
+
+    seconds: float
+    fn: Handler
+    when: When | None
+
+
+def _field_getter(name: str) -> Callable[[Any], Any]:
+    def get(model: Any) -> Any:
+        return getattr(model, name)
+
+    return get
+
+
+def _field_setter(name: str) -> Callable[[Any, Any], Any]:
+    def put(model: Any, value: Any) -> Any:
+        return model.set(**{name: value})
+
+    return put
 
 
 def _check_field(method: str, name: str) -> None:
@@ -121,33 +171,67 @@ class Update:
         self._keys: list[KeyRule] = []
         self._included: list[Update] = []
         self._fallback: Rule | None = None
+        self._timers: list[Timer] = []
+
+    @classmethod
+    def from_keys(cls, keys: dict[str, Handler]) -> Update:
+        """An Update with one shortcut per entry, `{"+": inc}`; the footer label comes from each docstring."""
+        update = cls()
+        for key, fn in keys.items():
+            update.key(key, help=describe(fn))(fn)
+        return update
 
     # ------------------------------------------------------------ registration
 
-    def on(self, kind: type | tuple[type, ...], *, when: When | None = None,
+    def on(self, kind: type | tuple[type, ...], *, when: Condition = None, unless: Condition = None,
            **attrs: Any) -> Callable[[Handler], Handler]:
         """Handler for messages of type `kind` whose attributes match `attrs`."""
+        check = condition(when, unless)
 
         def deco(fn: Handler) -> Handler:
-            self._rules.append(Rule(kind, tuple(attrs.items()), when, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG))
+            self._rules.append(Rule(kind, tuple(attrs.items()), check, fn, _arity(fn) >= _MIN_ARGS_WITH_MSG))
             return fn
 
         return deco
 
-    def key(self, *keys: str, help: str | None = None, when: When | None = None) -> Callable[[Handler], Handler]:
+    def key(self, *keys: str, help: str | None = None, when: Condition = None,
+            unless: Condition = None) -> Callable[[Handler], Handler]:
         """Keyboard shortcut. Shows in `help()` when it has `help`. The action receives (model) or (model, key)."""
         if not keys:
             raise ValueError("key needs at least one key")
         names = key_names(keys)
+        same = (when, unless)
         for k in names:
-            if any(k in rule.keys and rule.when is when for rule in self._keys):
+            if any(k in rule.keys and rule.given == same for rule in self._keys):
                 raise ValueError(f"key {k!r} already has a shortcut")
+        check = condition(when, unless)
 
         def deco(fn: Handler) -> Handler:
-            self._keys.append(KeyRule(names, fn, help, when, _arity(fn) >= _MIN_ARGS_WITH_MSG))
+            self._keys.append(KeyRule(names, fn, help, check, _arity(fn) >= _MIN_ARGS_WITH_MSG, same))
             return fn
 
         return deco
+
+    def every(self, seconds: float, *, when: Condition = None,
+              unless: Condition = None) -> Callable[[Handler], Handler]:
+        """Timer: the App calls `fn(model)` every `seconds` while the condition holds (it starts and stops
+        on its own as the model changes). `fn` returns the model or (model, cmd)."""
+        if seconds <= 0:
+            raise ValueError("every: seconds must be > 0")
+        check = condition(when, unless)
+
+        def deco(fn: Handler) -> Handler:
+            self._timers.append(Timer(seconds, fn, check))
+            return fn
+
+        return deco
+
+    def timers(self, model: Any) -> list[Timer]:
+        """The timers active for `model` (the App runs them)."""
+        out = [t for t in self._timers if t.when is None or t.when(model)]
+        for other in self._included:
+            out += other.timers(model)
+        return out
 
     def fallback(self, fn: Handler) -> Handler:
         """Handler for any message nothing else handled."""
@@ -158,33 +242,18 @@ class Update:
         self._included.append(other)
         return other
 
-    def bind(self, name: str, *, when: When | None = None,
-             args: Callable[[Any], tuple] | None = None) -> None:
-        """Wire keys and pastes to the state `model.<name>` (any `Handles`: Field, Selection...).
+    def mount(self, name: str, sub_update: Update, *, when: Condition = None, unless: Condition = None) -> None:
+        """Deliver messages to the sub-model `model.<name>` with its own Update and store the result back.
 
-        If the state handles the key, the model comes back with the new state; otherwise the key moves on.
-        `args(model)` gives extra arguments to handle/handles (`Suggest` receives the items).
+            update.mount("settings", settings_update)
+
+        A `(sub, cmd)` from the sub-update becomes `(model, cmd)`. What the sub-update does not handle moves on.
         """
-        _check_field("bind", name)
-
-        def handler(model: Any, msg: Any) -> Any:
-            state = getattr(model, name)
-            extra = tuple(args(model)) if args is not None else ()
-            if not state.handles(msg, *extra):
-                return None
-            return model.set(**{name: state.handle(msg, *extra)})
-
-        self._rules.append(Rule(_INPUT, (), when, handler, True))
-
-    def mount(self, get: Callable[[Any], Any], set: Callable[[Any, Any], Any], sub_update: Update, *,
-              when: When | None = None) -> None:
-        """Deliver messages to a sub-model with its own Update and store the result back.
-
-        `get(model)` reads the sub-model, `set(model, sub)` returns the model with the new sub. A `(sub, cmd)`
-        from the sub-update becomes `(model, cmd)`. What the sub-update does not handle moves on.
-        """
+        _check_field("mount", name)
+        get, set = _field_getter(name), _field_setter(name)
         if not isinstance(sub_update, Update):
             raise ValueError(f"mount: sub_update must be an Update, not {type(sub_update).__name__}")
+        when = condition(when, unless)
 
         def handler(model: Any, msg: Any) -> Any:
             result = sub_update.dispatch(get(model), msg)
@@ -196,25 +265,6 @@ class Update:
             return set(model, result)
 
         self._rules.append(Rule(object, (), when, handler, True))
-
-    def focus(self, name: str, *, next: tuple[str, ...] = ("tab",), prev: tuple[str, ...] = ("shift+tab",),
-              help: str | None = None, when: When | None = None) -> None:
-        """Move the `Focus` in `model.<name>`: `next`/`prev` walk through the names and a `Click` whose
-        `target` is one of the names moves the focus there.
-
-        With `when`, it only applies while the condition is true (e.g. when a widget that uses tab
-        on its own is not focused). The keys go in as shortcuts (they come before the `on` handlers).
-        The click is a plain `on` handler: it only acts if no handler registered earlier matched the same click.
-        """
-        _check_field("focus", name)
-        self.key(*next, help=help, when=when)(lambda m: m.set(**{name: getattr(m, name).next()}))
-        self.key(*prev, when=when)(lambda m: m.set(**{name: getattr(m, name).prev()}))
-
-        def click(model: Any, msg: Click) -> Any:
-            focus = getattr(model, name)
-            return model.set(**{name: focus.to(msg.target)}) if msg.target in focus.names else None
-
-        self._rules.append(Rule(Click, (), when, click, True))
 
     # ------------------------------------------------------------ use
 
@@ -247,6 +297,11 @@ class Update:
     def handles(self, model: Any, msg: Any) -> bool:
         return self.dispatch(model, msg) is not UNHANDLED
 
+    def has_shortcut(self, model: Any, key: Key) -> bool:
+        """True when a shortcut (`key(...)`, here or in an included Update) is active for `key` now."""
+        return any(rule.accepts(model, key) for rule in self._keys) or any(
+            other.has_shortcut(model, key) for other in self._included)
+
     def __call__(self, model: Any, msg: Any) -> Any:
         result = self.dispatch(model, msg)
         return model if result is UNHANDLED else result
@@ -258,6 +313,3 @@ class Update:
         for other in self._included:
             pairs += other.bindings(model)
         return pairs
-
-    def help(self, model: Any = None, **kwargs):
-        return Help(self.bindings(model), **kwargs)

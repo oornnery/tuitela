@@ -1,52 +1,31 @@
-"""Live log: an every() subscription that only runs while the page is open, and a Viewport stuck to the end."""
+"""Live log: an @update.every timer that only runs while the page is open and not paused, and a Log that follows
+the end."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from .... import Model, Panel, Scroll, Text, Update, Viewport, clamp, col, every
+from .... import Log, LogState, Model, Panel, Update
 from ...page import Ctx, Page
 
 EVERY = 0.4
-WHEEL_LINES = 3
 MAX_LINES = 500
-LEVELS = (("INFO", "$primary"), ("INFO", "$primary"), ("DEBUG", "$muted"), ("WARN", "$warning"), ("ERROR", "$error"))
-COLORS = dict(LEVELS)
+LEVELS = ("info", "info", "debug", "warning", "error", "success")
 EVENTS = ("request received", "cache updated", "user signed in", "task finished", "slow connection",
           "new version available", "file saved", "login attempt failed")
 
 
-@dataclass(frozen=True)
-class NewLine:
-    pass
-
-
 class State(Model):
-    lines: tuple[tuple[str, str, str], ...] = ()  # (time, level, text)
+    log: LogState = LogState(max_lines=MAX_LINES)
     count: int = 0
     paused: bool = False
-    scroll: int = 0
-
-
-def make_line(n: int) -> tuple[str, str, str]:
-    level, _ = LEVELS[(n * 7) % len(LEVELS)]
-    return f"{n // 3600:02d}:{n // 60 % 60:02d}:{n % 60:02d}", level, EVENTS[(n * 5) % len(EVENTS)]
-
-
-def view(s: State, ctx: Ctx):
-    lines = [Text((f"{t} ", "$muted"), (f"{lvl:<6}", f"bold {COLORS[lvl]}"), msg, wrap=False)
-             for t, lvl, msg in s.lines]
-    body = col(*lines) if lines else Text("waiting for lines…", style="$muted")
-    return Panel(Viewport(body, s.scroll, anchor="bottom"),
-                 title=f"{len(s.lines)} lines · {'paused' if s.paused else 'live'}", focused=ctx.focused, grow=1)
 
 
 update = Update()
 
 
-@update.on(NewLine)
+@update.every(EVERY, unless="paused")
 def new_line(s: State) -> State:
-    return s.set(lines=(s.lines + (make_line(s.count),))[-MAX_LINES:], count=s.count + 1)
+    n = s.count
+    return s.set(log=s.log.write(EVENTS[(n * 5) % len(EVENTS)], level=LEVELS[(n * 7) % len(LEVELS)]), count=n + 1)
 
 
 @update.key(" ", help="pause/resume")
@@ -56,30 +35,16 @@ def pause(s: State) -> State:
 
 @update.key("c", help="clear")
 def clear(s: State) -> State:
-    return s.set(lines=(), scroll=0)
+    return s.set(log=s.log.clear())
 
 
-def scrolled(s: State, back: int) -> State:
-    """`back` lines further from the end (negative: toward it); never past the first line."""
-    return s.set(scroll=clamp(s.scroll + back, 0, max(0, len(s.lines) - 1)))
+def view(s: State, ctx: Ctx):
+    return Panel(Log(s.log, timestamps=True, grow=1), title=f"{len(s.log)} lines · {'paused' if s.paused else 'live'}",
+                 grow=1)
 
 
-@update.key("up", "k", help="scroll")
-def up(s: State) -> State:
-    return scrolled(s, 1)
-
-
-@update.key("down", "j")
-def down(s: State) -> State:
-    return scrolled(s, -1)
-
-
-@update.on(Scroll)
-def wheel(s: State, msg: Scroll) -> State:
-    return scrolled(s, -msg.delta * WHEEL_LINES)
-
-
-PAGE = Page("Live log", "App", "every() subscription + Viewport stuck to the end", view, '''
-App(..., subscriptions=lambda m: [every(0.4, NewLine())] if m.live else [])
-Viewport(col(*lines), m.scroll, anchor="bottom")      # 0 = shows the end
-''', State(), update, subscriptions=lambda s: [] if s.paused else [every(EVERY, NewLine())])
+PAGE = Page("Live log", "App", "@update.every timer + a Log that follows the end", view, '''
+@update.every(0.4, unless="paused")          # runs only while the page is open
+def new_line(m): return m.set(log=m.log.write("saved", level="success"))
+Log(m.log, timestamps=True)      # ↑/↓, pgup/pgdn, wheel; end follows the end again
+''', State(), update)

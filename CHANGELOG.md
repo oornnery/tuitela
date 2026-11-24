@@ -3,6 +3,21 @@
 All notable changes to tuitela. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 the API can
 change in any minor version.
 
+## [0.1.0] - 2026-11-24
+
+The new API: the model stays immutable and the widgets wire themselves.
+
+### Added
+- Widgets receive their state from the model and the App wires it by identity; the App owns the focus (tab order
+  follows the view, a click focuses, `focus("path")`).
+- Callbacks on widgets (`on_submit`, `on_click`, `on_select`, `on_change`...) with `value=`; no lambdas needed.
+- Screens (`push`/`pop`), `@update.every` timers, `Scope`, self-driven animations, `Timer`, `Log`, file trees,
+  table cell editing, a loading overlay, masked input.
+- `lazy` view subtrees, terminal scroll regions, a 30 fps cap under message floods, `TUITELA_PROFILE=1`.
+
+### Removed
+- The old API (`bind`, `Focus`, reply messages and `tag=`, frame-argument animations, `ListView`...).
+
 ## [0.0.7] - 2026-11-24
 
 ### Changed
@@ -53,6 +68,7 @@ change in any minor version.
 - First version: Elm-style App, diff rendering, widgets as classes, the demo gallery, the chat example, and the
   pomodoro, explorer and monitor examples.
 
+[0.1.0]: https://github.com/oornnery/tuitela/compare/v0.0.7...v0.1.0
 [0.0.7]: https://github.com/oornnery/tuitela/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/oornnery/tuitela/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/oornnery/tuitela/compare/v0.0.4...v0.0.5

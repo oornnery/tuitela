@@ -1,23 +1,77 @@
 """Animation: easing, per-frame tweens and color blending.
 
-    t = Tween(0, 100, start=m.frame, frames=30, ease=ease_out)   # in the model
-    t.value(m.frame)                                              # in the view: 0 -> 100 in 30 frames
+    t = Tween(0, 100, frames=30, ease=ease_out).started()        # in update: starts on the App's clock
+    t.at(buf)                                                    # in a widget: 0 -> 100 in 30 frames
     blend("$primary", "$secondary", 0.5)                          # color halfway between
     gradient(("$primary", "$success"), 10)                        # 10 colors
 
-Use together with an `every(1/30, Tick())` subscription that advances `m.frame`.
+Widgets drive themselves: `frame_now(buf, fps)` reads the App's clock while drawing and asks for the next frame,
+`elapsed(buf, key)` gives the seconds since an animation first showed, and a Tween started with `t.started()` in
+`update` is read with `t.at(buf)` in a widget (no frame counter in the model). `t.value(frame)` gives the value at
+any frame you count yourself.
 """
 
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Callable, Sequence
+from typing import Any
 
 from ..core.state import Model
-from .style import Color, _rgb
+from .node import UNSET
+from .style import Color, hex_rgb
 from .theme import current_theme
 
-Ease = Callable[[float], float]
+TWEEN_FPS = 30  # frames per second of a Tween read with `at(buf)`
+_SHOWN = "anim"  # view state key prefix of an animation: (start, last frame it was drawn in, reported)
+
+
+def clock(buf: Any) -> float | None:
+    """The App's clock (monotonic seconds) while it draws; None without an App or in a still frame (a screen
+    drawn below another one has no clock)."""
+    ctx = buf.ctx
+    return ctx.now if ctx is not None and ctx.now else None
+
+
+def again(buf: Any, seconds: float) -> None:
+    """Ask the App to draw again in `seconds` (the `Clock` mechanism: `buf.refresh`)."""
+    buf.refresh = seconds if buf.refresh is None else min(buf.refresh, seconds)
+
+
+def frame_now(buf: Any, fps: float) -> int:
+    """The animation frame for the App's clock (0 without an App), and a request to be drawn again in
+    1/fps seconds (the `Clock` mechanism: `buf.refresh`). For widgets that animate with no code in the app."""
+    now = clock(buf)
+    if now is None:
+        return 0
+    again(buf, 1 / fps)
+    return int(now * fps)
+
+
+def elapsed(buf: Any, key: Any) -> float | None:
+    """Seconds since the animation `key` was first drawn, on the App's clock (None without one). It starts
+    again when it was missing from the frame before (a page shown again replays its animation)."""
+    now = clock(buf)
+    if now is None:
+        return None
+    ctx = buf.ctx
+    start, seen, reported = ctx.views.get((_SHOWN, key), (now, None, False))
+    if seen is not None and seen < ctx.frame - 1:
+        start, reported = now, False
+    ctx.keep((_SHOWN, key), (start, ctx.frame, reported))
+    return now - start
+
+
+def report(buf: Any, key: Any, fn: Callable | None, value: Any = UNSET) -> None:
+    """Call `fn(model)` (or `fn(model, value)`) after this frame, once per showing of the animation `key`
+    (call `elapsed(buf, key)` first). For an animation that tells the app it ended."""
+    ctx = buf.ctx
+    entry = ctx.views.get((_SHOWN, key)) if ctx is not None else None
+    if fn is None or entry is None or entry[2]:
+        return
+    ctx.keep((_SHOWN, key), (entry[0], entry[1], True))
+    ctx.calls.append((fn, value))
 
 
 def linear(t: float) -> float:
@@ -79,6 +133,21 @@ class Tween(Model):
         """New target starting from the current value (an interrupted animation stays smooth)."""
         return self.set(begin=self.value(frame), end=end, start=frame, frames=frames or self.frames)
 
+    def started(self, fps: float = TWEEN_FPS) -> Tween:
+        """The tween starting now on the App's clock (in `update`), to be read with `at(buf)` in a widget."""
+        return self.set(start=int(time.monotonic() * fps))
+
+    def at(self, buf: Any, fps: float = TWEEN_FPS) -> float:
+        """The value on the App's clock while drawing; asks for the next frame until it is done. Without an
+        App: the end value."""
+        now = clock(buf)
+        if now is None:
+            return self.end
+        frame = int(now * fps)
+        if not self.done(frame):
+            again(buf, 1 / fps)
+        return self.value(frame)
+
 
 def _hex(c: Color) -> str | None:
     if isinstance(c, str) and c.startswith("$"):
@@ -94,8 +163,8 @@ def blend(a: Color, b: Color, t: float) -> Color:
     if ha is None or hb is None:
         return a if t < 0.5 else b
     t = min(1.0, max(0.0, t))
-    ra, ga, ba = _rgb(ha)
-    rb, gb, bb = _rgb(hb)
+    ra, ga, ba = hex_rgb(ha)
+    rb, gb, bb = hex_rgb(hb)
     return f"#{round(ra + (rb - ra) * t):02x}{round(ga + (gb - ga) * t):02x}{round(ba + (bb - ba) * t):02x}"
 
 

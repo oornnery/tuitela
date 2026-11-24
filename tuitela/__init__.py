@@ -10,37 +10,32 @@ from typing import TYPE_CHECKING, Any
 from .render.node import render
 
 if TYPE_CHECKING:  # type checkers and editors see every name; at run time each loads on first use
-    from .core.app import App, Quit, Resize, quit, run_inline, tick
+    from .core.app import App, Quit, Resize, quit, run_inline
     from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
     from .core.effects import (
-        Cancelled,
-        Changed,
-        Closed,
-        Confirmed,
-        Every,
-        Picked,
-        Prompted,
+        Change,
         alert,
+        blur,
         choose,
         confirm,
         copy,
-        every,
+        focus,
         palette,
         pick_theme,
+        pop,
         prompt,
+        push,
         send,
         toast,
     )
-    from .core.focus import Focus
     from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Press, Release, Scroll
     from .core.pilot import Pilot
-    from .core.protocols import Handles
     from .core.pty import TerminalScreen
-    from .core.resource import Loaded, Resource, load
+    from .core.resource import Resource, load
     from .core.selection import area_text
-    from .core.state import Field, Model, Selection, approach, clamp, insert_at, move, remove_at, set_at
+    from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
-    from .core.worker import WorkCancelled, WorkDone, WorkFailed, WorkProgress, cancel, work
+    from .core.worker import cancel, work
     from .graphics.canvas import Canvas
     from .graphics.diagram import Diagram, parse_diagram
     from .graphics.graph import Graph, GraphEdge, GraphNode, layout_graph
@@ -50,109 +45,113 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .graphics.plot import Plot
     from .graphics.qrcode import QRCode, qr_matrix
     from .graphics.sequence import Sequence, SequenceView
-    from .layout.box import Box, Collapsible, Padding, Panel, Rule, box
+    from .layout.box import Box, Collapsible, CollapsibleState, Padding, Panel, Rule, box
     from .layout.menu import Menu, MenuItem, MenuState, menu
     from .layout.overlay import Layers, Modal, Overlay, layers
     from .layout.panes import SplitPane, SplitState, Tooltip
+    from .layout.scope import Scope
     from .layout.stack import Align, Center, Col, Grid, Row, Spacer, Stack, Wrap, center, col, row, spacer, wrap
     from .layout.viewport import Viewport
-    from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, gradient, linear, pulse
+    from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, frame_now, gradient, linear, pulse
     from .render.buffer import Buffer, diff
     from .render.export import save_frame, to_ansi, to_svg, to_text
     from .render.geometry import Rect
     from .render.markup import markup
-    from .render.node import Component, Node, Text, render, render_to_string
+    from .render.node import Component, Node, Text, Widget, lazy, render, render_to_string
     from .render.record import Recorder
     from .render.style import Style, cell_link, color_mode, default_border, safe_link, set_border, set_color_mode
     from .render.syntax import Code, highlight_line
     from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
-    from .widgets.astview import AstView, ast_span, ast_tree
-    from .widgets.charts import BarChart, Progress, Sparkline, Spinner, spinner
-    from .widgets.choices import (
-        ClosableTabs,
-        KeyValueEditor,
-        KeyValueRow,
-        KeyValueState,
-        MultiSelect,
-        MultiSelectState,
-        RadioGroup,
-        Stepper,
-    )
-    from .widgets.controls import Breadcrumbs, Slider, Tags, TagsState, slide
-    from .widgets.dialogs import adjust_color, palette_from, pick_color, pick_date, pick_file
-    from .widgets.finder import Finder, FinderState, find, fuzzy_match
-    from .widgets.form import Form, FormItem, FormState
-    from .widgets.forms import Button, Checkbox, FormField, Input, Switch, TextArea
-    from .widgets.fx import Fireworks, Rain, Reveal, Snow
-    from .widgets.lists import (
-        Clock,
-        Footer,
-        Header,
-        Help,
-        ListView,
-        Select,
-        SelectState,
-        Table,
-        Tabs,
-        Toast,
-        Toasts,
-        Tree,
-        TreeNode,
-        flatten_tree,
-    )
-    from .widgets.logo import Logo
-    from .widgets.markdown import Markdown
-    from .widgets.modal_editor import EditorCommand, ModalEditor, ModalEditorState
-    from .widgets.pickers import ThemePicker, theme_names
-    from .widgets.settings import Setting, settings
-    from .widgets.suggest import Autocomplete, Suggest
-    from .widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
-    from .widgets.timers import Countdown, Gauge, Heatmap, Stopwatch, format_duration
-    from .widgets.visual import (
-        BigText,
-        BrailleCanvas,
-        Calendar,
-        DateState,
-        Diff,
-        JsonView,
-        LineChart,
-        Paginator,
-        Shimmer,
-        json_tree,
-    )
+    from .widgets.data.ast import AstView, ast_tree
+    from .widgets.data.finder import Finder, FinderState, find, fuzzy_match
+    from .widgets.data.json import JsonView, json_tree
+    from .widgets.data.list import List, ListState
+    from .widgets.data.log import Log, LogLine, LogState
+    from .widgets.data.markdown import Markdown
+    from .widgets.data.table import Table, TableState
+    from .widgets.data.tabs import ClosableTabs, Tabs
+    from .widgets.data.tree import Tree, TreeNode, TreeState, file_roots, flatten_tree
+    from .widgets.dialogs.color import adjust_color, palette_from, pick_color
+    from .widgets.dialogs.date import pick_date
+    from .widgets.dialogs.file import pick_file
+    from .widgets.dialogs.settings import Setting, settings
+    from .widgets.dialogs.theme import ThemePicker, theme_names
+    from .widgets.editor.modal import EditorCommand, ModalEditorState
+    from .widgets.editor.view import ModalEditor
+    from .widgets.effects.ambient import Fireworks, Rain, Snow
+    from .widgets.effects.logo import Logo
+    from .widgets.effects.reveal import Reveal
+    from .widgets.feedback.bigtext import BigText, Shimmer
+    from .widgets.feedback.charts import BarChart, BrailleCanvas, LineChart, Sparkline
+    from .widgets.feedback.diff import Diff
+    from .widgets.feedback.gauge import Gauge
+    from .widgets.feedback.heatmap import Heatmap
+    from .widgets.feedback.paginator import Paginator
+    from .widgets.feedback.progress import Progress
+    from .widgets.feedback.spinner import Spinner, spinner
+    from .widgets.feedback.stepper import Stepper
+    from .widgets.feedback.timers import Timer, TimerState, format_duration
+    from .widgets.feedback.toast import Toast, Toasts
+    from .widgets.frame.breadcrumbs import Breadcrumbs
+    from .widgets.frame.footer import Footer, Help
+    from .widgets.frame.header import Clock, Header
+    from .widgets.input.autocomplete import Autocomplete, Suggest
+    from .widgets.input.button import Button
+    from .widgets.input.calendar import Calendar, DateState
+    from .widgets.input.choice import MultiSelect, MultiSelectState, RadioGroup
+    from .widgets.input.field import Input, TextArea
+    from .widgets.input.form import Form, FormField, FormItem, FormState
+    from .widgets.input.keyvalue import KeyValueEditor, KeyValueRow, KeyValueState
+    from .widgets.input.mask import unmask
+    from .widgets.input.select import Select, SelectState
+    from .widgets.input.slider import Slider, slide
+    from .widgets.input.tags import Tags, TagsState
+    from .widgets.input.toggle import Checkbox, Switch
+    from .widgets.terminal import Terminal, TerminalState
 
 # name -> module that defines it. `import tuitela` loads nothing heavy; `from tuitela import App` loads only
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
+    "lazy": "render.node",
+    "Scope": "layout.scope",
+    "CollapsibleState": "layout.box",
+    "file_roots": "widgets.data.tree",
+    "TreeState": "widgets.data.tree",
+    "TableState": "widgets.data.table",
+    "LogLine": "widgets.data.log",
+    "LogState": "widgets.data.log",
+    "Log": "widgets.data.log",
+    "unmask": "widgets.input.mask",
+    "TimerState": "widgets.feedback.timers",
+    "Timer": "widgets.feedback.timers",
+    "List": "widgets.data.list",
+    "ListState": "widgets.data.list",
+    "Widget": "render.node",
+    "focus": "core.effects",
+    "blur": "core.effects",
+    "push": "core.effects",
+    "pop": "core.effects",
+    "Change": "core.effects",
+    "frame_now": "render.anim",
     "App": "core.app",
     "Quit": "core.app",
     "quit": "core.app",
     "Resize": "core.app",
     "run_inline": "core.app",
-    "tick": "core.app",
     "Drag": "core.drag",
     "drag_ghost": "core.drag",
     "dropped_paths": "core.drag",
     "move_between": "core.drag",
     "reorder": "core.drag",
     "alert": "core.effects",
-    "Cancelled": "core.effects",
-    "Changed": "core.effects",
     "choose": "core.effects",
-    "Closed": "core.effects",
     "confirm": "core.effects",
-    "Confirmed": "core.effects",
     "copy": "core.effects",
-    "Every": "core.effects",
-    "every": "core.effects",
     "palette": "core.effects",
     "pick_theme": "core.effects",
-    "Picked": "core.effects",
     "prompt": "core.effects",
-    "Prompted": "core.effects",
     "send": "core.effects",
     "toast": "core.effects",
-    "Focus": "core.focus",
     "Click": "core.keys",
     "Copies": "core.keys",
     "FocusIn": "core.keys",
@@ -164,10 +163,8 @@ _SOURCES = {
     "Release": "core.keys",
     "Scroll": "core.keys",
     "Pilot": "core.pilot",
-    "Handles": "core.protocols",
     "TerminalScreen": "core.pty",
     "load": "core.resource",
-    "Loaded": "core.resource",
     "Resource": "core.resource",
     "area_text": "core.selection",
     "approach": "core.state",
@@ -177,15 +174,10 @@ _SOURCES = {
     "Model": "core.state",
     "move": "core.state",
     "remove_at": "core.state",
-    "Selection": "core.state",
     "set_at": "core.state",
     "Update": "core.update",
     "cancel": "core.worker",
     "work": "core.worker",
-    "WorkCancelled": "core.worker",
-    "WorkDone": "core.worker",
-    "WorkFailed": "core.worker",
-    "WorkProgress": "core.worker",
     "Canvas": "graphics.canvas",
     "Diagram": "graphics.diagram",
     "parse_diagram": "graphics.diagram",
@@ -278,93 +270,87 @@ _SOURCES = {
     "SetTheme": "render.theme",
     "Theme": "render.theme",
     "THEMES": "render.theme",
-    "ast_span": "widgets.astview",
-    "ast_tree": "widgets.astview",
-    "AstView": "widgets.astview",
-    "BarChart": "widgets.charts",
-    "Progress": "widgets.charts",
-    "Sparkline": "widgets.charts",
-    "Spinner": "widgets.charts",
-    "spinner": "widgets.charts",
-    "ClosableTabs": "widgets.choices",
-    "KeyValueEditor": "widgets.choices",
-    "KeyValueRow": "widgets.choices",
-    "KeyValueState": "widgets.choices",
-    "MultiSelect": "widgets.choices",
-    "MultiSelectState": "widgets.choices",
-    "RadioGroup": "widgets.choices",
-    "Stepper": "widgets.choices",
-    "Breadcrumbs": "widgets.controls",
-    "slide": "widgets.controls",
-    "Slider": "widgets.controls",
-    "Tags": "widgets.controls",
-    "TagsState": "widgets.controls",
-    "adjust_color": "widgets.dialogs",
-    "palette_from": "widgets.dialogs",
-    "pick_color": "widgets.dialogs",
-    "pick_date": "widgets.dialogs",
-    "pick_file": "widgets.dialogs",
-    "find": "widgets.finder",
-    "Finder": "widgets.finder",
-    "FinderState": "widgets.finder",
-    "fuzzy_match": "widgets.finder",
-    "Form": "widgets.form",
-    "FormItem": "widgets.form",
-    "FormState": "widgets.form",
-    "Button": "widgets.forms",
-    "Checkbox": "widgets.forms",
-    "FormField": "widgets.forms",
-    "Input": "widgets.forms",
-    "Switch": "widgets.forms",
-    "TextArea": "widgets.forms",
-    "Fireworks": "widgets.fx",
-    "Rain": "widgets.fx",
-    "Reveal": "widgets.fx",
-    "Snow": "widgets.fx",
-    "Clock": "widgets.lists",
-    "flatten_tree": "widgets.lists",
-    "Footer": "widgets.lists",
-    "Header": "widgets.lists",
-    "Help": "widgets.lists",
-    "ListView": "widgets.lists",
-    "Select": "widgets.lists",
-    "SelectState": "widgets.lists",
-    "Table": "widgets.lists",
-    "Tabs": "widgets.lists",
-    "Toast": "widgets.lists",
-    "Toasts": "widgets.lists",
-    "Tree": "widgets.lists",
-    "TreeNode": "widgets.lists",
-    "Logo": "widgets.logo",
-    "Markdown": "widgets.markdown",
-    "EditorCommand": "widgets.modal_editor",
-    "ModalEditor": "widgets.modal_editor",
-    "ModalEditorState": "widgets.modal_editor",
-    "theme_names": "widgets.pickers",
-    "ThemePicker": "widgets.pickers",
-    "Setting": "widgets.settings",
-    "settings": "widgets.settings",
-    "Autocomplete": "widgets.suggest",
-    "Suggest": "widgets.suggest",
+    "ast_tree": "widgets.data.ast",
+    "AstView": "widgets.data.ast",
+    "BarChart": "widgets.feedback.charts",
+    "Progress": "widgets.feedback.progress",
+    "Sparkline": "widgets.feedback.charts",
+    "Spinner": "widgets.feedback.spinner",
+    "spinner": "widgets.feedback.spinner",
+    "ClosableTabs": "widgets.data.tabs",
+    "KeyValueEditor": "widgets.input.keyvalue",
+    "KeyValueRow": "widgets.input.keyvalue",
+    "KeyValueState": "widgets.input.keyvalue",
+    "MultiSelect": "widgets.input.choice",
+    "MultiSelectState": "widgets.input.choice",
+    "RadioGroup": "widgets.input.choice",
+    "Stepper": "widgets.feedback.stepper",
+    "Breadcrumbs": "widgets.frame.breadcrumbs",
+    "slide": "widgets.input.slider",
+    "Slider": "widgets.input.slider",
+    "Tags": "widgets.input.tags",
+    "TagsState": "widgets.input.tags",
+    "adjust_color": "widgets.dialogs.color",
+    "palette_from": "widgets.dialogs.color",
+    "pick_color": "widgets.dialogs.color",
+    "pick_date": "widgets.dialogs.date",
+    "pick_file": "widgets.dialogs.file",
+    "find": "widgets.data.finder",
+    "Finder": "widgets.data.finder",
+    "FinderState": "widgets.data.finder",
+    "fuzzy_match": "widgets.data.finder",
+    "Form": "widgets.input.form",
+    "FormItem": "widgets.input.form",
+    "FormState": "widgets.input.form",
+    "Button": "widgets.input.button",
+    "Checkbox": "widgets.input.toggle",
+    "FormField": "widgets.input.form",
+    "Input": "widgets.input.field",
+    "Switch": "widgets.input.toggle",
+    "TextArea": "widgets.input.field",
+    "Fireworks": "widgets.effects.ambient",
+    "Rain": "widgets.effects.ambient",
+    "Reveal": "widgets.effects.reveal",
+    "Snow": "widgets.effects.ambient",
+    "Clock": "widgets.frame.header",
+    "flatten_tree": "widgets.data.tree",
+    "Footer": "widgets.frame.footer",
+    "Header": "widgets.frame.header",
+    "Help": "widgets.frame.footer",
+    "Select": "widgets.input.select",
+    "SelectState": "widgets.input.select",
+    "Table": "widgets.data.table",
+    "Tabs": "widgets.data.tabs",
+    "Toast": "widgets.feedback.toast",
+    "Toasts": "widgets.feedback.toast",
+    "Tree": "widgets.data.tree",
+    "TreeNode": "widgets.data.tree",
+    "Logo": "widgets.effects.logo",
+    "Markdown": "widgets.data.markdown",
+    "EditorCommand": "widgets.editor.modal",
+    "ModalEditor": "widgets.editor.view",
+    "ModalEditorState": "widgets.editor.modal",
+    "theme_names": "widgets.dialogs.theme",
+    "ThemePicker": "widgets.dialogs.theme",
+    "Setting": "widgets.dialogs.settings",
+    "settings": "widgets.dialogs.settings",
+    "Autocomplete": "widgets.input.autocomplete",
+    "Suggest": "widgets.input.autocomplete",
     "Terminal": "widgets.terminal",
-    "TerminalExited": "widgets.terminal",
-    "TerminalOutput": "widgets.terminal",
     "TerminalState": "widgets.terminal",
-    "Countdown": "widgets.timers",
-    "format_duration": "widgets.timers",
-    "Gauge": "widgets.timers",
-    "Heatmap": "widgets.timers",
-    "Stopwatch": "widgets.timers",
-    "BigText": "widgets.visual",
-    "BrailleCanvas": "widgets.visual",
-    "Calendar": "widgets.visual",
-    "DateState": "widgets.visual",
-    "Diff": "widgets.visual",
-    "json_tree": "widgets.visual",
-    "JsonView": "widgets.visual",
-    "LineChart": "widgets.visual",
-    "Paginator": "widgets.visual",
-    "Shimmer": "widgets.visual",
+    "format_duration": "widgets.feedback.timers",
+    "Gauge": "widgets.feedback.gauge",
+    "Heatmap": "widgets.feedback.heatmap",
+    "BigText": "widgets.feedback.bigtext",
+    "BrailleCanvas": "widgets.feedback.charts",
+    "Calendar": "widgets.input.calendar",
+    "DateState": "widgets.input.calendar",
+    "Diff": "widgets.feedback.diff",
+    "json_tree": "widgets.data.json",
+    "JsonView": "widgets.data.json",
+    "LineChart": "widgets.feedback.charts",
+    "Paginator": "widgets.feedback.paginator",
+    "Shimmer": "widgets.feedback.bigtext",
 }
 
 __all__ = [
@@ -382,33 +368,28 @@ __all__ = [
     "Buffer",
     "Button",
     "Calendar",
-    "Cancelled",
     "Canvas",
     "Center",
-    "Changed",
+    "Change",
     "Checkbox",
     "Click",
     "Clock",
     "ClosableTabs",
-    "Closed",
     "Code",
     "Col",
     "Collapsible",
+    "CollapsibleState",
     "Component",
-    "Confirmed",
     "Copies",
-    "Countdown",
     "DateState",
     "Diagram",
     "Diff",
     "Drag",
     "EditorCommand",
-    "Every",
     "Field",
     "Finder",
     "FinderState",
     "Fireworks",
-    "Focus",
     "FocusIn",
     "FocusOut",
     "Footer",
@@ -422,7 +403,6 @@ __all__ = [
     "GraphNode",
     "GraphView",
     "Grid",
-    "Handles",
     "Header",
     "Heatmap",
     "Help",
@@ -435,8 +415,11 @@ __all__ = [
     "KeyValueState",
     "Layers",
     "LineChart",
-    "ListView",
-    "Loaded",
+    "List",
+    "ListState",
+    "Log",
+    "LogLine",
+    "LogState",
     "Logo",
     "Markdown",
     "Menu",
@@ -458,13 +441,11 @@ __all__ = [
     "Paginator",
     "Panel",
     "Paste",
-    "Picked",
     "Pilot",
     "Pixels",
     "Plot",
     "Press",
     "Progress",
-    "Prompted",
     "QRCode",
     "Quit",
     "RadioGroup",
@@ -477,10 +458,10 @@ __all__ = [
     "Reveal",
     "Row",
     "Rule",
+    "Scope",
     "Scroll",
     "Select",
     "SelectState",
-    "Selection",
     "Sequence",
     "SequenceView",
     "SetTheme",
@@ -495,44 +476,42 @@ __all__ = [
     "SplitState",
     "Stack",
     "Stepper",
-    "Stopwatch",
     "Style",
     "Suggest",
     "Switch",
     "Table",
+    "TableState",
     "Tabs",
     "Tags",
     "TagsState",
     "Terminal",
-    "TerminalExited",
-    "TerminalOutput",
     "TerminalScreen",
     "TerminalState",
     "Text",
     "TextArea",
     "Theme",
     "ThemePicker",
+    "Timer",
+    "TimerState",
     "Toast",
     "Toasts",
     "Tooltip",
     "Tree",
     "TreeNode",
+    "TreeState",
     "Tween",
     "Update",
     "Viewport",
+    "Widget",
     "Wire",
-    "WorkCancelled",
-    "WorkDone",
-    "WorkFailed",
-    "WorkProgress",
     "Wrap",
     "adjust_color",
     "alert",
     "approach",
     "area_text",
-    "ast_span",
     "ast_tree",
     "blend",
+    "blur",
     "bounce",
     "box",
     "cancel",
@@ -554,10 +533,12 @@ __all__ = [
     "ease_in",
     "ease_in_out",
     "ease_out",
-    "every",
+    "file_roots",
     "find",
     "flatten_tree",
+    "focus",
     "format_duration",
+    "frame_now",
     "fuzzy_match",
     "gradient",
     "highlight_line",
@@ -566,6 +547,7 @@ __all__ = [
     "kitty_escape",
     "layers",
     "layout_graph",
+    "lazy",
     "linear",
     "load",
     "markup",
@@ -579,8 +561,10 @@ __all__ = [
     "pick_date",
     "pick_file",
     "pick_theme",
+    "pop",
     "prompt",
     "pulse",
+    "push",
     "qr_matrix",
     "quit",
     "remove_at",
@@ -601,12 +585,12 @@ __all__ = [
     "spacer",
     "spinner",
     "theme_names",
-    "tick",
     "to_ansi",
     "to_graph",
     "to_svg",
     "to_text",
     "toast",
+    "unmask",
     "work",
     "wrap",
 ]

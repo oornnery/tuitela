@@ -1,10 +1,8 @@
 """Panes: SplitPane with a draggable divider and Tooltip (the context menu lives in `menu`).
 
-    split: SplitState = SplitState(id="split")                     # in the model
-    m.set(split=m.split.handle(msg))                                # in update (keys, click, drag, release)
-    SplitPane(items, detail, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
-
-    return m, menu(["Copy", ("Paste", "ctrl+v"), None, "Quit"], tag="ctx", at=(x, y))
+    SplitPane(files, editor, ratio=0.3)                # drag the divider or ctrl+←/→ (focus inside): no app code
+    SplitPane(files, editor, m.split)                  # a SplitState in the model, when the app reads the ratio
+    Tooltip(Button("Save", on_click=save), "writes the file (ctrl+s)")    # shows while the pointer is over it
 """
 
 from __future__ import annotations
@@ -16,10 +14,10 @@ from ..core.keys import Click, Key, MouseMove, Release
 from ..core.state import Model, clamp
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Child, Node, Text, as_node
+from ..render.node import Child, Node, Text, Widget, as_node
 from ..render.style import Style, StyleLike
 from ..render.text import str_width
-from ..widgets.lists import Dropdown
+from ..widgets.input.select import Dropdown
 
 # ---------------------------------------------------------------- split pane
 
@@ -34,17 +32,19 @@ class SplitState(Model):
     on the divider and ends when the button is released (`Release`); terminals that lose the `Release`
     still end it on the next movement without a button or on a click.
 
-        split = SplitState(id="split"); m.set(split=m.split.handle(msg))
-        SplitPane(a, b, ratio=m.split.ratio, dragging=m.split.dragging, id="split")
+        split: SplitState = SplitState(0.3)                    # in the model: SplitPane(a, b, m.split)
     """
 
     ratio: float = 0.5
     vertical: bool = False
     dragging: bool = False
-    id: Hashable = "split"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ratio", min(MAX_RATIO, max(MIN_RATIO, self.ratio)))
+
+    @property
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        return (("ctrl+↑/↓", "resize"),) if self.vertical else (("ctrl+←/→", "resize"),)
 
     def resize(self, delta: float) -> SplitState:
         return self.set(ratio=min(MAX_RATIO, max(MIN_RATIO, self.ratio + delta)))
@@ -53,45 +53,68 @@ class SplitState(Model):
         less, more = ("ctrl+up", "ctrl+down") if self.vertical else ("ctrl+left", "ctrl+right")
         return {less: -RATIO_STEP, more: RATIO_STEP}
 
-    def handles(self, msg: Any) -> bool:
+    def handles(self, msg: Any, tag: Hashable = None) -> bool:
+        """`tag`: the tag of the click targets of the SplitPane that draws it."""
         if isinstance(msg, Key):
             return msg.name in self._keys()
-        if isinstance(msg, Click) and msg.target == (self.id, "divider"):
+        if isinstance(msg, Click) and msg.target == (tag, "divider"):
             return True
         return self.dragging and isinstance(msg, (Click, MouseMove, Release))
 
-    def handle(self, msg: Any) -> SplitState:
+    def handle(self, msg: Any, tag: Hashable = None) -> SplitState:
+        """`tag`: as in `handles`."""
         match msg:
             case Key(name=name) if name in self._keys():
                 return self.resize(self._keys()[name])
             case Click(target=target):
-                return self.set(dragging=target == (self.id, "divider"))
+                return self.set(dragging=target == (tag, "divider"))
             case Release(x=x, y=y, target=target):  # released: the release position counts and the drag ends
-                return self.handle(MouseMove(x, y, "left", target)).set(dragging=False)
+                return self.handle(MouseMove(x, y, "left", target), tag).set(dragging=False)
             case MouseMove(button=None):
                 return self.set(dragging=False)
-            case MouseMove(target=(target_id, "drag", float(ratio))) if self.dragging and target_id == self.id:
+            case MouseMove(target=(target_id, "drag", float(ratio))) if self.dragging and target_id == tag:
                 return self.set(ratio=min(MAX_RATIO, max(MIN_RATIO, ratio)))
         return self
 
 
-class SplitPane(Node):
-    """Two panes with a divider. With `id`, the divider is the target `(id, "divider")`; while dragging
-    (`dragging=True`) the whole area becomes `(id, "drag", ratio)` targets for the `SplitState`.
+class SplitPane(Widget):
+    """Two panes with a divider.
 
-        SplitPane(files, editor, ratio=0.3, id="split")
+        SplitPane(files, editor, ratio=0.3)            # the App keeps the ratio: drag the divider, or ctrl+←/→
+        SplitPane(files, editor, m.split)              # (ctrl+↑/↓ when vertical) while the focus is inside
+        SplitPane(top, bottom, vertical=True)
+
+    The divider is the click target `(tag, "divider")` (the tag: the `id` if given, else the widget); while
+    dragging, the whole area becomes `(tag, "drag", ratio)` targets.
     """
 
     __slots__ = ("dragging", "first", "ratio", "second", "vertical")
     own_targets = True
+    focusable = False  # the focus goes to the widgets inside; keys reach it while the focus is inside
 
-    def __init__(self, first: Child, second: Child, *, ratio: float = 0.5, vertical: bool = False,
-                 dragging: bool = False, style: StyleLike = "$border", **layout) -> None:
-        super().__init__(style, **layout)
+    def __init__(self, first: Child, second: Child, state: SplitState | None = None, *, ratio: float = 0.5,
+                 vertical: bool = False, key: Hashable | None = None, style: StyleLike = "$border",
+                 **layout) -> None:
         if not 0 <= ratio <= 1:
             raise ValueError(f"SplitPane: ratio must be between 0 and 1 (got {ratio})")
+        super().__init__(style, state=state if state is not None else SplitState(ratio, vertical), key=key,
+                         **layout)
         self.first, self.second = as_node(first), as_node(second)
-        self.ratio, self.vertical, self.dragging = ratio, vertical, dragging
+        self._sync()
+
+    def _sync(self) -> None:
+        self.ratio, self.vertical, self.dragging = self.state.ratio, self.state.vertical, self.state.dragging
+
+    def adopt(self, state: Any) -> None:
+        if isinstance(state, SplitState) and state.vertical == self.vertical:
+            self.state = state
+            self._sync()
+
+    def handles(self, msg: Any) -> bool:
+        return self.state.handles(msg, self._tag())
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        return self.state.handle(msg, self._tag()), ()
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         if self.vertical:
@@ -117,34 +140,36 @@ class SplitPane(Node):
                 buf.put(line.x, y, "│", self._divider_style().cell, rect)
         self.first.render(buf, a)
         self.second.render(buf, b)
-        if self.id is not None:
-            buf.regions.append(((self.id, "divider"), line))
-            if self.dragging:
-                self._drag_targets(buf, rect, size)
+        tag = self._tag()
+        buf.regions.append(((tag, "divider"), line))
+        if self.dragging:
+            self._drag_targets(buf, rect, size, tag)
 
     def _divider_style(self) -> Style:
         return self.style | Style(fg="$primary", bold=True) if self.dragging else self.style
 
-    def _drag_targets(self, buf: Buffer, rect: Rect, size: int) -> None:
+    def _drag_targets(self, buf: Buffer, rect: Rect, size: int, tag: Hashable) -> None:
         """Each column (or row) becomes a target with the ratio it stands for."""
         for i in range(size):
             ratio = round(i / max(1, size - 1), 6)
             cell = Rect(rect.x, rect.y + i, rect.w, 1) if self.vertical else Rect(rect.x + i, rect.y, 1, rect.h)
-            buf.regions.append(((self.id, "drag", ratio), cell))
+            buf.regions.append(((tag, "drag", ratio), cell))
 
 
 # ---------------------------------------------------------------- tooltip
 
 
 class Tooltip(Node):
-    """Wrap a child and, with `show=True`, show a small box with `text` right below it (or above).
+    """Wrap a child and show a small box with `text` right below it while the mouse pointer is over it
+    (the App knows where the pointer is; terminals report it with `App(hover=True)`).
 
-        Tooltip(Button("Save"), "writes the file (ctrl+s)", show=m.hover == "save")
+        Tooltip(Button("Save", on_click=save), "writes the file (ctrl+s)")
+        Tooltip(Button("Save"), "writes the file", show=m.hover == "save")     # or say when it shows
     """
 
     __slots__ = ("child", "show", "text")
 
-    def __init__(self, child: Child, text: str, *, show: bool, style: StyleLike = "$fg on $surface",
+    def __init__(self, child: Child, text: str, *, show: bool | None = None, style: StyleLike = "$fg on $surface",
                  **layout) -> None:
         super().__init__(style, **layout)
         self.child, self.text, self.show = as_node(child), text, show
@@ -152,9 +177,17 @@ class Tooltip(Node):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self.child.measure(max_w)
 
+    def _hovered(self, buf: Buffer, rect: Rect) -> bool:
+        pointer = buf.ctx.pointer if buf.ctx is not None else None
+        if pointer is None:
+            return False
+        x, y = pointer
+        return rect.contains(x, y)
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self.child.render(buf, rect)
-        if not self.show or not self.text:
+        show = self._hovered(buf, rect) if self.show is None else self.show
+        if not show or not self.text:
             return
         _, child_h = self.child.measure(rect.w)
         label = Text(f" {self.text} ", wrap=False)

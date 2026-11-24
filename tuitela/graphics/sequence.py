@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from typing import Any
 
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import Node
+from ..render.node import UNSET
 from ..render.style import BORDERS, Style
 from ..render.text import str_width
-from .graphview import ARROWS, BORDER_STYLE, EDGE_STYLE, LABEL_STYLE, E, W
+from .graphview import ARROWS, BORDER_STYLE, EDGE_STYLE, LABEL_STYLE, E, Pickable, W
 
 # ---------------------------------------------------------------- sequence diagram
 
@@ -341,20 +342,24 @@ def _frame(buf: Buffer, area: Rect, corners: tuple[str, ...], cell: tuple, clip:
         buf.put(x + w - 1, yy, vt, cell, clip)
 
 
-class SequenceView(Node):
+class SequenceView(Pickable):
     """Drawing of a `Sequence`: participants, lifelines, messages, notes and activation bars.
 
-        SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200 OK"), id="seq")
+        SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200 OK"), on_select=show)
 
-    With `id`, each participant is a click target `(id, name)`.
+    `selected` (a participant) is highlighted with `$primary`. With `on_select` a click on a participant, or
+    ←/→ and enter while it has the focus, calls `on_select(model, name)`. With `id`, each participant is a
+    click target `(id, name)`.
     """
 
     __slots__ = ("sequence",)
 
-    def __init__(self, sequence: Sequence, *, id: Hashable | None = None, **layout) -> None:
-        super().__init__(id=id, **layout)
+    def __init__(self, sequence: Sequence, *, selected: str | None = None, on_select: Callable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, id: Hashable | None = None, **layout) -> None:
         if not isinstance(sequence, Sequence):
             raise TypeError(f"SequenceView: expected a Sequence, got {type(sequence).__name__}")
+        super().__init__(tuple(sequence.participants), selected=selected, on_select=on_select, value=value,
+                         key=key, id=id, **layout)
         self.sequence = sequence
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -439,13 +444,13 @@ class SequenceView(Node):
         buf.put(area.x + NOTE_PAD + 1, area.y + 1, text, NOTE_STYLE.cell, clip)
 
     def _heads(self, buf: Buffer, clip: Rect, lay: SequenceLayout) -> None:
-        name_cell, border = Style(bold=True).cell, BORDER_STYLE.cell
         for name, c, w in zip(self.sequence.participants, lay.centers, lay.widths, strict=True):
+            look = self._look(name)
+            name_cell, border = (Style(bold=True) | look).cell, (BORDER_STYLE | look).cell
             area = Rect(clip.x + c - w // 2, clip.y, w, HEAD_ROWS)
             buf.fill(area.inset(1, 1, 1, 1), " ", Style().cell)
             _frame(buf, area, BORDERS["rounded"], border, clip)
             buf.put(area.x + PARTICIPANT_PAD + 1, area.y + 1, name, name_cell, clip)
             if lay.height > HEAD_ROWS:
                 buf.put(clip.x + c, area.y + HEAD_ROWS - 1, "┬", border, clip)
-            if self.id is not None:
-                buf.regions.append(((self.id, name), area))
+            self._target(buf, name, area)

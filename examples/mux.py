@@ -12,25 +12,9 @@ from __future__ import annotations
 
 from typing import Any, Union
 
-from tuitela import (
-    App,
-    Cancelled,
-    Click,
-    Confirmed,
-    Key,
-    Model,
-    Panel,
-    Paste,
-    Scroll,
-    Tabs,
-    Text,
-    Update,
-    col,
-    confirm,
-    row,
-)
+from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, blur, col, confirm, focus, row
 from tuitela.layout.panes import SplitPane
-from tuitela.widgets.terminal import Terminal, TerminalExited, TerminalOutput, TerminalState
+from tuitela.widgets.terminal import Terminal, TerminalState
 
 PREFIX = "ctrl+b"
 Layout = Union[int, tuple]  # a terminal id, or (vertical, first, second)
@@ -118,14 +102,22 @@ def split_focused(m: Mux, vertical: bool):
 def ask_quit(m: Mux):
     shells = f"{len(m.terms)} shell{'s' * (len(m.terms) != 1)}"
     return confirm(f"Quit the multiplexer? {shells} will be closed.", title="Quit", yes="Quit", danger=True,
-                   tag="quit")
+                   on_yes=quit_confirmed)
 
 
 def last_closed(m: Mux):
     """The last shell ended (exit or ctrl+d): do not vanish; offer to quit or to open a fresh shell."""
     empty = m.set(terms=(), tabs=(), focus=(), synced=(), tab=0, zoom=False)
     return empty, confirm("The last shell ended. Quit the multiplexer?", title="Quit", yes="Quit", no="New shell",
-                          tag="last")
+                          on_yes=quit_confirmed, on_no=fresh_shell)
+
+
+def quit_confirmed(m: Mux):
+    raise App.Quit(m)
+
+
+def fresh_shell(m: Mux):
+    return settled(new_tab(m))
 
 
 def close_term(m: Mux, id: int):
@@ -176,7 +168,7 @@ def command(m: Mux, key: str):
     if key in DIRECTIONS:
         return move_focus(m, *DIRECTIONS[key])
     if key == "x":
-        m.focused.hangup()  # its TerminalExited closes the pane
+        m.focused.hangup()  # its exit closes the pane
         return close_term(m, m.focus[m.tab])
     if key == "z":
         return m.set(zoom=not m.zoom)
@@ -193,59 +185,49 @@ def command(m: Mux, key: str):
     return m
 
 
+def aim(m: Mux):
+    """The App's focus follows the model: the focused shell gets the keys; nobody while ctrl+b waits for its
+    command or while sync is on (the keys then go to `typed`, which sends them to every pane of the tab)."""
+    if m.prefix or m.sync or not m.tabs:
+        return blur()
+    return focus(f"terms.{next(i for i, t in enumerate(m.terms) if t.id == m.focus[m.tab])}")
+
+
+def settled(result):
+    """An action's result, plus the focus effect for the new model."""
+    m, cmd = result if isinstance(result, tuple) else (result, None)
+    return m, [c for c in (cmd, aim(m)) if c is not None]
+
+
+def exited(m: Mux, id: int):
+    """A shell ended: its pane closes itself."""
+    return settled(close_term(m, id)) if any(t.id == id for t in m.terms) else m
+
+
 # ---------------------------------------------------------------- update
 
 
 update = Update()
 
 
-@update.on(Key, when=lambda m: m.prefix)
+@update.on(Key, when="prefix")
 def after_prefix(m: Mux, key: Key):
-    return command(m, key.name)
+    return settled(command(m, key.name))
 
 
-@update.key(PREFIX, when=lambda m: not m.prefix)
-def arm(m: Mux) -> Mux:
-    return m.set(prefix=True)
-
-
-@update.on((TerminalOutput, TerminalExited))
-def from_child(m: Mux, msg):
-    if not any(t.id == msg.id for t in m.terms):
-        return m  # a pane closed with x: its exit arrives later
-    if isinstance(msg, TerminalExited):
-        return close_term(m, msg.id)
-    return m.put(m.term(msg.id).handle(msg))
+@update.key(PREFIX, unless="prefix")
+def arm(m: Mux):
+    return m.set(prefix=True), blur()
 
 
 @update.on(Click, target=("pane", int))
 def click(m: Mux, msg: Click):
-    id = msg.target[1]
-    if id != m.focus[m.tab]:
-        return m.with_focus(id)
-    term = m.term(id)
-    return m.put(term.handle(msg)) if term.handles(msg) else m
+    return settled(m.with_focus(msg.target[1]))
 
 
-@update.on(Scroll, target=("pane", int))
-def wheel(m: Mux, msg: Scroll):
-    term = m.term(msg.target[1])
-    return m.put(term.handle(msg)) if term.handles(msg) else m
-
-
-@update.on(Confirmed, tag=lambda t: t in ("quit", "last"))
-def quit_confirmed(m: Mux):
-    raise App.Quit(m)
-
-
-@update.on(Cancelled, tag="last")
-def fresh_shell(m: Mux):
-    return new_tab(m)
-
-
-@update.on((Key, Paste))
+@update.on((Key, Paste), when="sync")
 def typed(m: Mux, msg):
-    """Keys go to the focused shell, or to every pane of the tab while its sync is on."""
+    """With sync on, keys go to every pane of the tab."""
     for id in m.group:
         term = m.term(id)
         if term.handles(msg):
@@ -257,10 +239,10 @@ def typed(m: Mux, msg):
 
 
 def pane(m: Mux, id: int, **layout):
-    term, focused = m.term(id), id == m.focus[m.tab]
+    term = m.term(id)
     title = term.title or f"shell {id}"
     synced = m.sync and id in m.group  # this shell gets what you type: its border says so
-    return Panel(Terminal(term, focused=focused or synced), title=title, focused=focused, padding=0,
+    return Panel(Terminal(term, on_exit=exited, value=id), title=title, padding=0,
                  border_style="$warning" if synced else None, id=("pane", id), **layout)
 
 
@@ -290,4 +272,5 @@ def view(m: Mux):
 
 if __name__ == "__main__":
     first, start = new_tab(Mux())
-    App(first, update, view, init=start, quit_on_ctrl_c=False, suspend=False).run()
+    # every key belongs to the shells: no default quit or theme key
+    App(first, update, view, init=start, quit_on_ctrl_c=False, suspend=False, quit_key=None, theme_key=None).run()

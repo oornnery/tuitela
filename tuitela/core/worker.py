@@ -1,11 +1,11 @@
 """Workers: named background jobs that can be cancelled and report progress.
 
-    return m, work(build_index, name="index")        # runs off the UI loop; the screen stays live
+    return m, work(build_index, on_done=indexed, on_progress=step, on_error=failed, on_cancel=stopped,
+                   name="index")
+    return m, cancel("index")                        # then stopped(m) runs
 
-    @update.on(WorkProgress, name="index")           # each `yield` of a generator job
-    @update.on(WorkDone, name="index")               # msg.result is the return value
-    @update.on(WorkFailed, name="index")             # msg.error is "Type: message" (the app keeps running)
-    return m, cancel("index")                        # then WorkCancelled("index") arrives
+`on_progress(model, value)` gets each `yield` of a generator job, `on_done(model, result)` the return value,
+`on_error(model, "Type: message")` an exception (the app keeps running), `on_cancel(model)` a cancel.
 
 A job is a plain function or generator (runs in a thread) or an async function or async generator
 (runs on the event loop). Starting a job whose name is already running replaces the old one, unless
@@ -21,7 +21,8 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from typing import Any
 
-from .effects import Effect
+from ..render.node import UNSET
+from .effects import Call, Effect
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,10 @@ class Work(Effect):
     fn: Callable[[], Any]
     name: Hashable = "work"
     exclusive: bool = True
+    on_done: Callable | None = None  # (model, result)
+    on_progress: Callable | None = None  # (model, value) for each `yield`
+    on_error: Callable | None = None  # (model, "Type: message")
+    on_cancel: Callable | None = None  # (model)
 
 
 @dataclass(frozen=True)
@@ -36,34 +41,22 @@ class CancelWork(Effect):
     name: Hashable = "work"
 
 
-@dataclass(frozen=True)
-class WorkProgress:
-    name: Any  # the job name given to work()
-    value: Any
-
-
-@dataclass(frozen=True)
-class WorkDone:
-    name: Any  # the job name given to work()
-    result: Any = None
-
-
-@dataclass(frozen=True)
-class WorkFailed:
-    name: Any  # the job name given to work()
-    error: str
-
-
-@dataclass(frozen=True)
-class WorkCancelled:
-    name: Any  # the job name given to work()
-
-
-def work(fn: Callable[[], Any], *, name: Hashable = "work", exclusive: bool = True) -> Work:
-    """Effect: run `fn` in the background as the job `name`."""
+def work(fn: Callable[[], Any], *, on_done: Callable | None = None, on_progress: Callable | None = None,
+         on_error: Callable | None = None, on_cancel: Callable | None = None, name: Hashable = "work",
+         exclusive: bool = True) -> Work:
+    """Effect: run `fn` in the background as the job `name`. Each callback is `(model)` or `(model, value)`."""
     if not callable(fn):
         raise TypeError(f"work: expected a function with no arguments, got {type(fn).__name__}")
-    return Work(fn, name, exclusive)
+    return Work(fn, name, exclusive, on_done, on_progress, on_error, on_cancel)
+
+
+def callback(fn: Callable | None, value: Any = UNSET) -> list[Call]:
+    """The call of a job's callback with `value` (nothing when the job has no such callback)."""
+    return [] if fn is None else [Call(fn, value)]
+
+
+def failure(error: BaseException) -> str:
+    return f"{type(error).__name__}: {error}"
 
 
 def cancel(name: Hashable = "work") -> CancelWork:
@@ -78,7 +71,7 @@ def _drain(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
         return result
     try:
         while not stop.is_set():
-            emit(WorkProgress(job.name, next(result)))
+            emit(next(result))
     except StopIteration as done:
         return done.value
     result.close()
@@ -86,21 +79,24 @@ def _drain(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
 
 
 async def run_job(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
-    """Run the job to the end and return its result. `emit` must be safe to call from another thread."""
+    """Run the job to the end and return its result. `emit(value)` gets each `yield`; it must be safe to call
+    from another thread."""
     if inspect.isasyncgenfunction(job.fn):
         async for value in job.fn():
-            emit(WorkProgress(job.name, value))
+            emit(value)
         return None
     if inspect.iscoroutinefunction(job.fn):
         return await job.fn()
     return await asyncio.to_thread(_drain, job, stop, emit)
 
 
-def run_job_now(job: Work) -> list[Any]:
-    """Run the job to the end without an event loop (used by the Tester) and return its messages."""
-    out: list[Any] = []
+def run_job_now(job: Work) -> list[Call]:
+    """Run the job to the end without an event loop (used by the Tester) and return its callback calls."""
+    progress: list[Any] = []
     try:
-        result = asyncio.run(run_job(job, threading.Event(), out.append))
+        result = asyncio.run(run_job(job, threading.Event(), progress.append))
     except Exception as e:
-        return [*out, WorkFailed(job.name, f"{type(e).__name__}: {e}")]
-    return [*out, WorkDone(job.name, result)]
+        end = callback(job.on_error, failure(e))
+    else:
+        end = callback(job.on_done, result)
+    return [call for value in progress for call in callback(job.on_progress, value)] + end
