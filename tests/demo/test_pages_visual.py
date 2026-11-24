@@ -39,8 +39,11 @@ def clock(monkeypatch) -> Clock:
 
 def later(t, clock: Clock, seconds: float, steps: int = 10):
     """Move the clock forward in steps, drawing a frame at each one."""
-    for _ in range(steps):
-        clock.now += seconds / steps
+    start = clock.now
+    for step in range(1, steps + 1):
+        # from `start`, not by adding: summed steps drift (2 s became 1.9999999995 on Windows, whose monotonic clock
+        # is larger) and the countdown, rounded up, showed one second more
+        clock.now = start + seconds * step / steps
         t.resize(*t.size)  # the Tester runs the callbacks the frame reported (a timer that ran out)
     return t
 

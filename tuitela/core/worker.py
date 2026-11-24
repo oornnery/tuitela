@@ -130,12 +130,14 @@ def start_job(job: Work, jobs: Jobs, deliver: Callable[[list[Call]], Any], scree
         loop.call_soon_threadsafe(deliver, callback(job.on_progress, value, screen))
 
     async def runner() -> None:
+        # the end goes the same way as the progress: on Python 3.13 the task can resume from `to_thread` before
+        # the progress the thread sent, so a direct `deliver` made on_done arrive before them
         try:
             result = await run_job(job, stop, progress)
         except Exception as e:  # noqa: BLE001 - a job's error of any type goes to on_error
-            deliver(callback(job.on_error, failure(e), screen))
+            loop.call_soon_threadsafe(deliver, callback(job.on_error, failure(e), screen))
         else:
-            deliver(callback(job.on_done, result, screen))
+            loop.call_soon_threadsafe(deliver, callback(job.on_done, result, screen))
 
     def ended(task: asyncio.Task) -> None:
         # here, not in the runner: a task cancelled before its first step never runs the runner's code

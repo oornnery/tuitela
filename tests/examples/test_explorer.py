@@ -27,12 +27,13 @@ explorer_view = importlib.import_module("explorer.view")
 def root(tmp_path):
     base = tmp_path / "root"
     (base / "src" / "deep" / "deeper").mkdir(parents=True)
-    (base / "src" / "main.py").write_text("print('hi')\n")
-    (base / "src" / "deep" / "deeper" / "needle.py").write_text("NEEDLE = 1\n")
+    # newline="\n": the tests check sizes in bytes, and Windows would write "\r\n"
+    (base / "src" / "main.py").write_text("print('hi')\n", newline="\n")
+    (base / "src" / "deep" / "deeper" / "needle.py").write_text("NEEDLE = 1\n", newline="\n")
     (base / "docs").mkdir()
-    (base / "docs" / "guide.md").write_text("# Guide\n")
-    (base / "README.md").write_text("# Title\n")
-    (base / ".hidden").write_text("secret\n")
+    (base / "docs" / "guide.md").write_text("# Guide\n", newline="\n")
+    (base / "README.md").write_text("# Title\n", newline="\n")
+    (base / ".hidden").write_text("secret\n", newline="\n")
     return base
 
 

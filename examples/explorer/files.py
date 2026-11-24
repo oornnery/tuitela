@@ -12,7 +12,7 @@ import shutil
 import stat
 import time
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SKIP = frozenset({"__pycache__", "node_modules", ".venv", ".git", "dist", "build"})  # hidden like dotfiles
 SORTS = ("name", "size", "modified", "type")
@@ -40,9 +40,12 @@ def is_folder(path: Path) -> bool:
 def sort_key(sort: str):
     def key(path: Path) -> tuple:
         info = safe_lstat(path)
+        folder = is_folder(path)
         size, mtime = (info.st_size, info.st_mtime) if info else (0, 0.0)
-        by = {"size": -size, "modified": -mtime, "type": path.suffix.lower()}.get(sort, "")
-        return not is_folder(path), by, path.name.lower()
+        # a folder's own size depends on the file system (4096 on ext4, grows with its entries on APFS): folders
+        # sorted by size stay in name order
+        by = {"size": 0 if folder else -size, "modified": -mtime, "type": path.suffix.lower()}.get(sort, "")
+        return not folder, by, path.name.lower()
 
     return key
 
@@ -57,7 +60,8 @@ def listing(path: Path, hidden: bool = False, sort: str = "name") -> list[Path]:
 
 
 def key_of(root: Path, path: Path) -> str:
-    return str(path.relative_to(root))
+    """The tree key of `path`: relative to the root, with "/" on every system (Windows too)."""
+    return path.relative_to(root).as_posix()
 
 
 def scan(root: Path, hidden: bool = False) -> tuple[str, ...]:
@@ -74,8 +78,8 @@ def scan(root: Path, hidden: bool = False) -> tuple[str, ...]:
 
 def folders_of(key: str) -> set[str]:
     """The folders that hold `key` ("a/b/c.py" -> {"a", "a/b"})."""
-    parts = Path(key).parts
-    return {str(Path(*parts[:i])) for i in range(1, len(parts))}
+    parts = PurePosixPath(key).parts
+    return {"/".join(parts[:i]) for i in range(1, len(parts))}
 
 
 def folder_size(root: Path, key: str) -> tuple[str, int]:

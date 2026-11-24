@@ -1,5 +1,6 @@
 """Drag and drop: Release in the parser, the Drag state, reorderable lists and tabs, SplitPane and dropped files."""
 
+import os
 from functools import partial
 
 import pytest
@@ -206,8 +207,11 @@ def files(tmp_path):
 def test_dropped_paths_parses_quoted_escaped_urls_and_several(files):
     spaced = files / "façade copy.txt"
     assert dropped_paths(f"'{spaced}'") == (spaced,)
-    assert dropped_paths(str(spaced).replace(" ", "\\ ")) == (spaced,)
-    assert dropped_paths("file://" + str(spaced).replace(" ", "%20").replace("ç", "%C3%A7")) == (spaced,)
+    assert dropped_paths(f'"{spaced}"') == (spaced,)
+    if os.name != "nt":  # on Windows the backslash separates folders: terminals there quote the path instead
+        assert dropped_paths(str(spaced).replace(" ", "\\ ")) == (spaced,)
+    assert spaced.as_uri().endswith("/fa%C3%A7ade%20copy.txt")  # file:///C:/... on Windows
+    assert dropped_paths(spaced.as_uri()) == (spaced,)
     assert dropped_paths(f"'{spaced}' {files / 'b.txt'}\n") == (spaced, files / "b.txt")
     assert dropped_paths(f"{files / 'missing.txt'} some text") == ()
     assert dropped_paths("'no end \x00 \"") == ()

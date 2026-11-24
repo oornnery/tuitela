@@ -197,6 +197,8 @@ def read_uptime() -> float:
 
 
 def load_average() -> tuple[float, float, float]:
+    if not hasattr(os, "getloadavg"):  # Windows has no load average: `safe` gives the default
+        raise OSError("no load average on this system")
     return os.getloadavg()
 
 
