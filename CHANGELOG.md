@@ -23,6 +23,11 @@ change in any minor version.
 - Monitor example: runs on Windows (no load average there) and the kill key asks to kill, not to end, even where
   SIGKILL does not exist.
 
+### Performance
+- Building a view is about 25% cheaper: `Row` and `Col` share one constructor, `Text` with one plain string skips
+  the span parser, and constructors without layout keywords skip a dictionary. A view that yields costs the same
+  as one written with calls; `with` blocks add about 10%.
+
 ## [0.2.0] - 2026-11-24
 
 A full review round: bugs, a smaller API, and speed as apps grow.

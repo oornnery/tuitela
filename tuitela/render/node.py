@@ -245,7 +245,10 @@ class Widget(Node):
     def __init__(self, style: StyleLike = None, *, state: Any = None, key: Hashable | None = None,
                  value: Any = UNSET, on: dict[str, Callable | None] | None = None, focusable: bool = True,
                  **layout) -> None:
-        super().__init__(style, **layout)
+        if layout:
+            super().__init__(style, **layout)
+        else:  # no layout keywords, the common case: no dict to build and unpack
+            super().__init__(style)
         self.state = state
         self.pinned: bool | None = None
         self.focused = self.default_focus
@@ -358,16 +361,25 @@ class Text(Node):
         wrap: bool = True,
         **layout,
     ) -> None:
-        super().__init__(style, **layout)
+        if layout:
+            super().__init__(style, **layout)
+        else:  # no layout keywords, the common case: no dict to build and unpack
+            super().__init__(style)
         if align not in ALIGNS:
             raise ValueError(f"align: {', '.join(ALIGNS)}")
-        self.spans: tuple[Span, ...] = tuple(_spans(parts))
-        self.plain = "".join(t for t, _ in self.spans)
-        ends, pos = [], 0
-        for t, _ in self.spans:
-            pos += len(t)
-            ends.append(pos)
-        self._ends = ends
+        if len(parts) == 1 and parts[0].__class__ is str and parts[0]:  # one plain string: the common case
+            plain = parts[0].expandtabs(4) if "\t" in parts[0] else parts[0]
+            self.spans: tuple[Span, ...] = ((plain, EMPTY),)
+            self.plain = plain
+            self._ends = [len(plain)]
+        else:
+            self.spans = tuple(_spans(parts))
+            self.plain = "".join(t for t, _ in self.spans)
+            ends, pos = [], 0
+            for t, _ in self.spans:
+                pos += len(t)
+                ends.append(pos)
+            self._ends = ends
         self.align = align
         self.wrap = wrap
         self._force: Style | None = None
@@ -484,11 +496,16 @@ def collect(items: Iterator[Child | None]) -> Col:
     token = _open.set(stack)
     try:
         for item in items:
-            if item is not None:
-                stack[-1].append(as_node(item))
+            if not isinstance(item, Node):  # the common case, a node, skips as_node
+                if item is None:
+                    continue
+                item = as_node(item)
+            stack[-1].append(item)
     finally:
         _open.reset(token)
-    return Col(*root, grow=1 if any(n.grow for n in root) else 0)  # it grows when something in it does
+    column = Col(grow=1 if any(n.grow for n in root) else 0)  # it grows when something in it does
+    column.children = root  # already nodes: no second pass through as_node
+    return column
 
 
 class Container(Node):
@@ -508,16 +525,16 @@ class Container(Node):
 
     def __enter__(self) -> Container:
         stack = _open.get()
-        name = type(self).__name__
         if stack is None:
-            raise RuntimeError(f"`with {name}(...)` works only in a view that yields its nodes")
+            raise RuntimeError(f"`with {type(self).__name__}(...)` works only in a view that yields its nodes")
         if self._held():
-            raise ValueError(f"{name}: give the children as arguments or yield them inside `with`, not both")
+            raise ValueError(f"{type(self).__name__}: give the children as arguments or yield them inside `with`,"
+                             " not both")
         stack[-1].append(self)
         stack.append([])
         return self
 
-    def __exit__(self, *_exc: object) -> None:
+    def __exit__(self, _kind: object, _error: object, _trace: object) -> None:
         stack = _open.get()
         if stack is not None:
             self._hold(tuple(stack.pop()))
@@ -538,20 +555,23 @@ class Stack(Container):
     A None child is left out: `Col(header if m.header else None, body)`.
     """
 
-    __slots__ = ("align", "children", "gap", "horizontal")
+    __slots__ = ("align", "children", "gap")
     children: Sequence[Node]  # a tuple once filled by `with`
+    horizontal = False  # Row sets it: one constructor for both, so building a Row or a Col is one call shorter
 
     @property
     def inert(self) -> bool:
         return all(c.inert for c in self.children)
 
-    def __init__(self, children, horizontal: bool, gap: int = 0, style: StyleLike = None, *,
-                 align: str = "stretch", **layout) -> None:
-        super().__init__(style, **layout)
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+                 **layout) -> None:
+        if layout:
+            super().__init__(style, **layout)
+        else:  # the common case: no keyword dict to build and unpack
+            super().__init__(style)
         if align not in CROSS:
             raise ValueError(f"align: {', '.join(CROSS)}")
-        self.children = [as_node(c) for c in children if c is not None]
-        self.horizontal = horizontal
+        self.children = [c if isinstance(c, Node) else as_node(c) for c in children if c is not None]
         self.gap = gap
         self.align = align
 
@@ -651,20 +671,13 @@ class Row(Stack):
     """Children side by side."""
 
     __slots__ = ()
-
-    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
-                 **layout) -> None:
-        super().__init__(children, True, gap, style, align=align, **layout)
+    horizontal = True
 
 
 class Col(Stack):
     """Children stacked vertically."""
 
     __slots__ = ()
-
-    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
-                 **layout) -> None:
-        super().__init__(children, False, gap, style, align=align, **layout)
 
 
 NOTHING = Col()  # the child of a single-child container that gets it in a `with` block
