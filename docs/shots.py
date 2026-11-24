@@ -12,8 +12,10 @@ The chat shot needs the chat group: `uv run --group chat python docs/shots.py`. 
 from __future__ import annotations
 
 import getpass
-import re
+import io
+import shutil
 import socket
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -52,6 +54,12 @@ from tuitela.core.app import _ToastGone
 from tuitela.render.buffer import diff
 from tuitela.render.export import to_svg
 from tuitela.testing import Tester
+
+try:  # only to write the animated GIFs: `uv run --group docs python docs/shots.py`
+    from PIL import Image
+except ImportError:
+    Image = None
+RSVG = shutil.which("rsvg-convert")  # librsvg: draws each frame's SVG as PNG
 
 OUT = ROOT / "docs" / "images"
 SIZE = (100, 30)
@@ -128,31 +136,27 @@ def save(name: str, svg: str) -> None:
     print(f"{path.relative_to(ROOT)}  {path.stat().st_size / 1024:.0f} KB")
 
 
-SVG_OPEN = re.compile(r"^<svg[^>]*>")
+def png(svg: str) -> bytes:
+    """One frame as PNG, drawn by rsvg-convert (librsvg): the text looks as it does in the SVG shots."""
+    argv = [RSVG, "--format=png", "--zoom=1", "-"]  # fixed argv; the SVG goes through stdin
+    done = subprocess.run(argv, input=svg.encode(), capture_output=True, check=True)  # noqa: S603
+    return done.stdout
 
 
-def animate(frames: list[tuple[str, float]]) -> str:
-    """One SVG that shows each frame in its time window and loops. Identical frames are stored once."""
-    total = sum(seconds for _, seconds in frames)
-    bodies: dict[str, int] = {}
-    defs, uses = [], []
-    styles = [f".f{{opacity:0;animation:{total:.2f}s step-end infinite}}"]
-    begin = 0.0
-    for i, (svg, seconds) in enumerate(frames):
-        body = SVG_OPEN.sub("", svg).removesuffix("</svg>")
-        if body not in bodies:
-            bodies[body] = len(bodies)
-            defs.append(f'<g id="b{bodies[body]}">{body}</g>')
-        start, end = 100 * begin / total, 100 * (begin + seconds) / total
-        shown = "" if i else ";opacity:1"  # a viewer without CSS animations shows the first frame
-        styles.append(f"@keyframes k{i}{{0%{{opacity:0}}{start:.3f}%{{opacity:1}}{end:.3f}%{{opacity:0}}}}"
-                      f"#u{i}{{animation-name:k{i}{shown}}}")
-        uses.append(f'<use id="u{i}" class="f" href="#b{bodies[body]}"/>')
-        begin += seconds
-    head = SVG_OPEN.match(frames[0][0])
-    if head is None:
-        raise ValueError("not an SVG from to_svg")
-    return f'{head.group(0)}<style>{"".join(styles)}</style><defs>{"".join(defs)}</defs>{"".join(uses)}</svg>'
+def save_gif(name: str, frames: list[tuple[str, float]]) -> None:
+    if Image is None or RSVG is None:
+        print(f"docs/images/{name}  skipped: needs Pillow (--group docs) and rsvg-convert")
+        return
+    leaked = [word for svg, _ in frames for word in PRIVATE if word and word in svg]
+    if leaked:
+        raise SystemExit(f"{name}: personal data in the image: {sorted(set(leaked))}")
+    cache: dict[str, Image.Image] = {}
+    images = [cache.setdefault(svg, Image.open(io.BytesIO(png(svg))).convert("RGB")) for svg, _ in frames]
+    first, rest = images[0], images[1:]
+    path = OUT / name
+    first.save(path, save_all=True, append_images=rest, loop=0, optimize=True,
+               duration=[round(seconds * 1000) for _, seconds in frames], disposal=1)
+    print(f"{path.relative_to(ROOT)}  {path.stat().st_size / 1024:.0f} KB")
 
 
 @dataclass
@@ -177,7 +181,8 @@ class Reel:
         return self.shot(seconds)
 
     def save(self, name: str) -> None:
-        save(name, animate(self.frames))
+        """An animated GIF (`name` ends in .gif) made from the frames, so it plays everywhere."""
+        save_gif(name, self.frames)
 
 
 def press(*keys: str) -> Callable[[Tester], Tester]:
@@ -235,7 +240,7 @@ def demo_reel() -> None:
     reel.then(press("enter")).then(typing("Ada"), QUICK).then(typing(" Lovelace")).then(press("tab"), LONG)
     reel.then(press("esc"), QUICK).then(press("ctrl+p")).then(typing("dialogs"), STEP).then(press("enter"))
     reel.then(press("enter"), QUICK).then(press("c"), LONG).then(press("left")).then(press("enter"), LONG)
-    reel.save("demo.svg")
+    reel.save("demo.gif")
 
 
 # ---------------------------------------------------------------- the examples
@@ -263,7 +268,7 @@ def todo_reel() -> None:
     reel.then(press("enter"), LONG).then(drop_toasts, QUICK).then(press("tab"), QUICK)
     reel.then(press("up"), QUICK).then(press("up"), QUICK).then(press("enter"), LONG)
     reel.then(press("c"), LONG).then(press("left")).then(press("enter"), LONG)
-    reel.save("todo-demo.svg")
+    reel.save("todo-demo.gif")
 
 
 def fixed_load() -> tuple[float, float, float]:
@@ -308,7 +313,7 @@ def editor_reel() -> None:
     reel.then(typing("Clicks"), STEP).then(press("esc"), LONG)
     reel.then(press("ctrl+b"), LONG).then(press("ctrl+b"), QUICK)
     reel.then(typing(":%s/Counter/Clicks/g"), STEP).then(press("enter"), LONG)
-    reel.save("editor-demo.svg")
+    reel.save("editor-demo.gif")
 
 
 def stress() -> None:
@@ -355,7 +360,7 @@ def banner() -> None:
         reel.then(redraw, BANNER_STEP)
     for _ in range(int(BANNER_HOLD / (2 * BANNER_STEP))):  # the rain keeps falling behind the finished word
         reel.then(redraw, 2 * BANNER_STEP)
-    reel.save("banner.svg")
+    reel.save("banner.gif")
 
 
 def redraw(t: Tester) -> Tester:

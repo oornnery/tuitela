@@ -1,8 +1,7 @@
 # Gallery
 
 Every image here is drawn by tuitela itself: `docs/shots.py` runs the examples and the demo headless, drives them
-with keys, typing and clicks, and saves each frame as SVG. The animations are animated SVGs (they play in the
-browser and on GitHub).
+with keys, typing and clicks, and saves the still shots as SVG and the animations as GIF.
 
 [Back to the README](../README.md) · [Português (Brasil)](../README.pt-BR.md)
 
@@ -10,19 +9,19 @@ browser and on GitHub).
 
 **The banner**: the `Logo` widget drawing the name over rain, as the chat example opens.
 
-![Banner](images/banner.svg)
+![Banner](images/banner.gif)
 
 **The demo**: moving through the pages, typing in a form, opening the command finder and a confirm dialog.
 
-![The demo](images/demo.svg)
+![The demo](images/demo.gif)
 
 **Todo**: adding a task, checking it, and clearing the done ones through the confirm dialog.
 
-![Todo](images/todo-demo.svg)
+![Todo](images/todo-demo.gif)
 
 **Editor**: a change, the file tree, and a substitution.
 
-![Editor](images/editor-demo.svg)
+![Editor](images/editor-demo.gif)
 
 ## Examples
 
@@ -44,7 +43,7 @@ browser and on GitHub).
 
 ## Making the images again
 
-`uv run --group chat python docs/shots.py` redraws every image in `images/` (without the chat group, the chat image
+`uv run --group chat --group docs python docs/shots.py` redraws every image in `images/` (it needs `rsvg-convert` from librsvg for the GIFs; without the chat group, the chat image
 is skipped). The clock is frozen and the data is made up, so the images are the same on every run, except the
 stress example's frame meter, which shows real timings.
 

@@ -36,7 +36,7 @@ TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 The images in `docs/images/` come from `docs/shots.py`. When a change alters what they show, regenerate them:
 
 ```bash
-uv run --group chat python docs/shots.py
+uv run --group chat --group docs python docs/shots.py
 ```
 
 CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Windows and macOS, the README

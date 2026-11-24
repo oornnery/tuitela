@@ -1,6 +1,6 @@
 # tuitela
 
-![tuitela](docs/images/banner.svg)
+![tuitela](docs/images/banner.gif)
 
 [![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
@@ -13,7 +13,7 @@ Terminal UIs in pure Python. Your app is one immutable model, an `update` that t
 model, and a `view` that draws the model as a tree of widgets. Python 3.10+, no dependencies, Linux, macOS and
 Windows 10+.
 
-![The demo: moving through the pages and opening a dialog](docs/images/demo.svg)
+![The demo: moving through the pages and opening a dialog](docs/images/demo.gif)
 
 ## The idea
 
@@ -811,7 +811,7 @@ Run them from a clone of the repository. Every screenshot and animation is in th
 
 **Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
 
-![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.svg)
+![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.gif)
 
 [Still image](docs/images/todo.svg)
 
@@ -828,7 +828,7 @@ previews, bookmarks, sizes and guarded file actions.
 **Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
 project search.
 
-![Editor: a change, the file tree and a substitution](docs/images/editor-demo.svg)
+![Editor: a change, the file tree and a substitution](docs/images/editor-demo.gif)
 
 [Still image](docs/images/editor.svg)
 

@@ -1,6 +1,6 @@
 # tuitela
 
-![tuitela](docs/images/banner.svg)
+![tuitela](docs/images/banner.gif)
 
 [![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
@@ -13,7 +13,7 @@ Interfaces de terminal em Python puro. Seu app é um modelo imutável, um `updat
 próximo modelo e uma `view` que desenha o modelo como uma árvore de widgets. Python 3.10+, sem dependências,
 Linux, macOS e Windows 10+.
 
-![O demo: passando pelas páginas e abrindo um diálogo](docs/images/demo.svg)
+![O demo: passando pelas páginas e abrindo um diálogo](docs/images/demo.gif)
 
 ## A ideia
 
@@ -816,7 +816,7 @@ Rode a partir de um clone do repositório. Todos os prints e animações estão 
 **Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
 mudando de lugar.
 
-![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.svg)
+![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.gif)
 
 [Imagem parada](docs/images/todo.svg)
 
@@ -833,7 +833,7 @@ Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
 **Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
 busca de arquivos e busca no projeto.
 
-![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.svg)
+![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.gif)
 
 [Imagem parada](docs/images/editor.svg)
 

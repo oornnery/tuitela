@@ -155,5 +155,5 @@ python3 bench.py                                       # cost per frame: renderi
   when asked.
 - A user-facing change updates `README.md`, `README.pt-BR.md` (the same content in Brazilian Portuguese; code
   stays in English) and `CHANGELOG.md` in the same commit. New README code must pass `docs/check_readme.py`.
-- If a change alters what the screenshots show, run `uv run --group chat python docs/shots.py` and commit the
+- If a change alters what the screenshots show, run `uv run --group chat --group docs python docs/shots.py` and commit the
   new images.
