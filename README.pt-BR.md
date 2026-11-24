@@ -809,12 +809,14 @@ código.
 
 ## Exemplos
 
-Rode a partir de um clone do repositório.
+Rode a partir de um clone do repositório. Todos os prints e animações estão na [galeria](docs/README.md).
 
 **Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
 mudando de lugar.
 
 ![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.svg)
+
+[Imagem parada](docs/images/todo.svg)
 
 **Monitor** (`uv run python examples/monitor`): um gráfico por métrica (núcleos, memória, rede, discos) e uma
 tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros sistemas.
@@ -830,6 +832,8 @@ Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
 busca de arquivos e busca no projeto.
 
 ![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.svg)
+
+[Imagem parada](docs/images/editor.svg)
 
 **Stress** (`uv run python examples/stress.py`): uma tabela de 100.000 linhas, um log recebendo milhares de
 linhas por segundo, gráficos a 60 fps e um documento Markdown longo, tudo ao mesmo tempo, com o medidor de

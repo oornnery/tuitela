@@ -805,11 +805,13 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 ## Examples
 
-Run them from a clone of the repository.
+Run them from a clone of the repository. Every screenshot and animation is in the [gallery](docs/README.md).
 
 **Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
 
 ![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.svg)
+
+[Still image](docs/images/todo.svg)
 
 **Monitor** (`uv run python examples/monitor`): a chart per metric (cores, memory, network, disks) and a process
 table or tree, read from `/proc` on Linux and simulated elsewhere.
@@ -825,6 +827,8 @@ previews, bookmarks, sizes and guarded file actions.
 project search.
 
 ![Editor: a change, the file tree and a substitution](docs/images/editor-demo.svg)
+
+[Still image](docs/images/editor.svg)
 
 **Stress** (`uv run python examples/stress.py`): a 100,000-row table, a log fed thousands of lines a second,
 charts at 60 fps and a long Markdown document, all at once, with the frame meter.
