@@ -1,4 +1,4 @@
-"""Run every Python block of the READMEs headless: `uv run python docs/check_readme.py`.
+"""Run every Python block of the READMEs headless: `uv run python scripts/check_readme.py`.
 
 The blocks of one README run in order in one namespace that starts with `from tuitela import *`, so a block can
 use what an earlier one defined. `App.run()` draws the app once in a `Tester` instead of taking the terminal (a run

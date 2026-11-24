@@ -1,4 +1,4 @@
-"""Regenerate every image in docs/images with tuitela itself: `uv run python docs/shots.py`.
+"""Regenerate every image in docs/images with tuitela itself: `uv run python scripts/shots.py`.
 
 Each app runs headless in a `Tester`, is driven with keys, typing and clicks, and its frames are saved with
 `to_svg`. An animated shot is a list of frames joined into one SVG that steps through them with CSS keyframes
@@ -6,7 +6,7 @@ Each app runs headless in a `Tester`, is driven with keys, typing and clicks, an
 up, so no host name, user name, home folder or time of day reaches an image. The stress shot's frame meter is the
 one exception to "same files on every run": it shows the frame times measured while the script draws.
 
-The chat shot needs the chat group: `uv run --group chat python docs/shots.py`. Without it, it is skipped.
+The chat shot needs the chat group: `uv run --group chat python scripts/shots.py`. Without it, it is skipped.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ from tuitela.render.buffer import diff
 from tuitela.render.export import to_svg
 from tuitela.testing import Tester
 
-try:  # only to write the animated GIFs: `uv run --group docs python docs/shots.py`
+try:  # only to write the animated GIFs: `uv run --group docs python scripts/shots.py`
     from PIL import Image
 except ImportError:
     Image = None

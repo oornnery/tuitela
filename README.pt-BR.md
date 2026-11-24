@@ -145,7 +145,7 @@ flowchart TB
 
 ## Conceitos
 
-Os trechos abaixo rodam em sequência: um trecho pode usar o que um anterior definiu. O `docs/check_readme.py`
+Os trechos abaixo rodam em sequência: um trecho pode usar o que um anterior definiu. O `scripts/check_readme.py`
 roda todos eles sem terminal.
 
 ### O modelo e o `.set`
@@ -721,7 +721,7 @@ montado nunca muda, e é isso que deixa esses caches seguros.
 
 Para ver para onde vai o tempo, rode qualquer app com `TUITELA_PROFILE=1`: ele imprime o tempo de cada frame por
 fase (view, render, diff, write) quando o app termina. `App(meter=True)` com um `FrameMeter()` na view mostra os
-mesmos números ao vivo, e `uv run python bench.py` mede o custo por frame.
+mesmos números ao vivo, e `uv run python scripts/bench.py` mede o custo por frame.
 
 ![O exemplo stress: todas as cargas ao mesmo tempo, com o medidor de frames](docs/images/stress.svg)
 
@@ -859,7 +859,7 @@ uv run python examples/mux.py                 # um multiplexador de terminal: di
 uv run python -m examples.inline [nome]       # UIs pequenas dentro de um script comum: confirmar, listas, senha
 ```
 
-As imagens deste README saem do `docs/shots.py`, que roda esses apps sem terminal e salva os frames.
+As imagens deste README saem do `scripts/shots.py`, que roda esses apps sem terminal e salva os frames.
 
 ## O demo
 

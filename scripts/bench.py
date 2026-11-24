@@ -21,8 +21,8 @@ Scenario 6 (flood): a headless App showing the table while a task sends thousand
 (a worker or a PTY); keys are pressed during the flood. Frames drawn per second and the time from a key
 to the frame that shows it.
 
-    uv run python bench.py           # human-readable result
-    uv run python bench.py --json    # machine-readable result (both scenarios)
+    uv run python scripts/bench.py           # human-readable result
+    uv run python scripts/bench.py --json    # machine-readable result (both scenarios)
 """
 
 import argparse

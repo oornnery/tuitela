@@ -26,8 +26,8 @@ tuitela/testing.py    Tester and assert_snapshot
 examples/             counter, todo, pomodoro, countdown, explorer, monitor, editor, pipeline, terminal, mux,
                       inline, stress, chat (the chat needs the `chat` dependency group)
 tests/                mirrors the package; snapshots in tests/snapshots/
-docs/                 shots.py (regenerates docs/images), check_readme.py (runs the README snippets)
-bench.py              cost per frame
+docs/                 the gallery (README.md) and its images
+scripts/              shots.py (regenerates docs/images), check_readme.py (README snippets), bench.py (cost per frame)
 ```
 
 ## Conventions
@@ -122,13 +122,13 @@ uv run --group dev --group chat pytest -q              # every test, including t
 uvx ruff check                                         # lint
 uvx ty@0.0.108 check                                   # types; the version is pinned, as in CI
 uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
-uv run python docs/check_readme.py                     # every README snippet still runs
-python3 bench.py                                       # cost per frame: rendering must not get slower
+uv run python scripts/check_readme.py                     # every README snippet still runs
+uv run python scripts/bench.py                                       # cost per frame: rendering must not get slower
 ```
 
 ## Performance
 
-- Measure before and after any change to rendering, layout, diffing or routing: `python3 bench.py --json` on
+- Measure before and after any change to rendering, layout, diffing or routing: `uv run python scripts/bench.py --json` on
   both sides, and `TUITELA_PROFILE=1` for a real app. A change that makes frames slower needs a reason.
 - Built nodes never change; caches depend on it.
 - Large data draws only what is visible (`List`, `Table`, `Tree`, `Log`, `Viewport`, the editor). Keep it that
@@ -154,6 +154,6 @@ python3 bench.py                                       # cost per frame: renderi
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `perf:`. Commit only
   when asked.
 - A user-facing change updates `README.md`, `README.pt-BR.md` (the same content in Brazilian Portuguese; code
-  stays in English) and `CHANGELOG.md` in the same commit. New README code must pass `docs/check_readme.py`.
-- If a change alters what the screenshots show, run `uv run --group chat --group docs python docs/shots.py` and commit the
+  stays in English) and `CHANGELOG.md` in the same commit. New README code must pass `scripts/check_readme.py`.
+- If a change alters what the screenshots show, run `uv run --group chat --group docs python scripts/shots.py` and commit the
   new images.

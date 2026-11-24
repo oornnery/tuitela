@@ -45,7 +45,7 @@ tuitela = "tuitela.demo:main"
 [dependency-groups]
 dev = ["pytest", "pytest-cov"]
 chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
-docs = ["pillow"]  # docs/shots.py writes the animated GIFs (it also needs rsvg-convert from librsvg)
+docs = ["pillow"]  # scripts/shots.py writes the animated GIFs (it also needs rsvg-convert from librsvg)
 
 # Automatic discovery: without it the wheel loses tuitela.demo and tuitela.demo.pages and the `tuitela` command breaks.
 [tool.setuptools.packages.find]
