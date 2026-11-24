@@ -1,4 +1,4 @@
-"""Custom components: a class with build() that returns the node tree."""
+"""Custom components: a class with build() that returns the node tree, or yields it."""
 
 from __future__ import annotations
 
@@ -13,14 +13,13 @@ class Stat(Component):
         super().__init__(**layout)
         self.title, self.value, self.delta, self.history = title, value, delta, history
 
-    def build(self):
+    def build(self):  # build may yield its nodes; `with` fills a container
         up = self.delta >= 0
-        return Panel(
-            Row(Text(self.value, style="bold"), Text(f"  {'▲' if up else '▼'} {abs(self.delta):.0%}",
-                                                    style="$success" if up else "$error")),
-            Sparkline(self.history, style="$primary" if up else "$error"),
-            title=self.title,
-        )
+        with Panel(title=self.title):
+            with Row():
+                yield Text(self.value, style="bold")
+                yield Text(f"  {'▲' if up else '▼'} {abs(self.delta):.0%}", style="$success" if up else "$error")
+            yield Sparkline(self.history, style="$primary" if up else "$error")
 
 
 class Quota(Component):
@@ -55,4 +54,12 @@ class Stat(Component):
 
     def build(self):
         return Panel(Text(self.value, style="bold"), title=self.title)
+
+
+class Trend(Component):                   # the same, written with yield
+    def build(self):
+        with Panel(title=self.title):
+            yield Text(self.value, style="bold")
+            if self.history:
+                yield Sparkline(self.history)
 ''')

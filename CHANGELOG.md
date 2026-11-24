@@ -5,6 +5,16 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- A view (and a `Component.build`) can be a generator: what it yields is a column, `None` left out. Inside it,
+  `with Row(...):`, `Col`, `Box`, `Panel`, `Grid`, `Wrap`, `Layers`, `Align`/`Center`, `Viewport`, `Modal` and `Dock`
+  (the body) take the nodes yielded in their block. Anywhere a node goes, a generator is a column.
+
+### Changed (breaking)
+- Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`
+  replace `row`, `col`, `center`, `spacer`, `wrap`, `layers` and `span`. `Row`, `Col` and `Stack` live in
+  `tuitela.render.node`.
+
 ### Fixed
 - Python 3.13: a thread job's `on_done` / `on_error` could arrive before its last `on_progress` calls.
 - Windows: a dropped file quoted with `'...'` is found (the quotes were kept as part of the path).

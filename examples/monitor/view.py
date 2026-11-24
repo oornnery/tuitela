@@ -224,14 +224,15 @@ def dashboard(m: Monitor) -> Node:
     return Fit({0: partial(narrow, m), MEDIUM: partial(medium, m), WIDE: partial(wide, m)})
 
 
-def processes(m: Monitor) -> Panel:
-    filter_bar = (Row(Text("/ ", style="$primary"),
-                      Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
-                            on_cancel=clear_filter, grow=1))
-                  if m.searching or m.query.value else None)
-    table = Table(m.procs, zebra=True, align=ALIGN, empty="no process matches the filter", id="procs", grow=1)
+def processes(m: Monitor):
     mode = " · tree" if m.tree else ""
-    return Panel(filter_bar, table, title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1)
+    with Panel(title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1):
+        if m.searching or m.query.value:
+            with Row():
+                yield Text("/ ", style="$primary")
+                yield Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
+                            on_cancel=clear_filter, grow=1)
+        yield Table(m.procs, zebra=True, align=ALIGN, empty="no process matches the filter", id="procs", grow=1)
 
 
 def view(m: Monitor) -> Node:

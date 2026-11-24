@@ -261,13 +261,17 @@ def panes(m: Mux, tree: Layout, **layout):
 
 
 def status(m: Mux):
-    if m.prefix:
-        mode, hint = Text(" PREFIX ", style="bold $bg on $warning"), COMMANDS
-    else:
-        mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix, then | - split · t theme · d quit"
-    zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else None
-    sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else None
-    return Row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), sync, zoom)
+    with Row():
+        if m.prefix:
+            yield Text(" PREFIX ", style="bold $bg on $warning")
+            yield Text(" " + COMMANDS, style="$muted", wrap=False, grow=1)
+        else:
+            yield Text(" ctrl+b ", style="$bg on $primary")
+            yield Text(" prefix, then | - split · t theme · d quit", style="$muted", wrap=False, grow=1)
+        if m.sync:
+            yield Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning")
+        if m.zoom:
+            yield Text(" ZOOM ", style="bold $warning")
 
 
 def view(m: Mux):

@@ -26,8 +26,8 @@ similar widget already exists, extend it with an option instead of creating anot
   `confirm_quit=fn(model)` asks before quitting, `Resize` before the first frame, `Footer()` with no arguments shows
   the active shortcuts and the focused widget's keys.
 - **Widgets:** all classes, in folders (`input`, `data`, `feedback`, `frame`, `dialogs`, `effects`, `editor`).
-  - Layout: `row`, `col`, `Grid` (column sizes, spans, `min_cell`), `wrap`, `Stack`, `Dock`, `Fit`, `Align` (also
-    floating in `layers`, with `slide=`), `Box`, `Panel`, `Viewport`, `SplitPane`, `Modal`, `Collapsible`,
+  - Layout: `Row`, `Col`, `Grid` (column sizes, spans, `min_cell`), `Wrap`, `Stack`, `Dock`, `Fit`, `Align` (also
+    floating in `Layers`, with `slide=`), `Box`, `Panel`, `Viewport`, `SplitPane`, `Modal`, `Collapsible`,
     `Tooltip`, a loading overlay on `Box`/`Panel` (`loading=`).
   - Input: `Input` (with `mask=`), `TextArea`, `Autocomplete`, `Select`, `Checkbox`, `Switch`, `Slider`,
     `RadioGroup`, `Tags`, `Calendar`, `KeyValueEditor`, declarative `Form`, the modal (Vim-like) editor with

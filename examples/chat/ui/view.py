@@ -229,20 +229,21 @@ def sidebar(m: Chat):
         if e.role == "tool":
             tools[e.text] = tools.get(e.text, 0) + 1
     none = Text("none yet", style="$muted")
-    env = (fact("folder", ROOT.name), fact("branch", BRANCH) if BRANCH else None, fact("session", m.session or "—"))
-    name = Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
-                     on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-    return Box(Col(
-        Col(name, *env),
-        context_section(m),
-        side_section(m, "Files", str(len(files)),
-                     *([Text(f, style="$secondary", wrap=False) for f in files] or [none])),
-        side_section(m, "Tools", f"{sum(tools.values())} calls",
-                     *([fact(f"{n}×", name) for name, n in tools.items()] or [none])),
-        Spacer(),
-        Text(str(ROOT), style="$muted", wrap=False),
-        gap=1,
-    ), style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH)
+    with Box(style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH, grow=1), Col(gap=1):
+        with Col():
+            yield Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
+                            on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
+            yield fact("folder", ROOT.name)
+            if BRANCH:
+                yield fact("branch", BRANCH)
+            yield fact("session", m.session or "—")
+        yield context_section(m)
+        yield side_section(m, "Files", str(len(files)),
+                           *([Text(f, style="$secondary", wrap=False) for f in files] or [none]))
+        yield side_section(m, "Tools", f"{sum(tools.values())} calls",
+                           *([fact(f"{n}×", name) for name, n in tools.items()] or [none]))
+        yield Spacer()
+        yield Text(str(ROOT), style="$muted", wrap=False)
 
 
 def status(m: Chat):

@@ -17,8 +17,8 @@ public behavior.
 ```
 tuitela/__init__.py   the public API: __all__, lazy loading through _SOURCES
 tuitela/core/         App, Model and Field, Update, effects, workers, keys, focus routing, pilot, terminal drivers
-tuitela/render/       Node, Text, Style, themes, buffer and diff, markup, animation, syntax, SVG/ANSI export
-tuitela/layout/       row/col (stack), Grid, Dock, Fit, Box/Panel, Viewport, SplitPane, overlay, menu, Scope
+tuitela/render/       Node, Text, Row/Col, Style, themes, buffer and diff, markup, animation, syntax, SVG/ANSI export
+tuitela/layout/       Align/Center/Wrap (stack), Grid, Dock, Fit, Box/Panel, Viewport, SplitPane, overlay, menu, Scope
 tuitela/widgets/      input, data, feedback, frame, dialogs, effects, editor (folders) and terminal.py
 tuitela/graphics/     Canvas, Plot, Image, QRCode, diagrams, node editor
 tuitela/demo/         the gallery (`uv run tuitela`): app.py is the shell, pages/<group>/<name>.py one page each
@@ -35,10 +35,12 @@ These are enforced in review. CONTRIBUTING.md has the reasons and examples.
 
 - English everywhere: names, docstrings, comments, error messages, UI text, tests.
 - Widgets are classes: subclass `Widget` (focus and callbacks), `Node` (drawing only) or `Component` (`build()`
-  returns a tree). Lowercase helpers (`row`, `col`, `center`) are only layout shortcuts. No function name starts
-  with an uppercase letter.
+  returns a tree). Layout containers are classes too (`Row`, `Col`, `Center`), one name each. No function name
+  starts with an uppercase letter.
 - Immutable models: state subclasses `Model` and changes with `.set()`. Tuples, never lists or dicts changed in
   place. Use `set_at`, `insert_at`, `remove_at`, `move`, `clamp`.
+- A view returns a tree, or yields its nodes (a column) and fills containers with `with Row(...):`. `with` works
+  only inside a view that yields; a container takes children as arguments or from its block, never both.
 - No lambdas in API usage. Callbacks and shortcuts are named functions; per-item actions use `value=`; extra
   context uses `functools.partial` with keyword arguments. Conditions are a field or property name
   (`when="editing"`); a complex one is a named `@property`. Examples and the demo contain no lambdas.
