@@ -145,8 +145,7 @@ flowchart TB
 
 ## Concepts
 
-The snippets below run in order: a later one can use what an earlier one defined. `scripts/check_readme.py` runs
-all of them headless.
+The snippets below run in order: a later one can use what an earlier one defined.
 
 ### Model and `.set`
 
@@ -721,7 +720,7 @@ changes, which is what makes these caches safe.
 
 To see where the time goes, run any app with `TUITELA_PROFILE=1`: it prints per-frame times by phase (view,
 render, diff, write) when the app ends. `App(meter=True)` with a `FrameMeter()` in the view shows the same
-numbers live, and `uv run python scripts/bench.py` measures the cost per frame.
+numbers live.
 
 ![The stress example: every load at once with the frame meter](docs/images/stress.svg)
 
@@ -852,8 +851,6 @@ uv run python examples/terminal.py            # your shell inside a panel (Linux
 uv run python examples/mux.py                 # a terminal multiplexer: splits, tabs, zoom
 uv run python -m examples.inline [name]       # small UIs inside a plain script: confirm, lists, password
 ```
-
-The images in this README come from `scripts/shots.py`, which runs these apps headless and saves their frames.
 
 ## The demo
 

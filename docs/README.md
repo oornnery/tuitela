@@ -1,7 +1,7 @@
 # Gallery
 
-Every image here is drawn by tuitela itself: `scripts/shots.py` runs the examples and the demo headless, drives them
-with keys, typing and clicks, and saves the still shots as SVG and the animations as GIF.
+Every image here is drawn by tuitela itself: the examples and the demo run headless, driven
+with keys, typing and clicks. Still shots are SVG; animations are GIF.
 
 [Back to the README](../README.md) · [Português (Brasil)](../README.pt-BR.md)
 
@@ -40,12 +40,3 @@ with keys, typing and clicks, and saves the still shots as SVG and the animation
 | **Form** ![Form](images/demo-form.svg) | **Table** ![Table](images/demo-table.svg) |
 | **Charts** ![Charts](images/demo-charts.svg) | **Graphics** ![Graphics](images/demo-graphics.svg) |
 | **Dashboard** ![Dashboard](images/demo-dashboard.svg) | **A dialog over a page** ![Dialog](images/demo-dialog.svg) |
-
-## Making the images again
-
-`uv run --group chat --group docs python scripts/shots.py` redraws every image in `images/` (it needs `rsvg-convert` from librsvg for the GIFs; without the chat group, the chat image
-is skipped). The clock is frozen and the data is made up, so the images are the same on every run, except the
-stress example's frame meter, which shows real timings.
-
-`uv run python scripts/check_readme.py` runs every Python block of `README.md` and `README.pt-BR.md` and fails if one
-breaks.
