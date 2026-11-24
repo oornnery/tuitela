@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import App, Field, Input, Model, Update, col
+from tuitela import App, Col, Field, Input, Model, Update
 from tuitela.testing import Tester
 from tuitela.widgets.input.mask import apply_mask, fits, unmask
 
@@ -21,7 +21,7 @@ def typed(m: Contact, text: str) -> Contact:
 
 
 def view(m: Contact):
-    return col(Input(m.phone, mask=PHONE, on_change=typed), Input(m.plate, mask=PLATE))
+    return Col(Input(m.phone, mask=PHONE, on_change=typed), Input(m.plate, mask=PLATE))
 
 
 def app(model: Contact | None = None) -> Tester:

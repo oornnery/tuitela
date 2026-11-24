@@ -1,6 +1,6 @@
 """Big data in Tree, List, Table and Log: work kept between frames gives the same result as measuring again."""
 
-from tuitela import App, Model, Text, render_to_string, row
+from tuitela import App, Model, Row, Text, render_to_string
 from tuitela.render.text import str_width
 from tuitela.testing import Tester
 from tuitela.widgets.data.json import json_tree
@@ -50,8 +50,8 @@ def test_a_tree_measures_and_draws_like_one_text_per_row():
         assert Tree(state).measure(width) == old.measure(width)
     data = TreeState(json_tree({"users": [{"name": "ana", "tags": ["a"] * 3}] * 4}), expanded=frozenset({"$.users"}))
     assert Tree(data).measure(80) == Rows(old_rows(data), 0, marker=" ").measure(80)
-    assert render_to_string(row(Tree(state), Text("|")), 60, 12) == \
-        render_to_string(row(Rows(old_rows(state), 0, marker=" ", focused=False), Text("|")), 60, 12)
+    assert render_to_string(Row(Tree(state), Text("|")), 60, 12) == \
+        render_to_string(Row(Rows(old_rows(state), 0, marker=" ", focused=False), Text("|")), 60, 12)
 
 
 def test_a_big_open_tree_moves_and_draws_the_marked_rows():
@@ -77,7 +77,7 @@ def test_a_list_of_many_items_moves_with_the_keys():
     class Many(Model):
         items: ListState = ListState(tuple(f"item {i}" for i in range(BIG)))
 
-    t = Tester(App(Many(), lambda m: row(List(m.items), Text("|"))), (30, 4))
+    t = Tester(App(Many(), lambda m: Row(List(m.items), Text("|"))), (30, 4))
     t.press("end", "up")
     assert t.model.items.index == BIG - 2 and "item 4998" in t.screen()
     assert t.screen().split("\n")[0].index("|") == len(f"› item {BIG - 1}")

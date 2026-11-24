@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Breadcrumbs, Model, Panel, Slider, Tags, TagsState, Text, Update, col, row
+from .... import Breadcrumbs, Col, Model, Panel, Row, Slider, Tags, TagsState, Text, Update
 from ...page import Page
 
 PATH = ("home", "projects", "tuitela", "demo")
@@ -30,10 +30,10 @@ def go_to(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return col(
-        Panel(row(Text("volume", style="$muted", width=9),
+    return Col(
+        Panel(Row(Text("volume", style="$muted", width=9),
                   Slider(s.volume, step=VOLUME_STEP, on_change=set_volume, grow=1)),
-              row(Text("bright", style="$muted", width=9),
+              Row(Text("bright", style="$muted", width=9),
                   Slider(s.brightness, minimum=0, maximum=1, step=BRIGHTNESS_STEP, on_change=set_brightness,
                          style="$warning", grow=1)),
               title="Slider (←/→ · pgup/pgdn · home/end · click)"),

@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import Model, Progress, Quit, Update, markup, row, run_inline, work
+from tuitela import Model, Progress, Quit, Row, Update, markup, run_inline, work
 
 STEPS = 40
 STEP_SECONDS = 0.03
@@ -35,7 +35,7 @@ def fetch():
 
 def view(m: Job):
     label = "[$success]✓ done[/]" if m.result else "downloading"
-    return row(markup(f"{label}  "), Progress(m.done, label=True, width=40))
+    return Row(markup(f"{label}  "), Progress(m.done, label=True, width=40))
 
 
 def demo() -> None:

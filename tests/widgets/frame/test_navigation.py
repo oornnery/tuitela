@@ -1,6 +1,6 @@
 """Breadcrumbs, Paginator and Stepper with callbacks; Header(busy=True); Footer() and Help() with no arguments."""
 
-from tuitela import App, Model, Update, col, render
+from tuitela import App, Col, Model, Update, render
 from tuitela.testing import Tester
 from tuitela.widgets.feedback.paginator import Paginator
 from tuitela.widgets.feedback.stepper import Stepper
@@ -31,7 +31,7 @@ def set_step(m: Wizard, step: int) -> Wizard:
 
 
 def view(m: Wizard):
-    return col(Breadcrumbs(PARTS, on_pick=go_to, id="crumbs"), Paginator(m.page, 4, on_change=set_page, id="pages"),
+    return Col(Breadcrumbs(PARTS, on_pick=go_to, id="crumbs"), Paginator(m.page, 4, on_change=set_page, id="pages"),
                Stepper(STEPS, m.step, on_change=set_step, id="steps"), Footer())
 
 
@@ -71,7 +71,7 @@ def test_stepper_changes_with_arrows_and_clicks():
 
 
 def header_view(m: Wizard):
-    return col(Header("app", busy=True), Help())
+    return Col(Header("app", busy=True), Help())
 
 
 def test_a_busy_header_spins_by_itself_and_help_reads_the_app():

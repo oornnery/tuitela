@@ -10,7 +10,8 @@ Layout (grow, width, height, id, selectable) is a node argument; appearance live
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
+from contextvars import ContextVar
 from functools import lru_cache
 from typing import Any, TypeVar, Union
 
@@ -110,6 +111,8 @@ class Component(Node):
 
             def build(self):
                 return Panel(Text(self.value, style="bold"), title=self.title)
+
+    `build` may also yield the nodes, like a view (they make a column).
     """
 
     __slots__ = ("_built",)
@@ -118,12 +121,12 @@ class Component(Node):
         super().__init__(style, **layout)
         self._built: Node | None = None
 
-    def build(self) -> Node:
+    def build(self) -> Child:
         raise NotImplementedError(f"{type(self).__name__} must implement build()")
 
     def tree(self) -> Node:
         if self._built is None:
-            self._built = self.build()
+            self._built = as_node(self.build())
         return self._built
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -449,7 +452,7 @@ def _spans(parts: Sequence[Part]):
             raise TypeError(f"invalid text span: {p!r} (use str, (str, style) or Text)")
 
 
-Child = Union[Node, str]
+Child = Union[Node, str, Iterator[Any]]  # an iterator (a view that yields) is a column of what it yields
 
 
 def as_node(x: Child) -> Node:
@@ -457,7 +460,214 @@ def as_node(x: Child) -> Node:
         return x
     if isinstance(x, str):
         return Text(x)
-    raise TypeError(f"expected a node or str, got {type(x).__name__}")
+    if isinstance(x, Iterator):
+        return collect(x)
+    raise TypeError(f"expected a node, str or generator, got {type(x).__name__}")
+
+
+# while a view that yields is collected: the open lists, the view's own first and one per `with` container
+_open: ContextVar[list[list[Node]] | None] = ContextVar("tuitela_open", default=None)
+
+
+def collect(items: Iterator[Child | None]) -> Col:
+    """What a view yields, as a column (None is left out) that grows when something in it grows. A container opened
+    with `with` in the view takes what is yielded inside its block:
+
+        def view(m):
+            yield Header("todo")
+            with Row(gap=1):
+                yield Button("Add", on_click=add)
+            yield Footer()
+    """
+    root: list[Node] = []
+    stack = [root]
+    token = _open.set(stack)
+    try:
+        for item in items:
+            if item is not None:
+                stack[-1].append(as_node(item))
+    finally:
+        _open.reset(token)
+    return Col(*root, grow=1 if any(n.grow for n in root) else 0)  # it grows when something in it does
+
+
+class Container(Node):
+    """A node with children, that a view that yields can also fill with `with` (see `collect`). The container
+    joins the open one when its block starts and takes what is yielded inside it when the block ends; from then on
+    it never changes, like any built node."""
+
+    __slots__ = ()
+
+    def _held(self) -> bool:
+        """True when it already has children (given as arguments)."""
+        raise NotImplementedError
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        """Take the children yielded inside its `with` block."""
+        raise NotImplementedError
+
+    def __enter__(self) -> Container:
+        stack = _open.get()
+        name = type(self).__name__
+        if stack is None:
+            raise RuntimeError(f"`with {name}(...)` works only in a view that yields its nodes")
+        if self._held():
+            raise ValueError(f"{name}: give the children as arguments or yield them inside `with`, not both")
+        stack[-1].append(self)
+        stack.append([])
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        stack = _open.get()
+        if stack is not None:
+            self._hold(tuple(stack.pop()))
+
+
+def one_node(children: Sequence[Child]) -> Node:
+    """A single child as it is; none or several as a column."""
+    return as_node(children[0]) if len(children) == 1 else Col(*children)
+
+
+CROSS = ("stretch", "start", "center", "end")
+
+
+class Stack(Container):
+    """Row or column. Children with grow share the remaining space.
+
+    `align` positions the children on the cross axis: "stretch" (fill it all, default), "start", "center" or "end".
+    A None child is left out: `Col(header if m.header else None, body)`.
+    """
+
+    __slots__ = ("align", "children", "gap", "horizontal")
+    children: Sequence[Node]  # a tuple once filled by `with`
+
+    @property
+    def inert(self) -> bool:
+        return all(c.inert for c in self.children)
+
+    def __init__(self, children, horizontal: bool, gap: int = 0, style: StyleLike = None, *,
+                 align: str = "stretch", **layout) -> None:
+        super().__init__(style, **layout)
+        if align not in CROSS:
+            raise ValueError(f"align: {', '.join(CROSS)}")
+        self.children = [as_node(c) for c in children if c is not None]
+        self.horizontal = horizontal
+        self.gap = gap
+        self.align = align
+
+    def _held(self) -> bool:
+        return bool(self.children)
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        self.children = children
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        kids = self.children
+        gaps = self.gap * max(0, len(kids) - 1)
+        w = h = 0
+        if self.horizontal:
+            # as in _sizes: fixed children first; the ones with grow share what is left
+            remaining = max_w - gaps
+            for c in kids:
+                if not c.grow:
+                    cw, ch = c.measure(max(0, remaining))
+                    w, h, remaining = w + cw, max(h, ch), remaining - cw
+            total_grow = sum(c.grow for c in kids)
+            free = max(0, remaining)
+            for c in kids:
+                if c.grow:
+                    cw, ch = c.measure(free * c.grow // total_grow)
+                    w, h = w + cw, max(h, ch)
+            return w + gaps, h
+        for c in kids:
+            cw, ch = c.measure(max_w)
+            w = max(w, cw)
+            h += ch
+        return w, h + gaps
+
+    def _sizes(self, rect: Rect) -> list[int]:
+        main = rect.w if self.horizontal else rect.h
+        kids = self.children
+        gaps = self.gap * max(0, len(kids) - 1)
+        sizes: list[int] = []
+        used = total_grow = 0
+        remaining = main - gaps
+        for c in kids:
+            if c.grow:
+                sizes.append(-c.grow)
+                total_grow += c.grow
+                continue
+            if self.horizontal:
+                n = c.measure(max(0, remaining))[0]
+                remaining -= n
+            else:
+                n = c.measure(rect.w)[1]
+            sizes.append(n)
+            used += n
+        if total_grow:
+            free = max(0, main - gaps - used)
+            last = max(i for i, s in enumerate(sizes) if s < 0)
+            given = 0
+            for i, s in enumerate(sizes):
+                if s < 0:
+                    share = free - given if i == last else free * (-s) // total_grow
+                    limit = kids[i].max_width
+                    if self.horizontal and limit is not None:
+                        share = min(share, limit)
+                    sizes[i] = share
+                    given += share
+        return sizes
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.style.bg is not None:
+            buf.fill(rect, " ", self.style.cell)
+        pos = rect.x if self.horizontal else rect.y
+        end = pos + (rect.w if self.horizontal else rect.h)
+        for c, size in zip(self.children, self._sizes(rect), strict=True):
+            if pos >= end:
+                break
+            n = min(size, end - pos)
+            off_buffer = not self.horizontal and (pos >= buf.h or pos + n <= 0)  # a long column in a Viewport
+            if n > 0 and not (off_buffer and c.inert):  # an empty child takes no room, the ones after it still draw
+                c.render(buf, self._cross(c, rect, pos, n))
+            pos += size + self.gap
+
+    def _cross(self, c: Node, rect: Rect, pos: int, n: int) -> Rect:
+        """Child area: the main axis is already decided; here `align` applies on the cross axis."""
+        if self.horizontal:
+            if self.align == "stretch":
+                return Rect(pos, rect.y, n, rect.h)
+            h = min(c.measure(n)[1], rect.h)
+            off = {"start": 0, "center": (rect.h - h) // 2, "end": rect.h - h}[self.align]
+            return Rect(pos, rect.y + off, n, h)
+        if self.align == "stretch":
+            return Rect(rect.x, pos, rect.w, n)
+        w = min(c.measure(rect.w)[0], rect.w)
+        off = {"start": 0, "center": (rect.w - w) // 2, "end": rect.w - w}[self.align]
+        return Rect(rect.x + off, pos, w, n)
+
+
+class Row(Stack):
+    """Children side by side."""
+
+    __slots__ = ()
+
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+                 **layout) -> None:
+        super().__init__(children, True, gap, style, align=align, **layout)
+
+
+class Col(Stack):
+    """Children stacked vertically."""
+
+    __slots__ = ()
+
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
+                 **layout) -> None:
+        super().__init__(children, False, gap, style, align=align, **layout)
+
+
+NOTHING = Col()  # the child of a single-child container that gets it in a `with` block
 
 
 LAZY_SLOTS = 16384  # (fn, key) pairs whose last subtree is kept between frames
@@ -468,10 +678,10 @@ def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
     """`fn(*args)`, called only when `args` changed (by equality) since the last call for this `fn` and `key`;
     otherwise the subtree built last time is used again. For a part of a big view that rarely changes:
 
-        col(header(m.title), *(lazy(message_view, msg, key=msg.id) for msg in m.messages))
+        Col(header(m.title), *(lazy(message_view, msg, key=msg.id) for msg in m.messages))
 
-    `fn` must depend only on `args`. Give each call of the same `fn` in one view its own `key` (an item's id),
-    or they take turns in one slot and every call builds again."""
+    `fn` may yield its nodes (collected once, then kept). `fn` must depend only on `args`. Give each call of the
+    same `fn` in one view its own `key` (an item's id), or they take turns in one slot and every call builds again."""
     slot = (fn, key)
     cached = _lazy.get(slot)
     if cached is not None and cached[0] == args:
@@ -488,14 +698,15 @@ def each(items: Iterable[Any], fn: Callable[..., Child], *shared: Any,
     """`lazy(fn, item, *shared)` for every item: the node of an item is built again only when the item (or
     `shared`) changed. The easy way to draw a long list of items:
 
-        Viewport(col(*each(m.messages, message_view, m.compact)), m.scroll)   # message_view(msg, compact)
+        Viewport(Col(*each(m.messages, message_view, m.compact)), m.scroll)   # message_view(msg, compact)
 
     Each item has its own slot: its position, or `key(item)` (an id) when items move or get removed."""
     return [lazy(fn, item, *shared, key=i if key is None else key(item))
             for i, item in enumerate(items)]
 
 
-def render(node: Node, w: int, h: int, base: CellStyle | None = None, ctx: RenderContext | None = None) -> Buffer:
+def render(node: Child, w: int, h: int, base: CellStyle | None = None, ctx: RenderContext | None = None) -> Buffer:
+    node = as_node(node)
     buf = Buffer(w, h, ctx=ctx) if base is None else Buffer(w, h, base, ctx)
     outer, RenderContext.active = RenderContext.active, ctx
     try:
@@ -527,6 +738,6 @@ def place_float(rect: Rect, w: int, h: int) -> Rect:
     return Rect(x, y, min(rect.w, w), height)
 
 
-def render_to_string(node: Node, w: int, h: int) -> str:
+def render_to_string(node: Child, w: int, h: int) -> str:
     """Render without a terminal and return the plain text. Good for tests."""
     return "\n".join(render(node, w, h).lines()).rstrip("\n")

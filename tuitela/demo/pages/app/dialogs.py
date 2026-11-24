@@ -5,22 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .... import (
-    Button,
-    Model,
-    Rule,
-    Text,
-    Update,
-    alert,
-    choose,
-    col,
-    confirm,
-    find,
-    markup,
-    prompt,
-    toast,
-    wrap,
-)
+from .... import Button, Col, Model, Rule, Text, Update, Wrap, alert, choose, confirm, find, markup, prompt, toast
 from ...page import Page
 
 KINDS = ("info", "success", "warning", "error")
@@ -106,9 +91,9 @@ def run(s: State, key: str):
 def view(s: State):
     buttons = [Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
                for i, (k, name, _) in enumerate(ACTIONS)]
-    return col(
+    return Col(
         Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer."),
-        wrap(*buttons, gap=2),
+        Wrap(*buttons, gap=2),
         markup(f"[$muted]last answer:[/] [bold]{s.reply}"),
         Rule(),
         *(Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted")) for k, name, desc in ACTIONS),

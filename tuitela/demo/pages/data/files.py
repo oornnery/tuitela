@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .... import Code, Markdown, Model, Panel, Text, Tree, TreeNode, TreeState, Viewport, file_roots, row
+from .... import Code, Markdown, Model, Panel, Row, Text, Tree, TreeNode, TreeState, Viewport, file_roots
 from ...page import Page
 
 ROOT = Path.cwd()
@@ -42,7 +42,7 @@ def view(s: State):
     path = node.data if node is not None else None
     title = f"{path.name} · enter opened {s.opened}" if path is not None and s.opened else (
         path.name if path is not None else "preview")
-    return row(
+    return Row(
         Panel(Tree(s.tree, on_select=picked), title=ROOT.name, width="35%"),
         Panel(Viewport(preview(path), focusable=True, key=title), title=title, grow=1),
         gap=1,

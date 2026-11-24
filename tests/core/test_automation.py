@@ -7,7 +7,7 @@ from functools import partial
 
 import pytest
 
-from tuitela import App, Click, Footer, Header, Key, Model, Text, Update, cancel, col, quit, work
+from tuitela import App, Click, Col, Footer, Header, Key, Model, Text, Update, cancel, quit, work
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
@@ -60,7 +60,7 @@ def make_update() -> Update:
 
 
 def view(m: Jobs):
-    return col(Text(f"count {m.count}", id="count"), Text(f"{len(m.log)} messages"))
+    return Col(Text(f"count {m.count}", id="count"), Text(f"{len(m.log)} messages"))
 
 
 def test_worker_reports_progress_result_and_failure_without_stopping_the_app():
@@ -149,7 +149,7 @@ def test_tester_runs_cmds_and_workers_inline_when_asked():
 def test_clicking_a_shortcut_in_the_footer_presses_its_key():
     update = make_update()
     update.key("up", "k", help="more")(lambda m: m.set(count=m.count + 5))
-    t = Tester(App(Jobs(), update, lambda m: col(view(m), Footer([("↑/k", "more"), ("+", "one"), ("q", "quit")]))),
+    t = Tester(App(Jobs(), update, lambda m: Col(view(m), Footer([("↑/k", "more"), ("+", "one"), ("q", "quit")]))),
                (50, 6))
     plus = next(r for target, r in t.app._last.regions if target == Press("+"))
     up = next(r for target, r in t.app._last.regions if target == Press("up"))

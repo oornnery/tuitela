@@ -6,7 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import Code, Model, Node, Panel, Update
+from .. import Code, Model, Panel, Update
+from ..render.node import Child
 
 GROUPS = ("Basics", "Input", "Data", "Visual", "App")
 
@@ -27,7 +28,7 @@ class Page:
     name: str
     group: str
     about: str
-    view: Callable[[Any], Node]  # view(state), like any app view
+    view: Callable[[Any], Child]  # view(state), like any app view
     code: str
     state: Any = None  # the page's initial model (None if it keeps nothing)
     update: Update = field(default_factory=Update)  # handlers receive (page state, message)

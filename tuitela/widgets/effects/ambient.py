@@ -2,7 +2,7 @@
 
     Rain()                                                # falling code, fills its area
     Snow(content=Panel(card))                             # an effect behind other content
-    layers(Fireworks(), center(Text("done!")))            # or inside layers
+    Layers(Fireworks(), Center(Text("done!")))            # or inside layers
 
 They are deterministic for a given frame, size and `seed`, draw in theme colors faded toward `$bg` so the text
 drawn on top stays readable, and never draw outside their area.

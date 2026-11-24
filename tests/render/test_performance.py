@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from tuitela import App, Model, Text, Update, col, confirm, quit, toast
+from tuitela import App, Col, Model, Text, Update, confirm, quit, toast
 from tuitela.core.app import Resize
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
@@ -29,7 +29,7 @@ def make_app(frames: list[int]) -> App:
 
     def view(m: Counter):
         frames.append(m.count)
-        return col(Text(f"count {m.count}"))
+        return Col(Text(f"count {m.count}"))
 
     return App(Counter(), update, view, theme="tokyo-night")
 

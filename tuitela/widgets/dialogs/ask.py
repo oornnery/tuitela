@@ -18,8 +18,8 @@ from ...core.keys import Key
 from ...core.state import Field, Model
 from ...core.update import Update
 from ...layout.overlay import Modal
-from ...layout.stack import row, spacer
-from ...render.node import Text
+from ...layout.stack import Spacer
+from ...render.node import Row, Text
 from ..frame.footer import Help
 from ..input.button import Button
 from ..input.field import Input
@@ -48,12 +48,12 @@ def _confirm_view(c: Confirm) -> Modal:
     return Modal(
         Text(c.question, align="center"),
         Text(""),
-        row(
-            spacer(),
+        Row(
+            Spacer(),
             Button(c.yes, variant="error" if c.danger else "primary", width=_button_width(c.yes), key="yes",
                    on_click=_said_yes),
             Button(c.no, width=_button_width(c.no), key="no", on_click=_said_no),
-            spacer(),
+            Spacer(),
             gap=2,
         ),
         title=c.title,
@@ -109,7 +109,7 @@ def _choice_view(c: Choice) -> Modal:
         Text(c.question),
         *c.body,
         Text(""),
-        row(*buttons, gap=2),
+        Row(*buttons, gap=2),
         Text(""),
         Help([("←/→", "choose"), ("enter", "confirm"), ("1-9", "shortcut"), ("esc", "cancel")], wrap=False),
         title=c.title,

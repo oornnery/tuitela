@@ -7,7 +7,9 @@ from collections.abc import Hashable
 from .... import (
     Box,
     Click,
+    Col,
     Drag,
+    Layers,
     List,
     ListState,
     Model,
@@ -15,17 +17,15 @@ from .... import (
     Panel,
     Paste,
     Release,
+    Row,
     Tabs,
     Text,
     Update,
     clamp,
-    col,
     drag_ghost,
     dropped_paths,
-    layers,
     move_between,
     reorder,
-    row,
 )
 from ...page import Page
 
@@ -83,13 +83,13 @@ def switch_tab(s: State, tab: int) -> State:
 
 def view(s: State):
     files = "\n".join(s.files[-MAX_FILES:]) or "drag files from the file manager onto the terminal"
-    page = col(
+    page = Col(
         Tabs(s.tabs, s.tab, on_change=switch_tab, drag=s.tab_drag, id="days"),
-        row(column(s, "todo"), column(s, "done"), gap=1),
+        Row(column(s, "todo"), column(s, "done"), gap=1),
         Panel(Text(files, style="$muted" if not s.files else None), title=f"dropped files ({len(s.files)})"),
         gap=1,
     )
-    return layers(page, ghost(s))
+    return Layers(page, ghost(s))
 
 
 update = Update()
@@ -135,5 +135,5 @@ def dropped(s: State, msg: Paste):
 PAGE = Page("Drag and drop", "App", "kanban, reorderable tabs and files dropped on the terminal", view, '''
 drag = Drag(accepts=("todo", "done"))     List(m.todo, drag=m.drag, id="todo")
 d = m.drag.handle(msg); m.set(drag=d, **move_between(lists, *d.dropped))
-layers(screen, drag_ghost(m.drag, "moving"))     dropped_paths(paste.text)
+Layers(screen, drag_ghost(m.drag, "moving"))     dropped_paths(paste.text)
 ''', State(), update)

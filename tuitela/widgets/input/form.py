@@ -27,10 +27,10 @@ from typing import Any
 from ...core.keys import Click, Key, Paste
 from ...core.state import Field, Model, set_at
 from ...layout.box import Box
-from ...layout.stack import col, row, spacer
+from ...layout.stack import Spacer
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
-from ...render.node import UNSET, Component, Node, Text, Widget, key_path
+from ...render.node import UNSET, Col, Component, Node, Row, Text, Widget, key_path
 from ...render.text import str_width
 from .button import Button
 from .choice import RadioGroup
@@ -339,7 +339,7 @@ class Form(Widget):
         if item.kind in TOGGLE_KINDS:
             toggle = (Checkbox(value, item.label) if item.kind == "check" else Switch(value, item.label)).pin(on)
             note = Text(f"✗ {error}", style="$error") if error else Text(item.hint or "", style="$muted")
-            return col(Box(toggle, id=target), note) if error or item.hint else Box(toggle, id=target)
+            return Col(Box(toggle, id=target), note) if error or item.hint else Box(toggle, id=target)
         return FormField(item.label, self._input(item, value, on), hint=item.hint, error=error,
                          required=item.required, id=target,
                          counter=(len(value.value), item.max_length) if item.kind in TEXT_KINDS and item.max_length
@@ -350,7 +350,7 @@ class Form(Widget):
         label = self.state.submit
         button = Button(label, variant="primary", width=max(BUTTON_WIDTH, str_width(label) + BUTTON_PAD),
                         id=self._target(SUBMIT)).pin(on)
-        return col(*(self._item(i, item) for i, item in enumerate(self.state.items)), row(button), gap=1)
+        return Col(*(self._item(i, item) for i, item in enumerate(self.state.items)), Row(button), gap=1)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._tree().measure(max_w)
@@ -405,13 +405,13 @@ class FormField(Component):
     def build(self) -> Node:
         color = "$error" if self.error else "$primary" if self.focused else "$border"
         label = Text((self.label, "bold" if self.focused else "$fg"), (" *" if self.required else "", "$error"))
-        top = [label, spacer()]
+        top = [label, Spacer()]
         if self.counter is not None:
             used, limit = self.counter
             top.append(Text(f"{used}/{limit}", style="$error" if used > limit else "$muted"))
-        parts = [row(*top), Box(self.widget, border=True, border_style=color, padding=(0, 1))]
+        parts = [Row(*top), Box(self.widget, border=True, border_style=color, padding=(0, 1))]
         if self.error:
             parts.append(Text(f"✗ {self.error}", style="$error"))
         elif self.hint:
             parts.append(Text(self.hint, style="$muted"))
-        return col(*parts)
+        return Col(*parts)

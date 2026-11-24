@@ -2,21 +2,7 @@
 
 import pytest
 
-from tuitela import (
-    App,
-    Click,
-    Field,
-    Footer,
-    Input,
-    Key,
-    Model,
-    MouseMove,
-    Text,
-    Update,
-    col,
-    render,
-    render_to_string,
-)
+from tuitela import App, Click, Col, Field, Footer, Input, Key, Model, MouseMove, Text, Update, render, render_to_string
 from tuitela.layout.menu import Menu, MenuItem, MenuState, menu
 from tuitela.testing import Tester
 
@@ -129,7 +115,7 @@ def run(m: Window, label: str) -> Window:
 
 
 def window_view(m: Window):
-    return col(Menu(m.bar, on_pick=run), Input(m.note), Footer())
+    return Col(Menu(m.bar, on_pick=run), Input(m.note), Footer())
 
 
 def window() -> Tester:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Logo, Model, Panel, RadioGroup, Slider, Switch, Text, Update, col, row
+from .... import Col, Logo, Model, Panel, RadioGroup, Row, Slider, Switch, Text, Update
 from ....render.font import FONTS
 from ...page import Page
 
@@ -43,16 +43,16 @@ def finished(s: State) -> State:
 def view(s: State):
     logo = Logo("tuitela", subtitle=SUBTITLE if s.subtitle else "", rain=s.rain, font=FONTS[s.font],
                 reveal=int(s.reveal), hold=HOLD, on_done=finished, key=("logo", s.plays), grow=1)
-    options = row(
+    options = Row(
         RadioGroup(tuple(FONTS), s.font, on_change=set_font),
-        col(Switch(s.subtitle, "subtitle", on_change=set_subtitle), Switch(s.rain, "rain", on_change=set_rain)),
-        col(Text("reveal (frames)", style="$muted"),
+        Col(Switch(s.subtitle, "subtitle", on_change=set_subtitle), Switch(s.rain, "rain", on_change=set_rain)),
+        Col(Text("reveal (frames)", style="$muted"),
             Slider(s.reveal, minimum=REVEAL_FRAMES[0], maximum=REVEAL_FRAMES[1], on_change=set_reveal, width=30)),
         gap=4,
     )
     status = Text(f"on_done called {s.shown} time(s), {HOLD:.0f}s after the logo is whole · enter restarts",
                   style="$muted")
-    return col(Panel(logo, title="Logo", grow=1), options, status, gap=1, grow=1)
+    return Col(Panel(logo, title="Logo", grow=1), options, status, gap=1, grow=1)
 
 
 update = Update()

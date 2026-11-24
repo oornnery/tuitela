@@ -14,6 +14,7 @@ from .. import (
     App,
     Box,
     Click,
+    Col,
     Dock,
     Field,
     Fit,
@@ -25,6 +26,7 @@ from .. import (
     Node,
     Panel,
     Resize,
+    Row,
     Scroll,
     SplitPane,
     Text,
@@ -32,7 +34,6 @@ from .. import (
     Viewport,
     alert,
     clamp,
-    col,
     current_theme,
     find,
     focus,
@@ -40,10 +41,9 @@ from .. import (
     markup,
     pick_theme,
     quit,
-    row,
 )
 from ..layout.scope import Scope
-from ..render.node import Rect, Widget
+from ..render.node import Rect, Widget, as_node
 from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
 
@@ -266,7 +266,7 @@ class Sidebar(Widget):
 
     def _tree(self) -> Node:
         offset = sidebar_offset(self.section) if self.state.offset is None else self.state.offset
-        return Viewport(col(*(self._row(item) for item in sidebar_rows())), offset)
+        return Viewport(Col(*(self._row(item) for item in sidebar_rows())), offset)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._tree().measure(max_w)
@@ -281,14 +281,17 @@ class Sidebar(Widget):
 def page_view(m: Demo):
     """The open page; its widgets' callbacks work on its state (`Scope`)."""
     p = m.page
-    head = [markup(f"[bold $primary]{p.name}[/] [$muted]· {p.about}")]
-    if p.searchable and (m.searching or m.query.value):
-        head.append(row(Text("/ ", style="$primary"),
-                        Input(m.query, placeholder="search…", on_change=searched, on_submit=close_search,
-                              on_cancel=clear_search, grow=1)))
-    body = p.view(m.state)
-    code = code_box(p.code) if m.rows >= CODE_ROWS else None  # a short terminal keeps its rows for the page
-    return col(*head, Scope(body, m.path, grow=body.grow), code, gap=1, grow=1)
+    body = as_node(p.view(m.state))
+    with Col(gap=1, grow=1):
+        yield markup(f"[bold $primary]{p.name}[/] [$muted]· {p.about}")
+        if p.searchable and (m.searching or m.query.value):
+            with Row():
+                yield Text("/ ", style="$primary")
+                yield Input(m.query, placeholder="search…", on_change=searched, on_submit=close_search,
+                            on_cancel=clear_search, grow=1)
+        yield Scope(body, m.path, grow=body.grow)
+        if m.rows >= CODE_ROWS:  # a short terminal keeps its rows for the page
+            yield code_box(p.code)
 
 
 def shell(m: Demo, ratio: float) -> SplitPane:

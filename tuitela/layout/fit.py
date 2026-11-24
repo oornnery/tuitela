@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Union
 
 from ..render.buffer import Buffer
@@ -12,7 +12,7 @@ Choice = Union[Child, Callable[[], Child]]
 
 
 def _build(choice: Choice) -> Node:
-    return as_node(choice if isinstance(choice, (Node, str)) else choice())
+    return as_node(choice if isinstance(choice, (Node, str, Iterator)) else choice())
 
 
 class Fit(Node):

@@ -1,7 +1,7 @@
 """Form wired by the App: `Form(m.signup, on_submit=send)`, one widget in the App's focus; FormField lights up
 on its own."""
 
-from tuitela import App, Click, Field, Input, Model, Update, col
+from tuitela import App, Click, Col, Field, Input, Model, Update
 from tuitela.testing import Tester
 from tuitela.widgets.input.form import Form, FormField, FormItem, FormState
 
@@ -28,7 +28,7 @@ def send(m: Screen, values: dict) -> Screen:
 
 
 def view(m: Screen):
-    return col(Form(m.signup, on_submit=send), Input(m.note))
+    return Col(Form(m.signup, on_submit=send), Input(m.note))
 
 
 def app() -> Tester:
@@ -79,7 +79,7 @@ class Two(Model):
 
 
 def two_view(m: Two):
-    return col(FormField("Name", Input(m.name)), FormField("Mail", Input(m.mail)))
+    return Col(FormField("Name", Input(m.name)), FormField("Mail", Input(m.mail)))
 
 
 def test_form_field_lights_up_when_its_widget_has_the_focus():

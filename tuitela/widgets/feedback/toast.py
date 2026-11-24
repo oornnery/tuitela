@@ -13,7 +13,7 @@ _TOAST_COLORS = {"info": "$primary", "success": "$success", "warning": "$warning
 
 
 class Toasts(Node):
-    """Notification stack. Place it with `Align(Toasts(...), "right", "bottom")` inside `layers`."""
+    """Notification stack. Place it with `Align(Toasts(...), "right", "bottom")` inside `Layers`."""
 
     __slots__ = ("items", "toast_width")
 

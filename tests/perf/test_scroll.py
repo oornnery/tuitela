@@ -6,7 +6,7 @@ from itertools import pairwise
 
 from vt import Screen
 
-from tuitela import App, Model, Text, Update, Viewport, col, row
+from tuitela import App, Col, Model, Row, Text, Update, Viewport
 from tuitela.core.terminal import HeadlessTerminal
 from tuitela.render.buffer import Buffer, changed_rows, diff, scroll_diff
 from tuitela.render.node import render
@@ -18,7 +18,7 @@ SCROLL_REGION = "r\x1b["
 
 def chat(offset: int, width: int = W, height: int = H):
     lines = [Text((f"user-{i % 3}", "bold $primary"), f" message number {i} 本", style="$muted") for i in range(80)]
-    return col(Text(f"header {offset}"), Viewport(col(*lines), offset, anchor="bottom", grow=1),
+    return Col(Text(f"header {offset}"), Viewport(Col(*lines), offset, anchor="bottom", grow=1),
                Text("footer", style="$success"))
 
 
@@ -70,7 +70,7 @@ def test_a_scroll_with_links_and_backgrounds_is_the_same():
     def view(offset: int):
         lines = [Text((f"link {i}", Style(fg="$primary", underline=True, link=f"https://x.dev/{i}")), f" row {i}",
                       style="on $surface") for i in range(40)]
-        return Viewport(col(*lines), offset)
+        return Viewport(Col(*lines), offset)
 
     frames = [render(view(offset), W, H) for offset in (0, 3, 1, 1, 7)]
     check_same_screen(frames)
@@ -79,8 +79,8 @@ def test_a_scroll_with_links_and_backgrounds_is_the_same():
 def test_a_change_that_is_not_a_full_width_shift_is_a_plain_diff():
     def view(offset: int):  # the scrolled area shares its rows with a column that does not move
         lines = [Text(f"line {i}") for i in range(40)]
-        fixed = col(*(Text(f"fixed {i}") for i in range(H)), width=12)
-        return row(fixed, Viewport(col(*lines), offset, grow=1))
+        fixed = Col(*(Text(f"fixed {i}") for i in range(H)), width=12)
+        return Row(fixed, Viewport(Col(*lines), offset, grow=1))
 
     a, b = render(view(0), W, H), render(view(1), W, H)
     assert scroll_diff(a, b) == diff(a, b)

@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import Model, Quit, Spinner, Text, Update, markup, row, run_inline, work
+from tuitela import Model, Quit, Row, Spinner, Text, Update, markup, run_inline, work
 
 BUILD_SECONDS = 1.5
 
@@ -34,7 +34,7 @@ def view(m: Build):
         return markup(f"[$error]✗ build failed[/] {m.error}")
     if m.result:
         return markup(f"[$success]✓ built[/] {m.result}")
-    return row(Spinner(), Text(" building the package…", style="$muted"))
+    return Row(Spinner(), Text(" building the package…", style="$muted"))
 
 
 def demo() -> None:

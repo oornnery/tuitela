@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Field, Footer, Input, Model, Text, Update, col, confirm, focus, work
+from tuitela import App, Col, Field, Footer, Input, Model, Text, Update, confirm, focus, work
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
@@ -61,7 +61,7 @@ player.every(1, when="playing")(tick)
 
 
 def view(m: Main):
-    return col(Input(m.note), Text(f"vol {m.players[m.at].volume}"), Footer())
+    return Col(Input(m.note), Text(f"vol {m.players[m.at].volume}"), Footer())
 
 
 def app(path=Main.path) -> Tester:
@@ -128,7 +128,7 @@ def focus_name(f: Inner):
 
 
 def form_view(m: Form):
-    return col(Input(m.form.name), Input(m.form.city))
+    return Col(Input(m.form.name), Input(m.form.city))
 
 
 def test_keys_that_share_a_help_text_show_as_one_footer_entry():

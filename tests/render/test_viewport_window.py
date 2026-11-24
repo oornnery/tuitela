@@ -3,11 +3,10 @@
 import pytest
 
 from tuitela.layout.box import Panel
-from tuitela.layout.stack import Col, Row
 from tuitela.layout.viewport import Viewport
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
-from tuitela.render.node import Node, Text, render, render_to_string
+from tuitela.render.node import Col, Node, Row, Text, render, render_to_string
 
 
 class Opaque(Node):

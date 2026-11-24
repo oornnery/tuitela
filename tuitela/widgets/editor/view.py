@@ -11,10 +11,9 @@ from itertools import accumulate
 from typing import Any
 
 from ...core.state import Lines, clamp
-from ...layout.stack import row
 from ...render.buffer import Buffer
 from ...render.geometry import first_shown
-from ...render.node import UNSET, Node, Rect, Text, Widget
+from ...render.node import UNSET, Node, Rect, Row, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
@@ -25,7 +24,7 @@ from .motions import COMMAND, INSERT, NORMAL, VISUAL, VISUAL_BLOCK, VISUAL_LINE
 MODE_COLORS = {NORMAL: "$primary", INSERT: "$success", VISUAL: "$warning", VISUAL_LINE: "$warning",
                VISUAL_BLOCK: "$warning", COMMAND: "$secondary"}
 MATCH = Style(fg="$bg", bg="$warning")
-Row = tuple[int, int, int, int]  # (line in the shown part, first column, end column, x of the line's column 0)
+ScreenRow = tuple[int, int, int, int]  # (line in the shown part, first column, end column, x of the line's column 0)
 
 
 class ModalEditor(Widget):
@@ -112,7 +111,7 @@ class ModalEditor(Widget):
             last = b if b == len(shown[i]) else b - 1  # a click past a wrapped row stays on that row
             buf.regions.append(((HERE, top + i, x0, a, last), Rect(rect.x, y, rect.w, 1)))
 
-    def _rows(self, shown: list[str], line: int, col: int, area: Rect) -> list[Row]:
+    def _rows(self, shown: list[str], line: int, col: int, area: Rect) -> list[ScreenRow]:
         """The rows on screen: (index in `shown`, first column, end column, x of the line's column 0)."""
         if not self.wrap:
             cur = shown[line]
@@ -123,7 +122,7 @@ class ModalEditor(Widget):
         first = first_shown(here, area.h)  # as the TextArea scrolls a line taller than the view
         return [(i, a, b, area.x - str_width(shown[i][:a])) for i, a, b in rows[first : first + area.h]]
 
-    def _numbers(self, buf: Buffer, rect: Rect, top: int, rows: list[Row], gutter: int) -> None:
+    def _numbers(self, buf: Buffer, rect: Rect, top: int, rows: list[ScreenRow], gutter: int) -> None:
         here = self.state.position[0]
         muted = (self.style | Style(fg="$muted")).cell
         bright = (self.style | Style(fg="$fg", bold=True)).cell
@@ -134,7 +133,7 @@ class ModalEditor(Widget):
             label = str(abs(i - here)) if self.relative and i != here else str(i + 1)
             buf.put(rect.x, y, label.rjust(gutter - 1), bright if i == here else muted, rect)
 
-    def _matches(self, buf: Buffer, area: Rect, shown: list[str], offset: int, rows: list[Row]) -> None:
+    def _matches(self, buf: Buffer, area: Rect, shown: list[str], offset: int, rows: list[ScreenRow]) -> None:
         s, cell, size = self.state, (self.style | MATCH).cell, len(self.state.search)
         offsets = list(accumulate((len(line) + 1 for line in shown), initial=offset))
         for y, (i, a, b, x0) in enumerate(rows, area.y):
@@ -146,7 +145,7 @@ class ModalEditor(Widget):
                     buf.put(x0 + str_width(line[:lo]), y, line[lo:hi], cell, area)
                 start = line.find(s.search, start + size)
 
-    def _block(self, buf: Buffer, area: Rect, shown: list[str], top: int, rows: list[Row]) -> None:
+    def _block(self, buf: Buffer, area: Rect, shown: list[str], top: int, rows: list[ScreenRow]) -> None:
         """Paint the visual block (TextArea only draws spans); the cursor cell keeps its own look."""
         s, cell = self.state, (self.style | SELECTED_TEXT).cell
         first, last, left, end = s.block() or (0, -1, 0, None)
@@ -174,7 +173,7 @@ class ModalEditor(Widget):
         recording = f"recording @{s.macro_into}  " if s.macro_into else ""
         right = Text(f" {recording}{pending}  {'[+] ' if s.dirty else ''}{line + 1}:{col + 1} ", style="$muted",
                      wrap=False)
-        return row(badge, middle, right, style=self.style)
+        return Row(badge, middle, right, style=self.style)
 
 
 def wrap_top(lines: list[str], top: int, line: int, col: int, width: int, height: int) -> int:

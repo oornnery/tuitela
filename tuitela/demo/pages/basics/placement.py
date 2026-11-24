@@ -6,23 +6,23 @@ from .... import (
     Box,
     Button,
     Click,
+    Col,
     Key,
+    Layers,
     List,
     ListState,
     Model,
     Panel,
+    Row,
     TableState,
     Text,
     Tween,
     Update,
+    Wrap,
     clamp,
-    col,
     ease_out,
     focus,
-    layers,
     reorder,
-    row,
-    wrap,
 )
 from ....layout.stack import Align
 from ....widgets.data.table import Table
@@ -52,20 +52,20 @@ def drawer(s: State) -> Align:
 
 
 def view(s: State):
-    chips = wrap(*(Text(f" {t} ", style="$bg on $primary", wrap=False) for t in TAGS), gap=1, line_gap=1)
-    page = col(
-        row(
+    chips = Wrap(*(Text(f" {t} ", style="$bg on $primary", wrap=False) for t in TAGS), gap=1, line_gap=1)
+    page = Col(
+        Row(
             Panel(chips, title="wrap", width=WRAP_WIDTH),
             Panel(Box(Text("padded (1, 2)"), padding=(1, 2), style="on $surface"), title="Padding"),
             Panel(Align(Text("right, bottom", style="$primary"), "right", "bottom"), title="Align", grow=1),
             gap=1,
         ),
         Panel(Table(s.tasks, id="tasks"), title="Table (drag the rows, or shift+↑/↓)"),
-        row(Button("toggle drawer (d)", on_click=toggle),
+        Row(Button("toggle drawer (d)", on_click=toggle),
             Text(f"  picked: {s.places.current.lower()}", style="$muted")),
         gap=1,
     )
-    return layers(page, drawer(s))
+    return Layers(page, drawer(s))
 
 
 update = Update()
@@ -101,7 +101,7 @@ def shift_row(s: State, key: Key) -> State:
 
 
 PAGE = Page("Layout extras", "Basics", "wrap, padding, Align, a sliding drawer and draggable table rows", view, '''
-wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
-layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
+Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
+Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ''', State(), update)

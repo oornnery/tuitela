@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from tuitela import App, Box, List, ListState, Model, Spinner, Text, Viewport, col, render
+from tuitela import App, Box, Col, List, ListState, Model, Spinner, Text, Viewport, render
 from tuitela.core.app import _summed_wheel
 from tuitela.core.keys import WHEEL_LINES, Key, Scroll
 from tuitela.render.node import RenderContext
@@ -62,7 +62,7 @@ def test_a_viewport_draws_only_the_inert_children_that_show_but_every_animated_o
     rows = [Drawn(f"row {i}") for i in range(50)]
     # a Box around the column: the Viewport lays out the whole child (as with no offset given)
     clock = RenderContext({}, now=1.0)
-    buf = render(Viewport(Box(col(*rows[:40], Spinner(), *rows[40:])), offset=10), 20, 3, ctx=clock)
+    buf = render(Viewport(Box(Col(*rows[:40], Spinner(), *rows[40:])), offset=10), 20, 3, ctx=clock)
     assert buf.lines()[0].startswith("row 10")
     assert Drawn.seen == ["row 10", "row 11", "row 12"]
     assert buf.refresh is not None  # the spinner out of view was still drawn: it keeps asking for frames
@@ -73,7 +73,7 @@ class Page(Model):
 
 
 def long_view(_m: Page):
-    return Viewport(col(*(Text(f"row {i}") for i in range(50))))
+    return Viewport(Col(*(Text(f"row {i}") for i in range(50))))
 
 
 def test_a_wheel_notch_scrolls_a_viewport_by_wheel_lines():

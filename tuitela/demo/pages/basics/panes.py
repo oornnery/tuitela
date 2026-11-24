@@ -5,21 +5,21 @@ from __future__ import annotations
 from .... import (
     Button,
     Clickable,
+    Col,
     List,
     Menu,
     MenuState,
     Model,
     MouseMove,
     Panel,
+    Row,
     SplitPane,
     SplitState,
     Text,
     Tooltip,
     Update,
-    col,
     focus,
     menu,
-    row,
 )
 from ...page import Page
 
@@ -80,10 +80,10 @@ def view(s: State):
     right = Panel(Text("drag the │ bar with the mouse", style="$muted"),
                   Text("or use ctrl+← and ctrl+→ with the focus inside", style="$muted"), Text(""),
                   Text(f"ratio: {s.split.ratio:.0%}", style="bold"), title="detail", grow=1)
-    return col(
+    return Col(
         Menu(s.bar, on_pick=picked, style="on $surface"),
         SplitPane(left, right, s.split, height=8),
-        row(Tooltip(Button("Actions", variant="primary", on_click=open_menu), TIP),
+        Row(Tooltip(Button("Actions", variant="primary", on_click=open_menu), TIP),
             Text(f"  picked from the menu: {s.picked} ", style="$muted"),
             Clickable(Text("✕", style="$muted"), on_click=cleared, tip="click to clear the pick", key="clear")),
         Text("b or click: menu bar (arrows, enter, esc) · m or the button: context menu", style="$muted"),

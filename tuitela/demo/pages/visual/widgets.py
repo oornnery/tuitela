@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from datetime import date
 
-from .... import Calendar, DateState, Diff, LineChart, Model, Panel, Text, Update, col, row
+from .... import Calendar, Col, DateState, Diff, LineChart, Model, Panel, Row, Text, Update
 from ...page import Page
 from .charts import STEP
 
@@ -27,10 +27,10 @@ def pick(s: State, day: date) -> State:
 def view(s: State):
     t = s.t / 10
     series = ([math.sin(t + i / 4) for i in range(POINTS)], [math.cos(t / 2 + i / 6) * 0.6 for i in range(POINTS)])
-    return col(
+    return Col(
         Panel(LineChart(series, colors=("$primary", "$secondary"), minimum=-1, maximum=1, height=6),
               title="LineChart (braille)"),
-        row(
+        Row(
             Panel(Calendar(s.day, on_pick=pick), title="Calendar (arrows, pgup/pgdn, click)", width=40),
             Panel(Diff(OLD, NEW), Text(""),
                   Text(f"marked: {s.day.value:%Y-%m-%d} · picked (enter or a click): {s.picked}", style="$muted"),

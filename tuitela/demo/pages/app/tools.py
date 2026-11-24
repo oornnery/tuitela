@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Model, Panel, Text, Update, col, default_border, set_border, toast, wrap
+from .... import Button, Col, Model, Panel, Text, Update, Wrap, default_border, set_border, toast
 from ...page import Page
 
 BORDERS = ("square", "rounded", "double", "heavy")
@@ -23,9 +23,9 @@ class State(Model):
 def view(s: State):
     keys = [Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
             for key, name, what in ROWS]
-    borders = wrap(*(Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
+    borders = Wrap(*(Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
                     for name in BORDERS), gap=2)
-    return col(
+    return Col(
         Panel(*keys, title="always on in this gallery", selectable=True),
         Panel(borders, Text("the default border of every Panel, dialog and Box(border=True)  ·  b cycles",
                             style="$muted"), title=f"set_border({default_border()!r})"),

@@ -8,10 +8,21 @@ from typing import Any
 from ..core.keys import WHEEL_LINES, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
-from ..render.node import Child, Component, Node, Rect, RenderContext, Widget, as_node
+from ..render.node import (
+    NOTHING,
+    Child,
+    Component,
+    Container,
+    Node,
+    Rect,
+    RenderContext,
+    Stack,
+    Widget,
+    as_node,
+    one_node,
+)
 from ..render.style import StyleLike, as_style, default_border
 from ..render.theme import current_theme
-from .stack import Stack
 
 PAGE = 10  # lines pgup/pgdn scroll
 SCROLL_KEYS = ("pgup", "pgdn", "home", "end")
@@ -73,7 +84,7 @@ class ScrollState(Model):
         return self.set(offset=0 if name == "home" else END)
 
 
-class Viewport(Widget):
+class Viewport(Container, Widget):
     """Area with scrolling.
 
         Viewport(content)              # scrolls by itself: wheel over it, pgup/pgdn/home/end while the focus is
@@ -89,8 +100,8 @@ class Viewport(Widget):
 
     __slots__ = ("anchor", "auto", "child", "offset", "scrollbar", "x")
 
-    def __init__(self, child: Child, offset: int | None = None, *, x: int | None = None, scrollbar: bool = True,
-                 anchor: str = "top", focusable: bool = False, key: Hashable | None = None,
+    def __init__(self, child: Child | None = None, offset: int | None = None, *, x: int | None = None,
+                 scrollbar: bool = True, anchor: str = "top", focusable: bool = False, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
         # False: it scrolls, but tab and clicks give the focus to the widgets inside it; True: it takes the focus
         # itself (content with nothing focusable, like a long Markdown, scrolls with pgup/pgdn/home/end)
@@ -98,12 +109,18 @@ class Viewport(Widget):
                          **layout)
         if anchor not in ("top", "bottom"):
             raise ValueError("anchor: top or bottom")
-        self.child = as_node(child)
+        self.child = NOTHING if child is None else as_node(child)
         self.auto = offset is None
         self.offset = max(0, offset or 0)
         self.x = None if x is None else max(0, x)
         self.scrollbar = scrollbar
         self.anchor = anchor
+
+    def _held(self) -> bool:
+        return self.child is not NOTHING
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        self.child = one_node(children)
 
     def wired(self) -> bool:
         return self.auto

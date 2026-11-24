@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Footer, Model, Quit, Text, Update, col, confirm, quit
+from tuitela import App, Col, Footer, Model, Quit, Text, Update, confirm, quit
 from tuitela.testing import Tester
 
 
@@ -16,7 +16,7 @@ def question(m: Clock) -> str | None:
 
 
 def view(m: Clock):
-    return col(Text("running" if m.running else "idle"), Footer())
+    return Col(Text("running" if m.running else "idle"), Footer())
 
 
 def app(update: Update | None = None, **options) -> Tester:

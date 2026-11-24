@@ -1,18 +1,18 @@
 from tuitela import (
     Box,
     Buffer,
+    Col,
     Field,
     Key,
     List,
     ListState,
+    Row,
+    Spacer,
     Style,
     Table,
     Text,
-    col,
     render,
     render_to_string,
-    row,
-    spacer,
 )
 from tuitela.core.keys import KeyParser
 from tuitela.render.buffer import diff
@@ -28,12 +28,12 @@ def test_box_with_border_and_padding():
 
 
 def test_row_grow_splits_free_space():
-    node = row(text("a"), spacer(), text("b"))
+    node = Row(text("a"), Spacer(), text("b"))
     assert render_to_string(node, 5, 1) == "a   b"
 
 
 def test_col_gap_and_grow():
-    node = col(text("head"), col(grow=1), text("foot"))
+    node = Col(text("head"), Col(grow=1), text("foot"))
     assert render_to_string(node, 4, 4).split("\n") == ["head", "", "", "foot"]
 
 
@@ -132,9 +132,9 @@ def test_clip_never_writes_outside_rect():
 
 
 def test_nested_layout_snapshot():
-    ui = col(
-        row(text("tuitela"), spacer(), text("v0")),
-        row(
+    ui = Col(
+        Row(text("tuitela"), Spacer(), text("v0")),
+        Row(
             Box("one", border="square", grow=1),
             Box("two", border="square", grow=1),
             grow=1,
@@ -183,9 +183,9 @@ def test_diff_applied_to_previous_frame_gives_the_new_frame():
     rng = random.Random(7)
     words = ["tuitela", "日本", "x", "🚀ok", "", "a longer line here", "ç"]
     w, h = 24, 6
-    prev = render(col(*[text(rng.choice(words)) for _ in range(h)]), w, h)
+    prev = render(Col(*[text(rng.choice(words)) for _ in range(h)]), w, h)
     for _ in range(40):
-        cur = render(col(*[text(rng.choice(words), style=rng.choice(["bold", "$primary", None]))
+        cur = render(Col(*[text(rng.choice(words), style=rng.choice(["bold", "$primary", None]))
                            for _ in range(h)]), w, h)
         assert _apply(diff(prev, cur), prev.lines(), w) == cur.lines()
         prev = cur

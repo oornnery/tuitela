@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from tuitela import (
     App,
     Button,
+    Col,
     Field,
     Input,
     Modal,
     Model,
     Text,
     Update,
-    col,
     confirm,
     current_theme,
     pop,
@@ -77,7 +77,7 @@ def saved(m: Doc):
 
 
 def doc_view(m: Doc):
-    return col(Text("doc"), Button("Save", key="save", on_click=saved), Button("Quit", key="leave", on_click=saved))
+    return Col(Text("doc"), Button("Save", key="save", on_click=saved), Button("Quit", key="leave", on_click=saved))
 
 
 def open_doc(**options) -> Tester:

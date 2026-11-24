@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Gauge, Heatmap, Model, Panel, Text, Timer, TimerState, Update, col, row, toast, wrap
+from .... import Button, Col, Gauge, Heatmap, Model, Panel, Row, Text, Timer, TimerState, Update, Wrap, toast
 from ...page import Page
 
 COUNTDOWN = 10.0
@@ -40,10 +40,10 @@ def ring(s: State):
 def view(s: State):
     running = "running" if s.watch.running else "stopped"
     done = s.timer.finished()
-    return col(
-        row(
+    return Col(
+        Row(
             Panel(Timer(s.watch, big=True, colors=("$primary", "$secondary")), Text(running, style="$muted"),
-                  wrap(Button("Start/Pause (space)", on_click=toggle_watch),
+                  Wrap(Button("Start/Pause (space)", on_click=toggle_watch),
                        Button("Reset (r)", on_click=reset)),
                   title="Stopwatch: TimerState()", grow=1),
             Panel(Timer(s.timer, on_done=ring, style="bold"),
@@ -53,7 +53,7 @@ def view(s: State):
                   title=f"Countdown: TimerState({COUNTDOWN:.0f})", width="40%"),
             gap=1,
         ),
-        Panel(row(Text("\n".join(WEEKDAYS), style="$muted"), Text(" "), Heatmap(HEAT)),
+        Panel(Row(Text("\n".join(WEEKDAYS), style="$muted"), Text(" "), Heatmap(HEAT)),
               title="Heatmap (one column per week)"),
         gap=1,
     )

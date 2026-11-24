@@ -29,12 +29,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from ..layout.overlay import Layers, layers
+from ..layout.overlay import Layers
 from ..layout.scope import anchored
 from ..layout.stack import Align
 from ..render.buffer import Buffer, diff, scroll_diff
 from ..render.meter import Meter, profiling
-from ..render.node import Node, render
+from ..render.node import Child, Node, as_node, render
 from ..render.record import Recorder
 from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, set_border, themed
 from ..render.theme import SetTheme, Theme, current_theme, set_theme
@@ -218,7 +218,7 @@ class App(Router, Dev):
         self,
         model: Any,
         update: Callable[..., Any] | dict[str, Callable],
-        view: Callable[[Any], Node] | None = None,
+        view: Callable[[Any], Child] | None = None,
         *,
         init: Cmd = None,
         theme: str | Theme = "tokyo-night",
@@ -601,11 +601,11 @@ class App(Router, Dev):
         meter = self._meter
         if meter is not None:
             meter.start()
-        node = self.view(self.model)
+        node = as_node(self.view(self.model))
         if self._screens:
-            node = layers(*self._behind(), node)
+            node = Layers(*self._behind(), node)
         if self._toasts:
-            node = layers(node, Align(Toasts(self._toasts), "right", "bottom", margin=2))
+            node = Layers(node, Align(Toasts(self._toasts), "right", "bottom", margin=2))
         if self.inline:
             rows = _height_of(node, size[0]) if self.inline is True else self.inline
             size = (size[0], max(1, min(rows, size[1])))
@@ -844,7 +844,7 @@ class App(Router, Dev):
                     t.cancel()
 
 
-def run_inline(model: Any, update: Callable[[Any, Any], Any], view: Callable[[Any], Node], *,
+def run_inline(model: Any, update: Callable[[Any, Any], Any], view: Callable[[Any], Child], *,
                height: bool | int = True, **options: Any) -> Any:
     """Run a small app right below the prompt, in the scrollback, and return the final model.
 

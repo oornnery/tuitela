@@ -1,6 +1,6 @@
 """each(items, fn, *shared): one lazy node per item, built again only when that item changed."""
 
-from tuitela import Text, Viewport, col
+from tuitela import Col, Text, Viewport
 from tuitela.render.node import RenderContext, each, render
 
 
@@ -43,7 +43,7 @@ def test_each_in_a_viewport_draws_like_plain_nodes():
     items = [f"line {i}" for i in range(50)]
     card = Card()
     for offset in (0, 7, 40):
-        plain = render(Viewport(col(*(Text(i) for i in items)), offset), 20, 5, ctx=RenderContext({}))
-        lazy_items = render(Viewport(col(*each(items, card)), offset), 20, 5, ctx=RenderContext({}))
+        plain = render(Viewport(Col(*(Text(i) for i in items)), offset), 20, 5, ctx=RenderContext({}))
+        lazy_items = render(Viewport(Col(*each(items, card)), offset), 20, 5, ctx=RenderContext({}))
         assert (plain.chars, plain.styles) == (lazy_items.chars, lazy_items.styles)
     assert len(card.built) == len(items)

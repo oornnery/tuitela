@@ -1,6 +1,6 @@
 """Glitches found running the examples and the demo in a real terminal (tmux, 140x42 and 80x24)."""
 
-from tuitela import App, Button, Header, Markdown, Model, Panel, Text, choose, prompt, row
+from tuitela import App, Button, Header, Markdown, Model, Panel, Row, Text, choose, prompt
 from tuitela.render.node import render_to_string
 from tuitela.testing import Tester
 
@@ -38,8 +38,8 @@ def test_markdown_continuation_stops_at_a_new_block():
 
 
 def test_a_squeezed_button_keeps_its_brackets():
-    assert render_to_string(row(Button("Digits")), 7, 1) == "[Digit]"
-    assert render_to_string(row(Button("Digits")), 12, 1) == "[ Digits ]"
+    assert render_to_string(Row(Button("Digits")), 7, 1) == "[Digit]"
+    assert render_to_string(Row(Button("Digits")), 12, 1) == "[ Digits ]"
 
 
 def test_an_empty_title_draws_a_plain_border():

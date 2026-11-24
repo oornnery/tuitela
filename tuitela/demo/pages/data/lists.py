@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import List, Model, Panel, Text, Tree, TreeNode, Update, row
+from .... import List, Model, Panel, Row, Text, Tree, TreeNode, Update
 from ...page import Page, Searched
 
 FRUITS = (("Apple", "red", "$error"), ("Banana", "yellow", "$warning"), ("Grape", "purple", "$secondary"),
@@ -47,7 +47,7 @@ def searched(s: State, msg: Searched) -> State:
 
 def view(s: State):
     fruits = found(s)
-    return row(
+    return Row(
         Panel(List(fruits, render=fruit_text, on_select=pick_fruit, empty="nothing found"),
               title=f"List ({len(fruits)})", grow=1),
         Panel(Tree(FILES, on_select=pick_file), Text(f"chosen: {s.chosen}", style="$muted"), title="Tree", grow=1),

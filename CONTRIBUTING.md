@@ -36,8 +36,8 @@ CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Wi
 
 - **English** everywhere: names, docstrings, comments, error messages, UI text, tests.
 - **Widgets are classes.** Subclass `Widget` (focus and callbacks), `Node` (drawing only) or `Component`
-  (`build()` returns a tree). Lowercase helpers (`row`, `col`, `center`) are only layout shortcuts. No function
-  name starts with an uppercase letter.
+  (`build()` returns a tree). Layout containers are classes too (`Row`, `Col`, `Center`), one name each. No
+  function name starts with an uppercase letter.
 - **Imports at the top of the module**, never inside a function. Platform imports go under the
   `if os.name == "nt":` guard (see `tuitela/core/terminal.py`).
 - **Immutable models.** State subclasses `Model` (a frozen dataclass) and changes with `.set()`. Use tuples, never
@@ -125,7 +125,7 @@ A complete example, a star rating:
 from collections.abc import Callable, Hashable
 from typing import Any
 
-from tuitela import App, Click, Footer, Model, Text, Widget, col
+from tuitela import App, Click, Col, Footer, Model, Text, Widget
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
 from tuitela.render.style import Style
@@ -196,7 +196,7 @@ def picked(m: Review, stars: int) -> Review:
 
 
 def view(m: Review):
-    return col(Stars(m.rating, on_pick=picked), Text(f"picked: {m.picked}"), Footer())
+    return Col(Stars(m.rating, on_pick=picked), Text(f"picked: {m.picked}"), Footer())
 
 
 app = App(Review(), view)

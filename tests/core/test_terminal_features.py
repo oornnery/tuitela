@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from tuitela import Model, Text, Update, col, quit
+from tuitela import Col, Model, Text, Update, quit
 from tuitela.core import app as app_module
 from tuitela.core import terminal
 from tuitela.core.app import App, Quit, run_inline
@@ -103,7 +103,7 @@ def lines_update() -> Update:
 
 
 def lines_view(m: Lines):
-    return col(*(Text(f"line {i}") for i in range(m.n)))
+    return Col(*(Text(f"line {i}") for i in range(m.n)))
 
 
 def run_headless(app: App, script, size=(20, 10)) -> list[str]:
@@ -259,9 +259,9 @@ def test_without_a_cursor_nothing_about_it_is_written():
 
 def test_cursor_survives_viewport_blit_translated_and_drops_when_clipped():
     rows = [Text(f"row {i}") for i in range(10)]
-    buf = render(Viewport(col(*rows[:4], CursorAt((2,)), *rows[4:]), offset=3), 20, 3)
+    buf = render(Viewport(Col(*rows[:4], CursorAt((2,)), *rows[4:]), offset=3), 20, 3)
     assert buf.cursor == (2, 1)  # content row 4, scrolled by 3
-    hidden = render(Viewport(col(*rows[:4], CursorAt((2,)), *rows[4:]), offset=6), 20, 3)
+    hidden = render(Viewport(Col(*rows[:4], CursorAt((2,)), *rows[4:]), offset=6), 20, 3)
     assert hidden.cursor is None
 
 
@@ -480,7 +480,7 @@ def pic_update() -> Update:
 
 
 def pic_view(m: Pic):
-    return col(Text(f"other {m.other}"), Image(m.bmp, protocol="kitty") if m.bmp is not None else Text(""))
+    return Col(Text(f"other {m.other}"), Image(m.bmp, protocol="kitty") if m.bmp is not None else Text(""))
 
 
 def test_kitty_image_reserves_cells_and_registers_the_payload():
@@ -518,9 +518,9 @@ def test_kitty_payload_is_written_once_per_change():
 
 def test_overlays_follow_a_viewport_and_drop_when_clipped():
     rows = [Text(f"row {i}") for i in range(10)]
-    buf = render(Viewport(col(*rows[:4], Image(RED, protocol="kitty"), *rows[4:]), offset=3), 20, 4)
+    buf = render(Viewport(Col(*rows[:4], Image(RED, protocol="kitty"), *rows[4:]), offset=3), 20, 4)
     assert [(x, y) for x, y, _ in buf.overlays] == [(0, 1)]
-    gone = render(Viewport(col(*rows[:4], Image(RED, protocol="kitty"), *rows[4:]), offset=8), 20, 3)
+    gone = render(Viewport(Col(*rows[:4], Image(RED, protocol="kitty"), *rows[4:]), offset=8), 20, 3)
     assert gone.overlays == []
 
 

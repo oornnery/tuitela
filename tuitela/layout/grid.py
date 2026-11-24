@@ -7,7 +7,7 @@ from itertools import accumulate
 from typing import Union
 
 from ..render.buffer import Buffer
-from ..render.node import Child, Node, Rect, RenderContext, as_node
+from ..render.node import Child, Container, Node, Rect, RenderContext, as_node
 from ..render.style import StyleLike
 
 FR = "fr"
@@ -16,13 +16,15 @@ Track = tuple[int, float]  # (fixed width, share of the free width): one of the 
 Cell = tuple[Node, int, int, int, int]  # (node, row, column, rows, columns)
 
 
-class _Span(Node):
-    """A grid cell that takes `cols` columns and `rows` rows (see `span`)."""
+class Span(Node):
+    """A `Grid` cell over `cols` columns and `rows` rows: `Grid(Span(chart, cols=2), a, b, columns=3)`."""
 
     __slots__ = ("child", "cols", "rows")
 
-    def __init__(self, child: Child, cols: int, rows: int) -> None:
+    def __init__(self, child: Child, cols: int = 1, rows: int = 1) -> None:
         super().__init__()
+        if cols < 1 or rows < 1:
+            raise ValueError(f"Span: cols and rows must be >= 1 (got cols={cols}, rows={rows})")
         self.child, self.cols, self.rows = as_node(child), cols, rows
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -30,13 +32,6 @@ class _Span(Node):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self.child.render(buf, rect)
-
-
-def span(child: Child, cols: int = 1, rows: int = 1) -> Node:
-    """A `Grid` cell over `cols` columns and `rows` rows: `Grid(span(chart, cols=2), a, b, columns=3)`."""
-    if cols < 1 or rows < 1:
-        raise ValueError(f"span: cols and rows must be >= 1 (got cols={cols}, rows={rows})")
-    return _Span(child, cols, rows)
 
 
 def _track(size: int | str) -> Track:
@@ -66,18 +61,19 @@ def _tracks(columns: Columns) -> tuple[Track, ...]:
     return tuple(_track(s) for s in sizes)
 
 
-class Grid(Node):
+class Grid(Container):
     """Cells in columns, filled row by row. With height to spare (grow/height), the rows stretch evenly.
 
         Grid(a, b, c, d, columns=2, gap=1)            # 2 equal columns
         Grid(menu, page, notes, columns="20 2fr 1fr") # a width, or shares of what is left
         Grid(*cards, min_cell=24)                     # as many columns of at least 24 as fit
-        Grid(span(chart, cols=2), cpu, mem, columns=3)    # a cell over 2 columns (rows= for rows)
+        Grid(Span(chart, cols=2), cpu, mem, columns=3)    # a cell over 2 columns (rows= for rows)
 
     `gap` is one number, or (between rows, between columns).
     """
 
     __slots__ = ("_laid", "children", "col_gap", "min_cell", "row_gap", "tracks")
+    children: Sequence[Node]  # a tuple once filled by `with`
 
     def __init__(self, *children: Child, columns: Columns | None = None, min_cell: int | None = None,
                  gap: int | tuple[int, int] = 1, style: StyleLike = None, **layout) -> None:
@@ -92,6 +88,12 @@ class Grid(Node):
         self.row_gap, self.col_gap = (gap, gap) if isinstance(gap, int) else gap
         self._laid: tuple = ()  # (width, frame's context, layout): measure and render of one frame share it
 
+    def _held(self) -> bool:
+        return bool(self.children)
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        self.children = children
+
     def _widths(self, w: int) -> list[int]:
         tracks = self.tracks
         if self.min_cell is not None:
@@ -102,13 +104,13 @@ class Grid(Node):
 
     def _cells(self, count: int) -> list[Cell]:
         """Each child with its place: row by row, a cell where its span fits and no other cell is."""
-        if not any(type(child) is _Span for child in self.children):  # the common grid: one cell each
+        if not any(type(child) is Span for child in self.children):  # the common grid: one cell each
             return [(child, i // count, i % count, 1, 1) for i, child in enumerate(self.children)]
         taken: set[tuple[int, int]] = set()
         out: list[Cell] = []
         r = c = 0
         for child in self.children:
-            node, cols, rows = (child.child, min(child.cols, count), child.rows) if isinstance(child, _Span) \
+            node, cols, rows = (child.child, min(child.cols, count), child.rows) if isinstance(child, Span) \
                 else (child, 1, 1)
             while c + cols > count or any((r + i, c + j) in taken for i in range(rows) for j in range(cols)):
                 c += 1

@@ -1,6 +1,6 @@
 """`Scope`: callbacks, cmds and focus of a part of the view work on a sub-model."""
 
-from tuitela import App, Button, Field, Input, Model, Update, col, confirm, focus, work
+from tuitela import App, Button, Col, Field, Input, Model, Update, confirm, focus, work
 from tuitela.layout.scope import Scope
 from tuitela.testing import Tester
 
@@ -41,12 +41,12 @@ def fetch_it(p: Page):
 
 
 def page_view(p: Page):
-    return col(Input(p.draft, on_submit=save), Button("Clear", on_click=ask, key="clear"),
+    return Col(Input(p.draft, on_submit=save), Button("Clear", on_click=ask, key="clear"),
                Button("Load", on_click=fetch_it, key="load"))
 
 
 def view(m: Shell):
-    return col(Scope(page_view(m.pages[0]), ("pages", 0)), Scope(page_view(m.pages[1]), "pages.1"))
+    return Col(Scope(page_view(m.pages[0]), ("pages", 0)), Scope(page_view(m.pages[1]), "pages.1"))
 
 
 def open_shell() -> Tester:

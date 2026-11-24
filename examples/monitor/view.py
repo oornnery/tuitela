@@ -17,6 +17,7 @@ from monitor.probe import Memory, Mount, Sample
 from monitor.state import ALIGN, INTERVALS, Monitor
 from monitor.update import clear_filter, done_filtering, typed
 from tuitela import (
+    Col,
     Fit,
     Footer,
     Gauge,
@@ -27,12 +28,11 @@ from tuitela import (
     Node,
     Panel,
     Progress,
+    Row,
     Sparkline,
     Table,
     Text,
-    col,
-    row,
-    wrap,
+    Wrap,
 )
 
 KB = 1024
@@ -75,7 +75,7 @@ def waiting() -> Text:
 
 
 def bar_row(label: str, ratio: float, detail: str, *, label_width: int, style: str | None = None) -> Node:
-    return row(Text(label, style="$muted", width=label_width, wrap=False),
+    return Row(Text(label, style="$muted", width=label_width, wrap=False),
                Progress(ratio, style=style or level(ratio), grow=1),
                Text(detail, wrap=False), gap=1)
 
@@ -97,7 +97,7 @@ def cpu_panel(m: Monitor, height: int) -> Panel:
     seconds = len(m.cpu) * INTERVALS[m.interval]
     caption = Text((f"{now:.0%}", f"bold {level(now)}"), (f" busy · average {mean:.0%} over {seconds:.0f}s", "$muted"),
                    wrap=False)
-    return Panel(row(Gauge(now, label="cpu", style=level(now), width=ARC), chart, gap=2), caption, title="CPU")
+    return Panel(Row(Gauge(now, label="cpu", style=level(now), width=ARC), chart, gap=2), caption, title="CPU")
 
 
 def cores_panel(m: Monitor) -> Panel:
@@ -113,7 +113,7 @@ def cores_panel(m: Monitor) -> Panel:
 
 def legend(memory: Memory) -> Node:
     parts = (("used", memory.used, "$primary"), ("cache", memory.cache, "$secondary"), ("free", memory.free, "$border"))
-    return wrap(*(Text(("■ ", color), f"{name} {human(size)}", wrap=False) for name, size, color in parts), gap=2)
+    return Wrap(*(Text(("■ ", color), f"{name} {human(size)}", wrap=False) for name, size, color in parts), gap=2)
 
 
 def memory_panel(m: Monitor) -> Panel:
@@ -125,9 +125,9 @@ def memory_panel(m: Monitor) -> Panel:
     swap = (bar_row("swap", mem.swap_used / mem.swap_total, f"{human(mem.swap_used)} of {human(mem.swap_total)}",
                     label_width=LABEL) if mem.swap_total else Text("no swap", style="$muted"))
     used = mem.used / mem.total
-    details = col(stacked, legend(mem), row(Text("used", style="$muted", width=LABEL),
+    details = Col(stacked, legend(mem), Row(Text("used", style="$muted", width=LABEL),
                                             Sparkline(m.mem, maximum=1, style="$primary", grow=1), gap=1), swap, grow=1)
-    return Panel(row(Gauge(used, label="ram", style=level(used), width=ARC), details, gap=2),
+    return Panel(Row(Gauge(used, label="ram", style=level(used), width=ARC), details, gap=2),
                  title=f"memory · {human(mem.used)} of {human(mem.total)}")
 
 
@@ -153,16 +153,16 @@ def mount_row(mount: Mount, width: int) -> Node:
 def disks_panel(m: Monitor) -> Panel:
     mounts = m.last.mounts[:DISK_ROWS] if m.last else ()
     width = min(12, max((len(x.path) for x in mounts), default=1))
-    rates = [row(Text(name, style="$muted", width=6), Sparkline(values, style=color, grow=1),
+    rates = [Row(Text(name, style="$muted", width=6), Sparkline(values, style=color, grow=1),
                  Text(f"{human(latest(values))}/s", width=11, wrap=False), gap=1)
              for name, values, color in (("read", m.read, "$secondary"), ("write", m.written, "$warning"))]
     shown = [mount_row(x, width) for x in mounts] or [Text("no mounted disks found", style="$muted")]
-    details = col(*shown, *rates, grow=1)
+    details = Col(*shown, *rates, grow=1)
     if not mounts:
         return Panel(details, title="disks")
     main = next((x for x in mounts if x.path == "/"), mounts[0])  # the system disk, else the first one
     arc = Gauge(used_share(main), label="disk", style=level(used_share(main)), width=ARC)
-    return Panel(row(arc, details, gap=2), title="disks")
+    return Panel(Row(arc, details, gap=2), title="disks")
 
 
 def used_share(mount: Mount) -> float:
@@ -205,7 +205,7 @@ def system_panel(m: Monitor) -> Panel:
 
 def narrow(m: Monitor) -> Node:
     """CPU and memory only, so the process table keeps its room."""
-    return col(cpu_panel(m, CHART_ROWS - 2), memory_panel(m))
+    return Col(cpu_panel(m, CHART_ROWS - 2), memory_panel(m))
 
 
 def medium(m: Monitor) -> Node:
@@ -224,20 +224,21 @@ def dashboard(m: Monitor) -> Node:
     return Fit({0: partial(narrow, m), MEDIUM: partial(medium, m), WIDE: partial(wide, m)})
 
 
-def processes(m: Monitor) -> Panel:
-    filter_bar = (row(Text("/ ", style="$primary"),
-                      Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
-                            on_cancel=clear_filter, grow=1))
-                  if m.searching or m.query.value else None)
-    table = Table(m.procs, zebra=True, align=ALIGN, empty="no process matches the filter", id="procs", grow=1)
+def processes(m: Monitor):
     mode = " · tree" if m.tree else ""
-    return Panel(filter_bar, table, title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1)
+    with Panel(title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1):
+        if m.searching or m.query.value:
+            with Row():
+                yield Text("/ ", style="$primary")
+                yield Input(m.query, placeholder="filter by name…", on_change=typed, on_submit=done_filtering,
+                            on_cancel=clear_filter, grow=1)
+        yield Table(m.procs, zebra=True, align=ALIGN, empty="no process matches the filter", id="procs", grow=1)
 
 
 def view(m: Monitor) -> Node:
     s: Sample | None = m.last
     state = "paused" if m.paused else f"every {INTERVALS[m.interval]:g}s"
-    return col(
+    return Col(
         Header("monitor", state, right=f"up {duration(s.uptime) if s else '…'}"),
         dashboard(m),
         processes(m),

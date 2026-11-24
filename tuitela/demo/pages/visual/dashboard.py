@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .... import BarChart, Collapsible, CollapsibleState, Grid, Model, Panel, Sparkline, Table, Text, Update, col
+from .... import BarChart, Col, Collapsible, CollapsibleState, Grid, Model, Panel, Sparkline, Table, Text, Update
 from ...page import Page
 from .charts import STEP, WEEK, wave
 
@@ -26,7 +26,7 @@ def stat(title: str, value: str, values: list[float], color: str) -> Panel:
 def view(s: State):
     cpu, mem, req = wave(s.t, 40), wave(s.t, 40, 2.1), wave(s.t, 40, 4.2)
     services = [[n, st if st == "ok" else f"{st} ({SLOW_MS[0] + s.t % SLOW_MS[1]} ms)"] for n, st in SERVICES]
-    return col(
+    return Col(
         Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
              stat("Memory", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
              stat("Requests/s", f"{int(300 + req[-1] * 900)}", req, "$success"),

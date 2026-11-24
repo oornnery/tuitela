@@ -1,8 +1,8 @@
-"""Custom components: a class with build() that returns the node tree."""
+"""Custom components: a class with build() that returns the node tree, or yields it."""
 
 from __future__ import annotations
 
-from .... import Component, Panel, Progress, Sparkline, Text, col, row
+from .... import Col, Component, Panel, Progress, Row, Sparkline, Text
 from ...page import Page
 
 
@@ -13,14 +13,13 @@ class Stat(Component):
         super().__init__(**layout)
         self.title, self.value, self.delta, self.history = title, value, delta, history
 
-    def build(self):
+    def build(self):  # build may yield its nodes; `with` fills a container
         up = self.delta >= 0
-        return Panel(
-            row(Text(self.value, style="bold"), Text(f"  {'▲' if up else '▼'} {abs(self.delta):.0%}",
-                                                    style="$success" if up else "$error")),
-            Sparkline(self.history, style="$primary" if up else "$error"),
-            title=self.title,
-        )
+        with Panel(title=self.title):
+            with Row():
+                yield Text(self.value, style="bold")
+                yield Text(f"  {'▲' if up else '▼'} {abs(self.delta):.0%}", style="$success" if up else "$error")
+            yield Sparkline(self.history, style="$primary" if up else "$error")
 
 
 class Quota(Component):
@@ -32,13 +31,13 @@ class Quota(Component):
 
     def build(self):
         color = "$error" if self.used > 0.85 else "$warning" if self.used > 0.6 else "$success"
-        return row(Text(self.label, style="$muted", width=10), Progress(self.used, style=color, label=True, grow=1))
+        return Row(Text(self.label, style="$muted", width=10), Progress(self.used, style=color, label=True, grow=1))
 
 
 def view(_state):
     up = [0.2, 0.3, 0.25, 0.5, 0.6, 0.55, 0.8, 0.9]
-    return col(
-        row(Stat("Sales", "$12.4k", 0.18, up, grow=1), Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1),
+    return Col(
+        Row(Stat("Sales", "$12.4k", 0.18, up, grow=1), Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1),
             Stat("Errors", "37", -0.12, up[::-1], grow=1), gap=1),
         Panel(Quota("disk", 0.42), Quota("memory", 0.71), Quota("cpu", 0.93),
               title="Quota (component inside a Panel)"),
@@ -55,4 +54,12 @@ class Stat(Component):
 
     def build(self):
         return Panel(Text(self.value, style="bold"), title=self.title)
+
+
+class Trend(Component):                   # the same, written with yield
+    def build(self):
+        with Panel(title=self.title):
+            yield Text(self.value, style="bold")
+            if self.history:
+                yield Sparkline(self.history)
 ''')

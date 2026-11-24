@@ -20,6 +20,7 @@ import time
 from tuitela import (
     App,
     BarChart,
+    Col,
     Footer,
     Gauge,
     Grid,
@@ -31,6 +32,7 @@ from tuitela import (
     Markdown,
     Model,
     Panel,
+    Row,
     Sparkline,
     Table,
     TableState,
@@ -38,8 +40,6 @@ from tuitela import (
     Update,
     Viewport,
     cancel,
-    col,
-    row,
     work,
 )
 from tuitela.widgets.feedback.meter import FrameMeter
@@ -197,7 +197,7 @@ def charts(m: Stress) -> Grid:
     spark = [wave(t - HISTORY + i, 5.0) for i in range(HISTORY)]
     return Grid(
         LineChart(series, colors=("$primary", "$secondary", "$success"), minimum=0, maximum=1, height=8),
-        col(BarChart(bars, maximum=1, style="$warning"), Sparkline(spark, maximum=1, style="$success")),
+        Col(BarChart(bars, maximum=1, style="$warning"), Sparkline(spark, maximum=1, style="$success")),
         Gauge(wave(t, 1.0), label="load", style="$primary"),
         Gauge(wave(t, 3.0), label="queue", style="$error"),
         columns=4, gap=1,
@@ -206,7 +206,7 @@ def charts(m: Stress) -> Grid:
 
 def left(m: Stress):
     rate = LOG_RATES[m.rate]
-    return col(
+    return Col(
         Panel(Table(m.table, zebra=True, grow=1),
               title=f"1 · table · {ROWS:,} rows · row {m.table.index + 1:,} · {state(m, 'table')}", grow=1),
         Panel(Log(m.log, grow=1),
@@ -216,7 +216,7 @@ def left(m: Stress):
 
 
 def right(m: Stress):
-    return col(
+    return Col(
         Panel(charts(m), title=f"3 · charts · {FPS} fps · {state(m, 'charts')}"),
         Panel(Viewport(Markdown(DOC), m.doc_offset, grow=1),
               title=f"4 · markdown · {DOC_SECTIONS} sections · line {m.doc_offset} · {state(m, 'doc')}", grow=1),
@@ -225,9 +225,9 @@ def right(m: Stress):
 
 
 def view(m: Stress):
-    return col(
+    return Col(
         Header("stress", "every load at once", right=FrameMeter()),
-        row(left(m), right(m), gap=1, grow=1),
+        Row(left(m), right(m), gap=1, grow=1),
         Text("the loads turn on and off with 1-4 (a: all); the meter above should stay green", style="$muted"),
         Footer(),
     )

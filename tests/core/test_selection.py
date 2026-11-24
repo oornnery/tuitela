@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from tuitela import App, Button, Key, Panel, Rect, Text, Viewport, col, row
+from tuitela import App, Button, Col, Key, Panel, Rect, Row, Text, Viewport
 from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release, Scroll
 from tuitela.core.selection import area_text
 from tuitela.demo.pages.app.selection import PAGE
-from tuitela.layout.stack import Col
 from tuitela.render.node import render
 from tuitela.testing import Tester
 
@@ -24,7 +23,7 @@ def make(view, *, select: bool = True, size=SIZE, log=None) -> Tester:
 
 
 def two_panels():
-    return row(
+    return Row(
         Panel(Text("alpha beta\ngamma"), title="a", selectable=True, grow=1),
         Panel(Text("delta\nepsilon"), title="b", selectable=True, grow=1),
     )
@@ -93,7 +92,7 @@ def test_select_off_leaves_drags_to_update():
 
 def test_outside_an_area_nothing_is_selected():
     log: list = []
-    t = make(lambda: col(Text("plain text"), Panel(Text("inside"), selectable=True)), log=log)
+    t = make(lambda: Col(Text("plain text"), Panel(Text("inside"), selectable=True)), log=log)
     drag(t, (0, 0), (5, 0))
     assert t.app.selected_text is None and len(log) == 3
 
@@ -151,7 +150,7 @@ def test_area_text_of_a_block():
 
 def test_blit_keeps_target_indices_of_areas():
     lines = Col(Text("x"), Button("Go", id="go"), *(Text(f"l{i}") for i in range(20)), selectable=True)
-    t = make(lambda: col(Text("top", id="top"), Viewport(lines, 0, id="v")))
+    t = make(lambda: Col(Text("top", id="top"), Viewport(lines, 0, id="v")))
     _, first = t.app._last.areas[0]
     assert [target for target, _ in t.app._last.regions[first:]] == ["go"]  # "top" and "v" came before
 

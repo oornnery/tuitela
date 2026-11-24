@@ -3,7 +3,7 @@
 import asyncio
 import time
 
-from tuitela import App, Button, Model, Text, Update, cancel, col, push, row, work
+from tuitela import App, Button, Col, Model, Row, Text, Update, cancel, push, work
 from tuitela.layout.scope import Scope
 
 PAUSE = 0.15  # seconds the script waits for a job or a timer
@@ -154,13 +154,13 @@ def pages_app(gate: asyncio.Event) -> App:
         return p.set(edits=p.edits + 1)
 
     def page_view(p: Page):
-        return row(Text(p.name), Button("go", on_click=start, id=f"go-{p.name}"),
+        return Row(Text(p.name), Button("go", on_click=start, id=f"go-{p.name}"),
                    Button("edit", on_click=edit, id=f"edit-{p.name}"))
 
     update = Update()
     update.key("x")(lambda m: m.set(pages=m.pages[1:]))
     update.key("r")(lambda m: m.set(pages=tuple(p for p in m.pages if p.name != "b")))
-    return App(Pages(), update, lambda m: col(*(Scope(page_view(p), ("pages", i)) for i, p in enumerate(m.pages))))
+    return App(Pages(), update, lambda m: Col(*(Scope(page_view(p), ("pages", i)) for i, p in enumerate(m.pages))))
 
 
 def test_a_scoped_job_finds_its_page_after_the_pages_moved_and_it_was_edited():

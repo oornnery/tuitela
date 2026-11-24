@@ -1,20 +1,20 @@
-"""Widget options shared by every widget: `focusable=`, an internal `pin()`; `col`/`row` skip None; a TextArea
+"""Widget options shared by every widget: `focusable=`, an internal `pin()`; `Col`/`Row` skip None; a TextArea
 edits as multiline over any Field; `toast(...)` is the `Toast` the App shows."""
 
 from tuitela import (
     App,
     Button,
+    Col,
     Field,
     Input,
     Model,
+    Row,
     Tabs,
     Text,
     TextArea,
     Toast,
     Update,
-    col,
     render_to_string,
-    row,
     toast,
 )
 from tuitela.testing import Tester
@@ -31,7 +31,7 @@ def set_tab(m: Form, i: int) -> Form:
 
 
 def tabbed(m: Form):
-    return col(Tabs(("one", "two"), m.tab, on_change=set_tab, focusable=False, id="tabs"), Input(m.name),
+    return Col(Tabs(("one", "two"), m.tab, on_change=set_tab, focusable=False, id="tabs"), Input(m.name),
                TextArea(m.notes, height=3))
 
 
@@ -57,8 +57,8 @@ def test_pin_fixes_the_look_and_unwires_the_widget():
 
 
 def test_col_and_row_skip_none():
-    assert render_to_string(col(Text("a"), None, Text("b")), 5, 3) == "a\nb"
-    assert render_to_string(row(None, Text("x")), 5, 1) == "x"
+    assert render_to_string(Col(Text("a"), None, Text("b")), 5, 3) == "a\nb"
+    assert render_to_string(Row(None, Text("x")), 5, 1) == "x"
 
 
 def save(m: Form):

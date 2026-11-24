@@ -19,8 +19,7 @@ from ...core.keys import Key, Paste
 from ...core.state import Field, Model
 from ...core.update import Update
 from ...layout.overlay import Modal
-from ...layout.stack import row
-from ...render.node import Node, Text
+from ...render.node import Node, Row, Text
 from ..data.finder import fuzzy_match
 from ..data.list import List, ListState
 from ..frame.breadcrumbs import Breadcrumbs
@@ -262,7 +261,7 @@ def _view(d: FilePick) -> Modal:
     title = "Save file" if d.save else "Choose folder" if d.only_dirs else "Open file"
     return Modal(
         Breadcrumbs(d.root.parts[-MAX_CRUMBS:], on_pick=_crumb),
-        row(Text("› ", style="$primary"),
+        Row(Text("› ", style="$primary"),
             Input(d.field, placeholder="file name…" if d.save else "filter…", grow=1,
                   on_change=None if d.save else _typed, on_submit=_entered)),
         Text(""),

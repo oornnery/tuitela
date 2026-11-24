@@ -1,6 +1,6 @@
 """Clickable: any node as a click target that never takes the focus, lit with a tooltip under the pointer."""
 
-from tuitela import App, Field, Input, Model, MouseMove, Text, Update, col, render
+from tuitela import App, Col, Field, Input, Model, MouseMove, Text, Update, render
 from tuitela.testing import Tester
 from tuitela.widgets.input.button import Clickable
 
@@ -15,7 +15,7 @@ def toggle_raw(m: Page, i: int) -> Page:
 
 
 def view(m: Page):
-    return col(Input(m.draft),
+    return Col(Input(m.draft),
                *(Clickable(Text(f"item {i}"), on_click=toggle_raw, value=i, tip=f"raw {i}", key=("raw", i))
                  for i in range(2)))
 

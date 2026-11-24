@@ -54,7 +54,7 @@ uv run tuitela       # the demo
 ```python
 """Counter: the smallest tuitela app. + and - (or the buttons) change the value; ctrl+t themes; q quits."""
 
-from tuitela import App, Button, Footer, Model, Panel, center, col, markup, row
+from tuitela import App, Button, Center, Col, Footer, Model, Panel, Row, markup
 
 
 class Counter(Model):
@@ -73,9 +73,9 @@ def dec(m: Counter) -> Counter:
 
 def view(m: Counter):
     color = "$success" if m.count >= 0 else "$error"
-    buttons = row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
-    card = Panel(col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
-    return col(center(card, grow=1), Footer())
+    buttons = Row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
+    card = Panel(Col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
+    return Col(Center(card, grow=1), Footer())
 
 
 if __name__ == "__main__":
@@ -138,7 +138,7 @@ flowchart TB
     app["your app: from tuitela import ..."] --> api["tuitela (the public API)"]
     api --> core["core<br/>App, Model, Update, effects,<br/>workers, keys, focus routing, pilot"]
     api --> render["render<br/>Node, Text, Style, themes,<br/>buffer and diff, markup, animation, SVG"]
-    api --> layout["layout<br/>row, col, Grid, Dock, Fit, Box, Panel,<br/>Viewport, SplitPane, Modal, Scope"]
+    api --> layout["layout<br/>Row, Col, Grid, Dock, Fit, Box, Panel,<br/>Viewport, SplitPane, Modal, Scope"]
     api --> widgets["widgets<br/>input, data, feedback, frame,<br/>dialogs, effects, editor, terminal"]
     api --> graphics["graphics<br/>Canvas, Plot, Image, QRCode,<br/>diagrams, node editor"]
 ```
@@ -182,7 +182,7 @@ An App takes a model, an update and a view. The update can be an `Update`, a dic
 when the widgets' callbacks do all the work:
 
 ```python
-from tuitela import App, Footer, Input, Model, Panel, Resize, Text, Update, col, toast
+from tuitela import App, Col, Footer, Input, Model, Panel, Resize, Text, Update, toast
 
 
 class Note(Model):
@@ -210,7 +210,7 @@ def resized(m: Note, msg: Resize) -> Note:
 
 def note_view(m: Note):
     title = "note *" if m.dirty else "note"
-    return col(Panel(Input(m.text, placeholder="write something"), title=title), Text(f"{m.width} columns"),
+    return Col(Panel(Input(m.text, placeholder="write something"), title=title), Text(f"{m.width} columns"),
                Footer())
 
 
@@ -236,37 +236,94 @@ a thread), an async function, an async generator (each `yield` becomes a message
 `view(model)` returns a tree of nodes. Layout is a few containers:
 
 ```python
-from tuitela import Box, Dock, Fit, Grid, Header, Panel, Text, Viewport, col, row, span
+from tuitela import Box, Col, Dock, Fit, Grid, Header, Panel, Row, Span, Text, Viewport
 
 
 def cards():
-    return Grid(span(Panel("over two columns", title="span"), cols=2), Panel("a"), Panel("b"), Panel("c"),
+    return Grid(Span(Panel("over two columns", title="span"), cols=2), Panel("a"), Panel("b"), Panel("c"),
                 Panel("d"), columns="1fr 1fr 16")
 
 
 def lines():
-    return Viewport(col(*(Text(f"line {i}") for i in range(200))), grow=1)  # scrolls with the wheel
+    return Viewport(Col(*(Text(f"line {i}") for i in range(200))), grow=1)  # scrolls with the wheel
 
 
 def layout_view(m: Note):
-    narrow = col(cards(), lines(), grow=1)
-    wide = row(Box(cards(), padding=(1, 2), width="40%"), lines(), gap=1, grow=1)
+    narrow = Col(cards(), lines(), grow=1)
+    wide = Row(Box(cards(), padding=(1, 2), width="40%"), lines(), gap=1, grow=1)
     return Dock(Fit({0: narrow, 100: wide}), top=Header("layout", "a demo"), bottom=Footer())
 
 
 App(Note(), layout_view).run()
 ```
 
-- `row(...)` and `col(...)` place children side by side or stacked; `grow=` shares the free space, `width=`
-  takes cells or a percentage, `gap=` spaces them. A `None` child is left out: `col(header if m.header else
+- `Row(...)` and `Col(...)` place children side by side or stacked; `grow=` shares the free space, `width=`
+  takes cells or a percentage, `gap=` spaces them. A `None` child is left out: `Col(header if m.header else
   None, body)`.
 - `Grid(columns="20 1fr 2fr")` sizes columns by count, width and share; `Grid(*cards, min_cell=24)` fits as many
-  columns as it can; `span(child, cols=2)` spans cells.
+  columns as it can; `Span(child, cols=2)` spans cells.
 - `Dock(body, top=, bottom=, left=, right=)` gives the edges their own size and the body the rest.
 - `Fit({0: narrow, 80: medium, 120: wide})` draws the child for the width it gets.
 - `Box` adds a border, padding and a title; `Panel` is a box whose border lights up when the focus is inside.
 - `Viewport` scrolls its child and follows the focused widget.
-- `center`, `Align`, `spacer`, `wrap`, `layers`, `SplitPane`, `Collapsible` and `Tooltip` cover the rest.
+- `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `SplitPane`, `Collapsible` and `Tooltip` cover the rest.
+
+### Views that yield
+
+A view (and a `Component.build`) can also be a generator. What it yields makes a column, `None` is left out, and a
+container opened with `with` takes what is yielded inside its block. These two views draw the same screen:
+
+```python
+from tuitela import App, Button, Col, Footer, Header, List, ListState, Model, Panel, Row, Text
+
+
+class Todos(Model):
+    todos: ListState = ListState(("milk", "eggs"))
+    note: str = ""
+
+
+def add(m: Todos) -> Todos:
+    return m.set(todos=m.todos.add("bread"), note="added bread")
+
+
+def clear(m: Todos) -> Todos:
+    return m.set(todos=ListState(()), note="")
+
+
+def call_view(m: Todos):
+    return Col(
+        Header("todo"),
+        Row(Button("Add", on_click=add), Button("Clear", on_click=clear), gap=1),
+        Panel(List(m.todos), title="tasks", grow=1),
+        Text(m.note, style="$muted") if m.note else None,
+        Footer(),
+    )
+
+
+def yield_view(m: Todos):
+    yield Header("todo")
+    with Row(gap=1):
+        yield Button("Add", on_click=add)
+        yield Button("Clear", on_click=clear)
+    with Panel(title="tasks", grow=1):
+        yield List(m.todos)
+    if m.note:
+        yield Text(m.note, style="$muted")
+    yield Footer()
+
+
+App(Todos(), yield_view).run()
+```
+
+- Calls are the usual form and fit short views. `yield` with `with` is the one other form, for long views: they
+  read top to bottom, and `if` and `for` replace `x if c else None` and building lists.
+- `with` works on the containers whose children are a plain list: `Row`, `Col`, `Wrap`, `Layers`, `Grid`, `Box`,
+  `Panel`, `Modal`, `Align`, `Center`, `Viewport`, and `Dock`, where the block is the body and the edges stay
+  keywords (`with Dock(top=Header("app"), bottom=Footer()):`). Several nodes in a one-child container make a
+  column. A container takes its children as arguments or from its block, not both; `with` outside a view that
+  yields is an error.
+- Wherever a node goes, a generator is a column: `Panel(rows(m))`, `lazy(part, item)`, a screen's or a dialog's
+  view, `render_to_string(view(m), 40, 10)`. The column grows when something in it grows.
 
 ### Widgets: state, callbacks and `value=`
 
@@ -275,7 +332,7 @@ named callbacks on the widget (`on_submit`, `on_click`, `on_change`, `on_select`
 `(model)` or `(model, value)`, chosen by its arity, and returns the model or `(model, cmd)`.
 
 ```python
-from tuitela import Button, Checkbox, Input, Panel, Text, col, row, toast
+from tuitela import Button, Checkbox, Col, Input, Panel, Row, Text, toast
 
 
 class Signup(Model):
@@ -299,11 +356,11 @@ def remove(m: Signup, i: int) -> Signup:
 
 
 def saved_row(i: int, name: str):
-    return row(Text(name, grow=1), Button("Remove", on_click=remove, value=i))
+    return Row(Text(name, grow=1), Button("Remove", on_click=remove, value=i))
 
 
 def signup_view(m: Signup):
-    return col(
+    return Col(
         Panel(Input(m.name, placeholder="your name", on_submit=add), title="name"),
         Checkbox(m.agree, "I accept the terms", on_change=set_agree),
         *(saved_row(i, name) for i, name in enumerate(m.saved)),
@@ -355,7 +412,7 @@ def stop_search(m: Search):
 def search_view(m: Search):
     field = Input(m.query, placeholder="search", on_submit=stop_search, on_cancel=stop_search) if m.searching else None
     shown = tuple(i for i in m.items.items if m.query.value in i)
-    return col(field, List(shown), Footer())
+    return Col(field, List(shown), Footer())
 
 
 App(Search(), search, search_view).run()
@@ -435,7 +492,7 @@ def count(m: Doc):
 
 
 def doc_view(m: Doc):
-    return col(Text(f"{m.title}: {len(m.lines)} lines, {m.words} words"), *(Text(line) for line in m.lines),
+    return Col(Text(f"{m.title}: {len(m.lines)} lines, {m.words} words"), *(Text(line) for line in m.lines),
                Footer())
 
 
@@ -522,7 +579,7 @@ def pause(m: Stopwatch) -> Stopwatch:
 
 
 def clock_view(m: Stopwatch):
-    return col(Text(f"{m.seconds}s"), Footer())
+    return Col(Text(f"{m.seconds}s"), Footer())
 
 
 App(Stopwatch(), ticks, clock_view).run()
@@ -571,12 +628,12 @@ def send_text(p: Page, text: str):  # works on a Page, not on Main
 
 
 def page_view(p: Page):
-    return col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send_text))
+    return Col(Text(f"{len(p.sent)} sent"), Input(p.draft, on_submit=send_text))
 
 
 def main_view(m: Main):
-    pages = row(Scope(page_view(m.left), "left", grow=1), Scope(page_view(m.right), "right", grow=1), gap=2)
-    return col(Text(f"volume {m.player.volume}"), pages, Footer())
+    pages = Row(Scope(page_view(m.left), "left", grow=1), Scope(page_view(m.right), "right", grow=1), gap=2)
+    return Col(Text(f"volume {m.player.volume}"), pages, Footer())
 
 
 App(Main(), main, main_view).run()
@@ -607,7 +664,7 @@ class Blink(Node):
 
 
 def busy_view(m: Stopwatch):
-    return row(Spinner(), Text(" working "), Blink(style="$warning"))
+    return Row(Spinner(), Text(" working "), Blink(style="$warning"))
 
 
 App(Stopwatch(), busy_view).run()
@@ -631,7 +688,7 @@ ember = Theme("ember", bg="#101010", surface="#1c1c1c", fg="#e0e0e0", muted="#80
 
 def themed_view(m: Stopwatch):
     link = Text(("docs", Style(link="https://github.com/oornnery/tuitela")))  # a clickable link (OSC 8)
-    return col(Text("ember", style="bold $primary"), link)
+    return Col(Text("ember", style="bold $primary"), link)
 
 
 App(Stopwatch(), themed_view, theme=ember).run()
@@ -708,7 +765,7 @@ def summary(count: int):
 
 
 def feed_view(m: Feed):
-    return col(lazy(summary, len(m.lines)), Viewport(col(*each(m.lines, line_view, m.compact)), grow=1))
+    return Col(lazy(summary, len(m.lines)), Viewport(Col(*each(m.lines, line_view, m.compact)), grow=1))
 
 
 App(Feed(), feed_view).run()
@@ -750,10 +807,10 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Layout**
 
-- `row`, `col`, `Stack`: side by side or stacked. `wrap`: breaks onto new lines. `Grid`, `span`: cells.
-- `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `center`, `spacer`: placement.
+- `Row`, `Col`, `Stack`: side by side or stacked. `Wrap`: breaks onto new lines. `Grid`, `Span`: cells.
+- `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `Center`, `Spacer`: placement.
 - `Box`, `Panel`, `Rule`: borders, titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitState`: two panes.
-- `Collapsible`, `CollapsibleState`; `Tooltip`; `layers`, `Modal`: drawing on top.
+- `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: drawing on top.
 - `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
 
 **Input**

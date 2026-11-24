@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Union
 
-from tuitela import App, Click, Key, Model, Panel, Paste, Tabs, Text, Update, col, confirm, focus, pick_theme, quit, row
+from tuitela import App, Click, Col, Key, Model, Panel, Paste, Row, Tabs, Text, Update, confirm, focus, pick_theme, quit
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
@@ -261,22 +261,26 @@ def panes(m: Mux, tree: Layout, **layout):
 
 
 def status(m: Mux):
-    if m.prefix:
-        mode, hint = Text(" PREFIX ", style="bold $bg on $warning"), COMMANDS
-    else:
-        mode, hint = Text(" ctrl+b ", style="$bg on $primary"), "prefix, then | - split · t theme · d quit"
-    zoom = Text(" ZOOM ", style="bold $warning") if m.zoom else None
-    sync = Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning") if m.sync else None
-    return row(mode, Text(" " + hint, style="$muted", wrap=False, grow=1), sync, zoom)
+    with Row():
+        if m.prefix:
+            yield Text(" PREFIX ", style="bold $bg on $warning")
+            yield Text(" " + COMMANDS, style="$muted", wrap=False, grow=1)
+        else:
+            yield Text(" ctrl+b ", style="$bg on $primary")
+            yield Text(" prefix, then | - split · t theme · d quit", style="$muted", wrap=False, grow=1)
+        if m.sync:
+            yield Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning")
+        if m.zoom:
+            yield Text(" ZOOM ", style="bold $warning")
 
 
 def view(m: Mux):
     if not m.tabs:
-        return col(Text("no shells", style="$muted", grow=1), status(m))
+        return Col(Text("no shells", style="$muted", grow=1), status(m))
     body = pane(m, m.focus[m.tab], grow=1) if m.zoom else panes(m, m.tabs[m.tab], grow=1)
     labels = [f"{i + 1}:{m.term(f).title or 'shell'}"[:20] + " ⇄" * m.synced[i] for i, f in enumerate(m.focus)]
     tabs = Tabs(labels, m.tab, on_change=go_tab, focusable=False)  # clicks switch tabs; the keys stay with the shells
-    return col(tabs, body, status(m))
+    return Col(tabs, body, status(m))
 
 
 if __name__ == "__main__":

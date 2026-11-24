@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import Field, Input, Key, Paste, Style, Text, TextArea, Viewport, col
+from tuitela import Col, Field, Input, Key, Paste, Style, Text, TextArea, Viewport
 from tuitela.core.keys import KeyParser
 from tuitela.core.state import HISTORY_LIMIT
 from tuitela.render.node import render
@@ -241,13 +241,13 @@ def test_textarea_placeholder_cursor_after_gutter():
 
 
 def test_focused_field_places_the_terminal_cursor_and_an_unfocused_one_does_not():
-    buf = render(col(Text("title"), Input(Field("hello")).pin(True)), 20, 3)
+    buf = render(Col(Text("title"), Input(Field("hello")).pin(True)), 20, 3)
     assert buf.cursor == (5, 1, "bar")  # after the text, on the field's row
     assert render(Input(Field("hello")).pin(False), 20, 1).cursor is None
     assert render(Input(Field(""), placeholder="type…").pin(True), 20, 1).cursor == (0, 0, "bar")
     area = render(TextArea(Field("one\ntwo", multiline=True)).pin(True), 20, 4)
     assert area.cursor == (3, 1, "bar")
-    scrolled = render(Viewport(col(Text("a"), Text("b"), Input(Field("x")).pin(True)), 1), 20, 2)
+    scrolled = render(Viewport(Col(Text("a"), Text("b"), Input(Field("x")).pin(True)), 1), 20, 2)
     assert scrolled.cursor == (1, 1, "bar")  # follows the field inside a scrolled area
 
 

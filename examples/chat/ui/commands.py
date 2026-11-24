@@ -10,21 +10,21 @@ from typing import Any
 from tuitela import (
     THEMES,
     Change,
+    Col,
     Field,
     Key,
+    Row,
     SetTheme,
     Setting,
     Text,
     Viewport,
     alert,
-    col,
     confirm,
     find,
     focus,
     pick_theme,
     prompt,
     quit,
-    row,
     send,
     set_at,
     settings,
@@ -71,11 +71,11 @@ class Command:
 def _rows(title: str, pairs) -> list:
     width = max(len(k) for k, _ in pairs) + 5  # a long description wraps under itself, not under the key
     return [Text(title, style="bold"),
-            *(row(Text(f"  {k}", style="bold $primary", width=width), Text(d, style="$muted")) for k, d in pairs)]
+            *(Row(Text(f"  {k}", style="bold $primary", width=width), Text(d, style="$muted")) for k, d in pairs)]
 
 
 def help_dialog():
-    body = col(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""), *_rows("Shortcuts", SHORTCUTS))
+    body = Col(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""), *_rows("Shortcuts", SHORTCUTS))
     return alert(Viewport(body, grow=1), title="Help", width=72)  # a short terminal scrolls it with the wheel
 
 

@@ -1,6 +1,6 @@
 """ModalEditor: the App routes keys, pastes, clicks and the wheel; ex commands call on_command."""
 
-from tuitela import App, ModalEditor, Model, Panel, Text, col
+from tuitela import App, Col, ModalEditor, Model, Panel, Text
 from tuitela.core.keys import Click, Scroll
 from tuitela.testing import Tester
 from tuitela.widgets.editor.modal import HERE, EditorCommand, ModalEditorState
@@ -17,7 +17,7 @@ def run(m: Notes, cmd: EditorCommand) -> Notes:
 
 
 def view(m: Notes):
-    return col(Panel(ModalEditor(m.editor, on_command=run, grow=1), title="notes", grow=1), Text("status"))
+    return Col(Panel(ModalEditor(m.editor, on_command=run, grow=1), title="notes", grow=1), Text("status"))
 
 
 def editor_app() -> Tester:

@@ -1,17 +1,17 @@
 """`Viewport(focusable=True)`: content with nothing focusable scrolls from the keyboard."""
 
-from tuitela import App, Text, Update, Viewport, col
+from tuitela import App, Col, Text, Update, Viewport
 from tuitela.testing import Tester
 
 LINES = 50
 
 
 def view(model):
-    return Viewport(col(*(Text(f"line {i}") for i in range(LINES))), focusable=True)
+    return Viewport(Col(*(Text(f"line {i}") for i in range(LINES))), focusable=True)
 
 
 def plain(model):
-    return Viewport(col(*(Text(f"line {i}") for i in range(LINES))))
+    return Viewport(Col(*(Text(f"line {i}") for i in range(LINES))))
 
 
 def test_a_focusable_viewport_takes_the_focus_and_scrolls_with_pgdn():

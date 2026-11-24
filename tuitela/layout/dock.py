@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..render.buffer import Buffer
-from ..render.node import Child, Node, Rect, as_node
+from ..render.node import NOTHING, Child, Container, Node, Rect, as_node, one_node
 from ..render.style import StyleLike
 
 
@@ -11,7 +11,7 @@ def _edge(child: Child | None) -> Node | None:
     return None if child is None else as_node(child)
 
 
-class Dock(Node):
+class Dock(Container):
     """The body fills what the edges leave. `top` and `bottom` take the whole width and their own height; `left`
     and `right` sit between them, as wide as their content (give them `width=` to fix it). An edge can be None.
 
@@ -22,13 +22,19 @@ class Dock(Node):
 
     __slots__ = ("body", "bottom", "col_gap", "left", "right", "row_gap", "top")
 
-    def __init__(self, body: Child, *, top: Child | None = None, bottom: Child | None = None,
+    def __init__(self, body: Child | None = None, *, top: Child | None = None, bottom: Child | None = None,
                  left: Child | None = None, right: Child | None = None, gap: int | tuple[int, int] = 0,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
-        self.body = as_node(body)
+        self.body = NOTHING if body is None else as_node(body)
         self.top, self.bottom, self.left, self.right = _edge(top), _edge(bottom), _edge(left), _edge(right)
         self.row_gap, self.col_gap = (gap, gap) if isinstance(gap, int) else gap
+
+    def _held(self) -> bool:
+        return self.body is not NOTHING
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        self.body = one_node(children)
 
     def _side(self, w: int) -> tuple[int, int]:
         """Columns of the left and right edges (with their gaps) at width `w`."""

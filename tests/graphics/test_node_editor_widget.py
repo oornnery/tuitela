@@ -1,6 +1,6 @@
 """NodeEditor without an id: mouse and keys work and each change calls its callback."""
 
-from tuitela import App, Model, Text, col
+from tuitela import App, Col, Model, Text
 from tuitela.core.keys import Click, MouseMove, Release
 from tuitela.graphics.nodes import HERE, Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 from tuitela.testing import Tester
@@ -39,7 +39,7 @@ def refused(m: Pipeline, change: Edit) -> Pipeline:
 
 
 def view(m: Pipeline):
-    return col(NodeEditor(m.graph, on_change=logged, on_connect=connected, on_move=moved, on_remove=removed,
+    return Col(NodeEditor(m.graph, on_change=logged, on_connect=connected, on_move=moved, on_remove=removed,
                           on_refuse=refused, height=10), Text("footer"))
 
 

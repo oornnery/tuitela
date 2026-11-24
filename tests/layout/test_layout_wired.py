@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from tuitela import App, Click, Field, Input, List, Model, MouseMove, Release, Scroll, Text, Update, col, render
+from tuitela import App, Click, Col, Field, Input, List, Model, MouseMove, Release, Scroll, Text, Update, render
 from tuitela.layout.box import Collapsible, CollapsibleState, Panel
 from tuitela.layout.panes import SplitPane, SplitState, Tooltip
 from tuitela.layout.viewport import Viewport
@@ -23,7 +23,7 @@ def toggled(m: Page, is_open: bool) -> Page:
 
 
 def sections_view(m: Page):
-    return col(Collapsible("Kept", Text("kept body"), id="kept"),
+    return Col(Collapsible("Kept", Text("kept body"), id="kept"),
                Collapsible("Model", Text("model body"), open=m.details, id="model"),
                Collapsible("Bool", Text("bool body"), open=m.open, on_toggle=toggled, id="bool"))
 
@@ -67,7 +67,7 @@ def test_split_pane_in_the_model_resizes_with_ctrl_arrows_while_the_focus_is_ins
 
 
 def tip_view(m: Page):
-    return col(Tooltip(Text("button"), "the hint"), Text(""), Text(""))
+    return Col(Tooltip(Text("button"), "the hint"), Text(""), Text(""))
 
 
 def test_a_tooltip_shows_while_the_pointer_is_over_its_child():
@@ -106,7 +106,7 @@ class Counted(Widget):
 
 
 def long_view(m: Page):
-    return Viewport(col(*(Counted(str(i)) for i in range(50))))
+    return Viewport(Col(*(Counted(str(i)) for i in range(50))))
 
 
 def test_an_auto_viewport_writes_only_the_visible_lines_but_registers_every_widget():
@@ -120,7 +120,7 @@ def test_an_auto_viewport_writes_only_the_visible_lines_but_registers_every_widg
 
 
 def fields_view(m: Page):
-    return Viewport(col(*(Input(Field(str(i)), key=f"f{i}") for i in range(10))))
+    return Viewport(Col(*(Input(Field(str(i)), key=f"f{i}") for i in range(10))))
 
 
 def test_an_auto_viewport_follows_the_focus_and_clicks_land_on_the_right_widget():

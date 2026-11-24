@@ -11,10 +11,9 @@ from typing import Any
 
 from ...core.keys import TAB_KEYS, Click, Key
 from ...core.state import Field, Model, clamp, insert_at, remove_at, set_at
-from ...layout.stack import Col, Row
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
-from ...render.node import UNSET, Node, Text, Widget
+from ...render.node import UNSET, Col, Node, Row, Text, Widget
 from ...render.style import Style, StyleLike
 from ..common import SELECTED
 from .field import Input

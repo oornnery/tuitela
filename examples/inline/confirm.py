@@ -1,6 +1,6 @@
 """A yes/no question: y, n, ←/→ and enter, or a click on a button."""
 
-from tuitela import Button, Model, Quit, Text, Update, focus, markup, row, run_inline
+from tuitela import Button, Model, Quit, Row, Text, Update, focus, markup, run_inline
 
 
 class Confirm(Model):
@@ -34,7 +34,7 @@ def to_no(m: Confirm):
 def view(m: Confirm):
     if m.answer is not None:
         return markup(f"[bold]?[/] {m.question} [$primary]{'yes' if m.answer else 'no'}[/]")
-    return row(markup(f"[bold $primary]?[/] {m.question}  "),
+    return Row(markup(f"[bold $primary]?[/] {m.question}  "),
                Button("Yes", on_click=yes, variant="primary", key="yes"), Text(" "),
                Button("No", on_click=no, key="no"), Text("  y/n", style="$muted"))
 

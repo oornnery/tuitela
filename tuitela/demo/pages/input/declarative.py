@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .... import Code, Model, Panel, Text, Tree, TreeNode, ast_tree, col, row, toast
+from .... import Code, Col, Model, Panel, Row, Text, Tree, TreeNode, ast_tree, toast
 from ....widgets.input.form import Form, FormItem, FormState
 from ...page import Page
 
@@ -51,9 +51,9 @@ def show_lines(s: State, node: TreeNode) -> State:
 def view(s: State):
     lines = set(range(s.lines[0], s.lines[1] + 1)) if s.lines else set()
     sent = Text(f"sent: {s.sent}" if s.sent else "fill in and press enter on the button", style="$muted")
-    return row(
-        Panel(col(Form(s.form, on_submit=send), sent, gap=1), title="Form", grow=1),
-        col(
+    return Row(
+        Panel(Col(Form(s.form, on_submit=send), sent, gap=1), title="Form", grow=1),
+        Col(
             Panel(Tree(ast_tree(SAMPLE), on_select=show_lines), title="Tree(ast_tree(source))", grow=1),
             Panel(Code(SAMPLE, highlight_lines=lines), title="code"),
             Text("↑/↓ move · enter marks the lines · →/← open and close", style="$muted"),

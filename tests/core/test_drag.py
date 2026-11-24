@@ -11,10 +11,9 @@ from tuitela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scrol
 from tuitela.core.state import Model
 from tuitela.core.update import Update
 from tuitela.layout.box import Box
-from tuitela.layout.overlay import layers
+from tuitela.layout.overlay import Layers
 from tuitela.layout.panes import SplitPane, SplitState
-from tuitela.layout.stack import Row
-from tuitela.render.node import Text, render
+from tuitela.render.node import Row, Text, render
 from tuitela.render.style import DIM
 from tuitela.testing import Tester
 from tuitela.widgets.data.list import List, Rows
@@ -106,7 +105,7 @@ def drag_cards(m, msg):
 def board_view(m):
     lists = Row(List(m.todo, drag=m.drag, id="todo", width=20, height=5),
                 Box(List(m.done, drag=m.drag, id="done"), id="done", width=20, height=5))
-    return layers(lists, drag_ghost(m.drag, "moving"))
+    return Layers(lists, drag_ghost(m.drag, "moving"))
 
 
 def point(t, target):
@@ -177,7 +176,7 @@ def test_tab_reorder_through_app():
 def test_drag_ghost_follows_pointer_and_hides_when_idle():
     assert drag_ghost(Drag(), "x") is None
     drag = Drag(accepts=("l",)).handle(Click(0, 0, target=("l", 0))).handle(MouseMove(3, 1, "left", target=None))
-    lines = render(layers(Text(""), drag_ghost(drag, "card")), 20, 3).lines()
+    lines = render(Layers(Text(""), drag_ghost(drag, "card")), 20, 3).lines()
     assert "card" in lines[1] and lines[1].index("card") > 3
 
 
