@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Code, Key, Model, Panel, Scroll, Text, Update, Viewport, clamp, col, each, row
+from .... import Code, Col, Key, Model, Panel, Row, Scroll, Text, Update, Viewport, clamp, each
 from ...page import Page
 
 SNIPPET = '''def fib(n: int) -> int:
@@ -28,10 +28,10 @@ def log_line(i: int) -> Text:
 
 
 def view(s: State):
-    log = col(*each(range(LOG_LINES), log_line))  # each line is built once, not on every frame
-    return col(
+    log = Col(*each(range(LOG_LINES), log_line))  # each line is built once, not on every frame
+    return Col(
         Text("drag to select inside a panel; it is copied when you release", style="$muted"),
-        row(
+        Row(
             Panel(Text(NOTES), title="notes", selectable=True, grow=1),
             Panel(Code(SNIPPET.strip("\n"), "python"), title="code", selectable=True, grow=1),
             gap=1,

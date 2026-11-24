@@ -6,11 +6,11 @@ from functools import partial
 
 import pytest
 
-from tuitela import App, Click, List, ListState, Model, Text, Tween, Update, layers
+from tuitela import App, Click, Layers, List, ListState, Model, Text, Tween, Update
 from tuitela.demo.pages.basics.placement import PAGE
 from tuitela.layout.box import Box
 from tuitela.layout.menu import Menu, MenuState
-from tuitela.layout.stack import Align, Center, Wrap, wrap
+from tuitela.layout.stack import Align, Center, Wrap
 from tuitela.render.node import render, render_to_string
 from tuitela.testing import Tester
 
@@ -48,8 +48,7 @@ def test_wrap_child_wider_than_the_line_gets_the_whole_line():
     assert out == ["x", "a very lo…", "y"]
 
 
-def test_wrap_lowercase_alias_and_empty():
-    assert wrap is Wrap
+def test_an_empty_wrap_takes_no_room():
     assert Wrap().measure(10) == (0, 0)
 
 
@@ -90,9 +89,9 @@ def test_align_margin_keeps_the_child_off_the_edges_and_counts_in_its_size():
 # ---------------------------------------------------------------- Align slide
 
 
-def drawer(slide: float | None, align: str = "left", valign: str = "middle") -> layers:
+def drawer(slide: float | None, align: str = "left", valign: str = "middle") -> Layers:
     panel = Box(Text("menu", id="item"), border=True, width=6)
-    return layers(Text("." * 20 + "\n" + "." * 20 + "\n" + "." * 20), Align(panel, align, valign, slide=slide))
+    return Layers(Text("." * 20 + "\n" + "." * 20 + "\n" + "." * 20), Align(panel, align, valign, slide=slide))
 
 
 def test_align_slide_none_and_one_draw_in_place():
@@ -187,7 +186,7 @@ def update_none(m: M, msg) -> M:
 
 
 def slid_list(slide: Tween, m: M):
-    return layers(Text("base"), Align(Box(List(m.items), border=True), "left", "middle", slide=slide))
+    return Layers(Text("base"), Align(Box(List(m.items), border=True), "left", "middle", slide=slide))
 
 
 def test_layout_extra_table_rows_reorder_by_drag():

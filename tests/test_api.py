@@ -9,11 +9,13 @@ from tuitela import (
     Checkbox,
     Click,
     Code,
+    Col,
     Field,
     Grid,
     Help,
     Input,
     Key,
+    Layers,
     List,
     ListState,
     Markdown,
@@ -21,6 +23,7 @@ from tuitela import (
     Model,
     Panel,
     Progress,
+    Row,
     Rule,
     Scroll,
     Select,
@@ -42,15 +45,12 @@ from tuitela import (
     Update,
     Viewport,
     clamp,
-    col,
-    layers,
     markup,
     move,
     quit,
     remove_at,
     render,
     render_to_string,
-    row,
     set_at,
     set_theme,
 )
@@ -135,13 +135,13 @@ def test_grid_and_rule():
 
 
 def test_viewport_scrolls_and_clamps():
-    content = col(*[str(i) for i in range(10)])
+    content = Col(*[str(i) for i in range(10)])
     assert render_to_string(Viewport(content, 3, scrollbar=False), 3, 2) == "3\n4"
     assert render_to_string(Viewport(content, 99, scrollbar=False), 3, 2) == "8\n9"
 
 
 def test_layers_modal_draws_on_top_and_dims():
-    buf = render(layers(Text("x" * 40), Modal("hi", width=10)), 20, 7)
+    buf = render(Layers(Text("x" * 40), Modal("hi", width=10)), 20, 7)
     assert "hi" in "\n".join(buf.lines())
     assert buf.styles[0][2] & 2  # background dimmed
 
@@ -151,9 +151,9 @@ def test_layers_modal_draws_on_top_and_dims():
 
 def test_widgets_snapshot():
     tree = (TreeNode("src", (TreeNode("a.py"), TreeNode("b.py"))), TreeNode("README"))
-    ui = col(
+    ui = Col(
         Tabs(["One", "Two"], 1),
-        row(Checkbox(True, "ok"), Text("  "), Switch(False, "wifi")),
+        Row(Checkbox(True, "ok"), Text("  "), Switch(False, "wifi")),
         Select(SelectState(("a", "b"), 1), width=8),
         Progress(0.5, label=True, width=20),
         Sparkline([1, 2, 3, 4, 5, 6, 7, 8]),
@@ -252,7 +252,7 @@ def test_press_and_quit():
 
 def test_app_frame_click_target_and_theme():
     def view(m):
-        return col(Text("top"), Box("button", id="ok"))
+        return Col(Text("top"), Box("button", id="ok"))
 
     seen = []
     app = App(Counter(), lambda m, msg: seen.append(msg) or m, view)
@@ -391,7 +391,7 @@ def _counter_app():
         return m.set(n=msg.target[1])
 
     def view(m):
-        return col(Text(f"n={m.n}"), *(Text(name, id=("item", i)) for i, name in enumerate("abc")), Footer())
+        return Col(Text(f"n={m.n}"), *(Text(name, id=("item", i)) for i, name in enumerate("abc")), Footer())
 
     return Tester(App(C(), update, view), size=(60, 20)), update
 
@@ -468,9 +468,9 @@ def test_timers_and_field_editing():
 def test_layout_align_percent_minmax_and_collapsible():
     from tuitela import Collapsible
 
-    assert render_to_string(row(Text("a", width="50%"), Text("b")), 10, 1) == "a    b"
-    assert render_to_string(col(Text("end"), align="end"), 6, 1) == "   end"
-    assert render_to_string(row(Text("x" * 9, grow=1, max_width=3), Text("|")), 10, 1) == "xxx|"
+    assert render_to_string(Row(Text("a", width="50%"), Text("b")), 10, 1) == "a    b"
+    assert render_to_string(Col(Text("end"), align="end"), 6, 1) == "   end"
+    assert render_to_string(Row(Text("x" * 9, grow=1, max_width=3), Text("|")), 10, 1) == "xxx|"
     closed = Collapsible("T", Text("body"), summary="1 line", id="c")
     assert render_to_string(closed, 20, 2) == "▸ T  1 line"
     buf = render(Collapsible("T", Text("body"), open=True, id="c"), 20, 2)
@@ -596,7 +596,7 @@ def test_autocomplete_floats_filters_and_accepts():
     for k in "Acc":
         s = s.handle(Key(k), items)
     assert [m[0] for m in s.matches(items)] == ["Accept", "Accept-Charset"]
-    ui = col(Autocomplete(s, items, id="ac"), Text("line below"), Text("another"))
+    ui = Col(Autocomplete(s, items, id="ac"), Text("line below"), Text("another"))
     buf = render(ui, 40, 3)
     assert buf.lines()[1].startswith(" Accept") and "media" in buf.lines()[1]  # floats over the line below
     assert buf.target_at(2, 2) == ("ac", 1)
@@ -605,13 +605,13 @@ def test_autocomplete_floats_filters_and_accepts():
     assert s.handle(Key("x"), items).open  # typing reopens it
     fuzzy = Suggest(fuzzy=True).handle(Key("t"), ["Python", "Rust"]).handle(Key("n"), ["Python", "Rust"])
     assert [m[0] for m in fuzzy.matches(["Python", "Rust"])] == ["Python"]
-    above = render(col(Text("a"), Text("b"), Text("c"), Autocomplete(s.handle(Key("-"), items).set(
+    above = render(Col(Text("a"), Text("b"), Text("c"), Autocomplete(s.handle(Key("-"), items).set(
         field=s.field.set(value="Acc", cursor=3), open=True), items)), 40, 4)
     assert "Accept" in above.lines()[1]  # no room below: opens upward
 
 
 def test_select_dropdown_floats_without_pushing_layout():
-    ui = col(Select(SelectState(("one", "two", "three"), 1, open=True, highlighted=1), id="s"), Text("below"))
+    ui = Col(Select(SelectState(("one", "two", "three"), 1, open=True, highlighted=1), id="s"), Text("below"))
     assert ui.measure(20)[1] == 2
     buf = render(ui, 20, 5)
     assert buf.lines()[1:4] == ["   one", " › two", "   three"] and buf.target_at(1, 3) == ("s", 2)

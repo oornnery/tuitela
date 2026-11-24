@@ -9,12 +9,12 @@ from typing import Any
 from ..core.keys import PICK_KEYS, Click
 from ..core.state import Model
 from ..render.buffer import Buffer, mix_sgr
-from ..render.node import UNSET, Child, Node, Rect, Text, Widget, as_node
+from ..render.node import UNSET, Child, Col, Container, Node, Rect, Text, Widget, as_node
 from ..render.style import BORDERS, DIM, CellStyle, Style, StyleLike, as_style, default_border, hex_rgb
 from ..render.text import str_width, truncate
 from ..render.theme import current_theme
 from ..widgets.feedback.spinner import Spinner
-from .stack import Col, box_values
+from .stack import box_values
 
 FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
@@ -27,7 +27,7 @@ def _child(children: tuple[Child, ...]) -> Node | None:
     return Col(*children)
 
 
-class Box(Node):
+class Box(Container):
     """Border, padding, title and background around a child.
 
         Box(child, padding=1)                       # space around: 1, (1, 2) or 4 values, like CSS
@@ -71,6 +71,12 @@ class Box(Node):
         self.title = None if title == "" else title  # an empty title draws a plain border
         self.title_style = as_style(title_style)
         self.title_align = title_align
+
+    def _held(self) -> bool:
+        return self.child is not None
+
+    def _hold(self, children: tuple[Node, ...]) -> None:
+        self.child = _child(children)
 
     def _extras(self) -> tuple[int, int, int, int]:
         b = 1 if self.border else 0

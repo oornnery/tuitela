@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .... import Model, Panel, Shimmer, Text, Tree, TreeState, Update, col, copy, json_tree, toast
+from .... import Col, Model, Panel, Shimmer, Text, Tree, TreeState, Update, copy, json_tree, toast
 from ...page import Page
 
 DATA = {
@@ -24,7 +24,7 @@ class State(Model):
 
 def view(s: State):
     node = s.json.current
-    return col(
+    return Col(
         Panel(Tree(s.json), title="Tree(json_tree(data))", grow=1),
         Text(f"path: {node.key if node is not None else '—'}", style="$muted"),
         Shimmer("c copies the whole JSON to the clipboard"),

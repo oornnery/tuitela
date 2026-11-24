@@ -10,9 +10,8 @@ from typing import Any
 
 from ...core.keymap import key_from_label, keys_in_label
 from ...core.keys import Press
-from ...layout.stack import Row
 from ...render.buffer import Buffer
-from ...render.node import Component, Node, Rect, Text
+from ...render.node import Component, Node, Rect, Row, Text
 from ...render.style import StyleLike
 from ...render.text import str_width
 

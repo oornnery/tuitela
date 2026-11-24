@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Box, Checkbox, Field, Input, Model, Panel, Text, col, row
+from .... import Box, Checkbox, Col, Field, Input, Model, Panel, Row, Text
 from ...page import Page
 
 ROWS = ("orders: 128", "customers: 42", "revenue: $9,310", "refunds: 3")
@@ -29,11 +29,11 @@ def overlay(on: bool, label: str) -> bool | str:
 
 def view(s: State):
     stats = [Text(line) for line in ROWS]
-    return col(
-        row(Checkbox(s.panel, "Panel loading", on_change=set_panel, key="panel"),
+    return Col(
+        Row(Checkbox(s.panel, "Panel loading", on_change=set_panel, key="panel"),
             Checkbox(s.box, "Box loading", on_change=set_box, key="box"), gap=3),
-        row(Text("label ", style="$muted"), Input(s.label, placeholder="empty: spinner only", grow=1)),
-        row(Panel(*stats, title="Panel(..., loading=…)", loading=overlay(s.panel, s.label.value), grow=1),
+        Row(Text("label ", style="$muted"), Input(s.label, placeholder="empty: spinner only", grow=1)),
+        Row(Panel(*stats, title="Panel(..., loading=…)", loading=overlay(s.panel, s.label.value), grow=1),
             Box(*stats, border=True, padding=(0, 1), loading=overlay(s.box, s.label.value), grow=1), gap=2),
         gap=1,
     )

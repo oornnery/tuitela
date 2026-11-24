@@ -1,6 +1,6 @@
 """`ast_tree`: Python syntax tree nodes for `Tree`, with line spans for highlighting."""
 
-from tuitela import App, Code, Model, Tree, TreeState, Update, render_to_string, row
+from tuitela import App, Code, Model, Row, Tree, TreeState, Update, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.data.ast import ast_tree
 from tuitela.widgets.data.tree import flatten_tree
@@ -61,7 +61,7 @@ def show(m: Screen, node) -> Screen:
 
 def view(m: Screen):
     lines = set(range(m.span[0], m.span[1] + 1)) if m.span else set()
-    return row(Tree(ast_tree(SOURCE), on_select=show, on_toggle=show, id="ast", grow=1),
+    return Row(Tree(ast_tree(SOURCE), on_select=show, on_toggle=show, id="ast", grow=1),
                Code(SOURCE, highlight_lines=lines, grow=1))
 
 

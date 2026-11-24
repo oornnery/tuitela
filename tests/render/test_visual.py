@@ -7,7 +7,7 @@ import pytest
 from tuitela import App, Click, Code, Copies, MouseMove, Update
 from tuitela.core.keys import Key
 from tuitela.layout.box import Panel
-from tuitela.layout.overlay import Modal, layers
+from tuitela.layout.overlay import Layers, Modal
 from tuitela.render.anim import blend
 from tuitela.render.buffer import Buffer, diff
 from tuitela.render.export import to_svg
@@ -71,8 +71,8 @@ def test_shade_darkens_truecolor_and_dims_the_rest():
 
 def test_modal_has_shadow_and_can_opt_out():
     base = cell_style("$fg", BG, 0)
-    with_shadow = render(layers(Text(""), Modal("hi", width=10)), 20, 9, base=base)
-    without = render(layers(Text(""), Modal("hi", width=10, shadow=False)), 20, 9, base=base)
+    with_shadow = render(Layers(Text(""), Modal("hi", width=10)), 20, 9, base=base)
+    without = render(Layers(Text(""), Modal("hi", width=10, shadow=False)), 20, 9, base=base)
     # the window is 10x5, centered in 20x9 with margin 1: it covers x 5..14, y 2..6
     right, below = 3 * 20 + 15, 7 * 20 + 7
     assert _rgb_of(with_shadow.styles[right][1]) < _rgb_of(without.styles[right][1])
@@ -80,9 +80,9 @@ def test_modal_has_shadow_and_can_opt_out():
 
 
 def test_backdrop_darkens_colors_instead_of_only_dimming():
-    buf = render(layers(Text(""), Modal("hi", width=10)), 20, 9, base=cell_style("$fg", BG, 0))
+    buf = render(Layers(Text(""), Modal("hi", width=10)), 20, 9, base=cell_style("$fg", BG, 0))
     assert _rgb_of(buf.styles[0][1]) < (100, 100, 100)
-    plain = render(layers(Text("x" * 40), Modal("hi", width=10)), 20, 7)
+    plain = render(Layers(Text("x" * 40), Modal("hi", width=10)), 20, 7)
     assert plain.styles[0][2] & DIM  # no truecolor: falls back to DIM
 
 
@@ -275,7 +275,7 @@ def test_highlight_covers_c_cpp_and_other_common_languages():
 def test_floating_boxes_do_not_inherit_the_color_of_what_is_under_them():
     under = Text("x" * 400, style="italic $error")
     fg = cell_style("$fg", None, 0)[0]
-    buf = render(layers(under, Modal("plain text", width=24)), 40, 10)
+    buf = render(Layers(under, Modal("plain text", width=24)), 40, 10)
     cells = [buf.styles[i] for i, ch in enumerate(buf.chars) if ch in "plain"]
     assert cells and all(cell[0] == fg and not cell[2] for cell in cells)  # theme foreground, no italic
 

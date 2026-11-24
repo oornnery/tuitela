@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .... import Field, Input, Model, Panel, Text, TextArea, col, focus, row
+from .... import Col, Field, Input, Model, Panel, Row, Text, TextArea, focus
 from ....widgets.input.mask import unmask
 from ...page import Page
 
@@ -51,11 +51,11 @@ def view(s: State):
         return Panel(Input(s.fields[i], **kwargs), title=title, **layout)
 
     digits = unmask(s.phone.value, PHONE) or "—"
-    return col(
-        row(panel(0, grow=1), panel(1, grow=1), gap=1),
-        row(Panel(Input(s.phone, mask=PHONE, placeholder=PHONE), title=f'Input(mask="{PHONE}")', grow=1),
+    return Col(
+        Row(panel(0, grow=1), panel(1, grow=1), gap=1),
+        Row(Panel(Input(s.phone, mask=PHONE, placeholder=PHONE), title=f'Input(mask="{PHONE}")', grow=1),
             Panel(Text(f"unmask: {digits}", style="$muted"), title="unmask(text, mask)", grow=1), gap=1),
-        row(panel(2, grow=1, height=5), panel(3, grow=1, height=5), gap=1),
+        Row(panel(2, grow=1, height=5), panel(3, grow=1, height=5), gap=1),
         panel(EDITOR, grow=1),
         grow=1,
     )

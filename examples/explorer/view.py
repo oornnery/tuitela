@@ -6,7 +6,7 @@ from explorer.files import SORTS, human, info, is_folder
 from explorer.preview import DRAWN, message
 from explorer.state import Explorer
 from explorer.update import clear_search, crumb, end_search, previewed, searched
-from tuitela import Breadcrumbs, Dock, Footer, Input, Node, Panel, Text, Tree, Viewport, col, row
+from tuitela import Breadcrumbs, Col, Dock, Footer, Input, Node, Panel, Row, Text, Tree, Viewport
 
 TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel, which takes a third of the width within them
 
@@ -15,7 +15,7 @@ def search_bar(m: Explorer) -> Node | None:
     if not (m.searching or m.query.value):
         return None
     note = " indexing…" if m.files is None else ""
-    return row(Text("/ ", style="$primary"),
+    return Row(Text("/ ", style="$primary"),
                Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
                      on_submit=end_search, on_cancel=clear_search, grow=1))
 
@@ -55,7 +55,7 @@ def shown(m: Explorer) -> Node:
         return message("loading…")
     node = m.preview
     if m.path.suffix.lower() in DRAWN and not is_folder(m.path):
-        return col(node, grow=1)
+        return Col(node, grow=1)
     return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
 
 
@@ -63,7 +63,7 @@ def view(m: Explorer) -> Node:
     path = m.path
     tree = Tree(m.tree, on_move=previewed, empty="nothing found", id="files")
     crumbs = Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
-    return Dock(Panel(col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name),
-                left=Panel(col(search_bar(m), tree), title=tree_title(m), width="33%", min_width=TREE_MIN,
+    return Dock(Panel(Col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name),
+                left=Panel(Col(search_bar(m), tree), title=tree_title(m), width="33%", min_width=TREE_MIN,
                            max_width=TREE_MAX),
                 bottom=Footer(), gap=1)

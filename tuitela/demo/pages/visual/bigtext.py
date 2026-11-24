@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import BigText, Field, Input, Model, Panel, RadioGroup, Text, col, row
+from .... import BigText, Col, Field, Input, Model, Panel, RadioGroup, Row, Text
 from ...page import Page
 
 LOOKS = ("$primary", "$success", "gradient")
@@ -22,9 +22,9 @@ def set_look(s: State, look: str) -> State:
 def view(s: State):
     words = s.text.value or " "
     big = BigText(words, colors=GRADIENT) if s.look == "gradient" else BigText(words, style=s.look)
-    return col(
+    return Col(
         Panel(big, title="BigText", grow=1),
-        row(Panel(Input(s.text, placeholder="digits, letters, : . - %"), title="text", grow=1),
+        Row(Panel(Input(s.text, placeholder="digits, letters, : . - %"), title="text", grow=1),
             Panel(RadioGroup(LOOKS, s.look, on_change=set_look), title="look", width=20), gap=1),
         Text("digits, unaccented letters and : . - %; other characters show as blanks", style="$muted"),
         gap=1,

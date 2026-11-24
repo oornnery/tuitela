@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from .... import Button, Model, Panel, Progress, Text, Update, cancel, col, row, work, wrap
+from .... import Button, Col, Model, Panel, Progress, Row, Text, Update, Wrap, cancel, work
 from ...page import Page
 
 STEPS = 40
@@ -110,12 +110,12 @@ def cancel_all(s: State):
 
 def view(s: State):
     status = dict(s.status)
-    return col(
-        Panel(row(Text("progress ", style="bold"), Progress(s.progress, label=True, grow=1)),
+    return Col(
+        Panel(Row(Text("progress ", style="bold"), Progress(s.progress, label=True, grow=1)),
               Text(f"download: {status['download']}", style="$muted"),
               Text(f"flaky: {status['flaky']}", style="$muted"), title="generator jobs: on_progress, on_error"),
         Panel(Text(status["primes"], style="$muted"), title="thread job: heavy computation, on_done"),
-        wrap(Button("Download (d)", variant="primary", on_click=start, value="download"),
+        Wrap(Button("Download (d)", variant="primary", on_click=start, value="download"),
             Button("Primes (p)", on_click=start, value="primes"),
             Button("Failing job (f)", variant="warning", on_click=start, value="flaky"),
             Button("Cancel (c)", variant="error", on_click=cancel_all), gap=2),

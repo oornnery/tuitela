@@ -15,8 +15,7 @@ from ...core.keys import Click, MouseMove
 from ...core.state import Model, clamp
 from ...core.update import Update
 from ...layout.overlay import BACKDROP, Modal
-from ...layout.stack import Row
-from ...render.node import Text
+from ...render.node import Row, Text
 from ...render.style import TOKENS
 from ...render.theme import THEMES, SetTheme, current_theme
 from ..frame.footer import Help

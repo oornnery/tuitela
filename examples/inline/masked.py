@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from tuitela import Field, Input, Model, Quit, Text, Update, col, focus, markup, row, run_inline
+from tuitela import Col, Field, Input, Model, Quit, Row, Text, Update, focus, markup, run_inline
 
 DATE_MASK, PHONE_MASK = "00/00/0000", "(000) 000-0000"
 
@@ -42,10 +42,10 @@ def view(m: Contact):
         return markup(f"[bold]?[/] born [$primary]{m.born.value}[/] · phone [$primary]{m.phone.value}[/]")
     note = (Text(f"  ✗ {m.error}", style="$error") if m.error
             else Text("  tab or enter moves on · esc cancels", style="$muted"))
-    return col(
-        row(markup("[bold $primary]?[/] Date of birth "),
+    return Col(
+        Row(markup("[bold $primary]?[/] Date of birth "),
             Input(m.born, mask=DATE_MASK, on_submit=next_field, on_cancel=cancel, width=12)),
-        row(markup("[bold $primary]?[/] Phone         "),
+        Row(markup("[bold $primary]?[/] Phone         "),
             Input(m.phone, mask=PHONE_MASK, on_submit=submit, on_cancel=cancel, width=16)),
         note,
     )

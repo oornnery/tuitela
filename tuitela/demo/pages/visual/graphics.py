@@ -4,22 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .... import (
-    Bitmap,
-    Canvas,
-    Field,
-    Image,
-    Input,
-    Model,
-    Pixels,
-    Plot,
-    QRCode,
-    Tabs,
-    Text,
-    Update,
-    col,
-    row,
-)
+from .... import Bitmap, Canvas, Col, Field, Image, Input, Model, Pixels, Plot, QRCode, Row, Tabs, Text, Update
 from ...page import Page
 
 SECTIONS = ("Canvas", "Plot", "QR Code", "Pixels")
@@ -75,7 +60,7 @@ def plots() -> list:
     xs = [i / 3 for i in range(CURVE)]
     curve = Plot("sine and points", grow=2).line(xs, [math.sin(x) for x in xs], label="sin").scatter(
         xs[::3], [math.cos(x) for x in xs[::3]], color="$warning", label="cos")
-    return [row(curve, Plot("sales", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
+    return [Row(curve, Plot("sales", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
 
 
 def section(s: State) -> list:
@@ -85,9 +70,9 @@ def section(s: State) -> list:
         case "Plot":
             return plots()
         case "QR Code":
-            return [row(Text("text ", style="$muted"), Input(s.text, grow=1)),
+            return [Row(Text("text ", style="$muted"), Input(s.text, grow=1)),
                     QRCode(s.text.value, level="L", quiet_zone=1)]
-    return [row(Pixels(HEART, {"r": "$error"}), Text("   "), Image(BITMAP, width=GRADIENT_SIZE),
+    return [Row(Pixels(HEART, {"r": "$error"}), Text("   "), Image(BITMAP, width=GRADIENT_SIZE),
                 Text("  Pixels (text + colors) and Image from a Bitmap.from_rows", style="$muted"))]
 
 
@@ -96,7 +81,7 @@ def set_section(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return col(Tabs(SECTIONS, s.section, on_change=set_section), *section(s), gap=1)
+    return Col(Tabs(SECTIONS, s.section, on_change=set_section), *section(s), gap=1)
 
 
 update = Update()

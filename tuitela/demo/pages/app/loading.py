@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from functools import partial
 
-from .... import Button, List, Model, Panel, Spinner, Text, Update, col, row, work
+from .... import Button, Col, List, Model, Panel, Row, Spinner, Text, Update, work
 from ...page import Page
 
 DELAY = 1.5  # seconds the fake fetch takes
@@ -70,19 +70,19 @@ def arm_failure(s: State) -> State:
 
 def body(s: State):
     if s.error:
-        return col(Text(f"failed: {s.error}", style="$error"), Text("press r to try again", style="$muted"))
+        return Col(Text(f"failed: {s.error}", style="$error"), Text("press r to try again", style="$muted"))
     if s.shown:
         return List(s.shown)
-    return row(Spinner(), Text(" loading languages…", style="$muted"))
+    return Row(Spinner(), Text(" loading languages…", style="$muted"))
 
 
 def view(s: State):
     armed = "the next load will fail" if s.fail_next else "the next load will succeed"
     busy = s.loading and bool(s.shown)  # a reload: the old list stays, under the loading overlay
-    return col(
+    return Col(
         Panel(body(s), title=f"languages · {s.status}", height=len(LANGS) + PANEL_BORDER,
               loading="reloading…" if busy else False),
-        row(Button("Reload (r)", variant="primary", on_click=reload), Text(" "),
+        Row(Button("Reload (r)", variant="primary", on_click=reload), Text(" "),
             Button("Fail the next one (f)", variant="error", on_click=arm_failure)),
         Text(f"{armed} · loads so far: {s.loads}", style="$muted"),
         gap=1,

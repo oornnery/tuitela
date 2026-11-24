@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from tuitela import App, BigText, Model, Update, col, render_to_string
+from tuitela import App, BigText, Col, Model, Update, render_to_string
 from tuitela.render.node import RenderContext, render
 from tuitela.testing import Tester
 from tuitela.widgets.feedback.timers import TIMER_REFRESH, Timer, TimerState
@@ -57,7 +57,7 @@ def ring(m: Kitchen) -> Kitchen:
 
 
 def kitchen_view(m: Kitchen):
-    return col(Timer(m.egg, on_done=ring))
+    return Col(Timer(m.egg, on_done=ring))
 
 
 update = Update()

@@ -14,7 +14,7 @@ import struct
 from pathlib import Path
 
 from explorer.files import human, inside, is_folder, listing
-from tuitela import Code, Image, Markdown, Node, Text, col, decode_png, decode_ppm
+from tuitela import Code, Col, Image, Markdown, Node, Text, decode_png, decode_ppm
 
 MAX_PREVIEW = 40_000  # bytes of text shown
 HEX_BYTES = 4096  # bytes shown in the hex dump
@@ -80,7 +80,7 @@ def image_kind(path: Path, data: bytes) -> tuple[str, tuple[int, int] | None] | 
 
 def image_note(kind: str, size: tuple[int, int] | None) -> Node:
     dims = f" · {size[0]} × {size[1]} pixels" if size else ""
-    return col(Text((f"{kind} image", "bold"), (dims, "")),
+    return Col(Text((f"{kind} image", "bold"), (dims, "")),
                message("Only PNG and PPM are drawn (no extra dependency): this shows the size only."))
 
 
@@ -98,7 +98,7 @@ def hex_dump(data: bytes, size: int) -> Node:
     shown = data[:HEX_BYTES]
     rows = [hex_row(i, shown[i : i + HEX_ROW]) for i in range(0, len(shown), HEX_ROW)]
     more = [message(f"… first {human(len(shown))} of {human(size)}")] if size > len(shown) else []
-    return col(*rows, *more)
+    return Col(*rows, *more)
 
 
 # ---------------------------------------------------------------- preview

@@ -2,7 +2,7 @@
 
 import re
 
-from tuitela import Field, Input, Model, Quit, Text, Update, col, markup, row, run_inline
+from tuitela import Col, Field, Input, Model, Quit, Row, Text, Update, markup, run_inline
 
 NAME = re.compile(r"[a-z][a-z0-9-]{2,19}")
 
@@ -43,7 +43,7 @@ def view(m: Ask):
         return markup(f"[bold]?[/] {m.question} [$primary]{m.answer}[/]")
     field = Input(m.draft, placeholder="my-project", on_submit=submit, on_change=typed, on_cancel=cancel, grow=1)
     note = Text(f"  ✗ {m.error}", style="$error") if m.error else Text("  enter confirms · esc cancels", style="$muted")
-    return col(row(markup(f"[bold $primary]?[/] {m.question} "), field), note)
+    return Col(Row(markup(f"[bold $primary]?[/] {m.question} "), field), note)
 
 
 def ask(question: str) -> str | None:

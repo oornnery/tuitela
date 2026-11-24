@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import field
 
-from .... import Model, Panel, Text, Update, col
+from .... import Col, Model, Panel, Text, Update
 from ....core.pty import SUPPORTED
 from ....widgets.terminal import Terminal, TerminalState
 from ...page import Page
@@ -69,7 +69,7 @@ def hint(s: State) -> Text:
 
 
 def view(s: State):
-    return col(
+    return Col(
         Panel(Terminal(s.term, on_title=renamed), title=s.title, padding=0, height=TERMINAL_HEIGHT),
         hint(s),
         gap=1,

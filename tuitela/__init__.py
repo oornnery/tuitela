@@ -31,19 +31,19 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.box import Box, Collapsible, CollapsibleState, Panel, Rule
     from .layout.dock import Dock
     from .layout.fit import Fit
-    from .layout.grid import Grid, span
+    from .layout.grid import Grid, Span
     from .layout.menu import Menu, MenuItem, MenuState, menu
-    from .layout.overlay import Modal, layers
+    from .layout.overlay import Layers, Modal
     from .layout.panes import SplitPane, SplitState, Tooltip
     from .layout.scope import Scope
-    from .layout.stack import Align, Stack, center, col, row, spacer, wrap
+    from .layout.stack import Align, Center, Spacer, Wrap
     from .layout.viewport import Viewport
     from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, frame_now, gradient, linear, pulse
     from .render.buffer import Buffer
     from .render.export import save_frame
     from .render.geometry import Rect
     from .render.markup import markup
-    from .render.node import Component, Node, Text, Widget, each, lazy, render, render_to_string
+    from .render.node import Col, Component, Node, Row, Stack, Text, Widget, each, lazy, render, render_to_string
     from .render.style import Style, color_mode, default_border, set_border, set_color_mode
     from .render.syntax import Code
     from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
@@ -189,22 +189,22 @@ _SOURCES = {
     "menu": "layout.menu",
     "MenuItem": "layout.menu",
     "MenuState": "layout.menu",
-    "layers": "layout.overlay",
+    "Layers": "layout.overlay",
     "Modal": "layout.overlay",
     "SplitPane": "layout.panes",
     "SplitState": "layout.panes",
     "Tooltip": "layout.panes",
     "Align": "layout.stack",
-    "center": "layout.stack",
-    "col": "layout.stack",
+    "Center": "layout.stack",
+    "Col": "render.node",
     "Dock": "layout.dock",
     "Fit": "layout.fit",
     "Grid": "layout.grid",
-    "span": "layout.grid",
-    "row": "layout.stack",
-    "spacer": "layout.stack",
-    "Stack": "layout.stack",
-    "wrap": "layout.stack",
+    "Span": "layout.grid",
+    "Row": "render.node",
+    "Spacer": "layout.stack",
+    "Stack": "render.node",
+    "Wrap": "layout.stack",
     "Viewport": "layout.viewport",
     "blend": "render.anim",
     "bounce": "render.anim",
@@ -324,12 +324,14 @@ __all__ = [
     "Button",
     "Calendar",
     "Canvas",
+    "Center",
     "Change",
     "Checkbox",
     "Click",
     "Clickable",
     "Clock",
     "Code",
+    "Col",
     "Collapsible",
     "CollapsibleState",
     "Component",
@@ -368,6 +370,7 @@ __all__ = [
     "KeyValueEditor",
     "KeyValueRow",
     "KeyValueState",
+    "Layers",
     "LineChart",
     "List",
     "ListState",
@@ -402,6 +405,7 @@ __all__ = [
     "Release",
     "Resize",
     "Reveal",
+    "Row",
     "Rule",
     "Scope",
     "Scroll",
@@ -414,6 +418,8 @@ __all__ = [
     "Shimmer",
     "Slider",
     "Snow",
+    "Spacer",
+    "Span",
     "Sparkline",
     "Spinner",
     "SplitPane",
@@ -447,6 +453,7 @@ __all__ = [
     "Viewport",
     "Widget",
     "Wire",
+    "Wrap",
     "alert",
     "approach",
     "area_text",
@@ -454,10 +461,8 @@ __all__ = [
     "blend",
     "bounce",
     "cancel",
-    "center",
     "choose",
     "clamp",
-    "col",
     "color_mode",
     "confirm",
     "copy",
@@ -481,7 +486,6 @@ __all__ = [
     "gradient",
     "insert_at",
     "json_tree",
-    "layers",
     "lazy",
     "linear",
     "markup",
@@ -501,7 +505,6 @@ __all__ = [
     "render",
     "render_to_string",
     "reorder",
-    "row",
     "run",
     "run_inline",
     "save_frame",
@@ -512,12 +515,9 @@ __all__ = [
     "set_theme",
     "settings",
     "slide",
-    "spacer",
-    "span",
     "toast",
     "unmask",
     "work",
-    "wrap",
 ]
 
 

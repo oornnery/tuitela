@@ -1,6 +1,6 @@
 """Messages read together (one terminal read): `Tester.batch` goes through the App's own batch handling."""
 
-from tuitela import App, Field, Input, Key, Model, Text, Update, col, pop, prompt, push
+from tuitela import App, Col, Field, Input, Key, Model, Text, Update, pop, prompt, push
 from tuitela.core.app import _Tick
 from tuitela.render import node
 from tuitela.testing import Tester
@@ -57,7 +57,7 @@ def submit(m: Lines, text: str) -> Lines:
 
 
 def lines_view(m: Lines):
-    return col(*(Text(line) for line in m.lines), Input(m.draft, on_submit=submit))
+    return Col(*(Text(line) for line in m.lines), Input(m.draft, on_submit=submit))
 
 
 def test_inline_keys_read_together_reach_the_input_after_the_view_grew():

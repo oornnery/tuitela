@@ -17,7 +17,7 @@ from typing import Any
 from ..layout.overlay import BACKDROP
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
-from ..render.node import UNSET, Node, RenderContext, Widget
+from ..render.node import UNSET, Node, RenderContext, Widget, as_node
 from ..widgets.dialogs.ask import confirm
 from .effects import BACK, Pop, Push, split_result
 from .keymap import key_label
@@ -251,7 +251,7 @@ class Router:
         return ctx
 
     def _behind(self) -> list[Node]:
-        return [Behind(s.view(s.model)) for s in self._screens]
+        return [Behind(as_node(s.view(s.model))) for s in self._screens]
 
     def _settle_focus(self, buf: Buffer) -> bool:
         """After a frame: the first frame focuses the first widget; a focused widget that disappeared passes the

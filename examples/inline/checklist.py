@@ -1,6 +1,6 @@
 """Choose several options: space toggles (or a click), a all, n none, enter confirms."""
 
-from tuitela import Footer, List, ListState, Model, Quit, Update, col, markup, run_inline
+from tuitela import Col, Footer, List, ListState, Model, Quit, Update, markup, run_inline
 
 
 class Checklist(Model):
@@ -26,7 +26,7 @@ def view(m: Checklist):
     if m.chosen is not None:
         return markup(f"[bold]?[/] {m.question} [$primary]{', '.join(m.chosen) or 'none'}[/]")
     count = f"[$muted]{len(m.marks.chosen)} of {len(m.marks)}[/]"
-    return col(markup(f"[bold $primary]?[/] {m.question}  {count}"), List(m.marks, multi=True), Footer())
+    return Col(markup(f"[bold $primary]?[/] {m.question}  {count}"), List(m.marks, multi=True), Footer())
 
 
 def ask(question: str, options: tuple[str, ...]) -> tuple[str, ...] | None:

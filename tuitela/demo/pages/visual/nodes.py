@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Model, Panel, Text, Update, col
+from .... import Col, Model, Panel, Text, Update
 from ....graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
 from ...page import Page
 
@@ -46,7 +46,7 @@ def changed(s: State) -> State:
 
 def view(s: State):
     title = f"pipeline ({len(s.editor.boxes)} boxes, {len(s.editor.wires)} wires)"
-    return col(
+    return Col(
         Panel(NodeEditor(s.editor, on_change=changed, height=EDITOR_HEIGHT), title=title),
         Text(f"last change: {s.status}", style="$primary"),
         Text(HINT, style="$muted"),

@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import Panel, Text, center, layers, render, render_to_string
+from tuitela import Center, Layers, Panel, Text, render, render_to_string
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
 from tuitela.render.node import RenderContext
@@ -57,10 +57,10 @@ def test_background_survives_tiny_sizes(effect, size):
 
 
 def test_content_on_top_stays_readable():
-    card = center(Text("HELLO WORLD"))
+    card = Center(Text("HELLO WORLD"))
     for effect in BACKGROUNDS:
         assert "HELLO WORLD" in at(effect(density=1.0, content=card), FRAME, 40, 9)
-        assert "HELLO WORLD" in at(layers(effect(density=1.0), card), FRAME, 40, 9)
+        assert "HELLO WORLD" in at(Layers(effect(density=1.0), card), FRAME, 40, 9)
     boxed = at(Snow(density=1.0, content=Panel(Text("inside"), style="on $surface")), FRAME, 20, 3)
     assert boxed.splitlines()[1] == "│ inside           │"  # an opaque panel hides the effect behind it
 

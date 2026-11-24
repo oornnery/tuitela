@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import App, Field, Input, List, Model, Table, Update, col
+from tuitela import App, Col, Field, Input, List, Model, Table, Update
 from tuitela.core.wiring import index
 from tuitela.testing import Tester
 
@@ -20,7 +20,7 @@ class InList(Model):
 
 
 def test_a_state_after_a_plain_value_in_a_tuple_keeps_its_edits():
-    t = Tester(App(Labelled(), {}, lambda m: col(Input(m.row[1]))))
+    t = Tester(App(Labelled(), {}, lambda m: Col(Input(m.row[1]))))
     t.type("hello")
     assert t.model.row[1].value == "hello"
 
@@ -46,7 +46,7 @@ class Pages(Model):
 def test_a_tuple_default_holding_states_is_copied_per_instance():
     assert Pages().pages[0].inputs[0] is not Pages().pages[1].inputs[0]
     assert Page().inputs[0] is not Page().inputs[0]
-    t = Tester(App(Pages(), {}, lambda m: col(*(Input(f) for p in m.pages for f in p.inputs))))
+    t = Tester(App(Pages(), {}, lambda m: Col(*(Input(f) for p in m.pages for f in p.inputs))))
     t.type("x")
     assert t.model.pages[0].inputs[0].value == "x" and t.model.pages[1].inputs[0].value == ""
 
@@ -61,7 +61,7 @@ def noop(m):
 
 def lists_view(m: Extra):
     extra = [Table((("x", 1),), columns=("name", "n"), on_select=noop)] if m.extra else []
-    return col(*extra, Table((("r1", 1), ("r2", 2)), columns=("name", "n"), on_select=noop),
+    return Col(*extra, Table((("r1", 1), ("r2", 2)), columns=("name", "n"), on_select=noop),
                List(("a", "b", "c", "d"), on_select=noop))
 
 

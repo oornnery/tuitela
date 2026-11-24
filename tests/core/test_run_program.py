@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from tuitela import App, Footer, Model, Text, Update, col
+from tuitela import App, Col, Footer, Model, Text, Update
 from tuitela.core.effects import run
 from tuitela.core.terminal import NOT_FOUND, HeadlessTerminal, _Base
 from tuitela.testing import Tester
@@ -30,7 +30,7 @@ def doc_update() -> Update:
 
 
 def doc_view(m: Doc):
-    return col(Text(f"code {m.code}"), Footer())
+    return Col(Text(f"code {m.code}"), Footer())
 
 
 class Runs(HeadlessTerminal):

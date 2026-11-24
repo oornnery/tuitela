@@ -1,6 +1,6 @@
 """lazy(fn, *args): the subtree is built again only when its arguments change."""
 
-from tuitela import App, Field, Input, Model, Text, Update, Viewport, col
+from tuitela import App, Col, Field, Input, Model, Text, Update, Viewport
 from tuitela.render.node import lazy, render, render_to_string
 from tuitela.testing import Tester
 
@@ -41,7 +41,7 @@ def test_a_lazy_view_draws_the_same_as_a_plain_one():
 
     def view(lazy_parts: bool, n: int):
         parts = [lazy(part, "item", i, key=("same", i)) if lazy_parts else part("item", i) for i in range(20)]
-        return col(Text(f"top {n}"), *parts)
+        return Col(Text(f"top {n}"), *parts)
 
     for n in range(3):
         a, b = render(view(False, n), 20, 10), render(view(True, n), 20, 10)
@@ -54,11 +54,11 @@ class Form(Model):
 
 
 def card(title: str, name: Field):
-    return col(Text(title), Input(name))
+    return Col(Text(title), Input(name))
 
 
 def scrolled(title: str):
-    return Viewport(col(*(Text(f"{title} line {i}") for i in range(30))), key="log", height=4)
+    return Viewport(Col(*(Text(f"{title} line {i}") for i in range(30))), key="log", height=4)
 
 
 def test_widgets_inside_a_lazy_part_keep_working():

@@ -9,22 +9,7 @@ a Slider to set the length, a toast at the end of each cycle and a question befo
 
 from __future__ import annotations
 
-from tuitela import (
-    App,
-    BigText,
-    Footer,
-    Header,
-    Model,
-    Panel,
-    Progress,
-    Slider,
-    Text,
-    Update,
-    center,
-    col,
-    row,
-    toast,
-)
+from tuitela import App, BigText, Center, Col, Footer, Header, Model, Panel, Progress, Row, Slider, Text, Update, toast
 
 MIN_MINUTES, MAX_MINUTES = 1, 60
 PAUSE_MINUTES = 5
@@ -83,19 +68,19 @@ def view(m: Pomodoro):
     colors = ("$success", "$primary") if m.resting else ("$primary", "$secondary")
     clock = f"{m.left // 60:02d}:{m.left % 60:02d}"
     state = "break" if m.resting else "focus"
-    body = col(
-        center(BigText(clock, colors=colors)),
+    body = Col(
+        Center(BigText(clock, colors=colors)),
         Progress(1 - m.left / m.total, gradient=colors, fill="█", empty="░"),
-        row(Text("length ", style="$muted"),
+        Row(Text("length ", style="$muted"),
             Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, on_change=set_length, grow=1),
             Text(" min", style="$muted")),
         Text(f"{'running' if m.running else 'stopped'} · {state} · cycles done: {m.done}", style="$muted",
              align="center"),
         gap=1,
     )
-    return col(
+    return Col(
         Header("pomodoro", state, right=f"{m.done} cycles"),
-        center(Panel(body, title=state.capitalize(), padding=(1, 3), width=60), grow=1),
+        Center(Panel(body, title=state.capitalize(), padding=(1, 3), width=60), grow=1),
         Footer(),
         gap=1,
     )

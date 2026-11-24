@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Autocomplete, FormField, Model, Suggest, Text, col
+from .... import Autocomplete, Col, FormField, Model, Suggest, Text
 from ...page import Page
 
 HEADERS = (
@@ -27,7 +27,7 @@ def picked(s: State, text: str) -> State:
 
 
 def view(s: State):
-    return col(
+    return Col(
         FormField("HTTP header (prefix)", Autocomplete(s.header, HEADERS, placeholder="type Acc…", on_pick=picked),
                   hint="↑/↓ choose · tab or enter accept · esc close"),
         FormField("Language (fuzzy search)", Autocomplete(s.lang, LANGS, placeholder="type pyt, tsc, hkl…",

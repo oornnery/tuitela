@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import Box, Dock, Fit, Grid, Text, col, render, render_to_string, span
+from tuitela import Box, Col, Dock, Fit, Grid, Span, Text, render, render_to_string
 
 
 def boxes(*names: str) -> list[Text]:
@@ -42,26 +42,26 @@ def test_bad_columns_are_refused():
 
 
 def test_a_span_takes_several_columns_and_the_next_cells_flow_around_it():
-    grid = Grid(span(Text("wide", id="w"), cols=2), *boxes("a", "b", "c"), columns=3, gap=0)
+    grid = Grid(Span(Text("wide", id="w"), cols=2), *boxes("a", "b", "c"), columns=3, gap=0)
     w, a, b, c = (rect_of(grid, 9, 2, t) for t in ("w", "a", "b", "c"))
     assert (w.x, w.y, w.w) == (0, 0, 6) and (a.x, a.y) == (6, 0) and (b.x, b.y) == (0, 1) and (c.x, c.y) == (3, 1)
 
 
 def test_a_span_over_rows_is_as_tall_as_those_rows_and_skips_their_cells():
-    grid = Grid(span(Text("tall", id="t"), rows=2), *boxes("a", "b", "c"), columns=2, gap=0)
+    grid = Grid(Span(Text("tall", id="t"), rows=2), *boxes("a", "b", "c"), columns=2, gap=0)
     t, a, b, c = (rect_of(grid, 10, 3, x) for x in ("t", "a", "b", "c"))
     assert (t.h, (a.x, a.y), (b.x, b.y), (c.x, c.y)) == (2, (5, 0), (5, 1), (0, 2))
 
 
 def test_a_span_wider_than_the_grid_is_cut_to_it():
-    grid = Grid(span(Text("x", id="x"), cols=5), columns=2, gap=0)
+    grid = Grid(Span(Text("x", id="x"), cols=5), columns=2, gap=0)
     assert rect_of(grid, 10, 1, "x").w == 10
     with pytest.raises(ValueError):
-        span("x", cols=0)
+        Span("x", cols=0)
 
 
 def test_a_tall_spanned_cell_grows_its_last_row():
-    grid = Grid(span(Text("1\n2\n3", id="t"), rows=2), *boxes("a", "b"), columns=2, gap=0)
+    grid = Grid(Span(Text("1\n2\n3", id="t"), rows=2), *boxes("a", "b"), columns=2, gap=0)
     assert grid.measure(10) == (10, 3)
 
 
@@ -91,7 +91,7 @@ def test_dock_gaps_and_missing_edges():
 
 
 def test_dock_measures_its_height_from_the_edges_and_the_tallest_middle():
-    dock = Dock(Text("a\nb\nc"), top=Text("t"), bottom=col(Text("1"), Text("2")), left=Text("l"), gap=1)
+    dock = Dock(Text("a\nb\nc"), top=Text("t"), bottom=Col(Text("1"), Text("2")), left=Text("l"), gap=1)
     assert dock.measure(20) == (20, 1 + 1 + 3 + 1 + 2)
 
 

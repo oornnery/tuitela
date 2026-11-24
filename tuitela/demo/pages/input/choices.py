@@ -4,19 +4,19 @@ from __future__ import annotations
 
 from .... import (
     Button,
+    Col,
     List,
     ListState,
     Model,
     Panel,
     RadioGroup,
+    Row,
     Stepper,
     Tabs,
     Text,
     Update,
     clamp,
-    col,
     remove_at,
-    row,
 )
 from ...page import Page
 
@@ -63,21 +63,21 @@ def view(s: State):
     chosen = ", ".join(s.langs.chosen_items) or "none"
     tabs = (Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close) if s.tabs
             else Text("all closed (r reopens)", style="$muted"))
-    left = col(
+    left = Col(
         Panel(RadioGroup(SIZES, s.size, on_change=set_size), Text(f"size: {s.size}", style="$muted"),
               title="RadioGroup"),
         Panel(List(s.langs, multi=True), Text(chosen, style="$muted", wrap=False),
               title="multi List (space, a, n)"),
         width="40%",
     )
-    right = col(
+    right = Col(
         Panel(Stepper(STEPS, s.step, on_change=go_step),
-              row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance)),
+              Row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance)),
               title="Stepper (←/→ or click a step)"),
         Panel(tabs, title="Tabs with on_close (←/→ · del closes · click ×)"),
         grow=1,
     )
-    return row(left, right, gap=1)
+    return Row(left, right, gap=1)
 
 
 update = Update()

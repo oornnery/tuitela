@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Field, Footer, Input, Model, Panel, Text, Update, center, col, markup, pop, push, row
+from .... import Button, Center, Col, Field, Footer, Input, Model, Panel, Row, Text, Update, markup, pop, push
 from ...page import Page
 
 SCREEN_WIDTH = 60
@@ -41,15 +41,15 @@ def back(r: Rename):
 
 
 def screen(r: Rename):
-    body = col(
+    body = Col(
         Text(f"screen {r.level}: a model, a view and an update of its own", style="$muted"),
         Input(r.name, placeholder="a new name", on_submit=save, on_cancel=cancel),
-        row(Button("Save", variant="primary", on_click=save), Button("Cancel", on_click=cancel),
+        Row(Button("Save", variant="primary", on_click=save), Button("Cancel", on_click=cancel),
             Button("Deeper", on_click=deeper), gap=2),
         Footer(),
         gap=1,
     )
-    return center(Panel(body, title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH))
+    return Center(Panel(body, title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH))
 
 
 class State(Model):
@@ -72,9 +72,9 @@ def open_screen(s: State):
 
 
 def view(s: State):
-    return col(
+    return Col(
         markup(f"[$muted]name:[/] [bold]{s.name}"),
-        row(Button("Rename… (r)", variant="primary", on_click=open_screen)),
+        Row(Button("Rename… (r)", variant="primary", on_click=open_screen)),
         Text("answers: " + (", ".join(s.answers) or "none yet"), style="$muted"),
         Text("the screen above gets the keys and the focus; esc or Cancel pops it with None", style="$muted"),
         gap=1,

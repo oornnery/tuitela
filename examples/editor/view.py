@@ -3,7 +3,7 @@ results, an info line and the footer."""
 
 from __future__ import annotations
 
-from tuitela import Footer, List, Node, Panel, Tabs, Text, Tree, col, row, spacer
+from tuitela import Col, Footer, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
 from tuitela.core.state import Lines
 from tuitela.render.buffer import Buffer as Screen
 from tuitela.render.node import Rect
@@ -64,8 +64,8 @@ def header(m: Editor) -> Node:
     buf = m.current
     name = m.shown(buf.path) if buf.path else "[new file]"
     unsaved = len(m.dirty)
-    return row(Text(" tuitela edit ", style="bold $bg on $primary"), Text(f" {name}", style="bold", wrap=False),
-               Text(" [modified]" if buf.editor.dirty else "", style="$warning", wrap=False), spacer(),
+    return Row(Text(" tuitela edit ", style="bold $bg on $primary"), Text(f" {name}", style="bold", wrap=False),
+               Text(" [modified]" if buf.editor.dirty else "", style="$warning", wrap=False), Spacer(),
                Text(f"{unsaved} unsaved  " if unsaved else "", style="$warning", wrap=False),
                Text(f"{m.root.name} ", style="$muted", wrap=False))
 
@@ -88,11 +88,11 @@ def body(m: Editor) -> Node:
     buf = m.current
     editor = ModalEditor(buf.editor, on_command=run, language=language_of(buf.path), relative=m.relative,
                          wrap=m.wrap, grow=1)
-    text = row(editor, Overview(editor), grow=1)
+    text = Row(editor, Overview(editor), grow=1)
     if m.tree is None:
         return text
     tree = Panel(Tree(m.tree, on_select=picked), title=m.root.name, width=TREE_WIDTH, padding=0)
-    return row(tree, text, grow=1)
+    return Row(tree, text, grow=1)
 
 
 def view(m: Editor):
@@ -101,4 +101,4 @@ def view(m: Editor):
     title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
     results = Panel(List(m.hits, render=hit_row, on_select=jump), title=title, height=RESULTS_ROWS,
                     padding=0) if m.results else None
-    return col(header(m), tabs, body(m), results, info(m), Footer())
+    return Col(header(m), tabs, body(m), results, info(m), Footer())

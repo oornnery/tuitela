@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import BarChart, Model, Paginator, Panel, Tabs, Text, Update, col, row
+from .... import BarChart, Col, Model, Paginator, Panel, Row, Tabs, Text, Update
 from ...page import Page
 
 LABELS = ("Summary", "Numbers", "Notes")
@@ -31,15 +31,15 @@ def set_note(s: State, note: int) -> State:
 
 def view(s: State):
     if s.tab == 0:
-        body = col(Text("Each tab shows different content.", style="bold"),
+        body = Col(Text("Each tab shows different content.", style="bold"),
                    Text("Use ←/→ on the tabs or click the labels above.", style="$muted"), gap=1)
     elif s.tab == 1:
         body = BarChart([("jan", 40), ("feb", 65), ("mar", 52), ("apr", 88)], maximum=100)
     else:
-        pager = row(Paginator(s.note, len(NOTES), on_change=set_note),
+        pager = Row(Paginator(s.note, len(NOTES), on_change=set_note),
                     Text("   n, ←/→ on the dots or a click", style="$muted"))
-        body = col(Text(NOTES[s.note]), pager, gap=1)
-    return col(Tabs(LABELS, s.tab, on_change=set_tab), Panel(body, title=LABELS[s.tab], grow=1), grow=1)
+        body = Col(Text(NOTES[s.note]), pager, gap=1)
+    return Col(Tabs(LABELS, s.tab, on_change=set_tab), Panel(body, title=LABELS[s.tab], grow=1), grow=1)
 
 
 update = Update()

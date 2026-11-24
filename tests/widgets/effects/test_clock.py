@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import App, Model, Text, col
+from tuitela import App, Col, Model, Text
 from tuitela.render.anim import Tween, elapsed, linear
 from tuitela.render.node import RenderContext, render, render_to_string
 from tuitela.testing import Tester
@@ -112,7 +112,7 @@ def enter(m: Splash) -> Splash:
 
 
 def splash_view(m: Splash):
-    return Logo("hi", subtitle="go", on_done=enter) if m.splash else col(Text("main screen"))
+    return Logo("hi", subtitle="go", on_done=enter) if m.splash else Col(Text("main screen"))
 
 
 def test_a_splash_screen_moves_on_with_no_frame_counter_in_its_model(monkeypatch):

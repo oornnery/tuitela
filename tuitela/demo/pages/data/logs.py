@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Checkbox, Log, LogState, Model, Panel, Switch, Text, Update, col, row, wrap
+from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap
 from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines
@@ -33,12 +33,12 @@ def set_stamps(s: State, on: bool) -> State:
 
 
 def view(s: State):
-    filters = wrap(*(Checkbox(level in s.levels, level, on_change=toggle_level, value=level) for level in LEVELS),
+    filters = Wrap(*(Checkbox(level in s.levels, level, on_change=toggle_level, value=level) for level in LEVELS),
                   gap=2)
     status = ("following the end" if s.log.offset == 0
               else f"scrolled up {s.log.offset} line(s) · {s.log.unseen} new · end follows again")
-    return col(
-        row(Switch(s.running, "writing", on_change=set_running), Switch(s.stamps, "timestamps", on_change=set_stamps),
+    return Col(
+        Row(Switch(s.running, "writing", on_change=set_running), Switch(s.stamps, "timestamps", on_change=set_stamps),
             gap=3),
         filters,
         Panel(Log(s.log, timestamps=s.stamps, levels=s.levels), title=f"Log · {len(s.log)} lines", grow=1),

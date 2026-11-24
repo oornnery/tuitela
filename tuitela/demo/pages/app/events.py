@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Click, FocusIn, FocusOut, Key, Model, Panel, Scroll, Text, Update, row
+from .... import Button, Click, FocusIn, FocusOut, Key, Model, Panel, Row, Scroll, Text, Update
 from ...page import Page
 
 MAX_EVENTS = 14
@@ -37,7 +37,7 @@ def record(s: State, msg):
 def view(s: State):
     last = len(s.events) - 1
     lines = [Text(e, style="$fg" if i == last else "$muted") for i, e in enumerate(s.events)]
-    return row(
+    return Row(
         Panel(*lines or [Text("press keys or click something", style="$muted")], title="latest events", grow=1),
         Panel(Text("Click the targets:", style="$muted"), Text(""), Button("target A", id="A"), Text(""),
               Button("target B", variant="success", id="B"), title="mouse", width=24),

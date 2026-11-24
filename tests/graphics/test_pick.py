@@ -1,6 +1,6 @@
 """Diagram, GraphView and SequenceView: `on_select` by click or by keys, with no id and no update."""
 
-from tuitela import App, Model, col
+from tuitela import App, Col, Model
 from tuitela.core.keys import Click
 from tuitela.graphics.diagram import Diagram
 from tuitela.graphics.graph import Graph, GraphNode
@@ -30,7 +30,7 @@ def show(m: Picked, node: str) -> Picked:
 
 
 def view(m: Picked):
-    return col(Diagram(m.source, selected=m.node, on_select=show))
+    return Col(Diagram(m.source, selected=m.node, on_select=show))
 
 
 def spot(t: Tester, node: str):

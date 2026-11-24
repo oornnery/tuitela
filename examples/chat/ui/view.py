@@ -11,6 +11,7 @@ from tuitela import (
     Box,
     Clickable,
     Code,
+    Col,
     Collapsible,
     Copies,
     Dock,
@@ -21,14 +22,13 @@ from tuitela import (
     Node,
     Panel,
     Progress,
+    Row,
+    Spacer,
     Spinner,
     Text,
     Viewport,
-    col,
     each,
     markup,
-    row,
-    spacer,
 )
 from tuitela.widgets.terminal import Terminal
 
@@ -110,14 +110,14 @@ def user_view(e: Entry):
 
 def bullet(color: str, i: int):
     """The bullet of a message; clicking it shows the content as received (the "raw" link says so)."""
-    return col(Clickable(Text(f"{BULLET} ", style=color), on_click=toggle_raw, value=i))  # one row tall
+    return Col(Clickable(Text(f"{BULLET} ", style=color), on_click=toggle_raw, value=i))  # one row tall
 
 
 def icon(symbol: str, tip: str, *, on: bool = False, **click):
     """A one-character button: muted, lit while active; the App lights it under the mouse and shows `tip`.
     `click`: what a `Clickable` takes (on_click, value, key)."""
     button = Clickable(Text(symbol, style="bold $primary" if on else "$muted", wrap=False), tip=tip, **click)
-    return col(button)  # one row tall: in a row it would stretch, and the whole side of the answer would be the button
+    return Col(button)  # one row tall: in a row it would stretch, and the whole side of the answer would be the button
 
 
 def raw_icon(e: Entry, i: int, tip: str = "click to view raw (ctrl+r)"):
@@ -129,18 +129,18 @@ def raw_icon(e: Entry, i: int, tip: str = "click to view raw (ctrl+r)"):
 def raw_box(text: str):
     """Content exactly as received: no markdown, numbered lines."""
     title = Text(f"raw · {len(text):,} chars", style="$muted")
-    return Box(col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
+    return Box(Col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
 
 
 def tool_view(e: Entry, i: int):
     more = [raw_icon(e, i, "click to view the full result"), Text(" ")] if e.received else []
-    call = row(bullet("$success", i), *more, Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
+    call = Row(bullet("$success", i), *more, Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
     results = [r for r in e.detail.split("\n")[1:] if r]
     if e.raw and e.received:
-        return col(call, row(Text("  "), raw_box(e.received)))
+        return Col(call, Row(Text("  "), raw_box(e.received)))
     if not results:
         return call
-    return col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
+    return Col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
 
 
 def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
@@ -155,12 +155,12 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
         case "assistant":
             content = raw_box(e.text) if e.raw else body(e.text, markdown)
             if live:
-                return row(bullet("$fg", i), content)
+                return Row(bullet("$fg", i), content)
             copied = Copies(e.text, "answer copied to the clipboard", "click to copy this answer")
-            copy_icon = col(Text(COPY_ICON, style="$muted", id=copied, wrap=False))  # the App copies on a click
-            return row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
+            copy_icon = Col(Text(COPY_ICON, style="$muted", id=copied, wrap=False))  # the App copies on a click
+            return Row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
         case "info":
-            return row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
+            return Row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
             return tool_view(e, i)
         case _:
@@ -183,7 +183,7 @@ def header(m: Chat):
     i, o = m.tokens
     rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
                 (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
-    right = row(mode_badge(m), rest)
+    right = Row(mode_badge(m), rest)
     return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock=True)
 
 
@@ -230,16 +230,16 @@ def sidebar(m: Chat):
             tools[e.text] = tools.get(e.text, 0) + 1
     none = Text("none yet", style="$muted")
     env = (fact("folder", ROOT.name), fact("branch", BRANCH) if BRANCH else None, fact("session", m.session or "—"))
-    name = Clickable(row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
+    name = Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
                      on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-    return Box(col(
-        col(name, *env),
+    return Box(Col(
+        Col(name, *env),
         context_section(m),
         side_section(m, "Files", str(len(files)),
                      *([Text(f, style="$secondary", wrap=False) for f in files] or [none])),
         side_section(m, "Tools", f"{sum(tools.values())} calls",
                      *([fact(f"{n}×", name) for name, n in tools.items()] or [none])),
-        spacer(),
+        Spacer(),
         Text(str(ROOT), style="$muted", wrap=False),
         gap=1,
     ), style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH)
@@ -250,7 +250,7 @@ def status(m: Chat):
         return None
     secs = time.monotonic() - m.started  # the spinner draws again on its own, so the seconds go on
     doing = "Waiting for you…" if m.asks else "Thinking…"
-    return row(
+    return Row(
         Spinner(),
         Text(f" {doing} ", style="$secondary"),
         Text(f"({secs:.0f}s · esc to stop)", style="$muted"),
@@ -295,16 +295,16 @@ def message(shown: tuple[int, Entry, bool, bool], markdown: bool):
     """One message: (index, entry, live, blank line before it)."""
     i, e, live, gap = shown
     node = entry_view(e, i, live, markdown)
-    return col(Text(""), node) if gap else node
+    return Col(Text(""), node) if gap else node
 
 
 def view(m: Chat):
     if m.playing_intro:
         return intro_view()
     last = len(m.entries) - 1
-    log = Viewport(col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", selectable=True, grow=1)
+    log = Viewport(Col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", selectable=True, grow=1)
     prompt = Panel(
-        row(Text("> ", style="$muted"), prompt_field(m)),
+        Row(Text("> ", style="$muted"), prompt_field(m)),
         border_style="$border",
         padding=(0, 1),
     )
@@ -316,5 +316,5 @@ def screen(m: Chat, log: Node, prompt: Node, side: bool) -> Node:
     """The conversation, with the side panel when it is on and the terminal is wide enough for it."""
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
-    return Dock(col(log, status(m), terminal_pane(m), prompt, gap=1), top=header(m) if m.prefs.header else None,
+    return Dock(Col(log, status(m), terminal_pane(m), prompt, gap=1), top=header(m) if m.prefs.header else None,
                 right=sidebar(m) if side else None, bottom=footer, gap=1)

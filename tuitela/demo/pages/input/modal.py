@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import EditorCommand, Help, ModalEditor, ModalEditorState, Model, Panel, Text, col, row
+from .... import Col, EditorCommand, Help, ModalEditor, ModalEditorState, Model, Panel, Row, Text
 from ...page import Page
 
 SAMPLE = '''def greet(name: str) -> str:
@@ -44,9 +44,9 @@ def side(e: ModalEditorState):
              for name, line, column in e.marks] or [Text("ma sets mark a, 'a jumps", style="$muted")]
     recording = f"recording @{e.macro_into}" if e.macro_into else "qa…q records, @a plays"
     last = f" · last @{e.last_macro}" if e.last_macro else ""
-    return col(
-        Panel(col(*registers), title="registers"),
-        Panel(col(*marks), title="marks"),
+    return Col(
+        Panel(Col(*registers), title="registers"),
+        Panel(Col(*marks), title="marks"),
         Panel(Text(recording + last, style="$muted"), title="macros"),
         Panel(Text(e.mode, style="$muted"), title="mode (v V ctrl+v)"),
         width=SIDE_WIDTH,
@@ -55,7 +55,7 @@ def side(e: ModalEditorState):
 
 def view(s: State):
     editor = ModalEditor(s.editor, on_command=run, language="python", relative=True, grow=1)
-    return col(row(editor, side(s.editor), gap=1, grow=1), Help(KEYS), gap=1)
+    return Col(Row(editor, side(s.editor), gap=1, grow=1), Help(KEYS), gap=1)
 
 
 PAGE = Page("Modal editor", "Input", "Vim-like modal editing: counts, operators, text objects, visual and block, "

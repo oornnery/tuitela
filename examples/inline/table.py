@@ -1,6 +1,6 @@
 """Pick a row of a small table: ↑/↓ and enter or a click on a row; a click on a header sorts."""
 
-from tuitela import Footer, Model, Quit, Table, TableState, Update, col, markup, run_inline
+from tuitela import Col, Footer, Model, Quit, Table, TableState, Update, markup, run_inline
 
 REGIONS = TableState(("region", "city", "latency"),
                      (("us-east", "Virginia", "12 ms"), ("eu-west", "Dublin", "84 ms"),
@@ -27,7 +27,7 @@ def cancel(m: Pick) -> Pick:
 def view(m: Pick):
     if m.chosen is not None:
         return markup(f"[bold]?[/] Region [$primary]{m.chosen[0]}[/] [$muted]({m.chosen[1]})[/]")
-    return col(markup("[bold $primary]?[/] Deploy to which region?"), Table(m.rows, on_select=pick), Footer())
+    return Col(markup("[bold $primary]?[/] Deploy to which region?"), Table(m.rows, on_select=pick), Footer())
 
 
 def demo() -> None:

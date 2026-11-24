@@ -1,7 +1,7 @@
 """`FrameMeter`: the App's frame meter on screen (frame time, frames, messages and bytes a second).
 
     App(model, update, view, meter=True)          # the App keeps the meter
-    row(Text("stress"), spacer(), FrameMeter())    # in the view: no code in update
+    Row(Text("stress"), Spacer(), FrameMeter())    # in the view: no code in update
 """
 
 from __future__ import annotations

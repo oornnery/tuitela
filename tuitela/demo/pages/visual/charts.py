@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from .... import BarChart, Model, Panel, Progress, Sparkline, Spinner, Text, Update, approach, col, row
+from .... import BarChart, Col, Model, Panel, Progress, Row, Sparkline, Spinner, Text, Update, approach
 from ...page import Page
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -34,13 +34,13 @@ def label(text: str) -> Text:
 
 def view(s: State):
     bars = [(d, round(50 + 40 * math.sin(s.t / 20 + i))) for i, d in enumerate(WEEK)]
-    return col(
-        row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),
-        row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1)),
-        row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1)),
+    return Col(
+        Row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),
+        Row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1)),
+        Row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1)),
         Text("            space changes the smooth bar's target; approach() moves toward it each step", style="$muted"),
-        row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1)),
-        row(label("Spinner"), row(*(Spinner(style=c, frames=f) for c, f in SPINNERS), gap=2)),
+        Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1)),
+        Row(label("Spinner"), Row(*(Spinner(style=c, frames=f) for c, f in SPINNERS), gap=2)),
         Panel(BarChart(bars, maximum=100, style="$success"), title="BarChart"),
         gap=1,
     )

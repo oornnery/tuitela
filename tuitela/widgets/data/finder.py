@@ -25,7 +25,7 @@ from ...layout.box import Panel
 from ...layout.overlay import Modal
 from ...render.buffer import Buffer
 from ...render.geometry import Rect, first_shown
-from ...render.node import UNSET, Node, Text, Widget
+from ...render.node import UNSET, Child, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import str_width, truncate
 from ..frame.footer import Help
@@ -278,7 +278,7 @@ class Finder(Widget):
     own_targets = True
     default_focus = True  # drawn without an App it looks focused
 
-    def __init__(self, state: FinderState, *, preview: Callable[[Any], Node] | None = None, side: bool = True,
+    def __init__(self, state: FinderState, *, preview: Callable[[Any], Child] | None = None, side: bool = True,
                  placeholder: str = "search…", title: str | None = None, on_pick: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
         super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick}, **layout)
@@ -387,7 +387,7 @@ FINDER_TAG = "finder"  # the click targets of the rows in the `find` dialog: (FI
 class FindDialog(Model):
     finder: FinderState
     title: str = "Find"
-    preview: Callable[[Any], Node] | None = None
+    preview: Callable[[Any], Child] | None = None
 
 
 def _view(f: FindDialog) -> Modal:
@@ -405,7 +405,7 @@ def _picked(f: FindDialog, value: Any) -> tuple[FindDialog, Pop]:
 
 
 def find(items: Sequence[Any], *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
-         preview: Callable[[Any], Node] | None = None, title: str = "Find", query: str = "") -> Push:
+         preview: Callable[[Any], Child] | None = None, title: str = "Find", query: str = "") -> Push:
     """Fuzzy finder in a modal: calls `on_pick(model, value)` or `on_cancel(model)`. Items: str, (text, value) or
     (text, value, note), the note drawn muted on the right (a command palette: the command's key or help).
 

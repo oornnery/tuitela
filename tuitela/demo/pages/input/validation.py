@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .... import Field, FormField, Input, Model, Text, col, row
+from .... import Col, Field, FormField, Input, Model, Row, Text
 from ...page import Page
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -42,7 +42,7 @@ def view(s: State):
     ok = all(e is None for e in errs) and f[0].value and f[3].value
     status = (Text("✓ all good", style="$success") if ok
               else Text("fill in the required fields (*)", style="$muted"))
-    return col(row(fields[0], fields[1], gap=2), row(fields[2], fields[3], gap=2), status, gap=1)
+    return Col(Row(fields[0], fields[1], gap=2), Row(fields[2], fields[3], gap=2), status, gap=1)
 
 
 PAGE = Page("Validation", "Input", "FormField with error, hint and counter; Input with prefix and filters", view, '''

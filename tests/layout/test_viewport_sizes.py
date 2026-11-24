@@ -3,12 +3,11 @@ Text and Markdown inside it draw only the rows in the window."""
 
 import pytest
 
-from tuitela.layout.stack import col
 from tuitela.layout.viewport import Viewport
 from tuitela.render import syntax
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
-from tuitela.render.node import Node, RenderContext, Text, render
+from tuitela.render.node import Col, Node, RenderContext, Text, render
 from tuitela.render.syntax import Code
 from tuitela.render.theme import current_theme, set_theme
 from tuitela.widgets.data.markdown import Markdown
@@ -42,22 +41,22 @@ def test_a_child_drawn_again_is_measured_once():
     probe = Probe()
     views: dict = {}
     for _ in range(3):
-        draw(Viewport(col(probe, *(Text(f"line {i}") for i in range(20))), 4), views=views)
+        draw(Viewport(Col(probe, *(Text(f"line {i}") for i in range(20))), 4), views=views)
     assert probe.measured == 1
 
 
 def test_a_new_width_kept_views_or_theme_measure_it_again():
     probe = Probe()
     views: dict = {}
-    draw(Viewport(col(probe, Text("x")), 1), views=views)
-    draw(Viewport(col(probe, Text("x")), 1), w=40, views=views)
+    draw(Viewport(Col(probe, Text("x")), 1), views=views)
+    draw(Viewport(Col(probe, Text("x")), 1), w=40, views=views)
     assert probe.measured == 2
-    draw(Viewport(col(probe, Text("x")), 1), w=40, views={**views})  # a widget wrote back its kept state
+    draw(Viewport(Col(probe, Text("x")), 1), w=40, views={**views})  # a widget wrote back its kept state
     assert probe.measured == 3
     before = current_theme()
     try:
         set_theme("nord" if before.name != "nord" else "dracula")
-        draw(Viewport(col(probe, Text("x")), 1), w=40, views=views)
+        draw(Viewport(Col(probe, Text("x")), 1), w=40, views=views)
     finally:
         set_theme(before)
     assert probe.measured == 4

@@ -18,13 +18,13 @@ from collections.abc import Callable, Hashable
 from typing import Any
 
 from ...graphics.image import Pixels
-from ...layout.overlay import layers
-from ...layout.stack import center, col
+from ...layout.overlay import Layers
+from ...layout.stack import Center
 from ...render.anim import again, elapsed, report
 from ...render.buffer import Buffer
 from ...render.font import WIDE, Font, grid
 from ...render.geometry import Rect
-from ...render.node import UNSET, Node, Text
+from ...render.node import UNSET, Col, Node, Text
 from .ambient import Rain
 from .reveal import DECODE_SETTLE, DECODE_SPREAD, Reveal
 
@@ -95,18 +95,18 @@ class Logo(Node):
 
     def _tree(self, width: int, frame: int | None, rain: Node | None) -> Node:
         """The logo at `frame` (None: whole), over `rain` when given."""
-        parts: list[Node] = [center(self._pixels(width, frame))]
+        parts: list[Node] = [Center(self._pixels(width, frame))]
         if self.subtitle:
             step = None if frame is None else max(0, frame - SUBTITLE_AFTER) // SUBTITLE_FRAMES
             # on the plain background, so rain behind the logo never runs through the words
             text = f" {self.subtitle} "
             sub = (Text(text, style=SUBTITLE_STYLE) if step is None else
                    Reveal(text, decode=True, cursor=False, style=SUBTITLE_STYLE).at(step))
-            parts += [Text(""), center(sub)]
-        word = col(*parts)
+            parts += [Text(""), Center(sub)]
+        word = Col(*parts)
         if rain is None:
             return word
-        return layers(rain, center(word, grow=1))
+        return Layers(rain, Center(word, grow=1))
 
     def _rain(self) -> Node | None:
         return Rain(color="$primary", density=RAIN_DENSITY) if self.rain else None

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Change, Model, Panel, Setting, Text, Update, col, markup, row, settings
+from .... import Button, Change, Col, Model, Panel, Row, Setting, Text, Update, markup, settings
 from ...page import Page
 
 DENSITIES = ("compact", "normal", "roomy")
@@ -46,8 +46,8 @@ def sample(s: State) -> Panel:
 
 
 def view(s: State):
-    return col(
-        row(Button("Open settings (s)", variant="primary", on_click=open_settings),
+    return Col(
+        Row(Button("Open settings (s)", variant="primary", on_click=open_settings),
             Text(f"  changes: {s.changes} · closed {s.closed} time(s)", style="$muted")),
         markup(f"[$muted]last change:[/] [bold]{s.last}"),
         sample(s),

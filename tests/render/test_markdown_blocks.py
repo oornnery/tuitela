@@ -3,8 +3,7 @@ kept: a growing answer parses only its last block again; a long chat does not pa
 
 import pytest
 
-from tuitela.layout.stack import col
-from tuitela.render.node import render
+from tuitela.render.node import Col, render
 from tuitela.widgets.data import markdown as md
 from tuitela.widgets.data.markdown import Markdown
 
@@ -23,7 +22,7 @@ DOCS = {
 def whole(source: str, copy: bool):
     """The document parsed in one go, as before blocks were kept."""
     nodes, items = md._parse(source.expandtabs(4).split("\n"), copy)
-    return col(*md._space(nodes, items))
+    return Col(*md._space(nodes, items))
 
 
 @pytest.mark.parametrize("name", DOCS)

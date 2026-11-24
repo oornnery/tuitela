@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Model, Panel, Tabs, Text, Update, center, col
+from .... import Center, Col, Model, Panel, Tabs, Text, Update
 from ....widgets.effects.ambient import Fireworks, Rain, Snow
 from ....widgets.effects.reveal import Reveal
 from ...page import Page
@@ -23,12 +23,12 @@ class State(Model):
 def section(s: State):
     name = SECTIONS[s.section]
     if name == "Reveal":
-        return col(Reveal(TITLE, speed=2, style="bold", key=("title", s.plays)),
+        return Col(Reveal(TITLE, speed=2, style="bold", key=("title", s.plays)),
                    Reveal(SECRET, decode=True, style="bold $success", key=("secret", s.plays)),
                    Text("enter restarts", style="$muted"), gap=1)
     card = Panel(Text(f"{name}(content=card)"), Text(NOTES[name], style="$muted"), title="on top",
                  style="on $surface", width=CARD_WIDTH)
-    return BACKGROUNDS[name](content=center(card), grow=1)
+    return BACKGROUNDS[name](content=Center(card), grow=1)
 
 
 def set_section(s: State, index: int) -> State:
@@ -36,7 +36,7 @@ def set_section(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return col(Tabs(SECTIONS, s.section, on_change=set_section), section(s), gap=1)
+    return Col(Tabs(SECTIONS, s.section, on_change=set_section), section(s), gap=1)
 
 
 update = Update()
@@ -50,5 +50,5 @@ def restart(s: State) -> State:
 PAGE = Page("Effects", "Visual", "Text reveal, matrix rain, snow and fireworks", view, '''
 Reveal("Hello", speed=2)        Reveal("ACCESS GRANTED", decode=True, on_done=unlock)
 Rain()   Snow()   Fireworks()               # play by themselves on the App's clock
-Snow(content=Panel(card))                   # or layers(Snow(), card)
+Snow(content=Panel(card))                   # or Layers(Snow(), card)
 ''', State(), update)

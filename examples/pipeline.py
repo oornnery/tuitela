@@ -8,7 +8,7 @@ Drag boxes and wires with the mouse; ctrl+t switches the theme.
 
 import operator
 
-from tuitela import App, Footer, Header, Model, Panel, Update, col
+from tuitela import App, Col, Footer, Header, Model, Panel, Update
 from tuitela.graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
@@ -125,7 +125,7 @@ def changed(m: Pipeline, change: Edit) -> Pipeline:
 
 def view(m: Pipeline):
     counts = f"{len(m.editor.boxes)} boxes · {len(m.editor.wires)} wires"
-    return col(
+    return Col(
         Header("pipeline", m.status, right=counts),
         Panel(NodeEditor(m.editor, on_change=changed, grow=1), title="dataflow", grow=1),
         Footer(),

@@ -3,7 +3,7 @@ callbacks with no app code."""
 
 from datetime import date
 
-from tuitela import App, Click, Field, Footer, Input, Model, Scroll, Update, col
+from tuitela import App, Click, Col, Field, Footer, Input, Model, Scroll, Update
 from tuitela.testing import Tester
 from tuitela.widgets.data.list import List, ListState
 from tuitela.widgets.input.autocomplete import Autocomplete, Suggest
@@ -53,7 +53,7 @@ def click_text(t: Tester, text: str, skip: int = 0) -> Tester:
 
 
 def tags_view(m: Shop):
-    return col(Tags(m.tags, on_change=logged), Input(m.note), Footer())
+    return Col(Tags(m.tags, on_change=logged), Input(m.note), Footer())
 
 
 def test_tags_add_remove_and_click_on_the_cross():
@@ -73,7 +73,7 @@ def test_tags_add_remove_and_click_on_the_cross():
 
 
 def city_view(m: Shop):
-    return col(Autocomplete(m.city, CITIES, on_pick=logged), Input(m.note))
+    return Col(Autocomplete(m.city, CITIES, on_pick=logged), Input(m.note))
 
 
 def test_autocomplete_keys_pick_with_tab_and_enter():
@@ -101,7 +101,7 @@ def test_autocomplete_click_on_a_row_picks_and_outside_closes():
 
 
 def choices_view(m: Shop):
-    return col(RadioGroup(SIZES, m.size, on_change=set_size),
+    return Col(RadioGroup(SIZES, m.size, on_change=set_size),
                List(m.langs, multi=True, on_change=logged))
 
 
@@ -128,7 +128,7 @@ def test_multi_list_toggles_by_key_and_click():
 
 
 def headers_view(m: Shop):
-    return col(KeyValueEditor(m.headers, on_change=logged), Input(m.note))
+    return Col(KeyValueEditor(m.headers, on_change=logged), Input(m.note))
 
 
 def test_key_value_editor_edits_and_lets_tab_leave_at_the_last_cell():
@@ -150,7 +150,7 @@ def test_key_value_editor_click_moves_to_a_cell_and_toggles_the_check():
 
 
 def calendar_view(m: Shop):
-    return col(Calendar(m.day, on_pick=logged), Input(m.note))
+    return Col(Calendar(m.day, on_pick=logged), Input(m.note))
 
 
 def test_calendar_moves_by_key_and_picks_with_enter_and_click():

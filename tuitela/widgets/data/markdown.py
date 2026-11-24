@@ -10,9 +10,8 @@ import re
 from functools import lru_cache
 
 from ...layout.box import Box, Rule
-from ...layout.stack import col, row
 from ...render.buffer import Buffer
-from ...render.node import Component, Node, Rect, Text
+from ...render.node import Col, Component, Node, Rect, Row, Text
 from ...render.style import Style, StyleLike, as_style, safe_link
 from ...render.syntax import Code
 
@@ -243,7 +242,7 @@ def _parse(lines: list[str], copy: bool) -> tuple[list[Node], set[int]]:
             while i < len(lines) and lines[i].strip().startswith(">"):
                 quote.append(lines[i].strip()[1:].strip())
                 i += 1
-            out.append(row(Text("▎", style="$secondary"), inline(" ".join(quote), style="italic $muted")))
+            out.append(Row(Text("▎", style="$secondary"), inline(" ".join(quote), style="italic $muted")))
             continue
         elif m := _BULLET.match(line):
             flush()
@@ -255,7 +254,7 @@ def _parse(lines: list[str], copy: bool) -> tuple[list[Node], set[int]]:
                 i += 1
                 text.append(lines[i].strip())
             items.add(len(out))
-            out.append(row(Text("  " * indent + f" {bullet} ", style="$primary"), inline(" ".join(text))))
+            out.append(Row(Text("  " * indent + f" {bullet} ", style="$primary"), inline(" ".join(text))))
         else:
             para.append(line)
         i += 1
@@ -275,7 +274,7 @@ def _space(nodes: list[Node], items: set[int]) -> list[Node]:
 
 @lru_cache(maxsize=MARKDOWN_CACHE)
 def _build(source: str, copy: bool = False) -> Node:
-    return col(*_blocks(source, copy))
+    return Col(*_blocks(source, copy))
 
 
 class Markdown(Component):

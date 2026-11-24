@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Field, Help, Input, Model, Panel, Text, TextArea, Update, col, copy, focus, row, toast
+from .... import Col, Field, Help, Input, Model, Panel, Row, Text, TextArea, Update, copy, focus, toast
 from ...page import Page
 
 SAMPLE = """Monday: buy apples and bananas.
@@ -22,9 +22,9 @@ class State(Model):
 def view(s: State):
     sel = s.text.selection
     status = f"selection {sel[0]}–{sel[1]}: {s.text.selected_text!r}" if sel else f"cursor at {s.text.cursor}"
-    return col(
+    return Col(
         Panel(TextArea(s.text, line_numbers=True, on_cancel=to_search), title="TextArea (esc: search)"),
-        row(Text("find ", style="$muted"), Input(s.query, placeholder="text…", on_submit=find_next, grow=1),
+        Row(Text("find ", style="$muted"), Input(s.query, placeholder="text…", on_submit=find_next, grow=1),
             Text("  enter: next · shift+enter: previous", style="$muted")),
         Text(status, style="$muted", wrap=False),
         Text(f"copied: {s.copied!r}" if s.copied else "select some text and press alt+c", style="$muted"),

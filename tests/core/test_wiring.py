@@ -9,6 +9,7 @@ from tuitela import (
     Button,
     Checkbox,
     Click,
+    Col,
     Field,
     Footer,
     Input,
@@ -17,6 +18,7 @@ from tuitela import (
     ListState,
     Model,
     Panel,
+    Row,
     Scroll,
     Select,
     SelectState,
@@ -29,7 +31,6 @@ from tuitela import (
     Viewport,
     alert,
     choose,
-    col,
     confirm,
     find,
     focus,
@@ -38,7 +39,6 @@ from tuitela import (
     pop,
     prompt,
     push,
-    row,
     settings,
     work,
 )
@@ -63,12 +63,12 @@ class Page(Model):
     rows: tuple = ()
 
 
-class Row(Model):
+class Line(Model):
     note: Field = Field()
 
 
 class Notes(Model):
-    rows: tuple[Row, ...] = (Row(Field("a")), Row(Field("b")))
+    rows: tuple[Line, ...] = (Line(Field("a")), Line(Field("b")))
 
 
 class Two(Model):
@@ -89,7 +89,7 @@ def logged(m: Two, *entry) -> Two:
 
 def two_view(m: Two):
     fields = (Input(m.second), Input(m.first)) if m.swapped else (Input(m.first), Input(m.second))
-    return col(*fields)
+    return Col(*fields)
 
 
 def app(model, view, update=None, size=(40, 12)) -> Tester:
@@ -100,7 +100,7 @@ def app(model, view, update=None, size=(40, 12)) -> Tester:
 
 
 def test_index_finds_states_at_the_top_in_nested_models_and_in_tuples_of_models():
-    page = Page(rows=(Row(Field("x")), Row(Field("y"))))
+    page = Page(rows=(Line(Field("x")), Line(Field("y"))))
     paths = index(page)
     assert paths[id(page.form.name)] == ("form", "name")
     assert paths[id(page.rows[1].note)] == ("rows", 1, "note")
@@ -125,13 +125,13 @@ def test_the_same_state_object_in_two_fields_is_a_clear_error():
 
 
 def test_typing_in_a_nested_field_writes_back_at_its_path():
-    t = app(Page(), lambda m: col(Input(m.form.name), Input(m.form.email)))
+    t = app(Page(), lambda m: Col(Input(m.form.name), Input(m.form.email)))
     t.type("ana").press("tab").type("a@b")
     assert t.model.form.name.value == "ana" and t.model.form.email.value == "a@b"
 
 
 def test_a_field_inside_a_tuple_of_models_is_written_back():
-    t = app(Notes(), lambda m: col(*(Input(r.note) for r in m.rows)))
+    t = app(Notes(), lambda m: Col(*(Input(r.note) for r in m.rows)))
     t.press("tab").type("!")
     assert [r.note.value for r in t.model.rows] == ["a", "b!"]
 
@@ -175,7 +175,7 @@ def test_focus_effect_with_a_dotted_path_none_and_back():
     update.key("f2")(jump)
     update.key("f3")(out)
     update.key("f4")(back)
-    t = app(Page(), lambda m: col(Input(m.form.name), Input(m.form.email)), update)
+    t = app(Page(), lambda m: Col(Input(m.form.name), Input(m.form.email)), update)
     t.press("f2")
     assert t.focus == ("form", "email")
     t.press("f3").type("x")
@@ -186,7 +186,7 @@ def test_focus_effect_with_a_dotted_path_none_and_back():
 
 def test_when_the_focused_widget_disappears_the_focus_moves_to_the_nearest():
     def view(m):
-        return col(Input(m.first), *(() if m.swapped else (Input(m.second),)), Button("ok", on_click=out))
+        return Col(Input(m.first), *(() if m.swapped else (Input(m.second),)), Button("ok", on_click=out))
 
     def out(m):
         return m
@@ -200,7 +200,7 @@ def test_when_the_focused_widget_disappears_the_focus_moves_to_the_nearest():
 
 
 def test_a_panel_lights_up_when_the_focus_is_inside():
-    t = app(Two(), lambda m: row(Panel(Input(m.first), title="a", width=20),
+    t = app(Two(), lambda m: Row(Panel(Input(m.first), title="a", width=20),
                                                 Panel(Input(m.second), title="b", width=20)), size=(40, 4))
     lit = t.app._last.styles[0][0]  # top-left corner of the first panel
     other = t.app._last.styles[20][0]
@@ -215,7 +215,7 @@ def test_a_panel_lights_up_when_the_focus_is_inside():
 def test_a_focused_input_takes_q_and_a_focused_list_lets_it_reach_the_app():
     update = Update()
     update.key("q")(quit_shortcut)
-    t = app(Two(), lambda m: col(Input(m.first), List(m.items)), update)
+    t = app(Two(), lambda m: Col(Input(m.first), List(m.items)), update)
     t.press("q")
     assert t.model.first.value == "q" and t.model.log == ()
     t.press("tab", "q")
@@ -227,7 +227,7 @@ def quit_shortcut(m: Two) -> Two:
 
 
 def test_the_default_q_quits_only_when_no_widget_takes_it():
-    t = app(Two(), lambda m: col(Input(m.first), List(m.items)))
+    t = app(Two(), lambda m: Col(Input(m.first), List(m.items)))
     t.press("q")
     assert t.running and t.model.first.value == "q"
     t.press("tab", "q")
@@ -237,7 +237,7 @@ def test_the_default_q_quits_only_when_no_widget_takes_it():
 def test_an_open_dropdown_keeps_the_keys_and_closes_on_an_outside_click():
     update = Update()
     update.key("down", "tab")(quit_shortcut)  # app shortcuts that would steal the keys
-    t = app(Two(), lambda m: col(Select(m.mode, on_change=changed), Input(m.first)), update, size=(30, 10))
+    t = app(Two(), lambda m: Col(Select(m.mode, on_change=changed), Input(m.first)), update, size=(30, 10))
     t.press("enter", "down", "tab")
     assert t.model.mode.open is False and t.model.log == () and t.focus == ("mode",)  # tab closed it
     t.press("enter", "down")
@@ -263,7 +263,7 @@ def test_a_textarea_keeps_tab():
         body: Field = Field(multiline=True)
         title: Field = Field()
 
-    t = app(Doc(), lambda m: col(TextArea(m.body), Input(m.title)))
+    t = app(Doc(), lambda m: Col(TextArea(m.body), Input(m.title)))
     t.press("tab")
     assert t.focus == ("body",) and t.model.body.value == "    "
 
@@ -284,7 +284,7 @@ def saved(m: Two, text: str):
 
 
 def test_button_callbacks_with_no_argument_and_with_value():
-    t = app(Two(), lambda m: row(Button("+", on_click=add_one, key="plus"),
+    t = app(Two(), lambda m: Row(Button("+", on_click=add_one, key="plus"),
                                  Button("x", on_click=remove_item, value=7, key="remove")))
     t.press("enter")
     t.click("remove")
@@ -293,14 +293,14 @@ def test_button_callbacks_with_no_argument_and_with_value():
 
 
 def test_input_submit_with_the_text_and_a_returned_cmd():
-    t = app(Two(), lambda m: col(Input(m.first, on_submit=saved), Input(m.second)))
+    t = app(Two(), lambda m: Col(Input(m.first, on_submit=saved), Input(m.second)))
     t.type("milk").press("enter")
     assert t.model.log == (("saved", "milk"),) and t.focus == ("second",)
 
 
 def test_plain_value_widgets_report_the_new_value():
     def view(m: Two):
-        return col(Checkbox(m.agree, "I accept", on_change=set_agree), Switch(m.dark, "dark", on_change=set_dark),
+        return Col(Checkbox(m.agree, "I accept", on_change=set_agree), Switch(m.dark, "dark", on_change=set_dark),
                    Slider(m.volume, on_change=set_volume))
 
     t = app(Two(), view)
@@ -403,7 +403,7 @@ def test_app_with_keys_and_no_update():
         """add one"""
         return bump(m)
 
-    t = Tester(App(Flags(), {"+": inc}, lambda m: col(Text(str(m.n)), Footer())), (40, 3))
+    t = Tester(App(Flags(), {"+": inc}, lambda m: Col(Text(str(m.n)), Footer())), (40, 3))
     t.press("+", "+")
     assert t.model.n == 2 and "+ add one" in t.screen() and "q quit" in t.screen()
 
@@ -412,7 +412,7 @@ def test_footer_shows_the_active_shortcuts_and_the_focused_widget_keys():
     update = Update()
     update.key("e", help="edit", when="editing")(bump)
     update.key("n", help="new")(bump)
-    t = Tester(App(Flags(), update, lambda m: col(List(("a", "b")), Footer())), (60, 4))
+    t = Tester(App(Flags(), update, lambda m: Col(List(("a", "b")), Footer())), (60, 4))
     assert "n new · ctrl+t theme · ↑/↓ move · enter select · q quit" in t.screen() and "edit" not in t.screen()
 
 
@@ -556,7 +556,7 @@ class Detail(Model):
 
 
 def detail_view(m: Detail):
-    return col(Text(f"detail {m.depth}"), Input(m.note))
+    return Col(Text(f"detail {m.depth}"), Input(m.note))
 
 
 def detail_close(m: Detail):
@@ -606,9 +606,9 @@ def test_screens_push_two_levels_pop_with_values_and_keep_their_focus():
 
 def test_a_viewport_scrolls_by_itself_and_follows_the_focus():
     class Long(Model):
-        fields: tuple = tuple(Row(Field(str(i))) for i in range(10))
+        fields: tuple = tuple(Line(Field(str(i))) for i in range(10))
 
-    t = app(Long(), lambda m: Viewport(col(*(Input(r.note) for r in m.fields))), size=(20, 3))
+    t = app(Long(), lambda m: Viewport(Col(*(Input(r.note) for r in m.fields))), size=(20, 3))
     def first_column(t: Tester) -> str:
         return "".join(line[0] for line in t.screen().split("\n"))
 
@@ -633,14 +633,14 @@ def test_a_no_op_key_draws_no_frame():
 
 
 def test_render_without_an_app_keeps_the_old_look():
-    buf = render(col(Input(Field("hi")), Button("b")), 10, 2)
+    buf = render(Col(Input(Field("hi")), Button("b")), 10, 2)
     assert buf.cursor is not None and buf.widgets == []
 
 
 def test_a_shortcut_clicked_in_the_footer_reaches_the_app_while_a_field_has_the_focus():
     update = Update()
     update.key("e", help="edit")(bump)
-    t = Tester(App(Flags(), update, lambda m: col(Input(Field()), Footer())), (40, 3))
+    t = Tester(App(Flags(), update, lambda m: Col(Input(Field()), Footer())), (40, 3))
     t.click(Press("e"))
     assert t.model.n == 1
 

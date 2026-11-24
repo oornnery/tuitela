@@ -2,7 +2,7 @@
 
 import pytest
 
-from tuitela import App, Model, Scroll, Text, Update, col
+from tuitela import App, Col, Model, Scroll, Text, Update
 from tuitela.testing import Tester
 from tuitela.widgets.data.finder import Finder, FinderState, find
 from tuitela.widgets.data.log import Log, LogState
@@ -41,7 +41,7 @@ def preview(path: str) -> Text:
 
 
 def tabs_view(m: Shell):
-    return col(Tabs(m.tabs, m.tab, on_change=set_tab, id="tabs"),
+    return Col(Tabs(m.tabs, m.tab, on_change=set_tab, id="tabs"),
                Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close_tab, id="closable"))
 
 

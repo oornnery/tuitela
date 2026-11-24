@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Code, Model, Text, Update, col, toast
+from .... import Code, Col, Model, Text, Update, toast
 from ....widgets.data.finder import Finder, FinderState
 from ...page import Page
 
@@ -44,7 +44,7 @@ def opened(s: State, path: str):
 def view(s: State):
     status = Text(("opened ", "$muted"), (s.opened, "bold $success")) if s.opened else \
         Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
-    return col(Finder(s.files, preview=preview, on_pick=opened, grow=1), status, gap=1)
+    return Col(Finder(s.files, preview=preview, on_pick=opened, grow=1), status, gap=1)
 
 
 update = Update()

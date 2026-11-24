@@ -6,18 +6,18 @@ from .... import (
     Box,
     Button,
     Checkbox,
+    Col,
     Field,
     Input,
     Model,
     Panel,
+    Row,
     Select,
     SelectState,
     Switch,
     Text,
     TextArea,
-    col,
     focus,
-    row,
     toast,
 )
 from ...page import Page
@@ -56,12 +56,12 @@ def save(s: State):
 
 
 def line(label: str, widget, height: int = 1):
-    return row(Text(label, style="$muted", width=10), widget, height=height)
+    return Row(Text(label, style="$muted", width=10), widget, height=height)
 
 
 def view(s: State):
     return Panel(
-        col(
+        Col(
             line("Name", Box(Input(s.name, placeholder="your name", on_submit=save), style=SURFACE, padding=(0, 1),
                              grow=1)),
             line("Notes", Box(TextArea(s.notes, placeholder="write something… (esc leaves)",

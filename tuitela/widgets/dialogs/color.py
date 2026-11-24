@@ -14,10 +14,9 @@ from ...core.keys import Click, Key, Paste
 from ...core.state import Field, Model, clamp
 from ...core.update import Update
 from ...layout.overlay import Modal
-from ...layout.stack import row
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
-from ...render.node import Node, Text
+from ...render.node import Node, Row, Text
 from ...render.style import Style
 from ...render.theme import current_theme
 from ..frame.footer import Help
@@ -196,7 +195,7 @@ _UPDATE.on(Click, target=(SWATCH_TAG, int, int))(_clicked)
 def _hex_line(c: ColorPick) -> Node:
     if c.hex is None:
         return Text(("# ", "bold $primary"), ("type a hex color", "$muted"), wrap=False)
-    return row(Text("# ", style="bold $primary"),
+    return Row(Text("# ", style="bold $primary"),
                Input(c.hex, placeholder="rrggbb", width=HEX_DIGITS + 1, on_change=_typed, on_submit=_picked,
                      on_cancel=_stop_typing))
 

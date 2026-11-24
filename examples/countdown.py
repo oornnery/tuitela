@@ -15,6 +15,8 @@ import math
 from tuitela import (
     App,
     Button,
+    Center,
+    Col,
     Fireworks,
     Footer,
     Gauge,
@@ -25,16 +27,14 @@ from tuitela import (
     Model,
     Panel,
     Progress,
+    Row,
     Text,
     Timer,
     TimerState,
     Update,
-    center,
-    col,
     focus,
     format_duration,
     prompt,
-    row,
     toast,
 )
 
@@ -164,32 +164,32 @@ def face(m: Timers, t: Alarm) -> list:
     ratio = t.clock.ratio()
     if m.arc:
         color = "$error" if ratio > WARN else "$warning" if ratio > HALF else "$success"
-        return [center(Gauge(ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
-                center(Timer(t.clock, style="bold $primary"))]
-    return [center(Timer(t.clock, big=True, colors=COLORS)),
+        return [Center(Gauge(ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
+                Center(Timer(t.clock, style="bold $primary"))]
+    return [Center(Timer(t.clock, big=True, colors=COLORS)),
             Progress(ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")]
 
 
 def clock(m: Timers):
     t = m.timers.current
     if t is None:
-        return center(Text("no timers: press 1-4 or n", style="$muted"), grow=1)
-    buttons = row(Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle"),
+        return Center(Text("no timers: press 1-4 or n", style="$muted"), grow=1)
+    buttons = Row(Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle"),
                   Button("Reset", on_click=reset, key="reset"),
                   Button("Delete", variant="error", on_click=delete, key="delete"),
                   Button("Digits" if m.arc else "Arc", on_click=switch_face, key="face"), gap=2)
-    card = center(Panel(col(*face(m, t), buttons, gap=1), title=t.name, style="on $surface", padding=(1, 3),
+    card = Center(Panel(Col(*face(m, t), buttons, gap=1), title=t.name, style="on $surface", padding=(1, 3),
                         width=56))
     return Fireworks(content=card, density=DENSITY if m.celebrating else 0, grow=1)
 
 
 def view(m: Timers):
-    presets = row(*(Button(name, on_click=add_preset, value=i, key=("preset", i))
+    presets = Row(*(Button(name, on_click=add_preset, value=i, key=("preset", i))
                     for i, (name, _) in enumerate(PRESETS)),
                   Button("Custom…", on_click=custom, key="custom"), gap=1)
-    return col(
+    return Col(
         Header("countdown", f"{len(m.timers)} timers", right=f"focus {format_duration(m.worked.elapsed())}"),
-        row(Panel(List(m.timers, render=label, id="timers"), title="timers", width=30), clock(m), gap=1, grow=1),
+        Row(Panel(List(m.timers, render=label, id="timers"), title="timers", width=30), clock(m), gap=1, grow=1),
         presets,
         Footer(),
         gap=1,

@@ -5,9 +5,9 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from ...layout.stack import Row, Spacer
+from ...layout.stack import Spacer
 from ...render.buffer import Buffer
-from ...render.node import Component, Node, Rect, Text
+from ...render.node import Component, Node, Rect, Row, Text
 from ...render.style import StyleLike
 from ...render.text import str_width
 from ..feedback.spinner import Spinner

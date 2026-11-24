@@ -1,6 +1,6 @@
 """Pick one option from a list: ↑/↓ and enter, or a click."""
 
-from tuitela import Footer, List, Model, Quit, Update, col, markup, run_inline
+from tuitela import Col, Footer, List, Model, Quit, Update, markup, run_inline
 
 
 class Choose(Model):
@@ -24,7 +24,7 @@ def cancel(m: Choose) -> Choose:
 def view(m: Choose):
     if m.chosen is not None:
         return markup(f"[bold]?[/] {m.question} [$primary]{m.chosen}[/]")
-    return col(markup(f"[bold $primary]?[/] {m.question}"), List(m.options, on_select=pick), Footer())
+    return Col(markup(f"[bold $primary]?[/] {m.question}"), List(m.options, on_select=pick), Footer())
 
 
 def ask(question: str, options: tuple[str, ...]) -> str | None:

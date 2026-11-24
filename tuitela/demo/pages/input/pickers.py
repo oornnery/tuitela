@@ -5,19 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .... import (
-    Button,
-    Model,
-    Panel,
-    Style,
-    Text,
-    Update,
-    col,
-    pick_color,
-    pick_date,
-    pick_file,
-    wrap,
-)
+from .... import Button, Col, Model, Panel, Style, Text, Update, Wrap, pick_color, pick_date, pick_file
 from ...page import Page
 
 START_COLOR = "#7aa2f7"
@@ -49,8 +37,8 @@ def view(s: State):
     buttons = [Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
                for tag, (label, key) in DIALOGS.items()]
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
-    return col(
-        wrap(*buttons, gap=2),
+    return Col(
+        Wrap(*buttons, gap=2),
         Panel(answer("file", s.file), answer("save", s.saved), answer("folder", s.folder), answer("date", s.day),
               answer("color", s.color), swatch, swatch, title="Latest answers"),
         Text(s.last, style="$muted"),

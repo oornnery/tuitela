@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable
 
 from .... import (
+    Col,
     Model,
     Progress,
+    Row,
     Text,
     Timer,
     TimerState,
@@ -14,14 +16,12 @@ from .... import (
     Update,
     blend,
     bounce,
-    col,
     ease_in,
     ease_in_out,
     ease_out,
     frame_now,
     linear,
     pulse,
-    row,
 )
 from ....render.anim import again, elapsed
 from ....render.buffer import Buffer
@@ -79,12 +79,12 @@ def label(text: str) -> Text:
 
 
 def view(s: State):
-    rows = [row(label(name), Eased(ease, ("ease", name, s.plays), grow=1)) for name, ease in EASES]
-    return col(
+    rows = [Row(label(name), Eased(ease, ("ease", name, s.plays), grow=1)) for name, ease in EASES]
+    return Col(
         *rows,
-        row(label("pulse+blend"), Breathing()),
-        row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays))),
-        row(label(""), Timer(s.clock, big=True, colors=("$primary", "$secondary"))),
+        Row(label("pulse+blend"), Breathing()),
+        Row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays))),
+        Row(label(""), Timer(s.clock, big=True, colors=("$primary", "$secondary"))),
         gap=1,
     )
 
