@@ -6,6 +6,7 @@ change in any minor version.
 ## [Unreleased]
 
 ### Fixed
+- Python 3.13: a thread job's `on_done` / `on_error` could arrive before its last `on_progress` calls.
 - Windows: a dropped file quoted with `'...'` is found (the quotes were kept as part of the path).
 - Explorer example: tree keys, search and the finder use `/` on Windows too; sorting by size keeps folders in name
   order (a folder's own size depends on the file system, so macOS listed them by number of entries).
