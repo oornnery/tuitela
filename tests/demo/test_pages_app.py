@@ -57,3 +57,14 @@ def test_frame_footer_keeps_its_gap_and_help_stays_on_one_line(open_page):
     narrow = open_page(frame.PAGE, (36, 60)).screen().splitlines()
     starts = [line.strip("│ ").split(" ·")[0] for line in narrow]
     assert not any(start in ("/ search", "q quit", "enter open") for start in starts)  # wrap=False: cut, not wrapped
+
+
+def test_layers_key_menu_is_a_titled_box_with_a_shortcut_per_line(open_page):
+    t = open_page(layers.PAGE)
+    t.press("k")
+    lines = t.screen().splitlines()
+    top = next(i for i, line in enumerate(lines) if "─ Space ─" in line)
+    assert lines[top + 1].strip("│ ").startswith("f") and "Open file picker" in lines[top + 1]
+    assert "Write changes to disk" in lines[top + 2]
+    t.press("esc")
+    assert "─ Space ─" not in t.screen()

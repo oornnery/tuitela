@@ -9,6 +9,7 @@ from tuitela import (
     Button,
     Footer,
     Header,
+    Help,
     Model,
     Row,
     Rule,
@@ -24,7 +25,9 @@ from tuitela import (
     render_to_string,
     set_solid,
 )
+from tuitela.core.keys import Press
 from tuitela.testing import Tester
+from tuitela.widgets.data.finder import Finder, FinderState
 
 
 @pytest.fixture
@@ -115,3 +118,61 @@ def test_a_rule_puts_its_title_where_align_says():
 def test_dashed_and_dotted_borders():
     assert render_to_string(Box(Text("x"), border="dashed"), 5, 3).splitlines() == ["┌╌╌╌┐", "╎x  ╎", "└╌╌╌┘"]
     assert render_to_string(Box(Text("x"), border="dotted"), 5, 3).splitlines() == ["┌┈┈┈┐", "┊x  ┊", "└┈┈┈┘"]
+
+
+def test_help_in_rows_puts_each_key_on_its_own_line_with_the_descriptions_aligned():
+    keys = (("f", "Open file picker"), ("space, f", "Open file picker"), ("w", "Write changes to disk"))
+    node = Help(keys, rows=True)
+    assert render_to_string(node, 40, 3).splitlines() == [
+        "f         Open file picker", "space, f  Open file picker", "w         Write changes to disk"]
+    assert node.measure(80) == (len("w         Write changes to disk"), 3)
+    assert render_to_string(Help(keys), 80, 1).count("·") == 2  # the plain one: a line
+
+
+def test_help_in_rows_keeps_a_button_per_row():
+    buf = render(Help((("q", "quit"), ("s", "save")), rows=True), 20, 2)
+    assert buf.target_at(4, 0) == Press("q") and buf.target_at(4, 1) == Press("s")
+
+
+def boxed_finder(**options) -> Finder:
+    return Finder(FinderState(("app.py", "view.py", "README.md")), boxed=True, **options)
+
+
+def about(path: str) -> Text:
+    return Text(f"about {path}")
+
+
+def test_a_boxed_finder_has_its_query_over_a_rule_inside_the_box_of_the_list():
+    lines = render_to_string(boxed_finder(), 30, 7).splitlines()
+    assert lines[0] == "┌────────────────────────────┐" and lines[-1] == "└────────────────────────────┘"
+    assert lines[1].startswith("│ › search…") and lines[1].endswith("3/3 │")
+    assert lines[2] == "│ ────────────────────────── │"
+    assert "app.py" in lines[3] and "README.md" in lines[5]
+
+
+def test_a_boxed_finder_puts_the_preview_in_a_box_of_its_own_beside_the_list():
+    lines = render_to_string(boxed_finder(preview=about), 60, 6).splitlines()
+    assert lines[0].count("┌") == 2 and lines[0].count("┐") == 2  # two boxes
+    assert "─ app.py ─" in lines[0] and "about app.py" in lines[1]
+    below = render_to_string(boxed_finder(preview=about, side=False), 40, 12).splitlines()
+    assert below[0].count("┌") == 1 and any("about app.py" in line for line in below[6:])
+
+
+def test_a_boxed_finder_takes_keys_and_clicks_on_its_rows():
+    seen: list[str] = []
+
+    class Files(Model):
+        files: FinderState = FinderState(("app.py", "view.py", "README.md"))
+
+    def opened(m: Files, path: str) -> Files:
+        seen.append(path)
+        return m
+
+    def view(m: Files):
+        return Finder(m.files, boxed=True, on_pick=opened, id="files")
+
+    t = Tester(App(Files(), view), (40, 8))
+    t.type("vi").press("enter")
+    assert seen == ["view.py"] and "1/3" in t.screen()
+    t.press("backspace", "backspace").click(("files", 2)).click(("files", 2))
+    assert seen[-1] == "README.md"

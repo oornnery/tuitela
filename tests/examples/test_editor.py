@@ -194,10 +194,31 @@ def test_undo_history_goes_back_steps(editor):
     assert t.model.current.editor.text.startswith("otes")
 
 
-def test_resize_fits_the_editor_and_theme_key_shows(editor):
+def test_resize_fits_the_editor_and_the_last_line_is_the_info_line(editor):
     t, _root = editor
     t.resize(100, 40)
-    assert t.model.current.editor.rows == 35 and "ctrl+t theme" in t.screen()
+    lines = t.screen().split("\n")[:40]
+    assert t.model.current.editor.rows == 37 and "NORMAL" in lines[-1] and "Ln 1, Col 1" in lines[-1]  # one line
+
+
+def test_space_lists_what_the_next_key_does_until_it_is_pressed(editor):
+    t, _root = editor
+    assert "─ Space ─" not in t.screen()
+    t.press(" ")
+    screen = t.screen()
+    assert "─ Space ─" in screen and "Find a file" in screen and "Write the buffer" in screen
+    t.press("esc")
+    assert "─ Space ─" not in t.screen()  # another key ends the wait
+
+
+def test_the_command_prompt_lists_the_commands_and_explains_the_one_being_typed(editor):
+    t, _root = editor
+    t.press(":")
+    assert "grep" in t.screen() and "bd" in t.screen()
+    t.type("gr")
+    assert "Search the project: :grep text" in t.screen()
+    t.press("tab")
+    assert t.model.current.editor.prompt.value == "grep"
 
 
 def test_overview_shows_the_visible_part_and_the_matches():

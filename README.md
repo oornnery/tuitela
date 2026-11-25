@@ -394,6 +394,11 @@ App(Signup(), signup_view).run()
 - `value=` replaces the event's value: `Button("Remove", on_click=remove, value=i)` calls `remove(m, i)`. This
   is how per-item actions work without lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
+- `Autocomplete(m.draft, suggestions=rows, index=m.menu, columns=True)` is a command line: the names in columns
+  over the field and the description of the marked one in a box. `ModalEditor(commands=...)` shows the same
+  over its `:` prompt, with a fuzzy match, and `info=` puts the app's own text on its status line.
+- `Help(pairs, rows=True)` lists a shortcut per line: in a `Panel` with a title, the menu of a key.
+  `Finder(m.files, preview=show, boxed=True)` draws the list and the preview in a box each.
 - `solid=True` is a second look, blocks of color instead of brackets and lines: a `Button` always filled with
   its variant's color (the focused one is lighter, bold and underlined), the marks of a `Checkbox`, a
   `RadioGroup` and a `Stepper`, a `Switch` that says ON or OFF, a filled `Slider`, the active tab of `Tabs`, and

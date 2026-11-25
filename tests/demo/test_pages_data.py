@@ -164,3 +164,13 @@ def test_code_page_diff_shows_as_much_context_as_asked(open_page):
     t.press("c")
     assert t.model.context == 0 and t.screen().count("@@") == 4  # no context: the two changes are two hunks
     assert " three" not in t.screen()
+
+
+def test_finder_page_switches_to_the_boxed_look_and_back(open_page):
+    t = open_page(finder.PAGE)
+    assert not t.model.boxed and not t.screen().splitlines()[0].startswith("┌")
+    t.press("f2")
+    first = t.screen().splitlines()
+    assert t.model.boxed and first[0].startswith("┌") and first[2].strip("│ ").startswith("───")
+    t.type("app").press("enter")
+    assert t.model.opened  # typing and enter work the same in the box

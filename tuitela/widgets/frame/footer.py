@@ -13,36 +13,58 @@ from ...core.keys import Press
 from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.node import Component, Node, Rect, Row, Text
-from ...render.style import StyleLike, is_solid
+from ...render.style import Style, StyleLike, is_solid
 from ...render.text import str_width
 
+ROW_GAP = 2  # columns between a key and its description in `Help(rows=True)`
 
 class Help(Node):
     """Shortcut line: "↑/k up · q quit". Accepts (key, description) pairs; with none (`Help()`), the running
     app's active shortcuts and the focused widget's keys (one line).
 
-    With `wrap=False` it stays on one line and shows only the shortcuts that fit whole.
+    With `wrap=False` it stays on one line and shows only the shortcuts that fit whole. `rows=True` puts each
+    shortcut on a line of its own, the descriptions aligned: the list of a key menu, in a `Panel` with a title.
+
+        Panel(Help([("f", "Open file picker"), ("w", "Write changes")], rows=True), title="Space")
     """
 
-    __slots__ = ("pairs", "wrap")
+    __slots__ = ("pairs", "rows", "wrap")
 
     def __init__(self, pairs: Iterable[tuple[str, str]] | None = None, *, style: StyleLike = None,
-                 wrap: bool = True, **layout) -> None:
+                 wrap: bool = True, rows: bool = False, **layout) -> None:
         super().__init__(style, **layout)
         self.pairs = None if pairs is None else list(pairs)  # None: read from the App while drawing
         self.wrap = wrap and pairs is not None
+        self.rows = rows
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         if self.pairs is None:
             return max_w, 1
+        if self.rows:
+            widest = max((str_width(desc) for _, desc in self.pairs), default=0)
+            return min(max_w, self._key_width() + widest), len(self.pairs)
         return self._fit(max_w).measure(max_w)
 
     def render(self, buf: Buffer, rect: Rect) -> None:
         if self.pairs is None:  # a fresh copy with the App's shortcuts: the node itself stays reusable
             hints = buf.ctx.hints if buf.ctx is not None else None
-            Help(hints() if hints is not None else [], style=self.style, wrap=False).render(buf, rect)
+            shown = hints() if hints is not None else []
+            Help(shown, style=self.style, wrap=False, rows=self.rows).render(buf, rect)
             return
         super().render(buf, rect)
+
+    def _key_width(self) -> int:
+        """Columns of the key column of the rows look: the widest key and the gap after it."""
+        return max((str_width(k) for k, _ in self.pairs or ()), default=0) + ROW_GAP
+
+    def _render_rows(self, buf: Buffer, rect: Rect) -> None:
+        """One shortcut per line; the whole line is a button for its (first) key."""
+        left = self._key_width()
+        for y, (k, desc) in enumerate((self.pairs or ())[: rect.h], rect.y):
+            line = Rect(rect.x, y, rect.w, 1)
+            buf.put(rect.x, y, k, (self.style | Style(fg="$primary", bold=True)).cell, line)
+            buf.put(rect.x + left, y, desc, (self.style | Style(fg="$muted")).cell, line)
+            buf.regions.append((Press(key_from_label(k)), line))
 
     def _text(self, max_w: int | None = None) -> Text:
         parts: list = []
@@ -62,6 +84,9 @@ class Help(Node):
         return self._text(None if self.wrap else w)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.rows:
+            self._render_rows(buf, rect)
+            return
         self._fit(rect.w).render(buf, rect)
         x = rect.x
         for i, (k, desc) in enumerate(self.pairs or ()):  # each shortcut on the first line is a button for its key

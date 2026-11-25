@@ -22,7 +22,7 @@ def thumb_rows(t: Tester) -> int:
 
 def test_f5_and_set_toggle_wrap_with_the_info_line_and_the_overview(tmp_path):
     t = editor(tmp_path)
-    assert not t.model.wrap and "nowrap" in t.screen() and "f5 wrap" in t.screen()
+    assert not t.model.wrap and "nowrap" in t.screen()
     unwrapped = thumb_rows(t)
     t.press("f5")
     assert t.model.wrap and " wrap " in t.screen().replace("·", " ")

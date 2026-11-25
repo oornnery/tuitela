@@ -35,6 +35,13 @@ change in any minor version.
   of every widget that has it, the buttons of the dialogs included (`default_solid()` reads it).
 - Two more borders, `"dashed"` and `"dotted"`, and `Rule(title, align=)` ("left", "center" or "right").
 - Demo: a Looks page with each of these widgets in its two looks, side by side.
+- A command line look: `Autocomplete(..., columns=True)` lists the names in columns over the whole width of the
+  field, with the description of the marked one in a box; a field low on the screen opens upward.
+  `ModalEditor(commands=[(name, description), ...])` shows the same over its `:` prompt, matched fuzzily (`wq`
+  finds `write-quit`), the best match first, and tab completes it.
+- `ModalEditor(info=)`: the app's own text on the editor's status line, between the message and the position.
+- `Help(pairs, rows=True)`: a shortcut per line with the descriptions aligned, for a key menu in a `Panel`.
+- `Finder(boxed=True)`: the list in a box with the query over a rule inside it, the preview in the box beside.
 - `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The
   demo uses them: its menu no longer takes the room of the page.
 
@@ -44,6 +51,9 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- Editor example: one line at the bottom (mode, message, file info and position; the line of keys is gone),
+  space lists what the next key does in a box at the corner, and `:` lists the commands with their help.
+- Chat example: the `/` and `@` menu is the command line look, over the prompt.
 - A toast is a box: its border takes the color of the kind and the title goes on the top border.
 - The examples and the demo write their views with `yield` and `with`. The README shows `with A(...), B(...):`
   (containers inside each other in one line) and `yield from part(m)` (another generator's nodes in the open

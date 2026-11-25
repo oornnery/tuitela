@@ -402,7 +402,10 @@ def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(
     mentions.refresh_files()
     t = make_tester()
     t.type("/re")
-    assert "/resume" in t.screen() and "/rename" in t.screen() and "name the conversation" in t.screen()
+    lines = t.screen().split("\n")
+    names = next(i for i, line in enumerate(lines) if "/resume" in line and "/rename" in line)  # one row of names
+    prompt = next(i for i, line in enumerate(lines) if "> /re" in line)
+    assert names < prompt and any("resume a saved conversation" in line for line in lines[:names])  # help on top
     t.click(("menu", 1))  # /rename has no options: clicking runs it
     assert "Rename" in t.screen()
     t.press("esc").type("see @no")

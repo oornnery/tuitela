@@ -26,7 +26,7 @@ from ...layout.overlay import Modal
 from ...render.buffer import Buffer
 from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Child, Text, Widget
-from ...render.style import Style, StyleLike
+from ...render.style import Style, StyleLike, as_style
 from ...render.text import str_width, truncate
 from ..frame.footer import Help
 from ..input.field import Input
@@ -54,6 +54,7 @@ PICK_KEYS = ("enter",)
 DEFAULT_ROWS = 12
 PREVIEW_RATIO = 0.5  # share of the width (or height, stacked) given to the preview
 PROMPT = "› "
+BOX_ROWS = 3  # rows the boxed look adds: the two borders of the list and the rule under the query
 MARKER = "›"
 MARKED = Style(bg="$surface", bold=True)
 HIT = Style(fg="$primary", bold=True)
@@ -267,6 +268,7 @@ class Finder(Widget):
 
         Finder(m.files, on_pick=open_file, preview=show)    # open_file(m, value); show(value) -> a node
         Finder(m.cmds, side=False, height=10)               # preview below the list (or none, without `preview`)
+        Finder(m.files, preview=show, boxed=True)           # the list in a box, the query over a rule inside it
 
     Typing filters; ↑/↓ (ctrl+p/ctrl+n), pgup/pgdn and the wheel move the mark; enter or a click on the marked
     row calls `on_pick(model, value)`. `preview(value)` builds the preview of the marked item; only the visible
@@ -274,15 +276,16 @@ class Finder(Widget):
     `(tag, index)`, where the tag is the `id` if given, else the widget.
     """
 
-    __slots__ = ("placeholder", "preview", "side", "title")
+    __slots__ = ("boxed", "placeholder", "preview", "side", "title")
     own_targets = True
     default_focus = True  # drawn without an App it looks focused
 
     def __init__(self, state: FinderState, *, preview: Callable[[Any], Child] | None = None, side: bool = True,
-                 placeholder: str = "search…", title: str | None = None, on_pick: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
+                 placeholder: str = "search…", title: str | None = None, boxed: bool = False,
+                 on_pick: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
+                 style: StyleLike = None, **layout) -> None:
         super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick}, **layout)
-        self.preview, self.side = preview, side
+        self.preview, self.side, self.boxed = preview, side, boxed
         self.placeholder, self.title = placeholder, title
 
     def handles(self, msg: Any) -> bool:
@@ -311,26 +314,47 @@ class Finder(Widget):
         return state.handle(msg), ()
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max_w, 1 + DEFAULT_ROWS
+        return max_w, 1 + DEFAULT_ROWS + (BOX_ROWS if self.boxed else 0)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
+        if self.boxed:
+            self._render_boxed(buf, rect)
+            return
+        self._query(buf, Rect(rect.x, rect.y, rect.w, 1))
+        rows, pane = self._split(Rect(rect.x, rect.y + 1, rect.w, max(0, rect.h - 1)), gap=1)
+        self._rows(buf, rows)
+        self._pane(buf, pane)
+
+    def _render_boxed(self, buf: Buffer, rect: Rect) -> None:
+        """The list in a box of its own, with the query over a rule inside it; the preview is the box beside
+        (or below) it."""
+        box, pane = self._split(rect, gap=0)
+        Panel(focused=bool(self.focused)).render(buf, box)
+        inner = box.inset(1, 2, 1, 2)
+        self._query(buf, Rect(inner.x, inner.y, inner.w, 1))
+        if inner.h > 1:
+            buf.put(inner.x, inner.y + 1, "─" * inner.w, as_style("$border").cell, inner)
+        self._rows(buf, Rect(inner.x, inner.y + 2, inner.w, max(0, inner.h - 2)))
+        self._pane(buf, pane)
+
+    def _query(self, buf: Buffer, line: Rect) -> None:
+        """The prompt, the text being typed and, at the right, how many items match."""
         s = self.state
         counter = f" {len(s.matches)}/{len(s.items)}"
-        Text(PROMPT, style="$primary").render(buf, Rect(rect.x, rect.y, len(PROMPT), 1))
+        Text(PROMPT, style="$primary").render(buf, Rect(line.x, line.y, len(PROMPT), 1))
         Input(s.query, placeholder=self.placeholder, suffix=counter, style=self.style).pin(bool(self.focused))\
-            .render(buf, Rect(rect.x + len(PROMPT), rect.y, max(0, rect.w - len(PROMPT)), 1))
-        body = Rect(rect.x, rect.y + 1, rect.w, max(0, rect.h - 1))
+            .render(buf, Rect(line.x + len(PROMPT), line.y, max(0, line.w - len(PROMPT)), 1))
+
+    def _split(self, body: Rect, gap: int) -> tuple[Rect, Rect]:
+        """The area of the list and the one of the preview (empty without one): side by side, or stacked."""
         if self.preview is None:
-            self._rows(buf, body)
-            return
+            return body, Rect(body.x, body.y, 0, 0)
         if self.side:
             left = int(body.w * (1 - PREVIEW_RATIO))
-            self._rows(buf, Rect(body.x, body.y, left, body.h))
-            self._pane(buf, Rect(body.x + left + 1, body.y, max(0, body.w - left - 1), body.h))
-            return
+            return (Rect(body.x, body.y, left, body.h),
+                    Rect(body.x + left + gap, body.y, max(0, body.w - left - gap), body.h))
         top = int(body.h * (1 - PREVIEW_RATIO))
-        self._rows(buf, Rect(body.x, body.y, body.w, top))
-        self._pane(buf, Rect(body.x, body.y + top, body.w, body.h - top))
+        return Rect(body.x, body.y, body.w, top), Rect(body.x, body.y + top, body.w, body.h - top)
 
     def _pane(self, buf: Buffer, rect: Rect) -> None:
         if rect.w <= 0 or rect.h <= 0 or self.preview is None:
