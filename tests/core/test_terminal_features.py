@@ -7,9 +7,9 @@ import sys
 import pytest
 
 from tuitela import Col, Model, Text, Update, quit
-from tuitela.core import app as app_module
 from tuitela.core import terminal
 from tuitela.core.app import App, Quit, run_inline
+from tuitela.core.draw import KITTY_CLEAR
 from tuitela.core.keys import FocusIn, FocusOut, Key, KeyParser, Paste
 from tuitela.graphics.image import Bitmap, Image, kitty_bitmap_escape
 from tuitela.layout.viewport import Viewport
@@ -512,7 +512,7 @@ def test_kitty_payload_is_written_once_per_change():
 
     out = "".join(run_headless(App(Pic(bmp=RED), pic_update(), pic_view), script, size=(20, 10)))
     assert out.count(red) == 1 and out.count(blue) == 2  # blue again after the resize redraw
-    assert out.count(app_module.KITTY_CLEAR) == 4  # first frame, the switch, the resize, the removal
+    assert out.count(KITTY_CLEAR) == 4  # first frame, the switch, the resize, the removal
     assert f"\x1b[2;1H{red}" in out
 
 

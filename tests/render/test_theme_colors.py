@@ -3,7 +3,7 @@
 import subprocess
 import sys
 
-from tuitela.core.app import _lit
+from tuitela.core.draw import _lit
 from tuitela.graphics.nodes import SELECTED_STYLE, NodeBox, Wire, wire_cells
 from tuitela.render.style import DEFAULT_PALETTE, Style, cell_style, set_color_mode
 from tuitela.render.theme import THEMES, current_theme, set_theme

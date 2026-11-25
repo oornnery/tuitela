@@ -16,7 +16,8 @@ public behavior.
 
 ```
 tuitela/__init__.py   the public API: __all__, lazy loading through _SOURCES
-tuitela/core/         App, Model and Field, Update, effects, workers, keys, focus routing, pilot, terminal drivers
+tuitela/core/         App (app.py; draw.py builds and writes its frames), Model and Field, Update, effects, workers,
+                      keys, focus routing, pilot, terminal drivers
 tuitela/render/       Node, Text, Row/Col, Style, themes, buffer and diff, markup, animation, syntax, SVG/ANSI export
 tuitela/layout/       Align/Center/Wrap (stack), Grid, Dock, Fit, Box/Panel, Viewport, SplitPane, overlay, menu, Scope
 tuitela/widgets/      input, data, feedback, frame, dialogs, effects, editor (folders) and terminal.py
