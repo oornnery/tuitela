@@ -40,7 +40,7 @@ def _allowed_lines(tree: ast.Module) -> set[int]:
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name == "PosixTerminal":
             lines |= set(range(node.lineno, (node.end_lineno or node.lineno) + 1))
-        if _is_os_name_guard(node):
+        if isinstance(node, ast.If) and _is_os_name_guard(node):
             for stmt in node.orelse:
                 lines |= set(range(stmt.lineno, (stmt.end_lineno or stmt.lineno) + 1))
     return lines
@@ -100,5 +100,5 @@ def test_windows_read_loop_joins_split_surrogate_pair(monkeypatch):
     raw = "a😀b".encode("utf-16-le")  # the emoji takes two units (4 bytes)
     term._k32 = _FakeKernel32([raw[:4], raw[4:]], term._stop)  # splits the pair in the middle
     got: list[bytes] = []
-    term._read_loop(_FakeLoop(), got.append)
+    term._read_loop(_FakeLoop(), got.append)  # ty: ignore[invalid-argument-type]
     assert b"".join(got).decode("utf-8") == "a😀b"

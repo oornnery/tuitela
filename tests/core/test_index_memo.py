@@ -59,7 +59,7 @@ def test_a_state_in_two_places_fails_even_when_both_parts_were_indexed_before():
 
 def test_a_state_in_a_dict_still_fails():
     class Holder(Model):
-        fields: dict = None  # type: ignore[assignment]
+        fields: dict = None  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         draft: Field = Field()
 
     ok = Holder(fields={"a": 1})

@@ -87,7 +87,8 @@ def test_menu_bar_click_and_hover_follow_targets():
     bar = bar.handle(MouseMove(0, 0, target=("bar", 0, 2)), tag)
     assert bar.leaf.current.label == "PNG"
     assert bar._picked(Click(0, 0, target=("bar", 0, 2)), tag) is None  # an item with a submenu is not a pick
-    assert bar._picked(Click(0, 0, target=("bar", 0, 2, 1)), tag).label == "SVG"
+    picked = bar._picked(Click(0, 0, target=("bar", 0, 2, 1)), tag)
+    assert picked is not None and picked.label == "SVG"
     assert bar.handle(Click(0, 0, target=("bar", 0)), tag).sub is None  # clicking again closes it
 
 

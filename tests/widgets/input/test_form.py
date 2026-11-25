@@ -171,11 +171,12 @@ def test_choice_options_are_reachable_with_the_arrow_keys_alone():
     plan = FormItem("plan", "Plan", "choice", options=("free", "pro", "team"))
     form = FormState((FormItem("email", "E-mail"), plan, FormItem("terms", "Terms", "check")))
     form = form.handle(Key("down"))  # onto the choice
-    assert form.current.name == "plan" and form.values["plan"] == "free"
+    assert getattr(form.current, "name", None) == "plan" and form.values["plan"] == "free"
     form = form.handle(Key("down")).handle(Key("down"))
-    assert form.current.name == "plan" and form.values["plan"] == "team"  # ↓ walks the options first
+    assert getattr(form.current, "name", None) == "plan" and form.values["plan"] == "team"  # ↓ walks the options first
     form = form.handle(Key(" "))
     assert form.values["plan"] == "free"  # space goes to the next one, wrapping
-    assert form.handle(Key("up")).current.name == "email"  # at the first option ↑ leaves the field
+    assert getattr(form.handle(Key("up")).current, "name", None) == "email"  # at the first option ↑ leaves the field
     form = form.handle(Key("down")).handle(Key("down")).handle(Key("down"))
-    assert form.current.name == "terms" and form.values["plan"] == "team"  # at the last option ↓ leaves it
+    # at the last option ↓ leaves it
+    assert getattr(form.current, "name", None) == "terms" and form.values["plan"] == "team"

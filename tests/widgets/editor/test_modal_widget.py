@@ -65,4 +65,4 @@ def test_clicks_paste_and_wheel_reach_the_editor_without_an_id():
 
 def test_an_editor_is_wired_even_without_callbacks():
     assert ModalEditor(ModalEditorState()).wired() and not ModalEditor(ModalEditorState()).pin(True).wired()
-    assert ModalEditorState().keeps == ("tab",) and ModalEditorState().hints
+    assert ModalEditorState().keeps == ("tab",) and len(ModalEditorState().hints) > 0

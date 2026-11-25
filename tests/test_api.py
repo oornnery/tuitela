@@ -232,7 +232,7 @@ def test_model_and_helpers():
     m = Counter().set(n=2)
     assert m == Counter(2)
     with pytest.raises(AttributeError):
-        m.n = 3  # type: ignore[misc]
+        m.n = 3  # type: ignore[misc]  # ty: ignore[invalid-assignment]
     t = (1, 2, 3)
     assert set_at(t, 1, 9) == (1, 9, 3) and remove_at(t, 0) == (2, 3)
     assert move(t, 0, 5) == ((2, 3, 1), 2)

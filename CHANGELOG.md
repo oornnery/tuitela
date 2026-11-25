@@ -33,6 +33,9 @@ change in any minor version.
 - `solid=True` on more widgets: a `Switch` that says ON or OFF, a filled `Slider`, the steps of a `Stepper` as
   blocks, and `Header` and `Footer` as bars from edge to edge. `set_solid(True)` makes the solid look the default
   of every widget that has it, the buttons of the dialogs included (`default_solid()` reads it).
+- The types of `MenuState(items=)`, `NodeBox(inputs=, outputs=, body=)` and `move_between` take what they accept
+  (lists, a text with line breaks, a dict with any keys).
+- ty checks the tests too.
 - Two more borders, `"dashed"` and `"dotted"`, and `Rule(title, align=)` ("left", "center" or "right").
 - Demo: a Looks page with each of these widgets in its two looks, side by side.
 - A command line look: `Autocomplete(..., columns=True)` lists the names in columns over the whole width of the
@@ -42,6 +45,10 @@ change in any minor version.
 - `ModalEditor(info=)`: the app's own text on the editor's status line, between the message and the position.
 - `Help(pairs, rows=True)`: a shortcut per line with the descriptions aligned, for a key menu in a `Panel`.
 - `Finder(boxed=True)`: the list in a box with the query over a rule inside it, the preview in the box beside.
+  `find(..., boxed=True)` opens the finder that way, over the darkened screen, with no window around it; the
+  editor example's file picker uses it.
+- `fuzzy_filter(text, rows)`: the rows whose letters appear in order, best first. The `:` prompt of the
+  `ModalEditor`, the command field of the demo and the chat's `/` menu match with it.
 - `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The
   demo uses them: its menu no longer takes the room of the page.
 

@@ -2,6 +2,7 @@
 
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -30,7 +31,7 @@ def cancelled(m):
     return m
 
 
-CALLS = {"on_pick": picked, "on_cancel": cancelled}
+CALLS: dict[str, Any] = {"on_pick": picked, "on_cancel": cancelled}
 
 
 def changed(m, change):

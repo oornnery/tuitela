@@ -170,7 +170,7 @@ def test_handles_rejects_app_keys_and_accepts_paste():
 
 def test_parser_reports_ctrl_and_shift_keys():
     events = KeyParser().feed(b"\x1b[1;5D\x1b[1;5C\x1b[3;5~\x1b[1;2H\x1b[1;6D\x08\x7f\x1b\x7f\x1a\x19")
-    assert [e.name for e in events] == ["ctrl+left", "ctrl+right", "ctrl+delete", "shift+home",
+    assert [getattr(e, "name", e) for e in events] == ["ctrl+left", "ctrl+right", "ctrl+delete", "shift+home",
                                         "ctrl+shift+left", "backspace", "backspace", "alt+backspace",
                                         "ctrl+z", "ctrl+y"]
 
@@ -180,7 +180,7 @@ def test_parser_keeps_paste_and_escape_behavior():
     assert p.feed(b"\x1b[200~a\nb") == []
     assert p.feed(b"c\x1b[201~x") == [Paste("a\nbc"), Key("x")]
     assert p.feed(b"\x1b") == [] and p.flush() == [Key("esc")]
-    assert [e.name for e in p.feed(b"\x1bx\r\t\x00")] == ["alt+x", "enter", "tab", "ctrl+space"]
+    assert [getattr(e, "name", e) for e in p.feed(b"\x1bx\r\t\x00")] == ["alt+x", "enter", "tab", "ctrl+space"]
 
 
 # ---------------------------------------------------------------- drawing
@@ -262,5 +262,5 @@ def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor(
     lines = render(area, 12, 5).lines()
     assert [ln.rstrip() for ln in lines] == ["1 hello", "  world", "  this is", "  long", "2 end"]
     at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True).pin(True), 10, 2)
-    assert at_end.lines()[1].startswith("long") and at_end.cursor[:2] == (4, 1)  # scrolled to the cursor's row
+    assert at_end.lines()[1].startswith("long") and (at_end.cursor or ())[:2] == (4, 1)  # scrolled to the cursor's row
     assert render(TextArea(Field(text, multiline=True)).pin(True), 10, 2).lines()[0] == "hello worl"

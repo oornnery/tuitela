@@ -28,7 +28,7 @@ def test_a_changed_shared_argument_builds_every_item():
     each(["a", "b"], card, "!")
     nodes = each(["a", "b"], card, "?")
     assert card.built == ["a", "b", "a", "b"]
-    assert [n.plain for n in nodes] == ["a?", "b?"]
+    assert [n.plain for n in nodes if isinstance(n, Text)] == ["a?", "b?"]
 
 
 def test_a_key_keeps_an_item_s_node_when_items_move():

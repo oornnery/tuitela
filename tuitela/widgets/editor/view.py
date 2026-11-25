@@ -17,7 +17,7 @@ from ...render.node import UNSET, Node, Rect, Row, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
-from ..data.finder import fuzzy_match
+from ..data.finder import fuzzy_filter
 from ..input.autocomplete import Commands
 from ..input.field import Input, TextArea, scroll_start, wrap_rows, wrap_starts
 from .modal import HERE, ModalEditorState
@@ -31,9 +31,6 @@ ScreenRow = tuple[int, int, int, int]  # (line in the shown part, first column, 
 
 COMMAND_ROWS = 5  # rows of command names shown over the `:` prompt
 
-def _best_first(scored: tuple[int, int, tuple[str, str]]) -> tuple[int, int]:
-    """Sort key of a (score, position, command): the higher score first, then the order they were given in."""
-    return -scored[0], scored[1]
 
 class ModalEditor(Widget):
     """Draws a `ModalEditorState`: line numbers, the text (a `TextArea`), search matches and a status line with the
@@ -81,9 +78,7 @@ class ModalEditor(Widget):
         typed = s.prompt.value
         if s.mode != COMMAND or s.prompt_kind != ":" or " " in typed:
             return []
-        scored = [(found[0], i, c) for i, c in enumerate(self.commands)
-                  if (found := fuzzy_match(typed, c[0])) is not None]
-        return [c for _, _, c in sorted(scored, key=_best_first)]
+        return fuzzy_filter(typed, self.commands)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         found = self._matching()

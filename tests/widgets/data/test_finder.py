@@ -1,6 +1,7 @@
 """Fuzzy finder: scoring, incremental filtering, keys and clicks, the widget and the dialog."""
 
 import random
+from collections.abc import Sequence
 
 from tuitela import App, Key, Model, Scroll, Text, Update, render_to_string
 from tuitela.demo.pages.data.finder import PAGE
@@ -15,16 +16,23 @@ def texts(state: FinderState) -> list[str]:
     return [state.text(i) for i in state.matches]
 
 
+def matched(query: str, text: str) -> tuple[int, Sequence[int]]:
+    """The score and the positions of a text the test knows matches."""
+    found = fuzzy_match(query, text)
+    assert found is not None
+    return found
+
+
 def test_match_needs_letters_in_order_and_returns_positions():
-    assert fuzzy_match("fnd", "tuitela/widgets/finder.py")[1] == [16, 18, 19]
+    assert matched("fnd", "tuitela/widgets/finder.py")[1] == [16, 18, 19]
     assert fuzzy_match("dnf", "finder") is None
     assert fuzzy_match("", "anything") == (0, ())
-    assert list(fuzzy_match("FIND", "src/finder.py")[1]) == [4, 5, 6, 7]  # case does not matter
+    assert list(matched("FIND", "src/finder.py")[1]) == [4, 5, 6, 7]  # case does not matter
 
 
 def test_score_prefers_consecutive_word_starts_and_shorter_texts():
     def score(q: str, t: str) -> int:
-        return fuzzy_match(q, t)[0]
+        return matched(q, t)[0]
 
     assert score("find", "finder.py") > score("find", "f_i_n_d.py")  # consecutive letters
     assert score("ap", "src/app.py") > score("ap", "src/map.py")  # start of a path segment

@@ -22,6 +22,7 @@ from tuitela import (
     confirm,
     find,
     focus,
+    fuzzy_filter,
     pick_theme,
     prompt,
     quit,
@@ -295,6 +296,7 @@ COMMANDS = (
     Command("exit", "quit the chat", cmd_exit),
 )
 BY_NAME = {c.name: c for c in COMMANDS}
+COMMANDS_BY_NAME = tuple((c.name, c) for c in COMMANDS)  # (name, command): what the menu matches against
 
 
 # ---------------------------------------------------------------- / and @ popup
@@ -320,11 +322,11 @@ def menu_items(m: Chat) -> list[MenuItem]:
         return []
     name, sep, arg = m.draft.value[1:].partition(" ")
     if not sep:
-        return [MenuItem(f"/{c.name}", c.help, c) for c in COMMANDS if c.name.startswith(name.lower())]
+        return [MenuItem(f"/{c.name}", c.help, c) for _, c in fuzzy_filter(name.lower(), COMMANDS_BY_NAME)]
     cmd = BY_NAME.get(name)
     if cmd is None or cmd.options is None:
         return []
-    return [MenuItem(v, d, cmd, v) for v, d in cmd.options(m) if arg.strip().lower() in v.lower()]
+    return [MenuItem(v, d, cmd, v) for v, d in fuzzy_filter(arg.strip(), list(cmd.options(m)))]
 
 
 def menu_query(m: Chat) -> str:

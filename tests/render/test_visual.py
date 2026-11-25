@@ -51,7 +51,8 @@ def _contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-def _rgb_of(code: str) -> tuple[int, ...]:
+def _rgb_of(code: str | None) -> tuple[int, ...]:
+    assert code is not None
     return tuple(int(v) for v in code.split(";")[2:5])
 
 
@@ -226,7 +227,7 @@ def test_theme_picker_scrolls_with_selection():
 def test_markdown_link_url_with_parentheses_leaves_no_stray_text():
     assert render_to_string(Markdown("[bad](javascript:alert(1)) end"), 30, 1) == "bad end"
     good = render(Markdown("[wiki](https://en.wikipedia.org/wiki/Tela_(disambiguation))"), 30, 1)
-    assert good.lines() == ["wiki"] and cell_link(good.styles[0]).endswith("(disambiguation)")
+    assert good.lines() == ["wiki"] and str(cell_link(good.styles[0])).endswith("(disambiguation)")
 
 
 def test_date_state_navigates_days_months_years_and_clicks():

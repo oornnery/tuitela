@@ -23,6 +23,12 @@ NESTED = """sequenceDiagram
 """
 
 
+def sequence(source: str) -> Sequence:
+    """A diagram the test knows is a sequence."""
+    found = parse_diagram(source)
+    assert isinstance(found, Sequence)
+    return found
+
 def lines(seq: Sequence) -> list[str]:
     lay = sequence_layout(seq)
     return render_to_string(SequenceView(seq), lay.width, lay.height).split("\n")
@@ -48,7 +54,7 @@ def test_builder_rejects_misplaced_else_and_end():
 
 
 def test_parse_nested_blocks():
-    s = parse_diagram(NESTED)
+    s = sequence(NESTED)
     assert [(st.kind, st.text) for st in s.steps if st.kind in ("loop", "alt", "opt", "else", "end")] == [
         ("loop", "every minute"), ("end", ""), ("alt", "found"), ("opt", "cached"), ("end", ""),
         ("else", "missing user"), ("end", "")]
@@ -96,7 +102,7 @@ def test_alt_draws_a_dashed_else_divider():
 
 
 def test_nested_frames_sit_inside_their_parent():
-    lay = sequence_layout(parse_diagram(NESTED))
+    lay = sequence_layout(sequence(NESTED))
     by_kind = {f.kind: f for f in lay.frames}
     alt, opt = by_kind["alt"], by_kind["opt"]
     assert alt.left < opt.left and opt.right < alt.right and alt.top < opt.top and opt.bottom < alt.bottom
@@ -106,7 +112,7 @@ def test_nested_frames_sit_inside_their_parent():
 
 
 def test_activations_ignore_markers_and_keep_their_rows():
-    seq = parse_diagram(NESTED)
+    seq = sequence(NESTED)
     assert ("DB", 2, 3) in activations(seq)
     lay = sequence_layout(seq)
     assert len(lay.rows) == len(seq.steps)

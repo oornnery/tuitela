@@ -20,7 +20,7 @@ box, tab moves the focus on.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import pairwise
@@ -88,9 +88,9 @@ class NodeBox(Model):
     id: str
     title: str = ""
     at: tuple[int, int] = (0, 0)
-    inputs: tuple[str, ...] = ()
-    outputs: tuple[str, ...] = ()
-    body: tuple[str, ...] = ()
+    inputs: Sequence[str] = ()  # any sequence: kept as a tuple
+    outputs: Sequence[str] = ()
+    body: Sequence[str] | str = ()  # lines, or one text with line breaks: kept as a tuple of lines
 
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or not self.id:

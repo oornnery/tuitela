@@ -16,6 +16,7 @@ from tuitela.demo.pages.visual.nodes import PAGE
 from tuitela.graphics.graph import layout_graph
 from tuitela.graphics.nodes import (
     HERE,
+    Edit,
     NodeBox,
     NodeEditor,
     NodeEditorState,
@@ -32,6 +33,11 @@ from tuitela.testing import Tester
 
 ID = HERE  # the click tag of a NodeEditor
 
+
+def change(state: NodeEditorState) -> Edit:
+    """The last change of a node editor state (a test only reads it after one)."""
+    assert state.change is not None
+    return state.change
 
 def boxes():
     return (
@@ -93,24 +99,24 @@ def test_input_takes_one_wire_and_output_feeds_many():
     assert s.wires == (Wire("b", "y", "c", "in"),)
     s = s.connect(Wire("a", "out", "b", "x")).connect(Wire("a", "out", "c", "extra"))
     assert len([w for w in s.wires if w.source == "a"]) == 2
-    assert s.change.kind == "connected"
+    assert change(s).kind == "connected"
 
 
 def test_cycle_is_refused_by_default_and_allowed_with_option():
     s = NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "b", "x"))
     loop = NodeBox("d", inputs=("i",), outputs=("o",))
     s = s.add(loop).connect(Wire("b", "y", "d", "i")).connect(Wire("d", "o", "b", "x"))
-    assert s.change.kind == "refused" and "cycle" in s.change.reason
+    assert change(s).kind == "refused" and "cycle" in change(s).reason
     assert Wire("d", "o", "b", "x") not in s.wires
     allowed = s.set(cycles=True).connect(Wire("d", "o", "b", "x"))
-    assert allowed.change.kind == "connected"
+    assert change(allowed).kind == "connected"
     with pytest.raises(ValueError, match="cycle"):
         allowed.order()
 
 
 def test_self_wire_is_refused():
     s = NodeEditorState(boxes=boxes()).connect(Wire("b", "y", "b", "x"))
-    assert s.change.kind == "refused" and not s.wires
+    assert change(s).kind == "refused" and not s.wires
 
 
 def test_order_follows_the_wires():
@@ -139,7 +145,7 @@ def test_remove_box_drops_its_wires():
     s = s.connect(Wire("b", "y", "c", "in"))
     s = s.remove("b")
     assert [b.id for b in s.boxes] == ["a", "c"] and s.wires == () and s.selected is None
-    assert s.change.kind == "removed"
+    assert change(s).kind == "removed"
 
 
 def test_routes_are_orthogonal_and_avoid_a_box_in_the_way():
@@ -169,7 +175,7 @@ def test_drag_title_moves_the_box_and_wires_follow():
     t = make(NodeEditorState(boxes=boxes()).connect(Wire("a", "out", "b", "x")))
     x, y = at(t, "title", "b")
     t.send(Click(x + 3, y)).send(MouseMove(x + 8, y + 4, "left"))
-    assert ed(t).change.kind == "moved"  # live, while dragging
+    assert change(ed(t)).kind == "moved"  # live, while dragging
     t.send(Release(x + 8, y + 4))
     assert ed(t).box("b").at == (25, 4) and ed(t).selected == "b" and ed(t).change is None
     assert "┤" in t.screen().splitlines()[5]  # the wire reaches the moved input
@@ -191,7 +197,7 @@ def test_drag_from_output_to_input_creates_a_wire_with_rubber_band():
     t.send(MouseMove(10, 8, "left"))
     assert "┄" in t.screen() or "┆" in t.screen()  # dotted line following the pointer
     t.send(MouseMove(inp[0], inp[1], "left")).send(Release(*inp))
-    assert ed(t).wires == (Wire("a", "out", "b", "x"),) and ed(t).change.kind == "connected"
+    assert ed(t).wires == (Wire("a", "out", "b", "x"),) and change(ed(t)).kind == "connected"
     assert ed(t).grab is None
 
 
@@ -214,7 +220,7 @@ def test_click_selects_wire_and_box_and_canvas_clears():
     t.send(Click(r.x + r.w // 2, r.y)).send(Release(0, 0))
     assert ed(t).selected == wire
     t.press("delete")
-    assert ed(t).wires == () and ed(t).change.kind == "disconnected"
+    assert ed(t).wires == () and change(ed(t)).kind == "disconnected"
     t.click((ID, "body", "c")).send(Release(0, 0))
     assert ed(t).selected == "c"
     t.send(Click(5, 15)).send(Release(5, 15))
@@ -322,6 +328,7 @@ def test_straight_wire_goes_around_a_box_in_its_row():
 def test_pipeline_example_recomputes_on_wire_and_value_changes():
     path = Path(__file__).parents[2] / "examples" / "pipeline.py"
     spec = importlib.util.spec_from_file_location("example_pipeline", path)
+    assert spec is not None and spec.loader is not None
     p = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(p)
     t = Tester(App(p.starter(), p.update, p.view), (100, 26))

@@ -56,7 +56,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.syntax import Code
     from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
     from .widgets.data.ast import ast_tree
-    from .widgets.data.finder import Finder, FinderState, find, fuzzy_match
+    from .widgets.data.finder import Finder, FinderState, find, fuzzy_filter, fuzzy_match
     from .widgets.data.json import json_tree
     from .widgets.data.list import List, ListState
     from .widgets.data.log import Log, LogState
@@ -267,6 +267,7 @@ _SOURCES = {
     "Finder": "widgets.data.finder",
     "FinderState": "widgets.data.finder",
     "fuzzy_match": "widgets.data.finder",
+    "fuzzy_filter": "widgets.data.finder",
     "Form": "widgets.input.form",
     "FormItem": "widgets.input.form",
     "FormState": "widgets.input.form",
@@ -493,6 +494,7 @@ __all__ = [
     "focus_back",
     "format_duration",
     "frame_now",
+    "fuzzy_filter",
     "fuzzy_match",
     "gradient",
     "insert_at",

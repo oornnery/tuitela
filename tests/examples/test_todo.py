@@ -6,6 +6,7 @@ from tuitela import App, Click
 from tuitela.testing import Tester, assert_snapshot
 
 _spec = importlib.util.spec_from_file_location("todo", Path(__file__).parents[2] / "examples" / "todo.py")
+assert _spec is not None and _spec.loader is not None
 todo = importlib.util.module_from_spec(_spec)
 sys.modules["todo"] = todo
 _spec.loader.exec_module(todo)

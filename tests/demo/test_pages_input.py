@@ -181,10 +181,12 @@ def test_buttons_page_toggles_and_the_clickable_keeps_the_focus(open_page):
 def test_autocomplete_rows_of_your_own_follow_the_text_and_tab_completes(open_page):
     t = open_page(autocomplete.PAGE)
     t.click("draft").type("/t")
-    assert [row[0] for row in t.model.rows] == ["/tasks", "/theme"] and "/theme" in t.screen()
+    assert [row[0] for row in t.model.rows][:2] == ["/tasks", "/theme"] and "/theme" in t.screen()
     t.press("down", "tab")  # the page's update moves the mark and completes: the widget only draws the rows
     assert t.model.draft.value == "/theme" and t.model.menu == 0
-    t.press("enter")
+    t.press(*("backspace",) * 5).type("tm")  # "/tm": the letters in order
+    assert [row[0] for row in t.model.rows] == ["/theme"]
+    t.press("tab", "enter")
     assert t.model.ran == "/theme" and t.model.draft.value == ""
 
 

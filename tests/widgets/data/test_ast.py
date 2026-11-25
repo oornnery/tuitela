@@ -1,6 +1,6 @@
 """`ast_tree`: Python syntax tree nodes for `Tree`, with line spans for highlighting."""
 
-from tuitela import App, Code, Model, Row, Tree, TreeState, Update, render_to_string
+from tuitela import App, Code, Model, Row, Text, Tree, TreeState, Update, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.data.ast import ast_tree
 from tuitela.widgets.data.tree import flatten_tree
@@ -15,19 +15,24 @@ print(area(3))
 OPEN = frozenset({(1,), (1, 1)})  # the function and its Return
 
 
+def plain(label: str | Text) -> str:
+    """The text of a tree label, without its styles."""
+    return label.plain if isinstance(label, Text) else label
+
+
 def test_tree_lists_statements_with_names_and_lines():
     roots = ast_tree(SOURCE)
     assert len(roots) == 3  # one per statement
-    labels = [r.node.label.plain for r in flatten_tree(roots, OPEN)]
+    labels = [plain(r.node.label) for r in flatten_tree(roots, OPEN)]
     assert labels[:2] == ["Import  L1", "FunctionDef name=area  L3-4"]
     assert "Return  L4" in labels and "BinOp Add  L4" in labels
 
 
 def test_constants_operators_and_contexts():
     rows = flatten_tree(ast_tree("x = 'hi' + 1\n"), frozenset({(0,), (0, 1)}))
-    labels = [r.node.label.plain for r in rows]
+    labels = [plain(r.node.label) for r in rows]
     assert labels == ["Assign  L1", "Name id=x  L1", "BinOp Add  L1", "Constant 'hi'  L1", "Constant 1  L1"]
-    long = flatten_tree(ast_tree(f"s = {'x' * 60!r}\n"), frozenset({(0,)}))[-1].node.label.plain
+    long = plain(flatten_tree(ast_tree(f"s = {'x' * 60!r}\n"), frozenset({(0,)}))[-1].node.label)
     assert "…" in long and len(long) < 40
 
 
@@ -35,7 +40,7 @@ def test_keys_are_paths_and_data_is_the_line_span():
     roots = ast_tree(SOURCE)
     func = roots[1]
     assert func.key == (1,) and func.data == (3, 4)
-    assert all(child.key[:1] == (1,) for child in func.children)
+    assert all(isinstance(child.key, tuple) and child.key[:1] == (1,) for child in func.children)
 
 
 def test_nodes_without_lines_have_no_span():

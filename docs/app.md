@@ -14,7 +14,7 @@ Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and to
 return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
 return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
 return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
-return m, find(files, preview=show, on_pick=open_file)
+return m, find(files, preview=show, on_pick=open_file)     # boxed=True: two boxes
 return m, toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")   # in a box
 ```
 

@@ -467,7 +467,7 @@ BLUE = Bitmap.from_rows([[(0, 0, 255)] * 4] * 4)
 
 
 class Pic(Model):
-    bmp: object = None
+    bmp: Bitmap | None = None
     other: int = 0
 
 

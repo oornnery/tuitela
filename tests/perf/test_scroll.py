@@ -130,6 +130,7 @@ def test_the_app_scrolls_the_terminal_and_the_screen_is_right():
     screen = Screen(W, H)
     screen.feed(output)
     fresh = Screen(W, H)
+    assert app._last is not None
     fresh.feed(diff(None, app._last))
     assert screen.cells() == fresh.cells()
 
