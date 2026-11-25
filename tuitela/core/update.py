@@ -31,8 +31,9 @@ Sub-models with their own Update:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import chain
 from typing import Any, Union
 
 from ..layout.scope import Scoped, scope_cmd
@@ -316,13 +317,8 @@ class Update:
 
         A handler that returns None passes the message to the next one that matches.
         """
-        if isinstance(msg, Key):
-            for key_rule in self._keys:
-                if key_rule.accepts(model, msg):
-                    result = key_rule(model, msg)
-                    if result is not None:
-                        return result
-        for rule in self._rules:
+        rules: Iterable[Rule | KeyRule] = chain(self._keys, self._rules) if isinstance(msg, Key) else self._rules
+        for rule in rules:  # for a key, its own rules come first
             if rule.accepts(model, msg):
                 result = rule(model, msg)
                 if result is not None:
@@ -331,11 +327,8 @@ class Update:
             result = update.dispatch(sub, msg)
             if result is not UNHANDLED:
                 return mount.scoped(model, path, result)
-        if self._fallback is not None:
-            result = self._fallback(model, msg)
-            if result is not None:
-                return result
-        return UNHANDLED
+        result = self._fallback(model, msg) if self._fallback is not None else None
+        return result if result is not None else UNHANDLED
 
     def __call__(self, model: Any, msg: Any) -> Any:
         result = self.dispatch(model, msg)

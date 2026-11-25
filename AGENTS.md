@@ -47,7 +47,9 @@ These are enforced in review. CONTRIBUTING.md has the reasons and examples.
 - Imports at the top of the module, never inside a function. Platform imports go under `if os.name == "nt":`.
 - Short file names: one word per module, folders instead of prefixes (`widgets/editor/modal.py`, not
   `modal_editor.py`).
-- Functions under 50 lines, files under 800, nesting at most 4 levels. Lines up to 120 columns.
+- Functions under 50 lines, files under 800, nesting at most 4 levels. Lines up to 120 columns. Cognitive
+  complexity at most 15 per function (`complexipy`); a function kept whole because splitting it made frames
+  slower says so beside a `# complexipy: ignore`.
 - Named constants for limits, times and sizes. No magic numbers.
 - Theme tokens (`$primary`, `$muted`, `$surface`, `$border`...) instead of hard-coded colors. Square borders by
   default; no decoration for its own sake.
@@ -129,6 +131,7 @@ uvx ruff check                                         # lint
 uvx ty@0.0.108 check                                   # types (package and examples); pinned, as in CI
 uvx mypy@2.4.1                                         # types again, with a second checker (the package only)
 uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
+uvx complexipy@9.0.0 -q                                # no function harder to read than 15 (cognitive complexity)
 ```
 
 ## Performance

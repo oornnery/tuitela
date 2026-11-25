@@ -339,30 +339,25 @@ class App(Router, Dev):
         if isinstance(cmd, list):
             for c in cmd:
                 self._spawn(c)
-            return
-        if isinstance(cmd, Effect):
+        elif isinstance(cmd, Effect):
             self._effect(cmd)
-            return
-        owner = self._owner()
-        if self._sync:
-            if self._run_cmds:
-                self._queue_all(_bound(m, owner) for m in _run_now(cmd) if m is not None)
-            return
+        elif not self._sync:
+            self._track(asyncio.ensure_future(self._run_cmd(cmd, self._owner())))
+        elif self._run_cmds:
+            owner = self._owner()
+            self._queue_all(_bound(m, owner) for m in _run_now(cmd) if m is not None)
 
-        async def runner() -> None:
-            if inspect.isasyncgenfunction(cmd):
-                async for msg in cmd():
-                    if msg is not None:
-                        self._queue.put_nowait(_bound(msg, owner))
-                return
-            if inspect.iscoroutinefunction(cmd):
-                result = await cmd()
-            else:
-                result = await asyncio.to_thread(cmd)
-            if result is not None:
-                self._queue.put_nowait(_bound(result, owner))
-
-        self._track(asyncio.ensure_future(runner()))
+    async def _run_cmd(self, cmd: Any, owner: Any) -> None:
+        """A cmd on the event loop: an async generator sends each message it yields; a coroutine, or a plain
+        function run in a thread, sends its result."""
+        if inspect.isasyncgenfunction(cmd):
+            async for msg in cmd():
+                if msg is not None:
+                    self._queue.put_nowait(_bound(msg, owner))
+            return
+        result = await cmd() if inspect.iscoroutinefunction(cmd) else await asyncio.to_thread(cmd)
+        if result is not None:
+            self._queue.put_nowait(_bound(result, owner))
 
     def _track(self, task: asyncio.Task) -> None:
         self._tasks.add(task)
@@ -479,69 +474,93 @@ class App(Router, Dev):
             return replace(msg, target=self._last.target_at(msg.x, msg.y))
         return msg
 
-    def _apply(self, msg: Any) -> bool:  # noqa: C901 - one `match` over every kind of message, a case each
+    def _apply(self, msg: Any) -> bool:
         """Process one message. Return False to stop."""
-        if isinstance(msg, _Crash):
-            raise msg.error
-        if isinstance(msg, Stop):
-            return False
         if isinstance(msg, (Key, Paste, Click)):
             self._typed = time.monotonic()  # the cursor shows again at once
-        if isinstance(msg, _Stale):
-            return True
-        if isinstance(msg, Sync):
-            self._waiting.append(msg.done)
-            return True
-        if isinstance(msg, Call):
-            return self._deliver(msg.screen, msg.fn, msg.value)
-        if isinstance(msg, _Tick):
-            return self._tick(msg)
-        if isinstance(msg, _Popped):  # a second pop from a screen already closed (two esc read together) is dropped
-            return self._pop(msg.value) if msg.screen is self._token else True
-        if isinstance(msg, Key) and self.record_key and msg.name == self.record_key:
-            self._toggle_recording()
-            return True
-        if isinstance(msg, Key) and msg.name == "ctrl+c" and "ctrl+c" in self.quit_keys and self._modal \
-                and not self._keeps_ctrl_c(msg):  # a quit confirm takes ctrl+c as its yes
-            return self._close_dialog()
-        if isinstance(msg, _ToastGone):
-            self._toasts = tuple(t for t in self._toasts if t.id != msg.id)
-            return True
-        if isinstance(msg, Key) and self.screenshot_key and msg.name == self.screenshot_key:
-            self._screenshot()
-            return True
-        if isinstance(msg, Key) and self.theme_key and msg.name == self.theme_key and not self._modal:
-            self._effect(pick_theme())
-            return True
+        done = self._internal(msg)
+        if done is None:
+            done = self._own_key(msg)
+        if done is not None:
+            return done
         if self.select and not self._modal and self._select(msg):
             return True
         msg = self._target(msg)
-        if isinstance(msg, MouseMove):  # a target that carries a `tip` gets its tooltip with no code in the app
-            tip = getattr(msg.target, "tip", None)
-            self._tip = (tip, msg.x, msg.y) if isinstance(tip, str) and tip else None
-        elif isinstance(msg, (Click, Key)):
-            self._tip = None
+        self._track_tip(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Press):
             msg = Key(msg.target.key)  # a shortcut shown on screen was clicked
-            if not self._modal and self.theme_key and msg.name == self.theme_key:
-                self._effect(pick_theme())
-                return True
             if not self._modal:
-                return self._press(msg)
+                return self._theme_pressed(msg) or self._press(msg)
         if isinstance(msg, Click) and isinstance(msg.target, Copies):
             self._effect(Copy(msg.target.text))
             self.notify(msg.target.label, "success")
             return True
         if isinstance(msg, SetTheme):
             self.theme = set_theme(msg.theme)
+        self._redraw_before(msg)
+        routed = self._route(msg)
+        return routed if routed is not None else self._run(self._update, self.model, msg)
+
+    def _internal(self, msg: Any) -> bool | None:
+        """The App's own messages (what `_apply` returns for them); None when `msg` is not one of them."""
+        match msg:
+            case _Crash():
+                raise msg.error
+            case Stop():
+                return False
+            case _Stale():
+                return True
+            case Sync():
+                self._waiting.append(msg.done)
+                return True
+            case Call():
+                return self._deliver(msg.screen, msg.fn, msg.value)
+            case _Tick():
+                return self._tick(msg)
+            case _Popped():  # a second pop from a screen already closed (two esc read together) is dropped
+                return self._pop(msg.value) if msg.screen is self._token else True
+            case _ToastGone():
+                self._toasts = tuple(t for t in self._toasts if t.id != msg.id)
+                return True
+        return None
+
+    def _own_key(self, msg: Any) -> bool | None:
+        """The App's own keys: recording, ctrl+c on a dialog, the screenshot and the theme picker. None for
+        any other message."""
+        if not isinstance(msg, Key):
+            return None
+        name = msg.name
+        if self.record_key and name == self.record_key:
+            self._toggle_recording()
+        elif name == "ctrl+c" and "ctrl+c" in self.quit_keys and self._modal and not self._keeps_ctrl_c(msg):
+            return self._close_dialog()  # a quit confirm takes ctrl+c as its yes
+        elif self.screenshot_key and name == self.screenshot_key:
+            self._screenshot()
+        elif not self._theme_pressed(msg):
+            return None
+        return True
+
+    def _theme_pressed(self, key: Key) -> bool:
+        """Open the theme picker when `key` is its key (never over a dialog)."""
+        if self._modal or not self.theme_key or key.name != self.theme_key:
+            return False
+        self._effect(pick_theme())
+        return True
+
+    def _track_tip(self, msg: Any) -> None:
+        """A target that carries a `tip` gets its tooltip with no code in the app; a click or a key hides it."""
+        if isinstance(msg, MouseMove):
+            tip = getattr(msg.target, "tip", None)
+            self._tip = (tip, msg.x, msg.y) if isinstance(tip, str) and tip else None
+        elif isinstance(msg, (Click, Key)):
+            self._tip = None
+
+    def _redraw_before(self, msg: Any) -> None:
+        """Messages read together (a burst of keys): widgets drawn with the old model hold old values, so the
+        frame is built again before a message that is routed to them."""
         if self._last is not None and self.model is not self._drawn and isinstance(msg, _ROUTED) \
                 and not self._own_turn(msg):
-            # messages read together (a burst of keys): widgets drawn with the old model hold old values
             self._last = self.frame(self._size)
-        routed = self._route(msg)
-        if routed is not None:
-            return routed
-        return self._run(self._update, self.model, msg)
 
     def _keeps_ctrl_c(self, key: Key) -> bool:
         """A dialog whose own shortcut is ctrl+c (the quit question takes it as its yes)."""
@@ -764,20 +783,40 @@ class App(Router, Dev):
         self._handled += len(msgs)
         for m in _summed_wheel(msgs):
             if isinstance(m, Resize):
-                self._size = (m.width, m.height)
-                if not self.inline:  # inline, the scrollback above stays; the frame redraws in place
-                    term.write("\x1b[2J")
-                    if self._recorder is not None:
-                        self._recorder.write("\x1b[2J")
-                full = True
-            if isinstance(m, SetTheme):
-                full = True
+                self._resized(term, m)
+            full = full or isinstance(m, (Resize, SetTheme))
             if self._suspended(term, m):
                 full = True
-                continue
-            if not self._apply(m):
+            elif not self._apply(m):
                 return full, False
         return full, True
+
+    def _resized(self, term, m: Resize) -> None:
+        self._size = (m.width, m.height)
+        if self.inline:  # the scrollback above stays; the frame redraws in place
+            return
+        term.write("\x1b[2J")
+        if self._recorder is not None:
+            self._recorder.write("\x1b[2J")
+
+    def _changed(self, msgs: list[Any], before: tuple, full: bool) -> bool:
+        """Something on screen may differ from the last frame: the whole frame is due, a clock went stale, or
+        what `frame` reads moved."""
+        return full or any(isinstance(m, _Stale) for m in msgs) or self._screen_state() != before
+
+    @staticmethod
+    def _flood_wait(owed: bool, drawn_at: float) -> float | None:
+        """How long to wait for messages: a frame held back by a flood is drawn when its time comes, even if
+        nothing else arrives. None: until one does."""
+        return max(0.0, drawn_at + 1 / FLOOD_FPS - time.monotonic()) if owed else None
+
+    def _held(self, msgs: list[Any], pending: int, full: bool, drawn_at: float) -> bool:
+        """Under a flood of messages a frame that is not urgent waits: what keeps arriving is drawn together,
+        at most FLOOD_FPS times a second."""
+        if full or any(isinstance(m, _URGENT) for m in msgs):
+            return False
+        flood = pending >= FLOOD_MESSAGES or not self._queue.empty()
+        return flood and time.monotonic() - drawn_at < 1 / FLOOD_FPS
 
     async def _loop(self, term, prev: Buffer) -> None:
         """Apply messages and draw. Under a flood of messages (a worker or a process writing thousands a
@@ -786,28 +825,24 @@ class App(Router, Dev):
         owed = full = False  # a change not drawn yet; the next frame must be drawn whole
         pending = 0  # messages handled since a change was owed
         while True:
-            # a frame held back by a flood is drawn when its time comes, even if nothing else arrives
-            msgs = await self._next_batch(max(0.0, drawn_at + 1 / FLOOD_FPS - time.monotonic()) if owed else None)
+            msgs = await self._next_batch(self._flood_wait(owed, drawn_at))
             before = self._screen_state()
             redraw, running = self._handle_batch(term, msgs)
             full = full or redraw
             if not running:
-                if self.inline:  # the frame left in the scrollback shows the final model
-                    self._draw(term, None if full else prev, self._size)
-                return
+                break
             self._sync_timers()
-            stale = any(isinstance(m, _Stale) for m in msgs)
-            owed = owed or full or stale or self._screen_state() != before
+            owed = owed or self._changed(msgs, before, full)
             if not owed:
                 self._release_waiting()  # nothing on screen would change: skip building the frame
                 continue
             pending += len(msgs)
-            flood = pending >= FLOOD_MESSAGES or not self._queue.empty()
-            urgent = full or any(isinstance(m, _URGENT) for m in msgs)
-            if not urgent and flood and time.monotonic() - drawn_at < 1 / FLOOD_FPS:
-                continue  # draw what keeps arriving together, at most FLOOD_FPS times a second
+            if self._held(msgs, pending, full, drawn_at):
+                continue
             prev = self._draw(term, None if full else prev, self._size)
             drawn_at, owed, full, pending = time.monotonic(), False, False, 0
+        if self.inline:  # the frame left in the scrollback shows the final model
+            self._draw(term, None if full else prev, self._size)
 
     async def _main(self, autopilot: Callable[[Pilot], Any] | None = None,
                     terminal: HeadlessTerminal | None = None) -> None:

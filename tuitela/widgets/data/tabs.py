@@ -96,18 +96,23 @@ class Tabs(Widget):
         x = rect.x
         tag = self._target()
         dragged, target = drop_index(self.drag, self.id)
-        for i, label in enumerate(self.labels):
-            active = i == self.active
-            end = buf.put(x, rect.y, f" {label} ", (self.style | DRAGGED).cell if i == dragged else on if active
-                          else off, rect)
-            close = buf.put(end, rect.y, f"{CLOSE} ", (self.style | Style(fg="$muted")).cell, rect) \
-                if self.closable else end
-            if i == target and i != dragged:
-                buf.put(drop_bar_x(x, close, dragged, i), rect.y, DROP_BAR, DROP.cell, rect)
-            if rect.h > 1 and active:
-                buf.put(x, rect.y + 1, "━" * (close - x), (self.style | Style(fg="$primary", bold=True)).cell, rect)
-            if tag is not None:
-                buf.regions.append(((tag, i), Rect(x, rect.y, end - x, min(2, rect.h))))
-                if self.closable:
-                    buf.regions.append(((tag, "close", i), Rect(end, rect.y, close - end, 1)))
-            x = close + 1
+        for i in range(len(self.labels)):
+            look = (self.style | DRAGGED).cell if i == dragged else on if i == self.active else off
+            x = self._tab(buf, rect, i, x, look, tag, target if i != dragged else None) + 1
+
+    def _tab(self, buf: Buffer, rect: Rect, i: int, x: int, look: Any, tag: Hashable, target: int | None) -> int:
+        """Draw tab `i` at column `x` (its label, its ×, the bar under the active one, where a dragged tab
+        would land) and register its click targets; returns the column after it."""
+        end = buf.put(x, rect.y, f" {self.labels[i]} ", look, rect)
+        close = end
+        if self.closable:
+            close = buf.put(end, rect.y, f"{CLOSE} ", (self.style | Style(fg="$muted")).cell, rect)
+        if i == target:
+            buf.put(drop_bar_x(x, close, drop_index(self.drag, self.id)[0], i), rect.y, DROP_BAR, DROP.cell, rect)
+        if rect.h > 1 and i == self.active:
+            buf.put(x, rect.y + 1, "━" * (close - x), (self.style | Style(fg="$primary", bold=True)).cell, rect)
+        if tag is not None:
+            buf.regions.append(((tag, i), Rect(x, rect.y, end - x, min(2, rect.h))))
+            if self.closable:
+                buf.regions.append(((tag, "close", i), Rect(end, rect.y, close - end, 1)))
+        return close

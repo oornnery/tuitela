@@ -11,6 +11,7 @@ Sync belongs to the tab where it was turned on: other tabs, and tabs opened late
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, Union
 
 from tuitela import App, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, confirm, focus, pick_theme, quit
@@ -158,32 +159,47 @@ def move_focus(m: Mux, dx: int, dy: int) -> Mux:
     return m if best is None else m.with_focus(best)
 
 
+def close_focused(m: Mux):
+    m.focused.hangup()  # its exit closes the pane
+    return close_term(m, m.focus[m.tab])
+
+
+def toggle_zoom(m: Mux) -> Mux:
+    return m.set(zoom=not m.zoom)
+
+
+def toggle_sync(m: Mux) -> Mux:
+    return m.set(synced=m.synced[: m.tab] + (not m.sync,) + m.synced[m.tab + 1 :])
+
+
+def ask_quit(m: Mux):
+    return m, quit  # the prefix is off; the App asks `quit_question` first
+
+
+def open_themes(m: Mux):
+    return m, pick_theme()
+
+
+# the keys after the prefix that need nothing but the model
+AFTER_PREFIX = {
+    "|": partial(split_focused, vertical=False), "%": partial(split_focused, vertical=False),
+    "-": partial(split_focused, vertical=True), '"': partial(split_focused, vertical=True),
+    "x": close_focused, "z": toggle_zoom, "c": new_tab, "s": toggle_sync, "d": ask_quit, "q": ask_quit,
+    "t": open_themes,
+}
+
+
 def command(m: Mux, key: str):
     """The key after the prefix."""
     m = m.set(prefix=False)
     if not m.tabs:  # every shell is gone and the quit dialog was dismissed some other way
         return new_tab(m) if key == "c" else (m, quit) if key in ("d", "q") else m
-    if key in ("|", "%"):
-        return split_focused(m, vertical=False)
-    if key in ("-", '"'):
-        return split_focused(m, vertical=True)
+    if key in AFTER_PREFIX:
+        return AFTER_PREFIX[key](m)
     if key in DIRECTIONS:
         return move_focus(m, *DIRECTIONS[key])
-    if key == "x":
-        m.focused.hangup()  # its exit closes the pane
-        return close_term(m, m.focus[m.tab])
-    if key == "z":
-        return m.set(zoom=not m.zoom)
-    if key == "c":
-        return new_tab(m)
     if key.isdigit() and 1 <= int(key) <= len(m.tabs):
         return m.set(tab=int(key) - 1, zoom=False)
-    if key == "s":
-        return m.set(synced=m.synced[: m.tab] + (not m.sync,) + m.synced[m.tab + 1 :])
-    if key in ("d", "q"):
-        return m, quit  # the prefix is off; the App asks `quit_question` first
-    if key == "t":
-        return m, pick_theme()
     if key == PREFIX:
         m.focused.send(b"\x02")
     return m

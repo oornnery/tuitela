@@ -124,9 +124,15 @@ known-first-party = ["tuitela"]
 ignorelist = ["id", "quit", "help", "open", "format"]
 
 [tool.ruff.lint.mccabe]
-# The most branching a function has today, the message loop aside (it has a `noqa` with the reason): a new
-# function may not go past it. `complexipy` gives the finer picture when one needs splitting.
-max-complexity = 16
+# The most branching a function has today: a new one may not go past it. `complexipy` (below) is the finer
+# check, on how hard a function is to read.
+max-complexity = 14
+
+[tool.complexipy]
+# Cognitive complexity of each function, 15 at most (the tool's default). One function is exempt, with the
+# reason beside it: the run loop of `diff`, which a call per run made slower.
+paths = ["tuitela", "examples", "tests"]
+max-complexity-allowed = 15
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]

@@ -51,46 +51,54 @@ def save_frame(buf: Buffer, path: str | Path) -> Path:
     return path
 
 
+# (flag bit, the SVG attribute it becomes): bold, italic and dim, in the order they are written
+TEXT_ATTRS = ((1, 'font-weight="bold"'), (4, 'font-style="italic"'), (2, 'opacity="0.6"'))
+DECORATIONS = ((8, "underline"), (32, "line-through"))
+REVERSE_BIT = 16
+
+
+def _style_runs(buf: Buffer):
+    """Each stretch of a row drawn in one style: (x, y, cells, style, characters)."""
+    for y in range(buf.h):
+        row, x = y * buf.w, 0
+        while x < buf.w:
+            style = buf.styles[row + x]
+            x2 = x + 1
+            while x2 < buf.w and buf.styles[row + x2] == style:
+                x2 += 1
+            yield x, y, x2 - x, style, buf.chars[row + x : row + x2]
+            x = x2
+
+
+def _svg_text(x: int, y: int, text: str, fg: str, style) -> str:
+    """The `<text>` of a run (inside an `<a>` when the style carries a link)."""
+    flags = style[2]
+    attrs = [f'fill="{fg}"', *(attr for bit, attr in TEXT_ATTRS if flags & bit)]
+    deco = [d for bit, d in DECORATIONS if flags & bit]
+    if deco:
+        attrs.append(f'text-decoration="{" ".join(deco)}"')
+    svg_text = (f'<text x="{x * CELL_W:.1f}" y="{y * CELL_H + CELL_H * 0.75:.1f}" '
+                f'{" ".join(attrs)} xml:space="preserve">{escape(text)}</text>')
+    link = cell_link(style)
+    return f'<a href="{escape(link)}">{svg_text}</a>' if link else svg_text
+
+
 def to_svg(buf: Buffer, *, title: str | None = None) -> str:
     theme = current_theme()
     fg0, bg0 = theme.fg, theme.bg
     width, height = buf.w * CELL_W, buf.h * CELL_H
     rects: list[str] = []
     texts: list[str] = []
-    for y in range(buf.h):
-        x = 0
-        while x < buf.w:
-            i = y * buf.w + x
-            style = buf.styles[i]
-            run = [buf.chars[i]]
-            x2 = x + 1
-            while x2 < buf.w and buf.styles[y * buf.w + x2] == style:
-                run.append(buf.chars[y * buf.w + x2])
-                x2 += 1
-            fg_code, bg_code, flags = style[0], style[1], style[2]
-            fg, bg = sgr_color(fg_code, fg0), sgr_color(bg_code, bg0)
-            if flags & 16:  # reverse
-                fg, bg = bg, fg
-            if bg != bg0:
-                rects.append(f'<rect x="{x * CELL_W:.1f}" y="{y * CELL_H}" width="{(x2 - x) * CELL_W:.1f}" '
-                             f'height="{CELL_H}" fill="{bg}"/>')
-            text = "".join(c for c in run if c != CONT)
-            if text.strip():
-                attrs = [f'fill="{fg}"']
-                if flags & 1:
-                    attrs.append('font-weight="bold"')
-                if flags & 4:
-                    attrs.append('font-style="italic"')
-                if flags & 2:
-                    attrs.append('opacity="0.6"')
-                deco = [d for bit, d in ((8, "underline"), (32, "line-through")) if flags & bit]
-                if deco:
-                    attrs.append(f'text-decoration="{" ".join(deco)}"')
-                svg_text = (f'<text x="{x * CELL_W:.1f}" y="{y * CELL_H + CELL_H * 0.75:.1f}" '
-                            f'{" ".join(attrs)} xml:space="preserve">{escape(text)}</text>')
-                link = cell_link(style)
-                texts.append(f'<a href="{escape(link)}">{svg_text}</a>' if link else svg_text)
-            x = x2
+    for x, y, cells, style, run in _style_runs(buf):
+        fg, bg = sgr_color(style[0], fg0), sgr_color(style[1], bg0)
+        if style[2] & REVERSE_BIT:
+            fg, bg = bg, fg
+        if bg != bg0:
+            rects.append(f'<rect x="{x * CELL_W:.1f}" y="{y * CELL_H}" width="{cells * CELL_W:.1f}" '
+                         f'height="{CELL_H}" fill="{bg}"/>')
+        text = "".join(c for c in run if c != CONT)
+        if text.strip():
+            texts.append(_svg_text(x, y, text, fg, style))
     head = f"<title>{escape(title)}</title>" if title else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height}" '
             f'viewBox="0 0 {width:.0f} {height}" font-family="{FONT}" font-size="14">{head}'

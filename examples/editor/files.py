@@ -76,21 +76,23 @@ def grep(root: Path, files: tuple[str, ...], pattern: str) -> tuple[Hit, ...]:
     fold = pattern.islower()
     wanted = pattern.lower() if fold else pattern
     for name in files:
-        path = root / name
-        try:
-            if path.stat().st_size > MAX_BYTES:
-                continue
-            data = path.read_bytes()
-        except OSError:
-            continue
-        if b"\0" in data:
-            continue
-        for i, line in enumerate(data.decode("utf-8", "replace").split("\n")):
+        for i, line in enumerate(searchable(root / name)):
             if wanted in (line.lower() if fold else line):
                 hits.append(Hit(name, i + 1, line.strip()))
                 if len(hits) >= MAX_HITS:
                     return tuple(hits)
     return tuple(hits)
+
+
+def searchable(path: Path) -> list[str]:
+    """The lines of a file the search reads: none for one too big, binary or that cannot be read."""
+    try:
+        if path.stat().st_size > MAX_BYTES:
+            return []
+        data = path.read_bytes()
+    except OSError:
+        return []
+    return [] if b"\0" in data else data.decode("utf-8", "replace").split("\n")
 
 
 def language_of(path: Path | None) -> str | None:

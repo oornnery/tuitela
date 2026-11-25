@@ -738,13 +738,19 @@ class NodeEditor(Widget):
         for side, names in (("in", box.inputs), ("out", box.outputs)):
             for i, name in enumerate(names):
                 is_hot = side == "in" and hot == (box.id, name)
-                mark = JUNCTIONS["left" if side == "in" else "right"] if (box.id, side, name) in linked \
-                    else PORT_FREE
-                mark = PORT_HOT if is_hot else mark
-                label = truncate(name, r.w - 2 * INSET)
-                yy = r.y + 1 + i
-                edge = r.x if side == "in" else r.x + r.w - 1
-                lx = r.x + INSET if side == "in" else r.x + r.w - INSET - str_width(label)
-                buf.put(edge, yy, mark, SELECTED_STYLE.cell if is_hot else border, clip)
-                buf.put(lx, yy, label, (SELECTED_STYLE if is_hot else PORT_STYLE).cell, clip)
-                self._target(buf, clip, (side, box.id, name), Rect(min(edge, lx), yy, INSET + str_width(label), 1))
+                self._port(buf, clip, box, r, (side, i, name), (box.id, side, name) in linked, is_hot, border)
+
+    def _port(self, buf: Buffer, clip: Rect, box: NodeBox, r: Rect, port: tuple[str, int, str], linked: bool,
+              is_hot: bool, border: Any) -> None:
+        """One port of a box: its mark on the edge (a junction when a wire reaches it) and its name beside it.
+        `port` is (side, row, name); a hot one is where the wire being made would land."""
+        side, i, name = port
+        inside = side == "in"
+        mark = PORT_HOT if is_hot else JUNCTIONS["left" if inside else "right"] if linked else PORT_FREE
+        label = truncate(name, r.w - 2 * INSET)
+        yy = r.y + 1 + i
+        edge = r.x if inside else r.x + r.w - 1
+        lx = r.x + INSET if inside else r.x + r.w - INSET - str_width(label)
+        buf.put(edge, yy, mark, SELECTED_STYLE.cell if is_hot else border, clip)
+        buf.put(lx, yy, label, (SELECTED_STYLE if is_hot else PORT_STYLE).cell, clip)
+        self._target(buf, clip, (side, box.id, name), Rect(min(edge, lx), yy, INSET + str_width(label), 1))

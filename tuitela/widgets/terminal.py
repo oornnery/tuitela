@@ -101,23 +101,29 @@ def key_bytes(name: str, app_cursor: bool = False) -> bytes | None:
     if name in _PLAIN:
         return _PLAIN[name].encode()
     bits, base = _split_modifiers(name)
-    param = f"1;{bits + 1}" if bits else ""
-    if base in _CURSOR:
-        if bits:
-            return f"\x1b[{param}{_CURSOR[base]}".encode()
-        return (("\x1bO" if app_cursor else "\x1b[") + _CURSOR[base]).encode()
-    if base in _FUNCTION:
-        return (f"\x1b[{param}{_FUNCTION[base]}" if bits else f"\x1bO{_FUNCTION[base]}").encode()
-    if base in _TILDE:
-        return (f"\x1b[{_TILDE[base]};{bits + 1}~" if bits else f"\x1b[{_TILDE[base]}~").encode()
+    sequence = _key_sequence(base, bits, app_cursor)
+    if sequence is not None:
+        return sequence.encode()
+    alt = "\x1b" if bits & ALT else ""
     if base in _PLAIN:  # alt+enter, shift+enter...
-        return (("\x1b" if bits & ALT else "") + _PLAIN[base]).encode()
+        return (alt + _PLAIN[base]).encode()
     if len(base) != 1:
         return None
     ch = _ctrl(base) if bits & CTRL else base
-    if ch is None:
-        return None
-    return (("\x1b" if bits & ALT else "") + ch).encode()
+    return (alt + ch).encode() if ch is not None else None
+
+
+def _key_sequence(base: str, bits: int, app_cursor: bool) -> str | None:
+    """The escape sequence of a cursor, function or editing key with its modifiers; None for any other key."""
+    if base in _CURSOR:
+        if bits:
+            return f"\x1b[1;{bits + 1}{_CURSOR[base]}"
+        return ("\x1bO" if app_cursor else "\x1b[") + _CURSOR[base]
+    if base in _FUNCTION:
+        return f"\x1b[1;{bits + 1}{_FUNCTION[base]}" if bits else f"\x1bO{_FUNCTION[base]}"
+    if base in _TILDE:
+        return f"\x1b[{_TILDE[base]};{bits + 1}~" if bits else f"\x1b[{_TILDE[base]}~"
+    return None
 
 
 def _mouse_bytes(screen: TerminalScreen, button: int, x: int, y: int, pressed: bool) -> bytes:

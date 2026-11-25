@@ -91,6 +91,15 @@ def _dismisses(msg: Any) -> bool:
     return getattr(msg, "name", None) == "esc" or (isinstance(msg, Click) and msg.target == BACKDROP)
 
 
+_THE_APP = object()  # what `_key_taker` answers for a key that the focused widget leaves to the app
+
+
+def _add_hint(pairs: list[tuple[str, str]], key: str, what: str) -> None:
+    """Add the hint of one of the App's own keys, unless the app already shows that key."""
+    label = key_label((key,))
+    if all(k != label for k, _ in pairs):
+        pairs.append((label, what))
+
 class Router:
     """Mixin of `App`: everything about widgets, focus and screens. The App provides `model`, `update`, `view`,
     `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `quit_keys`."""
@@ -327,21 +336,27 @@ class Router:
     def _route_key(self, msg: Any) -> bool | None:
         entry = self._focused()
         name = getattr(msg, "name", None)
-        if entry is not None:
-            node = self._fresh(entry)
-            widget_keeps = "tab" in getattr(node, "keeps", ())
-            keeps = name not in TAB_KEYS or widget_keeps or "tab" in getattr(node.state, "keeps", ())
-            if keeps and node.handles(msg):
-                return self._react(entry, msg)
-            if name in TAB_KEYS and widget_keeps:  # a widget given keeps=("tab",) that does not use it: the app's
-                return None
-            for around in self._around(entry) if name not in TAB_KEYS else ():  # pgup/pgdn scroll the Viewport
-                if self._fresh(around).handles(msg):
-                    return self._react(around, msg)
+        taker = self._key_taker(entry, msg, name in TAB_KEYS) if entry is not None else None
+        if taker is _THE_APP:
+            return None
+        if taker is not None:
+            return self._react(taker, msg)
         if name in TAB_KEYS and any(e[1].focusable for e in self._entries()):
             self._move_focus(TAB_KEYS[name])
             return True
         return None
+
+    def _key_taker(self, entry: Any, msg: Any, tab: bool) -> Any:
+        """The entry that takes a key: the focused widget or, for a key that is not tab, one around it that
+        handles it (pgup/pgdn scroll the Viewport). `_THE_APP`: a widget given `keeps=("tab",)` that does not
+        use it leaves tab to the app's update. None: nobody takes it."""
+        node = self._fresh(entry)
+        widget_keeps = "tab" in getattr(node, "keeps", ())
+        if (not tab or widget_keeps or "tab" in getattr(node.state, "keeps", ())) and node.handles(msg):
+            return entry
+        if tab:
+            return _THE_APP if widget_keeps else None
+        return next((around for around in self._around(entry) if self._fresh(around).handles(msg)), None)
 
     def _route_click(self, msg: Click) -> bool | None:
         entry = self._focused()
@@ -448,18 +463,15 @@ class Router:
         """What `Footer()` shows: the active shortcuts, the focused widget's keys and the default quit key."""
         bindings = getattr(self.update, "bindings", None)
         pairs = list(bindings(self.model)) if callable(bindings) else []
-        if self.theme_key and callable(bindings):  # the App's own theme key, after the app's shortcuts
-            label = key_label((self.theme_key,))
-            if all(k != label for k, _ in pairs):
-                pairs.append((label, "theme"))
+        own = callable(bindings)  # the app has shortcuts of its own: the App's keys join them
+        if self.theme_key and own:  # the App's own theme key, after the app's shortcuts
+            _add_hint(pairs, self.theme_key, "theme")
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
             entry = self._focused()
             node = self._fresh(entry) if entry is not None else None
         pairs += list(node.hints) if node is not None else []
         quit_key = self.quit_keys[0] if self.quit_keys and not self._modal else None
-        if quit_key and callable(bindings) and not (node is not None and node.handles(Key(quit_key))):
-            label = key_label((quit_key,))
-            if all(k != label for k, _ in pairs):
-                pairs.append((label, "quit"))
+        if quit_key and own and not (node is not None and node.handles(Key(quit_key))):
+            _add_hint(pairs, quit_key, "quit")
         return pairs

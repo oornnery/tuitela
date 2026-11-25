@@ -219,11 +219,15 @@ def _draw_timing_and_alignment(g: _Grid) -> None:
     corners = {(TIMING, TIMING), (TIMING, centers[-1] if centers else 0), (centers[-1] if centers else 0, TIMING)}
     for r in centers:
         for c in centers:
-            if (r, c) in corners:
-                continue
-            for dr in range(-ALIGN_RADIUS, ALIGN_RADIUS + 1):
-                for dc in range(-ALIGN_RADIUS, ALIGN_RADIUS + 1):
-                    g.put(r + dr, c + dc, max(abs(dr), abs(dc)) != 1)
+            if (r, c) not in corners:
+                _draw_alignment(g, r, c)
+
+
+def _draw_alignment(g: _Grid, r: int, c: int) -> None:
+    """One alignment pattern centered at (r, c): a dark square, a light ring and a dark dot."""
+    for dr in range(-ALIGN_RADIUS, ALIGN_RADIUS + 1):
+        for dc in range(-ALIGN_RADIUS, ALIGN_RADIUS + 1):
+            g.put(r + dr, c + dc, max(abs(dr), abs(dc)) != 1)
 
 
 def _draw_format(g: _Grid, bits: int) -> None:
@@ -252,18 +256,26 @@ def _draw_version(g: _Grid) -> None:
 def _place_data(g: _Grid, codewords: list[int]) -> None:
     """Bottom-up zigzag in column pairs, right to left (skipping column 6)."""
     bits = [w >> (7 - k) & 1 for w in codewords for k in range(8)]
-    i, n, right = 0, g.size, g.size - 1
+    i, right = 0, g.size - 1
     while right >= 1:
         if right == TIMING:
             right -= 1
-        upward = (right + 1) & 2 == 0
-        for vert in range(n):
-            row = n - 1 - vert if upward else vert
-            for col in (right, right - 1):
-                if not g.fixed[row][col]:
-                    g.dark[row][col] = i < len(bits) and bits[i] == 1  # remainder bits stay light
-                    i += 1
+        i = _place_pair(g, bits, i, right)
         right -= 2
+
+
+def _place_pair(g: _Grid, bits: list[int], i: int, right: int) -> int:
+    """Fill the free modules of columns `right` and `right - 1` with the bits from `i` on, going up or down by
+    the pair's turn; returns the next bit."""
+    n = g.size
+    upward = (right + 1) & 2 == 0
+    for vert in range(n):
+        row = n - 1 - vert if upward else vert
+        for col in (right, right - 1):
+            if not g.fixed[row][col]:
+                g.dark[row][col] = i < len(bits) and bits[i] == 1  # remainder bits stay light
+                i += 1
+    return i
 
 
 MASK_FUNCTIONS = (

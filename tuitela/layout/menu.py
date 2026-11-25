@@ -184,14 +184,19 @@ class MenuState(Model):
             return True
         return name in FORWARD_KEYS + PICK_KEYS and bool(self.current.items)
 
+    def _key_under(self, sub: MenuState, name: str, back: tuple[str, ...], forward: tuple[str, ...]) -> MenuState:
+        """A key while the submenu `sub` is open: one of its own, ←/→ on a bar (the menu beside it opens), or
+        esc and back, which close it."""
+        if sub._wants(name):
+            return self.set(sub=sub._key(name))
+        if self.horizontal and name in back + forward:
+            return self.move(-1 if name in back else 1).expand()
+        return self.close() if name == "esc" or name in BACK_KEYS else self
+
     def _key(self, name: str) -> MenuState:
         back, forward = (BACK_KEYS, FORWARD_KEYS) if self.horizontal else (UP_KEYS, DOWN_KEYS)
         if self.sub is not None:
-            if self.sub._wants(name):
-                return self.set(sub=self.sub._key(name))
-            if self.horizontal and name in back + forward:
-                return self.move(-1 if name in back else 1).expand()
-            return self.close() if name == "esc" or name in BACK_KEYS else self
+            return self._key_under(self.sub, name, back, forward)
         if name in back + forward:
             return self.move(-1 if name in back else 1)
         opens = PICK_KEYS + (DOWN_KEYS if self.horizontal else FORWARD_KEYS)
@@ -311,6 +316,12 @@ class Menu(Widget):
             if self.sub is not None and row == self.selected:
                 self._float_sub(buf, self.sub, line.x + line.w + 1, line.y - 1, line.x - 1)
 
+    def _bar_look(self, i: int, item: Any) -> Style:
+        """An item of the bar: filled when it is the marked one (with the focus, or with its menu open)."""
+        if i == self.selected and not item.disabled and (self.focused or self.sub is not None):
+            return self.style | Style(fg="$bg", bg="$primary", bold=True)
+        return self.style | (Style(fg="$muted", dim=True) if item.disabled else Style())
+
     def _bar(self, buf: Buffer, rect: Rect) -> None:
         buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         x = rect.x
@@ -320,12 +331,7 @@ class Menu(Widget):
             w = str_width(item.label) + 2
             if x + w > rect.x + rect.w:
                 break
-            on = i == self.selected and not item.disabled and (self.focused or self.sub is not None)
-            if on:
-                base = self.style | Style(fg="$bg", bg="$primary", bold=True)
-            else:
-                base = self.style | (Style(fg="$muted", dim=True) if item.disabled else Style())
-            buf.put(x, rect.y, f" {item.label} ", base.cell, rect)
+            buf.put(x, rect.y, f" {item.label} ", self._bar_look(i, item).cell, rect)
             self._target(buf, i, item, Rect(x, rect.y, w, 1))
             if self.sub is not None and i == self.selected:
                 self._float_sub(buf, self.sub, x, rect.y + 1)

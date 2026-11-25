@@ -210,23 +210,36 @@ def _paeth(a: int, b: int, c: int) -> int:
     return b if pb <= pc else c
 
 
+def _undo_sub(line: bytearray, prior: bytes, bpp: int) -> None:
+    for i in range(bpp, len(line)):
+        line[i] = (line[i] + line[i - bpp]) & 0xFF
+
+
+def _undo_up(line: bytearray, prior: bytes, bpp: int) -> None:
+    for i in range(len(line)):
+        line[i] = (line[i] + prior[i]) & 0xFF
+
+
+def _undo_average(line: bytearray, prior: bytes, bpp: int) -> None:
+    for i in range(len(line)):
+        left = line[i - bpp] if i >= bpp else 0
+        line[i] = (line[i] + ((left + prior[i]) >> 1)) & 0xFF
+
+
+def _undo_paeth(line: bytearray, prior: bytes, bpp: int) -> None:
+    for i in range(len(line)):
+        left, up_left = (line[i - bpp], prior[i - bpp]) if i >= bpp else (0, 0)
+        line[i] = (line[i] + _paeth(left, prior[i], up_left)) & 0xFF
+
+
+UNFILTER = {1: _undo_sub, 2: _undo_up, 3: _undo_average, 4: _undo_paeth}  # the PNG filter types (0: none)
+
+
 def _unfilter_line(kind: int, line: bytearray, prior: bytes, bpp: int) -> None:
     """Undoes a row's filter in place (the row is a new bytearray, local to the decoder)."""
-    n = len(line)
-    if kind == 1:
-        for i in range(bpp, n):
-            line[i] = (line[i] + line[i - bpp]) & 0xFF
-    elif kind == 2:
-        for i in range(n):
-            line[i] = (line[i] + prior[i]) & 0xFF
-    elif kind == 3:
-        for i in range(n):
-            left = line[i - bpp] if i >= bpp else 0
-            line[i] = (line[i] + ((left + prior[i]) >> 1)) & 0xFF
-    elif kind == 4:
-        for i in range(n):
-            left, up_left = (line[i - bpp], prior[i - bpp]) if i >= bpp else (0, 0)
-            line[i] = (line[i] + _paeth(left, prior[i], up_left)) & 0xFF
+    undo = UNFILTER.get(kind)
+    if undo is not None:
+        undo(line, prior, bpp)
 
 
 def _unfilter(raw: bytes, width: int, height: int, bpp: int) -> bytes:

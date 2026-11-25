@@ -378,15 +378,18 @@ class SequenceView(Pickable):
         for frame in lay.frames:
             self._frame(buf, rect, frame, lay.centers, active)
         for step, y in zip(seq.steps, lay.rows, strict=True):
-            if step.kind in MARKER_KINDS:
-                continue
-            if step.kind == "note":
-                self._note(buf, rect, lay.centers[index[step.source]], y, step.text)
-            elif step.source == step.target:
-                self._self_message(buf, rect, lay.centers[index[step.source]], y, step, active, index)
-            else:
-                self._message(buf, rect, lay, y, step, active, index)
+            if step.kind not in MARKER_KINDS:
+                self._step(buf, rect, lay, y, step, active, index)
         self._heads(buf, rect, lay)
+
+    def _step(self, buf: Buffer, rect: Rect, lay: Any, y: int, step: Any, active: set, index: dict) -> None:
+        """One step on its row: a note, a message from a participant to itself, or one between two."""
+        if step.kind == "note":
+            self._note(buf, rect, lay.centers[index[step.source]], y, step.text)
+        elif step.source == step.target:
+            self._self_message(buf, rect, lay.centers[index[step.source]], y, step, active, index)
+        else:
+            self._message(buf, rect, lay, y, step, active, index)
 
     def _message(self, buf: Buffer, clip: Rect, lay: SequenceLayout, y: int, step: SequenceStep,
                  active: set, index: dict[str, int]) -> None:
@@ -428,10 +431,9 @@ class SequenceView(Pickable):
         lines = [(frame.top, "┌─┐", frame.kind, frame.label), *dividers, (frame.bottom, "└─┘", "", "")]
         for y, ends, kind, label in lines:  # ends: left corner, line, right corner
             buf.put(x0, clip.y + y, ends[0] + ends[1] * (w - 2) + ends[2], cell, clip)
-            for i, c in enumerate(centers):
-                if frame.left < c < frame.right:
-                    on = (i, y) in active
-                    buf.put(clip.x + c, clip.y + y, "╂" if on else "┼", ACTIVE_STYLE.cell if on else cell, clip)
+            for i in (i for i, c in enumerate(centers) if frame.left < c < frame.right):
+                on = (i, y) in active
+                buf.put(clip.x + centers[i], clip.y + y, "╂" if on else "┼", ACTIVE_STYLE.cell if on else cell, clip)
             if kind:
                 x = buf.put(x0 + 2, clip.y + y, f" {kind} ", BLOCK_STYLE.cell, clip)
                 buf.put(x, clip.y + y, f"{label} " if label else "", LABEL_STYLE.cell, clip)
