@@ -36,14 +36,19 @@ def record(s: State, msg):
 
 def view(s: State):
     last = len(s.events) - 1
-    lines = [Text(e, style="$fg" if i == last else "$muted") for i, e in enumerate(s.events)]
-    return Row(
-        Panel(*lines or [Text("press keys or click something", style="$muted")], title="latest events", grow=1),
-        Panel(Text("Click the targets:", style="$muted"), Text(""), Button("target A", id="A"), Text(""),
-              Button("target B", variant="success", id="B"), title="mouse", width=24),
-        gap=1,
-        grow=1,
-    )
+    with Row(gap=1, grow=1):
+        with Panel(title="latest events", grow=1):
+            for i, event in enumerate(s.events):
+                yield Text(event, style="$fg" if i == last else "$muted")
+            if not s.events:
+                yield Text("press keys or click something", style="$muted")
+        with Panel(title="mouse", width=24):
+            yield Text("Click the targets:", style="$muted")
+            yield Text("")
+            yield Button("target A", id="A")
+            yield Text("")
+            yield Button("target B", variant="success", id="B")
+
 
 
 PAGE = Page("Events", "App", "keys, clicks and scrolling arrive as messages", view, '''

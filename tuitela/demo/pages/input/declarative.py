@@ -50,17 +50,16 @@ def show_lines(s: State, node: TreeNode) -> State:
 
 def view(s: State):
     lines = set(range(s.lines[0], s.lines[1] + 1)) if s.lines else set()
-    sent = Text(f"sent: {s.sent}" if s.sent else "fill in and press enter on the button", style="$muted")
-    return Row(
-        Panel(Col(Form(s.form, on_submit=send), sent, gap=1), title="Form", grow=1),
-        Col(
-            Panel(Tree(ast_tree(SAMPLE), on_select=show_lines), title="Tree(ast_tree(source))", grow=1),
-            Panel(Code(SAMPLE, highlight_lines=lines), title="code"),
-            Text("↑/↓ move · enter marks the lines · →/← open and close", style="$muted"),
-            grow=1,
-        ),
-        gap=1,
-    )
+    with Row(gap=1):
+        with Panel(title="Form", grow=1), Col(gap=1):
+            yield Form(s.form, on_submit=send)
+            yield Text(f"sent: {s.sent}" if s.sent else "fill in and press enter on the button", style="$muted")
+        with Col(grow=1):
+            with Panel(title="Tree(ast_tree(source))", grow=1):
+                yield Tree(ast_tree(SAMPLE), on_select=show_lines)
+            with Panel(title="code"):
+                yield Code(SAMPLE, highlight_lines=lines)
+            yield Text("↑/↓ move · enter marks the lines · →/← open and close", style="$muted")
 
 
 PAGE = Page("Forms extra", "Input", "Declarative Form with validation; a syntax tree with the selected lines", view, '''

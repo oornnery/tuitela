@@ -79,14 +79,12 @@ def label(text: str) -> Text:
 
 
 def view(s: State):
-    rows = [Row(label(name), Eased(ease, ("ease", name, s.plays), grow=1)) for name, ease in EASES]
-    return Col(
-        *rows,
-        Row(label("pulse+blend"), Breathing()),
-        Row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays))),
-        Row(label(""), Timer(s.clock, big=True, colors=("$primary", "$secondary"))),
-        gap=1,
-    )
+    with Col(gap=1):
+        for name, ease in EASES:
+            yield Row(label(name), Eased(ease, ("ease", name, s.plays), grow=1))
+        yield Row(label("pulse+blend"), Breathing())
+        yield Row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays)))
+        yield Row(label(""), Timer(s.clock, big=True, colors=("$primary", "$secondary")))
 
 
 update = Update()

@@ -31,10 +31,13 @@ def start():
 
 def view(m: Build):
     if m.error:
-        return markup(f"[$error]✗ build failed[/] {m.error}")
-    if m.result:
-        return markup(f"[$success]✓ built[/] {m.result}")
-    return Row(Spinner(), Text(" building the package…", style="$muted"))
+        yield markup(f"[$error]✗ build failed[/] {m.error}")
+    elif m.result:
+        yield markup(f"[$success]✓ built[/] {m.result}")
+    else:
+        with Row():
+            yield Spinner()
+            yield Text(" building the package…", style="$muted")
 
 
 def demo() -> None:

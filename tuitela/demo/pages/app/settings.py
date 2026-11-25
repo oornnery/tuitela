@@ -39,20 +39,20 @@ def open_settings(s: State):
     return s, settings(items, title="Settings", on_change=changed, on_close=closed)
 
 
-def sample(s: State) -> Panel:
+def sample(s: State):
     lines = SAMPLE.split(". ") if s.numbers else [SAMPLE]
-    body = [Text(f"{i + 1:>2} " if s.numbers else "", line, wrap=s.wrap) for i, line in enumerate(lines)]
-    return Panel(*body, title="preview", padding=(PADDING[s.density], 1))
+    with Panel(title="preview", padding=(PADDING[s.density], 1)):
+        for i, line in enumerate(lines):
+            yield Text(f"{i + 1:>2} " if s.numbers else "", line, wrap=s.wrap)
 
 
 def view(s: State):
-    return Col(
-        Row(Button("Open settings (s)", variant="primary", on_click=open_settings),
-            Text(f"  changes: {s.changes} · closed {s.closed} time(s)", style="$muted")),
-        markup(f"[$muted]last change:[/] [bold]{s.last}"),
-        sample(s),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Row():
+            yield Button("Open settings (s)", variant="primary", on_click=open_settings)
+            yield Text(f"  changes: {s.changes} · closed {s.closed} time(s)", style="$muted")
+        yield markup(f"[$muted]last change:[/] [bold]{s.last}")
+        yield from sample(s)
 
 
 PAGE = Page("Settings", "App", "the settings dialog: switches and choices applied live", view, '''

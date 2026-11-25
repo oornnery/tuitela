@@ -30,19 +30,22 @@ def errors(s: State) -> tuple[str | None, ...]:
 def view(s: State):
     errs = errors(s)
     f = s.fields
-    fields = (
-        FormField("E-mail", Input(f[0], placeholder="you@example.com"), error=errs[0],
-                  hint="used only for notifications", required=True, grow=1),
-        FormField("Postal code", Input(f[1], placeholder="digits only"), error=errs[1],
-                  counter=(len(f[1].value), POSTAL_DIGITS), grow=1),
-        FormField("Amount", Input(f[2], prefix="$ ", placeholder="0.00"), hint="accepts digits and a dot", grow=1),
-        FormField("Password", Input(f[3], password=True), error=errs[3], hint=f"at least {MIN_PASSWORD} characters",
-                  required=True, grow=1),
-    )
     ok = all(e is None for e in errs) and f[0].value and f[3].value
-    status = (Text("✓ all good", style="$success") if ok
-              else Text("fill in the required fields (*)", style="$muted"))
-    return Col(Row(fields[0], fields[1], gap=2), Row(fields[2], fields[3], gap=2), status, gap=1)
+    with Col(gap=1):
+        with Row(gap=2):
+            yield FormField("E-mail", Input(f[0], placeholder="you@example.com"), error=errs[0],
+                            hint="used only for notifications", required=True, grow=1)
+            yield FormField("Postal code", Input(f[1], placeholder="digits only"), error=errs[1],
+                            counter=(len(f[1].value), POSTAL_DIGITS), grow=1)
+        with Row(gap=2):
+            yield FormField("Amount", Input(f[2], prefix="$ ", placeholder="0.00"), hint="accepts digits and a dot",
+                            grow=1)
+            yield FormField("Password", Input(f[3], password=True), error=errs[3],
+                            hint=f"at least {MIN_PASSWORD} characters", required=True, grow=1)
+        if ok:
+            yield Text("✓ all good", style="$success")
+        else:
+            yield Text("fill in the required fields (*)", style="$muted")
 
 
 PAGE = Page("Validation", "Input", "FormField with error, hint and counter; Input with prefix and filters", view, '''

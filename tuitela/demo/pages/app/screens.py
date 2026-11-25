@@ -41,15 +41,15 @@ def back(r: Rename):
 
 
 def screen(r: Rename):
-    body = Col(
-        Text(f"screen {r.level}: a model, a view and an update of its own", style="$muted"),
-        Input(r.name, placeholder="a new name", on_submit=save, on_cancel=cancel),
-        Row(Button("Save", variant="primary", on_click=save), Button("Cancel", on_click=cancel),
-            Button("Deeper", on_click=deeper), gap=2),
-        Footer(),
-        gap=1,
-    )
-    return Center(Panel(body, title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH))
+    with Center(grow=1), Panel(title=f"Rename · level {r.level}", padding=(1, 2), width=SCREEN_WIDTH), Col(gap=1):
+        yield Text(f"screen {r.level}: a model, a view and an update of its own", style="$muted")
+        yield Input(r.name, placeholder="a new name", on_submit=save, on_cancel=cancel)
+        with Row(gap=2):
+            yield Button("Save", variant="primary", on_click=save)
+            yield Button("Cancel", on_click=cancel)
+            yield Button("Deeper", on_click=deeper)
+        yield Footer()
+
 
 
 class State(Model):
@@ -72,13 +72,11 @@ def open_screen(s: State):
 
 
 def view(s: State):
-    return Col(
-        markup(f"[$muted]name:[/] [bold]{s.name}"),
-        Row(Button("Rename… (r)", variant="primary", on_click=open_screen)),
-        Text("answers: " + (", ".join(s.answers) or "none yet"), style="$muted"),
-        Text("the screen above gets the keys and the focus; esc or Cancel pops it with None", style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield markup(f"[$muted]name:[/] [bold]{s.name}")
+        yield Row(Button("Rename… (r)", variant="primary", on_click=open_screen))
+        yield Text("answers: " + (", ".join(s.answers) or "none yet"), style="$muted")
+        yield Text("the screen above gets the keys and the focus; esc or Cancel pops it with None", style="$muted")
 
 
 PAGE = Page("Screens", "App", "push a screen with its own model; pop(value) answers", view, '''

@@ -69,11 +69,11 @@ def hint(s: State) -> Text:
 
 
 def view(s: State):
-    return Col(
-        Panel(Terminal(s.term, on_title=renamed), title=s.title, padding=0, height=TERMINAL_HEIGHT),
-        hint(s),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Panel(title=s.title, padding=0, height=TERMINAL_HEIGHT):
+            yield Terminal(s.term, on_title=renamed)
+        yield hint(s)
+
 
 
 CODE = '''

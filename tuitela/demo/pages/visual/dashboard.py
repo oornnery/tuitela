@@ -26,20 +26,19 @@ def stat(title: str, value: str, values: list[float], color: str) -> Panel:
 def view(s: State):
     cpu, mem, req = wave(s.t, 40), wave(s.t, 40, 2.1), wave(s.t, 40, 4.2)
     services = [[n, st if st == "ok" else f"{st} ({SLOW_MS[0] + s.t % SLOW_MS[1]} ms)"] for n, st in SERVICES]
-    return Col(
-        Grid(stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary"),
-             stat("Memory", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary"),
-             stat("Requests/s", f"{int(300 + req[-1] * 900)}", req, "$success"),
-             stat("Errors", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error"), columns=4, gap=1),
-        Collapsible("Summary", Text("Search is slower than usual; the other services respond well.",
-                                    style="$muted"), open=s.summary, summary="4 services, 1 slow"),
-        Collapsible("Services", Table(services, columns=("service", "status"), zebra=True), open=s.services,
-                    summary=f"{len(SERVICES)} items"),
-        Collapsible("Load per day", BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)],
-                                             maximum=100), open=s.load, summary="7 days"),
-        Text("tab marks a section · enter or a click opens it · a opens/closes all", style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Grid(columns=4, gap=1):
+            yield stat("CPU", f"{cpu[-1]:.0%}", cpu, "$primary")
+            yield stat("Memory", f"{2 + mem[-1] * 6:.1f} GB", mem, "$secondary")
+            yield stat("Requests/s", f"{int(300 + req[-1] * 900)}", req, "$success")
+            yield stat("Errors", f"{int(req[-1] * 4)}", [v * 0.2 for v in req], "$error")
+        yield Collapsible("Summary", Text("Search is slower than usual; the other services respond well.",
+                                          style="$muted"), open=s.summary, summary="4 services, 1 slow")
+        yield Collapsible("Services", Table(services, columns=("service", "status"), zebra=True), open=s.services,
+                          summary=f"{len(SERVICES)} items")
+        yield Collapsible("Load per day", BarChart([(d, round(40 + 30 * math.sin(i))) for i, d in enumerate(WEEK)],
+                                                   maximum=100), open=s.load, summary="7 days")
+        yield Text("tab marks a section · enter or a click opens it · a opens/closes all", style="$muted")
 
 
 update = Update()

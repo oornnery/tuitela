@@ -21,19 +21,18 @@ class State(Model):
 
 
 def view(s: State):
-    keys = [Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
-            for key, name, what in ROWS]
-    borders = Wrap(*(Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
-                    for name in BORDERS), gap=2)
-    return Col(
-        Panel(*keys, title="always on in this gallery", selectable=True),
-        Panel(borders, Text("the default border of every Panel, dialog and Box(border=True)  ·  b cycles",
-                            style="$muted"), title=f"set_border({default_border()!r})"),
-        Panel(Text("a script can drive the real app (press, click, wait_for, screenshot): workflows and pytest"),
-              Text("and an app can run inline, below the prompt, in a normal script", style="$muted"),
-              title="automation and inline mode (see the code below)", selectable=True),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Panel(title="always on in this gallery", selectable=True):
+            for key, name, what in ROWS:
+                yield Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
+        with Panel(title=f"set_border({default_border()!r})"):
+            with Wrap(gap=2):
+                for name in BORDERS:
+                    yield Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
+            yield Text("the default border of every Panel, dialog and Box(border=True)  ·  b cycles", style="$muted")
+        with Panel(title="automation and inline mode (see the code below)", selectable=True):
+            yield Text("a script can drive the real app (press, click, wait_for, screenshot): workflows and pytest")
+            yield Text("and an app can run inline, below the prompt, in a normal script", style="$muted")
 
 
 update = Update()

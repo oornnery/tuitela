@@ -34,16 +34,20 @@ def label(text: str) -> Text:
 
 def view(s: State):
     bars = [(d, round(50 + 40 * math.sin(s.t / 20 + i))) for i, d in enumerate(WEEK)]
-    return Col(
-        Row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1)),
-        Row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1)),
-        Row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1)),
-        Text("            space changes the smooth bar's target; approach() moves toward it each step", style="$muted"),
-        Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1)),
-        Row(label("Spinner"), Row(*(Spinner(style=c, frames=f) for c, f in SPINNERS), gap=2)),
-        Panel(BarChart(bars, maximum=100, style="$success"), title="BarChart"),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield Row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1))
+        yield Row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1))
+        yield Row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1))
+        yield Text("            space changes the smooth bar's target; approach() moves toward it each step",
+                   style="$muted")
+        yield Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1))
+        with Row():
+            yield label("Spinner")
+            with Row(gap=2):
+                for color, frames in SPINNERS:
+                    yield Spinner(style=color, frames=frames)
+        with Panel(title="BarChart"):
+            yield BarChart(bars, maximum=100, style="$success")
 
 
 update = Update()

@@ -46,12 +46,11 @@ def changed(s: State) -> State:
 
 def view(s: State):
     title = f"pipeline ({len(s.editor.boxes)} boxes, {len(s.editor.wires)} wires)"
-    return Col(
-        Panel(NodeEditor(s.editor, on_change=changed, height=EDITOR_HEIGHT), title=title),
-        Text(f"last change: {s.status}", style="$primary"),
-        Text(HINT, style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Panel(title=title):
+            yield NodeEditor(s.editor, on_change=changed, height=EDITOR_HEIGHT)
+        yield Text(f"last change: {s.status}", style="$primary")
+        yield Text(HINT, style="$muted")
 
 
 update = Update()

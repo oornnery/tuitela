@@ -16,6 +16,11 @@ change in any minor version.
   replace `row`, `col`, `center`, `spacer`, `wrap`, `layers` and `span`. `Row`, `Col` and `Stack` live in
   `tuitela.render.node`.
 
+### Changed
+- The examples and the demo write their views with `yield` and `with`. The README shows `with A(...), B(...):`
+  (containers inside each other in one line) and `yield from part(m)` (another generator's nodes in the open
+  container).
+
 ### Fixed
 - Python 3.13: a thread job's `on_done` / `on_error` could arrive before its last `on_progress` calls.
 - Windows: a dropped file quoted with `'...'` is found (the quotes were kept as part of the path).

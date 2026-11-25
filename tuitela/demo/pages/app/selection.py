@@ -29,16 +29,15 @@ def log_line(i: int) -> Text:
 
 def view(s: State):
     log = Col(*each(range(LOG_LINES), log_line))  # each line is built once, not on every frame
-    return Col(
-        Text("drag to select inside a panel; it is copied when you release", style="$muted"),
-        Row(
-            Panel(Text(NOTES), title="notes", selectable=True, grow=1),
-            Panel(Code(SNIPPET.strip("\n"), "python"), title="code", selectable=True, grow=1),
-            gap=1,
-        ),
-        Panel(Viewport(log, s.scroll, selectable=True), title="log (scrolls: ↑/↓ or the wheel)", grow=1),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield Text("drag to select inside a panel; it is copied when you release", style="$muted")
+        with Row(gap=1):
+            with Panel(title="notes", selectable=True, grow=1):
+                yield Text(NOTES)
+            with Panel(title="code", selectable=True, grow=1):
+                yield Code(SNIPPET.strip("\n"), "python")
+        with Panel(title="log (scrolls: ↑/↓ or the wheel)", grow=1):
+            yield Viewport(log, s.scroll, selectable=True)
 
 
 update = Update()

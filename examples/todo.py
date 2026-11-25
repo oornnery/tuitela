@@ -1,6 +1,6 @@
 """Todo list: add, rename, check, clear the done ones (with confirmation), mouse and themes (ctrl+t)."""
 
-from tuitela import App, Col, Field, Footer, Input, List, ListState, Model, Panel, Text, Update, confirm, focus, toast
+from tuitela import App, Field, Footer, Input, List, ListState, Model, Panel, Text, Update, confirm, focus, toast
 
 
 class Todo(Model):
@@ -60,13 +60,11 @@ def item(t: Todo) -> Text:
 
 
 def view(m: Todos):
-    return Col(
-        Panel(List(m.todos, render=item, on_select=toggle, empty="nothing to do"),
-              title=f"Tasks · {m.done}/{len(m.todos)} done", grow=1),
-        Panel(Input(m.draft, placeholder="new task", on_submit=save, on_cancel=cancel),
-              title="rename" if m.editing else "new task"),
-        Footer(),
-    )
+    with Panel(title=f"Tasks · {m.done}/{len(m.todos)} done", grow=1):
+        yield List(m.todos, render=item, on_select=toggle, empty="nothing to do")
+    with Panel(title="rename" if m.editing else "new task"):
+        yield Input(m.draft, placeholder="new task", on_submit=save, on_cancel=cancel)
+    yield Footer()
 
 
 if __name__ == "__main__":

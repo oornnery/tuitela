@@ -160,40 +160,40 @@ def label(t: Alarm) -> Text:
     return Text((f"{icon} ", "$primary"), t.name.ljust(10), (format_duration(math.ceil(t.clock.left())), "$muted"))
 
 
-def face(m: Timers, t: Alarm) -> list:
+def card(m: Timers, t: Alarm):
+    """The selected timer: its face (big digits or an arc) and its buttons."""
     ratio = t.clock.ratio()
-    if m.arc:
-        color = "$error" if ratio > WARN else "$warning" if ratio > HALF else "$success"
-        return [Center(Gauge(ratio, label="elapsed", style=color, width=GAUGE_WIDTH)),
-                Center(Timer(t.clock, style="bold $primary"))]
-    return [Center(Timer(t.clock, big=True, colors=COLORS)),
-            Progress(ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")]
-
-
-def clock(m: Timers):
-    t = m.timers.current
-    if t is None:
-        return Center(Text("no timers: press 1-4 or n", style="$muted"), grow=1)
-    buttons = Row(Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle"),
-                  Button("Reset", on_click=reset, key="reset"),
-                  Button("Delete", variant="error", on_click=delete, key="delete"),
-                  Button("Digits" if m.arc else "Arc", on_click=switch_face, key="face"), gap=2)
-    card = Center(Panel(Col(*face(m, t), buttons, gap=1), title=t.name, style="on $surface", padding=(1, 3),
-                        width=56))
-    return Fireworks(content=card, density=DENSITY if m.celebrating else 0, grow=1)
+    with Center(grow=1), Panel(title=t.name, style="on $surface", padding=(1, 3), width=56), Col(gap=1):
+        if m.arc:
+            color = "$error" if ratio > WARN else "$warning" if ratio > HALF else "$success"
+            yield Center(Gauge(ratio, label="elapsed", style=color, width=GAUGE_WIDTH))
+            yield Center(Timer(t.clock, style="bold $primary"))
+        else:
+            yield Center(Timer(t.clock, big=True, colors=COLORS))
+            yield Progress(ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")
+        with Row(gap=2):
+            yield Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle")
+            yield Button("Reset", on_click=reset, key="reset")
+            yield Button("Delete", variant="error", on_click=delete, key="delete")
+            yield Button("Digits" if m.arc else "Arc", on_click=switch_face, key="face")
 
 
 def view(m: Timers):
-    presets = Row(*(Button(name, on_click=add_preset, value=i, key=("preset", i))
-                    for i, (name, _) in enumerate(PRESETS)),
-                  Button("Custom…", on_click=custom, key="custom"), gap=1)
-    return Col(
-        Header("countdown", f"{len(m.timers)} timers", right=f"focus {format_duration(m.worked.elapsed())}"),
-        Row(Panel(List(m.timers, render=label, id="timers"), title="timers", width=30), clock(m), gap=1, grow=1),
-        presets,
-        Footer(),
-        gap=1,
-    )
+    t = m.timers.current
+    with Col(gap=1, grow=1):
+        yield Header("countdown", f"{len(m.timers)} timers", right=f"focus {format_duration(m.worked.elapsed())}")
+        with Row(gap=1, grow=1):
+            with Panel(title="timers", width=30):
+                yield List(m.timers, render=label, id="timers")
+            if t is None:
+                yield Center(Text("no timers: press 1-4 or n", style="$muted"), grow=1)
+            else:
+                yield Fireworks(content=card(m, t), density=DENSITY if m.celebrating else 0, grow=1)
+        with Row(gap=1):
+            for i, (name, _) in enumerate(PRESETS):
+                yield Button(name, on_click=add_preset, value=i, key=("preset", i))
+            yield Button("Custom…", on_click=custom, key="custom")
+        yield Footer()
 
 
 if __name__ == "__main__":

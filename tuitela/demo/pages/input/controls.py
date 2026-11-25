@@ -30,19 +30,21 @@ def go_to(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return Col(
-        Panel(Row(Text("volume", style="$muted", width=9),
-                  Slider(s.volume, step=VOLUME_STEP, on_change=set_volume, grow=1)),
-              Row(Text("bright", style="$muted", width=9),
-                  Slider(s.brightness, minimum=0, maximum=1, step=BRIGHTNESS_STEP, on_change=set_brightness,
-                         style="$warning", grow=1)),
-              title="Slider (←/→ · pgup/pgdn · home/end · click)"),
-        Panel(Tags(s.tags), title="Tags (enter adds · ⌫ deletes · click × removes)"),
-        Panel(Breadcrumbs(PATH[: s.crumb + 1], on_pick=go_to), Text(""),
-              Text(f"click a part, or ←/→ and enter (now: {PATH[s.crumb]})", style="$muted"),
-              title="Breadcrumbs"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Panel(title="Slider (←/→ · pgup/pgdn · home/end · click)"):
+            with Row():
+                yield Text("volume", style="$muted", width=9)
+                yield Slider(s.volume, step=VOLUME_STEP, on_change=set_volume, grow=1)
+            with Row():
+                yield Text("bright", style="$muted", width=9)
+                yield Slider(s.brightness, minimum=0, maximum=1, step=BRIGHTNESS_STEP, on_change=set_brightness,
+                             style="$warning", grow=1)
+        with Panel(title="Tags (enter adds · ⌫ deletes · click × removes)"):
+            yield Tags(s.tags)
+        with Panel(title="Breadcrumbs"):
+            yield Breadcrumbs(PATH[: s.crumb + 1], on_pick=go_to)
+            yield Text("")
+            yield Text(f"click a part, or ←/→ and enter (now: {PATH[s.crumb]})", style="$muted")
 
 
 update = Update()

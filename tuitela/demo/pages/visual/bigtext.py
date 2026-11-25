@@ -21,15 +21,15 @@ def set_look(s: State, look: str) -> State:
 
 def view(s: State):
     words = s.text.value or " "
-    big = BigText(words, colors=GRADIENT) if s.look == "gradient" else BigText(words, style=s.look)
-    return Col(
-        Panel(big, title="BigText", grow=1),
-        Row(Panel(Input(s.text, placeholder="digits, letters, : . - %"), title="text", grow=1),
-            Panel(RadioGroup(LOOKS, s.look, on_change=set_look), title="look", width=20), gap=1),
-        Text("digits, unaccented letters and : . - %; other characters show as blanks", style="$muted"),
-        gap=1,
-        grow=1,
-    )
+    with Col(gap=1, grow=1):
+        with Panel(title="BigText", grow=1):
+            yield BigText(words, colors=GRADIENT) if s.look == "gradient" else BigText(words, style=s.look)
+        with Row(gap=1):
+            with Panel(title="text", grow=1):
+                yield Input(s.text, placeholder="digits, letters, : . - %")
+            with Panel(title="look", width=20):
+                yield RadioGroup(LOOKS, s.look, on_change=set_look)
+        yield Text("digits, unaccented letters and : . - %; other characters show as blanks", style="$muted")
 
 
 PAGE = Page("BigText", "Visual", "block letters in one style or a gradient per column", view, '''

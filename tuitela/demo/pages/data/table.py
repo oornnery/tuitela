@@ -42,13 +42,11 @@ def edited(s: State, cell: tuple[int, int, str]) -> State:
 
 
 def view(s: State):
-    return Col(
-        Panel(Table(s.table, editable=True, zebra=True, align=ALIGN, on_select=selected, on_sort=sorted_by,
-                    on_edit=edited), title=f"{len(s.table)} of {len(s.langs)} languages", grow=1),
-        Text(s.note, style="$muted"),
-        gap=1,
-        grow=1,
-    )
+    with Col(gap=1, grow=1):
+        with Panel(title=f"{len(s.table)} of {len(s.langs)} languages", grow=1):
+            yield Table(s.table, editable=True, zebra=True, align=ALIGN, on_select=selected, on_sort=sorted_by,
+                        on_edit=edited)
+        yield Text(s.note, style="$muted")
 
 
 update = Update()

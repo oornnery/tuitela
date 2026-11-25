@@ -19,19 +19,17 @@ def set_advanced(s: State, is_open: bool) -> State:
 
 
 def view(s: State):
-    return Viewport(Col(
-        Collapsible("Summary (kept by the App)",
-                    Text("Collapsible(title, body): enter, space or a click on the header opens and closes it."),
-                    summary="1 line"),
-        Collapsible("Sales (CollapsibleState in the model)", BarChart(SALES, maximum=100), open=s.details,
-                    summary=f"{len(SALES)} months"),
-        Collapsible("Advanced (a bool and on_toggle)",
-                    Text("retries: 3 · timeout: 30s · verbose: off", style="$muted"),
-                    open=s.advanced, on_toggle=set_advanced, summary="3 options"),
-        Text(f"details open: {s.details.open} · advanced open: {s.advanced} · toggles: {s.toggles}",
-             style="$muted"),
-        gap=1,
-    ), grow=1)
+    with Viewport(grow=1), Col(gap=1):
+        yield Collapsible("Summary (kept by the App)",
+                          Text("Collapsible(title, body): enter, space or a click on the header opens and closes it."),
+                          summary="1 line")
+        yield Collapsible("Sales (CollapsibleState in the model)", BarChart(SALES, maximum=100), open=s.details,
+                          summary=f"{len(SALES)} months")
+        yield Collapsible("Advanced (a bool and on_toggle)",
+                          Text("retries: 3 · timeout: 30s · verbose: off", style="$muted"),
+                          open=s.advanced, on_toggle=set_advanced, summary="3 options")
+        yield Text(f"details open: {s.details.open} · advanced open: {s.advanced} · toggles: {s.toggles}",
+                   style="$muted")
 
 
 PAGE = Page("Collapsible", "Data", "sections that open and close, with a summary while closed", view, '''

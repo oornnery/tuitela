@@ -61,23 +61,23 @@ def close(s: State, index: int) -> State:
 
 def view(s: State):
     chosen = ", ".join(s.langs.chosen_items) or "none"
-    tabs = (Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close) if s.tabs
-            else Text("all closed (r reopens)", style="$muted"))
-    left = Col(
-        Panel(RadioGroup(SIZES, s.size, on_change=set_size), Text(f"size: {s.size}", style="$muted"),
-              title="RadioGroup"),
-        Panel(List(s.langs, multi=True), Text(chosen, style="$muted", wrap=False),
-              title="multi List (space, a, n)"),
-        width="40%",
-    )
-    right = Col(
-        Panel(Stepper(STEPS, s.step, on_change=go_step),
-              Row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance)),
-              title="Stepper (←/→ or click a step)"),
-        Panel(tabs, title="Tabs with on_close (←/→ · del closes · click ×)"),
-        grow=1,
-    )
-    return Row(left, right, gap=1)
+    with Row(gap=1):
+        with Col(width="40%"):
+            with Panel(title="RadioGroup"):
+                yield RadioGroup(SIZES, s.size, on_change=set_size)
+                yield Text(f"size: {s.size}", style="$muted")
+            with Panel(title="multi List (space, a, n)"):
+                yield List(s.langs, multi=True)
+                yield Text(chosen, style="$muted", wrap=False)
+        with Col(grow=1):
+            with Panel(title="Stepper (←/→ or click a step)"):
+                yield Stepper(STEPS, s.step, on_change=go_step)
+                yield Row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance))
+            with Panel(title="Tabs with on_close (←/→ · del closes · click ×)"):
+                if s.tabs:
+                    yield Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close)
+                else:
+                    yield Text("all closed (r reopens)", style="$muted")
 
 
 update = Update()

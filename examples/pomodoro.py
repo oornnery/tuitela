@@ -68,22 +68,18 @@ def view(m: Pomodoro):
     colors = ("$success", "$primary") if m.resting else ("$primary", "$secondary")
     clock = f"{m.left // 60:02d}:{m.left % 60:02d}"
     state = "break" if m.resting else "focus"
-    body = Col(
-        Center(BigText(clock, colors=colors)),
-        Progress(1 - m.left / m.total, gradient=colors, fill="█", empty="░"),
-        Row(Text("length ", style="$muted"),
-            Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, on_change=set_length, grow=1),
-            Text(" min", style="$muted")),
-        Text(f"{'running' if m.running else 'stopped'} · {state} · cycles done: {m.done}", style="$muted",
-             align="center"),
-        gap=1,
-    )
-    return Col(
-        Header("pomodoro", state, right=f"{m.done} cycles"),
-        Center(Panel(body, title=state.capitalize(), padding=(1, 3), width=60), grow=1),
-        Footer(),
-        gap=1,
-    )
+    with Col(gap=1, grow=1):
+        yield Header("pomodoro", state, right=f"{m.done} cycles")
+        with Center(grow=1), Panel(title=state.capitalize(), padding=(1, 3), width=60), Col(gap=1):
+            yield Center(BigText(clock, colors=colors))
+            yield Progress(1 - m.left / m.total, gradient=colors, fill="█", empty="░")
+            with Row():
+                yield Text("length ", style="$muted")
+                yield Slider(m.minutes, minimum=MIN_MINUTES, maximum=MAX_MINUTES, on_change=set_length, grow=1)
+                yield Text(" min", style="$muted")
+            yield Text(f"{'running' if m.running else 'stopped'} · {state} · cycles done: {m.done}",
+                       style="$muted", align="center")
+        yield Footer()
 
 
 if __name__ == "__main__":

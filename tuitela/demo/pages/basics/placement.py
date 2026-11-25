@@ -51,21 +51,27 @@ def drawer(s: State) -> Align:
     return Align(menu, "left", "top", slide=s.slide, shadow=True)
 
 
+def page(s: State):
+    with Col(gap=1):
+        with Row(gap=1):
+            with Panel(title="wrap", width=WRAP_WIDTH), Wrap(gap=1, line_gap=1):
+                for t in TAGS:
+                    yield Text(f" {t} ", style="$bg on $primary", wrap=False)
+            with Panel(title="Padding"):
+                yield Box(Text("padded (1, 2)"), padding=(1, 2), style="on $surface")
+            with Panel(title="Align", grow=1):
+                yield Align(Text("right, bottom", style="$primary"), "right", "bottom")
+        with Panel(title="Table (drag the rows, or shift+↑/↓)"):
+            yield Table(s.tasks, id="tasks")
+        with Row():
+            yield Button("toggle drawer (d)", on_click=toggle)
+            yield Text(f"  picked: {s.places.current.lower()}", style="$muted")
+
+
 def view(s: State):
-    chips = Wrap(*(Text(f" {t} ", style="$bg on $primary", wrap=False) for t in TAGS), gap=1, line_gap=1)
-    page = Col(
-        Row(
-            Panel(chips, title="wrap", width=WRAP_WIDTH),
-            Panel(Box(Text("padded (1, 2)"), padding=(1, 2), style="on $surface"), title="Padding"),
-            Panel(Align(Text("right, bottom", style="$primary"), "right", "bottom"), title="Align", grow=1),
-            gap=1,
-        ),
-        Panel(Table(s.tasks, id="tasks"), title="Table (drag the rows, or shift+↑/↓)"),
-        Row(Button("toggle drawer (d)", on_click=toggle),
-            Text(f"  picked: {s.places.current.lower()}", style="$muted")),
-        gap=1,
-    )
-    return Layers(page, drawer(s))
+    with Layers():
+        yield page(s)
+        yield drawer(s)
 
 
 update = Update()

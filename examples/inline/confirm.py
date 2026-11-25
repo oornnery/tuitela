@@ -33,10 +33,14 @@ def to_no(m: Confirm):
 
 def view(m: Confirm):
     if m.answer is not None:
-        return markup(f"[bold]?[/] {m.question} [$primary]{'yes' if m.answer else 'no'}[/]")
-    return Row(markup(f"[bold $primary]?[/] {m.question}  "),
-               Button("Yes", on_click=yes, variant="primary", key="yes"), Text(" "),
-               Button("No", on_click=no, key="no"), Text("  y/n", style="$muted"))
+        yield markup(f"[bold]?[/] {m.question} [$primary]{'yes' if m.answer else 'no'}[/]")
+        return
+    with Row():
+        yield markup(f"[bold $primary]?[/] {m.question}  ")
+        yield Button("Yes", on_click=yes, variant="primary", key="yes")
+        yield Text(" ")
+        yield Button("No", on_click=no, key="no")
+        yield Text("  y/n", style="$muted")
 
 
 def ask(question: str) -> bool | None:

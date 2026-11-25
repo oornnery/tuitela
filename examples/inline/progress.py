@@ -35,7 +35,9 @@ def fetch():
 
 def view(m: Job):
     label = "[$success]✓ done[/]" if m.result else "downloading"
-    return Row(markup(f"{label}  "), Progress(m.done, label=True, width=40))
+    with Row():
+        yield markup(f"{label}  ")
+        yield Progress(m.done, label=True, width=40)
 
 
 def demo() -> None:

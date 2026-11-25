@@ -70,23 +70,28 @@ def arm_failure(s: State) -> State:
 
 def body(s: State):
     if s.error:
-        return Col(Text(f"failed: {s.error}", style="$error"), Text("press r to try again", style="$muted"))
-    if s.shown:
-        return List(s.shown)
-    return Row(Spinner(), Text(" loading languages…", style="$muted"))
+        yield Text(f"failed: {s.error}", style="$error")
+        yield Text("press r to try again", style="$muted")
+    elif s.shown:
+        yield List(s.shown)
+    else:
+        with Row():
+            yield Spinner()
+            yield Text(" loading languages…", style="$muted")
 
 
 def view(s: State):
     armed = "the next load will fail" if s.fail_next else "the next load will succeed"
     busy = s.loading and bool(s.shown)  # a reload: the old list stays, under the loading overlay
-    return Col(
-        Panel(body(s), title=f"languages · {s.status}", height=len(LANGS) + PANEL_BORDER,
-              loading="reloading…" if busy else False),
-        Row(Button("Reload (r)", variant="primary", on_click=reload), Text(" "),
-            Button("Fail the next one (f)", variant="error", on_click=arm_failure)),
-        Text(f"{armed} · loads so far: {s.loads}", style="$muted"),
-        gap=1,
-    )
+    title = f"languages · {s.status}"
+    with Col(gap=1):
+        with Panel(title=title, height=len(LANGS) + PANEL_BORDER, loading="reloading…" if busy else False):
+            yield from body(s)
+        with Row():
+            yield Button("Reload (r)", variant="primary", on_click=reload)
+            yield Text(" ")
+            yield Button("Fail the next one (f)", variant="error", on_click=arm_failure)
+        yield Text(f"{armed} · loads so far: {s.loads}", style="$muted")
 
 
 PAGE = Page("Async data", "App", "work(fn, on_done=, on_error=): loading, ready or failed", view, '''

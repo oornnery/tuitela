@@ -19,9 +19,12 @@ def dec(m: Counter) -> Counter:
 
 def view(m: Counter):
     color = "$success" if m.count >= 0 else "$error"
-    buttons = Row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
-    card = Panel(Col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
-    return Col(Center(card, grow=1), Footer())
+    with Center(grow=1), Panel(title="Counter", padding=(1, 3)), Col(gap=1):
+        yield markup(f"value: [bold {color}]{m.count}[/]")
+        with Row(gap=2):
+            yield Button("−", on_click=dec)
+            yield Button("+", on_click=inc, variant="primary")
+    yield Footer()
 
 
 if __name__ == "__main__":

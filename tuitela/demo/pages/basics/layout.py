@@ -15,20 +15,22 @@ def tag(label: str, color: str, **layout) -> Box:
 
 def view(_state):
     dot = Text("·", style="$muted")
-    return Col(
-        Row(tag("grow=1", "$primary", grow=1), tag("grow=2", "$secondary", grow=2),
-            tag('width="20%"', "$success", width="20%"), gap=1),
-        Row(Text("align:", style="$muted", width=8),
-            Row(tag("start", "$border"), dot, align="start", height=3, grow=1),
-            Row(tag("center", "$border"), dot, align="center", height=3, grow=1),
-            Row(tag("end", "$border"), dot, align="end", height=3, grow=1), gap=1),
-        Fit({0: tag("Fit: a narrow layout", "$warning"), WIDE: tag("Fit: the wide layout (100+ columns)", "$success")}),
-        Rule("Grid: column sizes and spans"),
-        Grid(Span(Panel("Panel with a title, over two columns", title="Span(cols=2)"), cols=2),
-             *[Box(Text(name, align="center"), border=name, border_style="$border") for name in BORDERS],
-             columns="1fr 1fr 16", gap=1),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Row(gap=1):
+            yield tag("grow=1", "$primary", grow=1)
+            yield tag("grow=2", "$secondary", grow=2)
+            yield tag('width="20%"', "$success", width="20%")
+        with Row(gap=1):
+            yield Text("align:", style="$muted", width=8)
+            for side in ("start", "center", "end"):
+                yield Row(tag(side, "$border"), dot, align=side, height=3, grow=1)
+        yield Fit({0: tag("Fit: a narrow layout", "$warning"),
+                   WIDE: tag("Fit: the wide layout (100+ columns)", "$success")})
+        yield Rule("Grid: column sizes and spans")
+        with Grid(columns="1fr 1fr 16", gap=1):
+            yield Span(Panel("Panel with a title, over two columns", title="Span(cols=2)"), cols=2)
+            for name in BORDERS:
+                yield Box(Text(name, align="center"), border=name, border_style="$border")
 
 
 PAGE = Page("Layout", "Basics", "Row/Col, grow, %, align, Grid, Fit, Box and Panel", view, '''

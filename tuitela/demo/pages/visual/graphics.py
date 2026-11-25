@@ -63,17 +63,24 @@ def plots() -> list:
     return [Row(curve, Plot("sales", grow=1).bars(SALES, WEEK, color="$success"), gap=2)]
 
 
-def section(s: State) -> list:
+def section(s: State):
     match SECTIONS[s.section]:
         case "Canvas":
-            return [canvas(s.t), Text("each method returns a new Canvas; a timer moves the ball", style="$muted")]
+            yield canvas(s.t)
+            yield Text("each method returns a new Canvas; a timer moves the ball", style="$muted")
         case "Plot":
-            return plots()
+            yield from plots()
         case "QR Code":
-            return [Row(Text("text ", style="$muted"), Input(s.text, grow=1)),
-                    QRCode(s.text.value, level="L", quiet_zone=1)]
-    return [Row(Pixels(HEART, {"r": "$error"}), Text("   "), Image(BITMAP, width=GRADIENT_SIZE),
-                Text("  Pixels (text + colors) and Image from a Bitmap.from_rows", style="$muted"))]
+            with Row():
+                yield Text("text ", style="$muted")
+                yield Input(s.text, grow=1)
+            yield QRCode(s.text.value, level="L", quiet_zone=1)
+        case _:
+            with Row():
+                yield Pixels(HEART, {"r": "$error"})
+                yield Text("   ")
+                yield Image(BITMAP, width=GRADIENT_SIZE)
+                yield Text("  Pixels (text + colors) and Image from a Bitmap.from_rows", style="$muted")
 
 
 def set_section(s: State, index: int) -> State:
@@ -81,7 +88,9 @@ def set_section(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return Col(Tabs(SECTIONS, s.section, on_change=set_section), *section(s), gap=1)
+    with Col(gap=1):
+        yield Tabs(SECTIONS, s.section, on_change=set_section)
+        yield from section(s)
 
 
 update = Update()

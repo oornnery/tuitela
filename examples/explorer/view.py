@@ -11,13 +11,15 @@ from tuitela import Breadcrumbs, Col, Dock, Footer, Input, Node, Panel, Row, Tex
 TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel, which takes a third of the width within them
 
 
-def search_bar(m: Explorer) -> Node | None:
-    if not (m.searching or m.query.value):
-        return None
-    note = " indexing…" if m.files is None else ""
-    return Row(Text("/ ", style="$primary"),
-               Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
-                     on_submit=end_search, on_cancel=clear_search, grow=1))
+def side(m: Explorer):
+    """The tree, under the search field while a search is open."""
+    if m.searching or m.query.value:
+        note = " indexing…" if m.files is None else ""
+        with Row():
+            yield Text("/ ", style="$primary")
+            yield Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
+                        on_submit=end_search, on_cancel=clear_search, grow=1)
+    yield Tree(m.tree, on_move=previewed, empty="nothing found", id="files")
 
 
 def size_text(m: Explorer, kind: str, size: int) -> tuple[str, str]:
@@ -59,11 +61,10 @@ def shown(m: Explorer) -> Node:
     return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
 
 
-def view(m: Explorer) -> Node:
+def view(m: Explorer):
     path = m.path
-    tree = Tree(m.tree, on_move=previewed, empty="nothing found", id="files")
-    crumbs = Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
-    return Dock(Panel(Col(crumbs, info_line(m), shown(m), gap=1), title=path.name or m.root.name),
-                left=Panel(Col(search_bar(m), tree), title=tree_title(m), width="33%", min_width=TREE_MIN,
-                           max_width=TREE_MAX),
-                bottom=Footer(), gap=1)
+    left = Panel(side(m), title=tree_title(m), width="33%", min_width=TREE_MIN, max_width=TREE_MAX)
+    with Dock(left=left, bottom=Footer(), gap=1, grow=1), Panel(title=path.name or m.root.name), Col(gap=1):
+        yield Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
+        yield info_line(m)
+        yield shown(m)
