@@ -6,17 +6,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from itertools import accumulate
 from typing import Any
 
-from ...core.state import Lines, clamp
+from ...core.state import Field, Lines, clamp
 from ...render.buffer import Buffer
 from ...render.geometry import first_shown
 from ...render.node import UNSET, Node, Rect, Row, Text, Widget
 from ...render.style import Style, StyleLike
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
+from ..data.finder import fuzzy_match
+from ..input.autocomplete import Commands
 from ..input.field import Input, TextArea, scroll_start, wrap_rows, wrap_starts
 from .modal import HERE, ModalEditorState
 from .motions import COMMAND, INSERT, NORMAL, VISUAL, VISUAL_BLOCK, VISUAL_LINE
@@ -26,6 +28,12 @@ MODE_COLORS = {NORMAL: "$primary", INSERT: "$success", VISUAL: "$warning", VISUA
 MATCH = Style(fg="$bg", bg="$warning")
 ScreenRow = tuple[int, int, int, int]  # (line in the shown part, first column, end column, x of the line's column 0)
 
+
+COMMAND_ROWS = 5  # rows of command names shown over the `:` prompt
+
+def _best_first(scored: tuple[int, int, tuple[str, str]]) -> tuple[int, int]:
+    """Sort key of a (score, position, command): the higher score first, then the order they were given in."""
+    return -scored[0], scored[1]
 
 class ModalEditor(Widget):
     """Draws a `ModalEditorState`: line numbers, the text (a `TextArea`), search matches and a status line with the
@@ -42,24 +50,45 @@ class ModalEditor(Widget):
     `wrap=True` soft-wraps long lines at the last space that fits (as `TextArea(wrap=True)`), with no number on
     a line's next rows and no sideways scrolling; motions stay by line (j/k move a whole line, as Vim's default).
     Once drawn, `shown` is the range of lines on screen: (first, last + 1).
+
+    `commands` are the ex commands of the app as (name, description) pairs: while `:` is being typed, the names
+    that match it (fuzzy: `wq` finds `write-quit`) show in columns over the status line, the best match first
+    with its description in a box, and tab completes it. `info` is the app's own text for the status line (the
+    language, the size of the file...), shown at the right, before the position, except while a command is typed.
     """
 
-    __slots__ = ("language", "line_numbers", "relative", "shown", "size", "status", "wrap")
+    __slots__ = ("commands", "info", "language", "line_numbers", "relative", "shown", "size", "status", "wrap")
     own_targets = True
     default_focus = True
 
     def __init__(self, state: ModalEditorState, *, on_command: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, language: str | None = None, line_numbers: bool = True,
                  relative: bool = False, status: bool = True, wrap: bool = False,
+                 commands: Sequence[tuple[str, str]] = (), info: str = "",
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, state=state, key=key, value=value, on={"command": on_command},
                          **layout)
+        self.commands, self.info = commands, info
         self.language, self.line_numbers = language, line_numbers
         self.relative, self.status, self.wrap = relative, status, wrap
         self.shown: tuple[int, int] = (0, 0)
         self.size: tuple[int, int] | None = None  # text columns and rows of the last frame
 
+    def _matching(self) -> list[tuple[str, str]]:
+        """The commands that match what is typed after `:`, the best match first (all of them, in their own
+        order, while nothing is typed). The match is fuzzy: the letters only need to appear in order."""
+        s = self.state
+        typed = s.prompt.value
+        if s.mode != COMMAND or s.prompt_kind != ":" or " " in typed:
+            return []
+        scored = [(found[0], i, c) for i, c in enumerate(self.commands)
+                  if (found := fuzzy_match(typed, c[0])) is not None]
+        return [c for _, _, c in sorted(scored, key=_best_first)]
+
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        found = self._matching()
+        if found and getattr(msg, "name", None) == "tab":
+            return self.state.set(prompt=Field(found[0][0])), ()
         new = self.state.handle(msg)
         if self.wrap and self.size is not None:  # the state scrolls by line: keep its top where the frame put it
             line, col = new.position
@@ -76,6 +105,12 @@ class ModalEditor(Widget):
         self._body(buf, Rect(rect.x, rect.y, rect.w, rect.h - bar))
         if bar:
             self._status_line().render(buf, Rect(rect.x, rect.y + rect.h - 1, rect.w, 1))
+        found = self._matching()
+        if found:  # over the status line: nothing typed marks nothing, so no help box yet
+            marked = 0 if self.state.prompt.value else None
+            menu = Commands(found, marked, None, rect.y + rect.h - 1, COMMAND_ROWS)
+            height = min(menu.measure(rect.w)[1], rect.h - 1)
+            buf.float(menu, Rect(rect.x, rect.y + rect.h - 1 - height, rect.w, height))
 
     def _body(self, buf: Buffer, rect: Rect) -> None:
         s = self.state
@@ -171,8 +206,9 @@ class ModalEditor(Widget):
         line, col = s.position
         pending = "".join(k if len(k) == 1 else f"<{k}>" for k in s.pending)
         recording = f"recording @{s.macro_into}  " if s.macro_into else ""
-        right = Text(f" {recording}{pending}  {'[+] ' if s.dirty else ''}{line + 1}:{col + 1} ", style="$muted",
-                     wrap=False)
+        info = f"{self.info}  " if self.info and s.mode != COMMAND else ""
+        right = Text(f" {recording}{pending}  {info}{'[+] ' if s.dirty else ''}{line + 1}:{col + 1} ",
+                     style="$muted", wrap=False)
         return Row(badge, middle, right, style=self.style)
 
 

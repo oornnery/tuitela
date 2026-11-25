@@ -154,7 +154,7 @@ Where each name of the public API is shown:
 | `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
 | `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
-| `Help` | [Frame](basics.md#frame) |
+| `Help` | [Frame](basics.md#frame) · [Layers](app.md#layers) |
 | `Image` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
 | `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) |
 | `json_tree` | [JSON](data.md#json) |
@@ -183,7 +183,7 @@ Where each name of the public API is shown:
 | `NodeEditor` | [Node editor](visual.md#node-editor) |
 | `NodeEditorState` | [Node editor](visual.md#node-editor) |
 | `Paginator` | [Tabs](data.md#tabs) |
-| `Panel` | [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
+| `Panel` | [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Layers](app.md#layers) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
 | `pick_color` | [Pickers](input.md#pickers) |
 | `pick_date` | [Pickers](input.md#pickers) |
 | `pick_file` | [Pickers](input.md#pickers) |

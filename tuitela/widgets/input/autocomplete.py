@@ -14,6 +14,7 @@ from typing import Any
 
 from ...core.keys import Click
 from ...core.state import Field, Model
+from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Node, Text, Widget
@@ -127,6 +128,58 @@ class _Suggestions(Node):
                 buf.regions.append(((self.target, self.first + row), line))
 
 
+COLUMN_GAP = 2  # columns between two names of the command line look
+
+
+class Commands(Node):
+    """Suggestions as a command line shows them: the names in columns over the whole width, the marked one
+    filled, and a box with the marked one's description on the side away from the field (`field_y` is the
+    field's row: the box goes on top when the names are drawn above it). `index=None` marks nothing and shows
+    no box. `first` is the index of the first name shown among all the rows, for the click targets."""
+
+    __slots__ = ("field_y", "first", "found", "index", "max_rows", "target")
+
+    def __init__(self, found: Sequence[tuple[str, str]], index: int | None, target: Any, field_y: int,
+                 max_rows: int, first: int = 0) -> None:
+        super().__init__()
+        self.found, self.index, self.target = found, index, target
+        self.field_y, self.max_rows, self.first = field_y, max_rows, first
+
+    def _cell(self) -> int:
+        return max((str_width(label) for label, _ in self.found), default=0) + COLUMN_GAP
+
+    def _rows(self, width: int) -> int:
+        columns = max(1, width // max(1, self._cell()))
+        return min(self.max_rows, -(-len(self.found) // columns))
+
+    def _note(self) -> Node | None:
+        text = self.found[self.index][1] if self.index is not None and self.index < len(self.found) else ""
+        return Box(Text(text), border=True, border_style="$border", padding=(0, 1), style="$fg on $surface") if text \
+            else None
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        note = self._note()
+        return max_w, self._rows(max_w) + (note.measure(max_w)[1] if note is not None else 0)
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        note = self._note()
+        note_w, note_h = note.measure(rect.w) if note is not None else (0, 0)
+        rows = max(0, min(self._rows(rect.w), rect.h - note_h))
+        above = rect.y < self.field_y
+        if note is not None:
+            note.render(buf, Rect(rect.x, rect.y if above else rect.y + rows, note_w, note_h))
+        grid = Rect(rect.x, rect.y + (note_h if above else 0), rect.w, rows)
+        buf.fill(grid, " ", Style(fg="$fg", bg="$surface").cell)
+        cell = self._cell()
+        for i, (label, _) in enumerate(self.found[: rows * max(1, rect.w // max(1, cell))]):
+            column, row = divmod(i, max(1, rows))  # down each column first, as a shell lists names
+            area = Rect(grid.x + column * cell, grid.y + row, cell, 1)
+            look = Style(fg="$bg", bg="$primary", bold=True) if i == self.index else Style(fg="$fg", bg="$surface")
+            buf.put(area.x, area.y, label, look.cell, grid)
+            if self.target is not None:
+                buf.regions.append(((self.target, self.first + i), area))
+
+
 class Autocomplete(Widget):
     """Text field with suggestions. The dropdown floats over what is below (or above, if it does not fit).
 
@@ -144,19 +197,23 @@ class Autocomplete(Widget):
     `keeps=("tab",)` keeps tab and shift+tab from moving the focus: they go to your update (to complete a
     suggestion you decide, say).
 
+    `columns=True` is the look of a command line: the names in columns over the whole width of the field
+    (`max_rows` rows of them) and the description of the marked one in a box beside them.
+
     Each row is a click target `(tag, i)`, the tag being the `id` if given (else the widget) and `i` the row's
     index in all the rows (the same however many rows show and however far the dropdown scrolled).
     """
 
-    __slots__ = ("dropdown_width", "index", "items", "keeps", "max_rows", "placeholder", "query", "suggestions")
+    __slots__ = ("columns", "dropdown_width", "index", "items", "keeps", "max_rows", "placeholder", "query",
+                 "suggestions")
     default_focus = True  # drawn without an App, the field shows its cursor and the dropdown
 
     def __init__(self, state: Suggest | Field, items: Sequence = (), *, suggestions: Sequence | None = None,
                  index: int = 0, query: str | None = None, placeholder: str = "", on_pick: Callable | None = None,
                  on_change: Callable | None = None, on_submit: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, max_rows: int = MAX_ROWS,
-                 dropdown_width: int | None = None, keeps: tuple[str, ...] = (), style: StyleLike = None,
-                 **layout) -> None:
+                 dropdown_width: int | None = None, keeps: tuple[str, ...] = (), columns: bool = False,
+                 style: StyleLike = None, **layout) -> None:
         on = {"pick": on_pick, "change": on_change, "submit": on_submit}
         super().__init__(style, state=state, key=key, value=value, on=on, **layout)
         if isinstance(state, Field) and suggestions is None:
@@ -169,6 +226,7 @@ class Autocomplete(Widget):
         self.max_rows = max_rows
         self.dropdown_width = dropdown_width
         self.keeps = keeps
+        self.columns = columns
 
     def _submits(self, msg: Any) -> bool:
         state = self.state
@@ -220,6 +278,14 @@ class Autocomplete(Widget):
         if not found:
             return
         index = min(index, len(found) - 1)
+        if self.columns:
+            width = min(buf.w, self.dropdown_width or rect.w)
+            names = Commands(found, index, self._tag(), rect.y, self.max_rows)
+            height = names.measure(width)[1]
+            # a field in the lower half of the screen (a prompt, a command line) opens upward, as a shell does
+            below = rect.y < buf.h // 2 or rect.y < height
+            buf.float(names, Rect(rect.x, rect.y + 1 if below else rect.y - height, width, height))
+            return
         start = first_shown(index, self.max_rows)
         visible = found[start : start + self.max_rows]
         fit = max(str_width(a) + str_width(b) for a, b in visible) + 6

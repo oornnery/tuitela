@@ -1,4 +1,5 @@
-"""Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview."""
+"""Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview. f2 switches to
+the boxed look: the list in a box with the query over a rule, the preview in the box beside it."""
 
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ def preview(path: str):
 class State(Model):
     files: FinderState = FinderState(fake_paths())
     opened: str = ""
+    boxed: bool = False
 
     @property
     def searching(self) -> bool:
@@ -43,14 +45,20 @@ def opened(s: State, path: str):
 
 def view(s: State):
     with Col(gap=1):
-        yield Finder(s.files, preview=preview, on_pick=opened, grow=1)
+        yield Finder(s.files, preview=preview, on_pick=opened, boxed=s.boxed, grow=1)
         if s.opened:
             yield Text(("opened ", "$muted"), (s.opened, "bold $success"))
         else:
-            yield Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
+            yield Text("type to search · ↑/↓ move · enter or a second click opens · esc clears · f2 boxed",
+                       style="$muted")
 
 
 update = Update()
+
+
+@update.key("f2", help="boxed")
+def toggle_boxed(s: State) -> State:
+    return s.set(boxed=not s.boxed)
 
 
 @update.key("esc", help="clear", when="searching")
@@ -62,5 +70,6 @@ def clear(s: State) -> State:
 PAGE = Page("Finder", "Data", "Fuzzy finder with ranked matches and a preview", view, '''
 files: FinderState = FinderState(paths)     # str or (text, value) items
 Finder(m.files, preview=show, on_pick=open_file)   # open_file(m, value)
+Finder(m.files, preview=show, boxed=True)   # the list in a box, the preview beside
 # typing, arrows, clicks and the wheel need no code   (or: find(paths, on_pick=...))
 ''', State(), update)

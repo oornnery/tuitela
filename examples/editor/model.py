@@ -8,7 +8,7 @@ from pathlib import Path
 from tuitela import ListState, Model, TreeState
 from tuitela.widgets.editor.modal import ModalEditorState, feed
 
-CHROME_ROWS = 5  # header, tab line (2), info line and footer around the editor
+CHROME_ROWS = 3  # the header and the tab line (2) over the editor; its status line is the last one
 RESULTS_ROWS = 8  # height of the search results panel (with its border)
 
 
@@ -29,10 +29,18 @@ class Buffer(Model):
         return self.path.name if self.path else "[new]"
 
 
+LEADER = " "  # space starts the app's own keys; while it waits for the next one, the view lists them
+# (the key after space, what the menu says, the ex command it types)
+MENU = (("f", "Find a file", "find"), ("w", "Write the buffer", "w"), ("W", "Write every buffer", "wa"),
+        ("n", "Next buffer", "bn"), ("p", "Previous buffer", "bp"), ("d", "Close the buffer", "bd"),
+        ("h", "Every key", "help"), ("q", "Quit", "q"))
+
+
 def mapped(editor: ModalEditorState) -> ModalEditorState:
     """The app's own normal-mode keys: each one types an ex command `run` acts on."""
-    return (editor.map(" f", partial(feed, keys=":find<enter>")).map("gt", partial(feed, keys=":bn<enter>"))
-            .map("gT", partial(feed, keys=":bp<enter>")))
+    for key, _, command in MENU:
+        editor = editor.map(LEADER + key, partial(feed, keys=f":{command}<enter>"))
+    return editor.map("gt", partial(feed, keys=":bn<enter>")).map("gT", partial(feed, keys=":bp<enter>"))
 
 
 class Editor(Model):

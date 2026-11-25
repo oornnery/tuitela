@@ -3,16 +3,16 @@ results, an info line and the footer."""
 
 from __future__ import annotations
 
-from tuitela import Footer, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
+from tuitela import Align, Help, Layers, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
 from tuitela.core.state import Lines
 from tuitela.render.buffer import Buffer as Screen
 from tuitela.render.node import Rect
 from tuitela.render.style import Style
 from tuitela.widgets.editor.view import ModalEditor
 
-from .commands import close_buffer, jump, picked, run, switch_to
+from .commands import COMMANDS, close_buffer, jump, picked, run, switch_to
 from .files import language_of
-from .model import RESULTS_ROWS, Buffer, Editor, Hit
+from .model import LEADER, MENU, RESULTS_ROWS, Buffer, Editor, Hit
 
 TREE_WIDTH = 28
 THUMB, TRACK, MARK = "┃", "│", "•"
@@ -50,6 +50,8 @@ class Overview(Node):
             buf.regions.append((("overview", first + 1), Rect(rect.x, rect.y + r, 1, 1)))
 
 
+MENU_MARGIN = (2, 1)  # rows and columns between the key menu and the corner: it stays over the text
+
 def label(buf: Buffer) -> str:
     return buf.name + (" +" if buf.editor.dirty else "")
 
@@ -74,14 +76,15 @@ def header(m: Editor):
         yield Text(f"{m.root.name} ", style="$muted", wrap=False)
 
 
-def info(m: Editor) -> Node:
+def info(m: Editor) -> str:
+    """The app's part of the editor's status line: it sits between the mode and the position."""
     s = m.current.editor
     line, column = s.position
     total = s.lines.count
     language = language_of(m.current.path) or "plain text"
     parts = (language, f"{total} lines", f"Ln {line + 1}, Col {column + 1}", f"{100 * (line + 1) // total}%",
              "relative" if m.relative else "absolute", "wrap" if m.wrap else "nowrap", "utf-8")
-    return Text(" " + " · ".join(parts), style="$muted", wrap=False)
+    return " · ".join(parts)
 
 
 def hit_row(hit: Hit) -> Text:
@@ -91,7 +94,7 @@ def hit_row(hit: Hit) -> Text:
 def body(m: Editor):
     buf = m.current
     editor = ModalEditor(buf.editor, on_command=run, language=language_of(buf.path), relative=m.relative,
-                         wrap=m.wrap, grow=1)
+                         wrap=m.wrap, commands=COMMANDS, info=info(m), grow=1)
     with Row(grow=1):
         if m.tree is not None:
             with Panel(title=m.root.name, width=TREE_WIDTH, padding=0):
@@ -101,6 +104,15 @@ def body(m: Editor):
 
 
 def view(m: Editor):
+    with Layers(grow=1):
+        yield screen(m)
+        if m.current.editor.pending == (LEADER,):  # space was pressed: what the next key does, over the corner
+            keys = [(key, what) for key, what, _ in MENU]
+            yield Align(Panel(Help(keys, rows=True), title="Space", style="on $surface"), "right", "bottom",
+                        margin=MENU_MARGIN)
+
+
+def screen(m: Editor):
     yield from header(m)
     # the buffer tabs take clicks (switch, ×) but never the focus: the keys stay with the editor
     yield Tabs([label(b) for b in m.buffers], m.active, on_change=switch_to, on_close=close_buffer, focusable=False)
@@ -109,5 +121,4 @@ def view(m: Editor):
         title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
         with Panel(title=title, height=RESULTS_ROWS, padding=0):
             yield List(m.hits, render=hit_row, on_select=jump)
-    yield info(m)
-    yield Footer()
+

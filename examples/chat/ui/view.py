@@ -71,8 +71,6 @@ MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
-MENU_WIDTH = 80  # widest the / and @ dropdown gets
-MENU_PADDING = 6  # margins plus the gap between the label and its description
 
 
 def welcome(m: Chat):
@@ -260,10 +258,9 @@ def prompt_field(m: Chat):
     """The text field. While typing "/" or "@", the suggestions float next to it (the lib's Autocomplete)."""
     items = menu_items(m)
     rows = [(i.label, i.help) for i in items]
-    width = min(MENU_WIDTH, max((len(a) + len(b) for a, b in rows), default=0) + MENU_PADDING)
     return Autocomplete(m.draft, suggestions=rows, index=min(m.menu, max(0, len(rows) - 1)), query=menu_query(m),
                         placeholder="ask something…", on_change=edited, keeps=("tab",), max_rows=MENU_ROWS,
-                        dropdown_width=width, id="menu", grow=1)
+                        columns=True, id="menu", grow=1)
 
 
 def terminal_pane(m: Chat):

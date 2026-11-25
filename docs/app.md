@@ -81,8 +81,8 @@ The whole page: [tuitela/demo/pages/app/scope.py](../tuitela/demo/pages/app/scop
 ## Layers
 
 Layers: nodes drawn one over the other. A card placed with Align (a margin from the edges, a backdrop that darkens
-the page), a Modal with no shadow, the Toasts stack drawn by hand in a corner and the ThemePicker as a layer of
-the page.
+the page), a Modal with no shadow, a key menu (Help in rows inside a titled Panel), the Toasts stack drawn by hand
+in a corner and the ThemePicker as a layer of the page.
 
 ![Layers](images/pages/app-layers.gif)
 
@@ -91,10 +91,11 @@ Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
 ThemePicker(m.row, active=current_theme().name)     # what pick_theme() opens
+Align(Panel(Help(pairs, rows=True), title="Space"), "left", "bottom")    # a key menu
 Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes")
 ```
 
-Names in the sample: `Align`, `current_theme`, `Layers`, `Modal`, `Text`, `ThemePicker`, `Toast`, `Toasts`.
+Names in the sample: `Align`, `current_theme`, `Help`, `Layers`, `Modal`, `Panel`, `Text`, `ThemePicker`, `Toast`, `Toasts`.
 
 The whole page: [tuitela/demo/pages/app/layers.py](../tuitela/demo/pages/app/layers.py).
 

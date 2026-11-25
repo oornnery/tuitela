@@ -34,6 +34,13 @@ from .model import Buffer, Editor, Hit, mapped
 
 SAVE_AND_QUIT, QUIT_ANYWAY = "Save all and quit", "Quit without saving"
 UNDO_LIMIT = 50  # undo steps the history dialog lists
+# the ex commands, as the `:` prompt lists them: (name, what it does)
+COMMANDS = (("w", "Write the buffer to disk. With a path, write it there: :w notes.txt"),
+            ("wa", "Write every buffer that changed."), ("wq", "Write the buffer and quit."),
+            ("q", "Quit. Buffers with changes ask first."), ("e", "Open a file: :e src/app.py"),
+            ("bn", "Go to the next buffer."), ("bp", "Go to the previous buffer."), ("bd", "Close this buffer."),
+            ("grep", "Search the project: :grep text"), ("find", "Find a file by name."),
+            ("help", "Show every key."), ("set", "Set an option: wrap, nowrap, rnu, nornu"))
 KEYS = (("i a I A o O", "insert"), ("esc", "back to normal"), ("h j k l w b e ge W B E 0 ^ $", "move"),
         ("gg G H M L { } % f t ; ,", "jump"), ("d c y g~ + motion", "operators (dd cc yy)"),
         ("iw aw i\" i( i{", "objects"), ("x r J gJ ~ p P >> <<", "edit"), ("u ctrl+r .", "undo, redo, repeat"),

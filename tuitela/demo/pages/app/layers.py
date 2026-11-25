@@ -1,6 +1,6 @@
 """Layers: nodes drawn one over the other. A card placed with Align (a margin from the edges, a backdrop that darkens
-the page), a Modal with no shadow, the Toasts stack drawn by hand in a corner and the ThemePicker as a layer of
-the page."""
+the page), a Modal with no shadow, a key menu (Help in rows inside a titled Panel), the Toasts stack drawn by hand
+in a corner and the ThemePicker as a layer of the page."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from .... import (
     Align,
     Button,
     Col,
+    Help,
     Key,
     Layers,
     Modal,
@@ -32,11 +33,13 @@ TOAST_WIDTH = 34
 MARGIN = (1, 2)  # rows and columns between a layer and the edges
 CARD_WIDTH = 46
 WINDOW_WIDTH = 44
-OPEN = {"c": "card", "w": "window", "t": "themes"}  # key: the layer it opens
+OPEN = {"c": "card", "w": "window", "k": "keys", "t": "themes"}  # key: the layer it opens
+SPACE = (("f", "Open file picker"), ("w", "Write changes to disk"), ("b", "Open buffer picker"),
+         ("/", "Global search"), ("?", "Open command palette"), ("q", "Close the current view"))
 
 
 class State(Model):
-    over: str = ""  # the layer open over the page: "", "card", "window" or "themes"
+    over: str = ""  # the layer open over the page: "", "card", "window", "keys" or "themes"
     theme: int = 0  # the marked row of the theme picker
 
     @property
@@ -59,7 +62,7 @@ def close(s: State) -> State:
 update = Update()
 
 
-@update.key("c", "w", "t", help="open a layer", unless="opened")
+@update.key("c", "w", "k", "t", help="open a layer", unless="opened")
 def by_key(s: State, key: Key) -> State:
     return show(s, OPEN[key.name])
 
@@ -85,8 +88,8 @@ def page(s: State):
         with Row(gap=2):
             for key, layer in OPEN.items():
                 yield Button(f"{layer} ({key})", on_click=press, value=layer, key=layer)
-        yield Text("card: Align with margin= and backdrop=True · window: Modal(shadow=False) · themes: ThemePicker",
-                   style="$muted")
+        yield Text("card: Align with margin= and backdrop=True · window: Modal(shadow=False) · keys: Help(rows=True) "
+                   "in a Panel · themes: ThemePicker", style="$muted")
         yield Text("the two boxes at the bottom right are Toasts(items), placed with Align", style="$muted")
 
 
@@ -110,6 +113,9 @@ def view(s: State):
             yield Align(card(), "right", "top", margin=MARGIN, backdrop=True)
         if s.over == "window":
             yield from window()
+        if s.over == "keys":
+            yield Align(Panel(Help(SPACE, rows=True), title="Space", style="on $surface"), "left", "bottom",
+                        margin=MARGIN)
         if s.picking:
             yield ThemePicker(s.theme, active=current_theme().name, title="ThemePicker")
 
@@ -120,5 +126,6 @@ Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
 ThemePicker(m.row, active=current_theme().name)     # what pick_theme() opens
+Align(Panel(Help(pairs, rows=True), title="Space"), "left", "bottom")    # a key menu
 Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes")
 ''', State(), update)

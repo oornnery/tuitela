@@ -20,6 +20,7 @@ KEYS = (("i a o", "insert"), ("esc", "normal"), ("hjkl w b", "move"), ("dw dd ci
 MAX_SHOWN = 22  # characters of a register shown
 SIDE_WIDTH = 30
 SAID = {"w": "would write the buffer to disk", "wq": "would write and quit", "q": "would quit"}
+COMMANDS = tuple((name, f"An app's command: here it only says it {said}.") for name, said in SAID.items())
 
 
 class State(Model):
@@ -60,7 +61,8 @@ def side(e: ModalEditorState):
 def view(s: State):
     with Col(gap=1):
         with Row(gap=1, grow=1):
-            yield ModalEditor(s.editor, on_command=run, language="python", relative=True, grow=1)
+            yield ModalEditor(s.editor, on_command=run, language="python", relative=True, commands=COMMANDS,
+                              grow=1)
             yield from side(s.editor)
         yield Help(KEYS)
 
@@ -69,6 +71,7 @@ PAGE = Page("Modal editor", "Input", "Vim-like modal editing: counts, operators,
             "registers, marks, macros, : commands", view, '''
 editor: ModalEditorState = ModalEditorState().load(source)       # in the model
 ModalEditor(m.editor, on_command=run, language="python", relative=True)
+ModalEditor(m.editor, commands=[("w", "Write the buffer")])   # listed while typing :
 def run(m, cmd): ...          # EditorCommand("w", "notes.txt") for ":w notes.txt"
 m.editor.registers    m.editor.marks    m.editor.macro_into    # all in the state
 ''', State())

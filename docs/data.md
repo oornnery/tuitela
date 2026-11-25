@@ -71,13 +71,15 @@ The whole page: [tuitela/demo/pages/data/files.py](../tuitela/demo/pages/data/fi
 
 ## Finder
 
-Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview.
+Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview. f2 switches to
+the boxed look: the list in a box with the query over a rule, the preview in the box beside it.
 
 ![Finder](images/pages/data-finder.gif)
 
 ```python
 files: FinderState = FinderState(paths)     # str or (text, value) items
 Finder(m.files, preview=show, on_pick=open_file)   # open_file(m, value)
+Finder(m.files, preview=show, boxed=True)   # the list in a box, the preview beside
 # typing, arrows, clicks and the wheel need no code   (or: find(paths, on_pick=...))
 ```
 

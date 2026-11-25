@@ -103,6 +103,7 @@ Modal editor: a Vim-like buffer with sample code; `:w` and `:q` only say what an
 ```python
 editor: ModalEditorState = ModalEditorState().load(source)       # in the model
 ModalEditor(m.editor, on_command=run, language="python", relative=True)
+ModalEditor(m.editor, commands=[("w", "Write the buffer")])   # listed while typing :
 def run(m, cmd): ...          # EditorCommand("w", "notes.txt") for ":w notes.txt"
 m.editor.registers    m.editor.marks    m.editor.macro_into    # all in the state
 ```
@@ -130,7 +131,8 @@ The whole page: [tuitela/demo/pages/input/validation.py](../tuitela/demo/pages/i
 ## Autocomplete
 
 Autocomplete: a field with suggestions in a floating dropdown, by prefix or fuzzy search, or with rows the page
-works out itself (commands that start with `/`).
+works out itself (commands that start with `/`), shown as a command line does: the names in columns and the
+description of the marked one in a box.
 
 ![Autocomplete](images/pages/input-autocomplete.gif)
 
@@ -139,8 +141,8 @@ field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
 Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
-             keeps=("tab",), max_rows=3, dropdown_width=34,       # a plain Field: the
-             on_change=edited, on_submit=run)        # rows and the mark are yours
+             keeps=("tab",), max_rows=3, columns=True,    # a plain Field: your rows,
+             on_change=edited, on_submit=run)             # shown as a command line
 ```
 
 Names in the sample: `Autocomplete`, `Suggest`.
