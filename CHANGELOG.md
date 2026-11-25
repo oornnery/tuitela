@@ -17,6 +17,12 @@ change in any minor version.
   `Panel(dim=True)`.
 - A reference in `docs/`: one file per demo group, each page with its description, an image and its sample code,
   and an index of where each public name is shown. It is written from the demo pages and checked by the tests.
+- `Box` and `Panel` take a `subtitle`, drawn on the bottom border (`subtitle_align`, "right" by default, and
+  `subtitle_style`).
+- `toast(..., subtitle=)`: a line on the bottom border of the toast.
+- `solid=True` on `Checkbox`, `RadioGroup` and `Tabs` draws the marks (and the active tab) as blocks of color.
+- `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The
+  demo uses them: its menu no longer takes the room of the page.
 
 ### Changed (breaking)
 - Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`
@@ -24,11 +30,18 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- A `Button` is always a block of its variant's color (`$border` for "default"), with no brackets; the focused
+  one is lighter, bold and underlined. The plain text of a screen no longer tells which button has the focus:
+  a test reads `Tester.focus` for that.
+- A toast is a box: its border takes the color of the kind and the title goes on the top border.
 - The examples and the demo write their views with `yield` and `with`. The README shows `with A(...), B(...):`
   (containers inside each other in one line) and `yield from part(m)` (another generator's nodes in the open
   container).
 
 ### Fixed
+- A `Box` or `Panel` drawn over another layer (in `Layers`, or as the `content` of `Rain`, `Snow` and
+  `Fireworks`) is opaque: with `style="on $surface"` its text took the text color of what was under it, and
+  with no style it kept the background of the layer below.
 - A `Modal` yielded by a view (`with Modal(...):`) is centered on the screen; it was drawn at the top.
 - No more `Exception ignored in ... _forget` lines when the interpreter exits with models still alive.
 - Python 3.13: a thread job's `on_done` / `on_error` could arrive before its last `on_progress` calls.

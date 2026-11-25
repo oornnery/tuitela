@@ -12,7 +12,7 @@ KINDS = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal: on_close"), ("c", "confirm", "yes/no: on_yes, on_no, danger"),
            ("o", "choose", "options as buttons: on_pick, on_cancel"), ("p", "prompt", "asks for text: on_submit"),
            ("l", "commands", "find with notes: (text, value, note)"), ("f", "find", "fuzzy finder with a preview"),
-           ("n", "toast", "notification: kind, title, seconds"))
+           ("n", "toast", "notification: kind, title, subtitle, seconds"))
 FILES = ("src/app.py", "src/models/user.py", "tests/test_app.py", "docs/guide.md", "README.md")
 FOODS = (("apple", "apple", "fruit"), ("carrot", "carrot", "vegetable"), ("rice", "rice", "grain"),
          ("banana", "banana", "fruit"))
@@ -76,7 +76,8 @@ def open_find(s: State):
 
 def open_toast(s: State):
     kind = KINDS[s.toasts % len(KINDS)]
-    return s.set(toasts=s.toasts + 1), toast(f"a toast of kind {kind}", kind, kind.capitalize())
+    shown = f"{s.toasts + 1} shown"
+    return s.set(toasts=s.toasts + 1), toast(f"a toast of kind {kind}", kind, kind.capitalize(), subtitle=shown)
 
 
 OPEN: dict[str, Callable[..., Any]] = {"a": open_alert, "c": open_confirm, "o": open_choose, "p": open_prompt,
@@ -91,7 +92,7 @@ def run(s: State, key: str):
 def view(s: State):
     with Col(gap=1):
         yield Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer.")
-        with Wrap(gap=2):
+        with Wrap(gap=2, line_gap=1):
             for i, (k, name, _) in enumerate(ACTIONS):
                 yield Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
         yield markup(f"[$muted]last answer:[/] [bold]{s.reply}")
@@ -104,5 +105,6 @@ PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command l
 return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
 return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
 return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
-return m, find(files, preview=show, on_pick=open_file)    toast("saved", "success")
+return m, find(files, preview=show, on_pick=open_file)
+return m, toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")   # in a box
 ''', State(), update)

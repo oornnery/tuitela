@@ -26,7 +26,7 @@ def view(s: State):
             for key, name, what in ROWS:
                 yield Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
         with Panel(title=f"set_border({default_border()!r})"):
-            with Wrap(gap=2):
+            with Wrap(gap=2, line_gap=1):
                 for name in BORDERS:
                     yield Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
             yield Text("the default border of every Panel, dialog and Box(border=True)  ·  b cycles", style="$muted")

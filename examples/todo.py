@@ -59,7 +59,7 @@ def item(t: Todo) -> Text:
 
 
 def view(m: Todos):
-    with Panel(title=f"Tasks · {m.done}/{len(m.todos)} done", grow=1):
+    with Panel(title="Tasks", subtitle=f"{m.done}/{len(m.todos)} done", grow=1):
         yield List(m.todos, render=item, on_select=toggle, empty="nothing to do")
     with Panel(title="rename" if m.editing else "new task"):
         yield Input(m.draft, placeholder="new task", on_submit=save, on_cancel=cancel)

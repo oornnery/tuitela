@@ -10,11 +10,14 @@ from collections.abc import Hashable
 from typing import Any
 
 from ...core.keys import PICK_KEYS, Click, Key
+from ...render.anim import blend
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Child, Rect, Widget, as_node
 from ...render.style import Style, StyleLike
 from ...render.text import str_width
 from .field import Callback
+
+LIT = 0.5  # share of `$fg` mixed into the focused button's color: it stands out from the ones at rest
 
 
 class Button(Widget):
@@ -23,8 +26,9 @@ class Button(Widget):
         Button("Save", on_click=save)                  # save(m)
         Button("Remove", on_click=remove, value=i)     # remove(m, i): per-item actions without lambdas
 
-    Only the focused button is filled; without focus it is text in the variant color between
-    brackets, so two buttons never look selected at once. A click, enter or space calls `on_click`.
+    A block of the variant color (`$border` for "default") with the label in the middle. The focused one
+    is lighter, bold and underlined, so it stands out in a row of buttons. A click, enter or space calls
+    `on_click`.
     """
 
     __slots__ = ("label", "variant")
@@ -45,22 +49,18 @@ class Button(Widget):
         return str_width(self.label) + 4, 1
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        color = "$fg" if self.variant == "default" else f"${self.variant}"
         line = Rect(rect.x, rect.y, rect.w, 1)
-        free = rect.w - str_width(self.label)
-        x = rect.x + max(0, free // 2)
-        if self.focused:
-            fill = "$primary" if self.variant == "default" else color
-            st = self.style | Style(fg="$bg", bg=fill, bold=True)
-            buf.fill(line, " ", st.cell)
-            buf.put(x, rect.y, self.label, st.cell, line)
-            return
-        st = self.style | Style(fg=color)
-        edge = (self.style | Style(fg="$muted")).cell
-        buf.put(rect.x, rect.y, "[", edge, line)
-        buf.put(rect.x + rect.w - 1, rect.y, "]", edge, line)
-        inner = Rect(rect.x + 1, rect.y, max(0, rect.w - 2), 1)  # a squeezed label is cut, the brackets stay
-        buf.put(max(x, inner.x), rect.y, self.label, st.cell, inner)
+        st = self.style | self._look()
+        buf.fill(line, " ", st.cell)
+        buf.put(rect.x + max(0, (rect.w - str_width(self.label)) // 2), rect.y, self.label, st.cell, line)
+
+    def _look(self) -> Style:
+        """The block's colors: the variant's at rest, lighter (with bold and an underline) under the focus."""
+        plain = self.variant == "default"
+        color, text = ("$border", "$fg") if plain else (f"${self.variant}", "$bg")
+        if not self.focused:
+            return Style(fg=text, bg=color)
+        return Style(fg=text, bg=blend(color, "$fg", LIT), bold=True, underline=True)
 
 
 class Clickable(Widget):

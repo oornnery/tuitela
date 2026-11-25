@@ -117,7 +117,7 @@ def view(s: State):
             yield Text(f"flaky: {status['flaky']}", style="$muted")
         with Panel(title="thread job: heavy computation, on_done"):
             yield Text(status["primes"], style="$muted")
-        with Wrap(gap=2):
+        with Wrap(gap=2, line_gap=1):
             yield Button("Download (d)", variant="primary", on_click=start, value="download")
             yield Button("Primes (p)", on_click=start, value="primes")
             yield Button("Failing job (f)", variant="warning", on_click=start, value="flaky")

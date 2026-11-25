@@ -2,6 +2,7 @@
 
     SplitPane(files, editor, ratio=0.3)                # drag the divider or ctrl+←/→ (focus inside): no app code
     SplitPane(files, editor, m.split)                  # a SplitState in the model, when the app reads the ratio
+    SplitPane(menu, page, ratio=0.2, maximum=0.4)      # the divider stops there: the menu never takes the page
     Tooltip(Button("Save", on_click=save), "writes the file (ctrl+s)")    # shows while the pointer is over it
 """
 
@@ -33,21 +34,31 @@ class SplitState(Model):
     still end it on the next movement without a button or on a click.
 
         split: SplitState = SplitState(0.3)                    # in the model: SplitPane(a, b, m.split)
+        split: SplitState = SplitState(0.2, maximum=0.4)       # the first pane takes 40% at most
+
+    `minimum` and `maximum` are the limits of the ratio, for the keys and the drag alike.
     """
 
     ratio: float = 0.5
     vertical: bool = False
     dragging: bool = False
+    minimum: float = MIN_RATIO
+    maximum: float = MAX_RATIO
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "ratio", min(MAX_RATIO, max(MIN_RATIO, self.ratio)))
+        if not 0 <= self.minimum <= self.maximum <= 1:
+            raise ValueError(f"SplitState: 0 <= minimum <= maximum <= 1 (got {self.minimum} and {self.maximum})")
+        object.__setattr__(self, "ratio", self._inside(self.ratio))
+
+    def _inside(self, ratio: float) -> float:
+        return min(self.maximum, max(self.minimum, ratio))
 
     @property
     def hints(self) -> tuple[tuple[str, str], ...]:
         return (("ctrl+↑/↓", "resize"),) if self.vertical else (("ctrl+←/→", "resize"),)
 
     def resize(self, delta: float) -> SplitState:
-        return self.set(ratio=min(MAX_RATIO, max(MIN_RATIO, self.ratio + delta)))
+        return self.set(ratio=self._inside(self.ratio + delta))
 
     def _keys(self) -> dict[str, float]:
         less, more = ("ctrl+up", "ctrl+down") if self.vertical else ("ctrl+left", "ctrl+right")
@@ -73,7 +84,7 @@ class SplitState(Model):
             case MouseMove(button=None):
                 return self.set(dragging=False)
             case MouseMove(target=(target_id, "drag", float(ratio))) if self.dragging and target_id == tag:
-                return self.set(ratio=min(MAX_RATIO, max(MIN_RATIO, ratio)))
+                return self.set(ratio=self._inside(ratio))
         return self
 
 
@@ -83,23 +94,28 @@ class SplitPane(Widget):
         SplitPane(files, editor, ratio=0.3)            # the App keeps the ratio: drag the divider, or ctrl+←/→
         SplitPane(files, editor, m.split)              # (ctrl+↑/↓ when vertical) while the focus is inside
         SplitPane(top, bottom, vertical=True)
+        SplitPane(menu, page, ratio=0.2, minimum=0.15, maximum=0.4)     # how far the divider goes
+
+    `minimum` and `maximum` limit the first pane's share of the area (0.1 and 0.9 when left out); with a
+    `SplitState` of your own, the limits are the state's.
 
     The divider is the click target `(tag, "divider")` (the tag: the `id` if given, else the widget); while
     dragging, the whole area becomes `(tag, "drag", ratio)` targets.
     """
 
-    __slots__ = ("dragging", "first", "ratio", "second", "vertical")
+    __slots__ = ("dragging", "first", "limits", "ratio", "second", "vertical")
     own_targets = True
 
     def __init__(self, first: Child, second: Child, state: SplitState | None = None, *, ratio: float = 0.5,
-                 vertical: bool = False, key: Hashable | None = None, style: StyleLike = "$border",
-                 **layout) -> None:
+                 vertical: bool = False, minimum: float = MIN_RATIO, maximum: float = MAX_RATIO,
+                 key: Hashable | None = None, style: StyleLike = "$border", **layout) -> None:
         if not 0 <= ratio <= 1:
             raise ValueError(f"SplitPane: ratio must be between 0 and 1 (got {ratio})")
+        own = state if state is not None else SplitState(ratio, vertical, minimum=minimum, maximum=maximum)
         # not focusable: the focus goes to the widgets inside; keys reach it while the focus is inside
-        super().__init__(style, state=state if state is not None else SplitState(ratio, vertical), key=key,
-                         focusable=False, **layout)
+        super().__init__(style, state=own, key=key, focusable=False, **layout)
         self.first, self.second = as_node(first), as_node(second)
+        self.limits = (own.minimum, own.maximum)
         self._sync()
 
     def _sync(self) -> None:
@@ -107,7 +123,9 @@ class SplitPane(Widget):
 
     def adopt(self, state: Any) -> None:
         if isinstance(state, SplitState) and state.vertical == self.vertical:
-            self.state = state
+            low, high = self.limits  # the view's limits win over the ones the kept state was made with
+            same = (state.minimum, state.maximum) == self.limits
+            self.state = state if same else state.set(minimum=low, maximum=high)
             self._sync()
 
     def handles(self, msg: Any) -> bool:

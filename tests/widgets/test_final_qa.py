@@ -37,9 +37,10 @@ def test_markdown_continuation_stops_at_a_new_block():
     assert lines[:3] == [" • item", "", "Title"]
 
 
-def test_a_squeezed_button_keeps_its_brackets():
-    assert render_to_string(Row(Button("Digits")), 7, 1) == "[Digit]"
-    assert render_to_string(Row(Button("Digits")), 12, 1) == "[ Digits ]"
+def test_a_squeezed_button_keeps_its_label_in_the_middle():
+    assert render_to_string(Row(Button("Digits")), 7, 1) == "Digits"
+    assert render_to_string(Row(Button("Digits")), 12, 1) == "  Digits"
+    assert render_to_string(Row(Button("Digits")), 4, 1) == "Digi"  # too narrow: the label is cut
 
 
 def test_an_empty_title_draws_a_plain_border():
@@ -53,7 +54,7 @@ def test_prompt_without_title_does_not_repeat_the_question():
 
 def test_choose_widens_to_fit_its_buttons():
     screen = opened(choose("Unsaved changes.", ["Save all and quit", "Quit without saving", "Cancel"])).screen()
-    assert "[ 3. Cancel ]" in screen
+    assert "  3. Cancel  " in screen and "Quit without saving" in screen
 
 
 def test_header_right_side_never_touches_the_title():

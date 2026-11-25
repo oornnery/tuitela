@@ -31,7 +31,8 @@ class Tabs(Widget):
         Tabs(("Summary", "Notes"), m.tab, on_change=set_tab)     # ←/→ (h/l) or a click: set_tab(m, index)
 
     With `on_close`, each tab has a × to close it: a click on the × or del (ctrl+w) on the active tab calls
-    `on_close(model, index)`. `closable=True` draws the × without a callback.
+    `on_close(model, index)`. `closable=True` draws the × without a callback. `solid=True` fills the active
+    tab with `$primary`.
 
     Without callbacks it only draws (with `id`, each tab is a click target `(id, index)` and each × is
     `(id, "close", index)`). With `drag=` and `id`, the dragged tab is dimmed and a bar shows where it will land
@@ -39,15 +40,17 @@ class Tabs(Widget):
     them.
     """
 
-    __slots__ = ("active", "closable", "drag", "labels")
+    __slots__ = ("active", "closable", "drag", "labels", "solid")
 
     def __init__(self, labels: Sequence[str], active: int = 0, *, on_change: Callable | None = None,
-                 on_close: Callable | None = None, closable: bool = False, value: Any = UNSET,
-                 key: Hashable | None = None, style: StyleLike = None, drag: Drag | None = None, **layout) -> None:
+                 on_close: Callable | None = None, closable: bool = False, solid: bool = False,
+                 value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None,
+                 drag: Drag | None = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"change": on_change, "close": on_close}, **layout)
         self.labels = labels
         self.active = active
         self.closable = closable or on_close is not None
+        self.solid = solid
         self.drag = drag
 
     def _target(self) -> Hashable:
@@ -80,7 +83,8 @@ class Tabs(Widget):
         return min(max_w, sum(str_width(lbl) + 2 + close for lbl in self.labels) + len(self.labels) - 1), 2
 
     def _looks(self) -> tuple:
-        on = (self.style | Style(fg="$primary", bold=True, underline=self.focused and self.wired())).cell
+        lit = Style(fg="$bg", bg="$primary") if self.solid else Style(fg="$primary")
+        on = (self.style | lit | Style(bold=True, underline=self.focused and self.wired())).cell
         off = (self.style | Style(fg="$muted")).cell
         return on, off
 

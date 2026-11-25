@@ -129,7 +129,7 @@ def memory_panel(m: Monitor):
         return
     mem = s.memory
     used = mem.used / mem.total
-    with Panel(title=f"memory · {human(mem.used)} of {human(mem.total)}"), Row(gap=2):
+    with Panel(title="memory", subtitle=f"{human(mem.used)} of {human(mem.total)}"), Row(gap=2):
         yield Gauge(used, label="ram", style=level(used), width=ARC)
         with Col(grow=1):
             yield Progress(used, style="$primary", stack=((mem.cache / mem.total, "$secondary"),))
@@ -260,8 +260,8 @@ def dashboard(m: Monitor) -> Node:
 
 
 def processes(m: Monitor):
-    mode = " · tree" if m.tree else ""
-    with Panel(title=f"processes · {len(m.procs)} of {len(m.rows)}{mode}", grow=1):
+    title = "processes · tree" if m.tree else "processes"
+    with Panel(title=title, subtitle=f"{len(m.procs)} of {len(m.rows)}", grow=1):
         if m.searching or m.query.value:
             with Row():
                 yield Text("/ ", style="$primary")

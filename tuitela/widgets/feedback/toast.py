@@ -1,19 +1,20 @@
-"""Toasts: the short messages (`Toast`, from `toast(...)`) stacked in a corner."""
+"""Toasts: the short messages (`Toast`, from `toast(...)`) stacked in a corner, each one in a box."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from ...core.effects import Toast
+from ...layout.box import Box
 from ...render.buffer import Buffer
-from ...render.node import Node, Rect, Text
-from ...render.style import Style
+from ...render.node import Col, Node, Rect, Text
 
 _TOAST_COLORS = {"info": "$primary", "success": "$success", "warning": "$warning", "error": "$error"}
 
 
 class Toasts(Node):
-    """Notification stack. Place it with `Align(Toasts(...), "right", "bottom")` inside `Layers`."""
+    """Notification stack: a box per toast, its border in the color of the kind, the title on the top border
+    and the subtitle on the bottom one. Place it with `Align(Toasts(...), "right", "bottom")` inside `Layers`."""
 
     __slots__ = ("items", "toast_width")
 
@@ -22,27 +23,17 @@ class Toasts(Node):
         self.items = items
         self.toast_width = width
 
-    def _texts(self, w: int) -> list[Text]:
-        out = []
+    def _stack(self) -> Col:
+        boxes = []
         for t in self.items:
             color = _TOAST_COLORS.get(t.kind, "$primary")
-            parts = [(f"{t.title}\n", f"bold {color}")] if t.title else []
-            out.append(Text(*parts, t.message, style=Style(bg="$surface", fg="$fg")))
-        return out
+            boxes.append(Box(Text(t.message), border=True, border_style=color, padding=(0, 1), title=t.title,
+                             title_style=f"bold {color}", subtitle=t.subtitle, style="$fg on $surface"))
+        return Col(*boxes)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         w = min(self.toast_width, max_w)
-        hs = [t.measure(w - 3)[1] + 2 for t in self._texts(w)]
-        return w, sum(hs) + max(0, len(hs) - 1)
+        return w, self._stack().measure(w)[1]
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        y = rect.y
-        for toast, t in zip(self.items, self._texts(rect.w), strict=True):
-            h = t.measure(rect.w - 3)[1] + 2
-            area = Rect(rect.x, y, rect.w, min(h, rect.y + rect.h - y))
-            buf.fill(area, " ", Style(fg="$fg", bg="$surface").cell)
-            bar = Style(fg=_TOAST_COLORS.get(toast.kind, "$primary"), bg="$surface").cell
-            for yy in range(area.y, area.y + area.h):
-                buf.put(area.x, yy, "▌", bar, area)
-            t.render(buf, area.inset(1, 1, 1, 2))
-            y += h + 1
+        self._stack().render(buf, rect)

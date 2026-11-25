@@ -36,7 +36,7 @@ def answer(label: str, value: str) -> Text:
 def view(s: State):
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
     with Col(gap=1):
-        with Wrap(gap=2):
+        with Wrap(gap=2, line_gap=1):
             for tag, (label, key) in DIALOGS.items():
                 yield Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
         with Panel(title="Latest answers"):

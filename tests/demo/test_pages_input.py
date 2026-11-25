@@ -93,7 +93,7 @@ def test_controls_slider_tags_and_breadcrumbs(open_page):
 
 def test_choices_radio_multi_stepper_and_tabs(open_page):
     t = open_page(choices.PAGE)
-    t.press("down", "tab", "down", " ", "tab", "right")
+    t.press("down", "tab", "tab", "down", " ", "tab", "right")  # the second tab: past the solid RadioGroup
     assert t.model.size == "medium" and t.model.langs.chosen == {0, 1} and t.model.step == 1
     t.press("tab", "enter", "tab", "tab", "delete")
     assert t.model.step == 0 and t.model.tabs == choices.FILES[1:]
@@ -130,15 +130,28 @@ def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
     assert t.model.lines == (5, 5) and "▌" in t.screen()  # a leaf picked: its line is marked
 
 
-def test_buttons_show_every_variant_and_only_the_focused_one_is_filled(open_page):
+def test_buttons_show_every_variant_as_a_block_without_brackets(open_page):
     t = open_page(buttons.PAGE)
-    screen = t.screen()
-    assert " Default " in screen and "[ Default ]" not in screen  # the focused button has no brackets
-    assert all(f"[ {name.capitalize()} ]" in screen for name in buttons.VARIANTS[1:])
+    row = next(line for line in t.screen().splitlines() if "Warning" in line)
+    assert all(name.capitalize() in row for name in buttons.VARIANTS) and "[" not in row
     t.press("tab", "enter")
     assert t.model.last == "primary" and t.model.presses == 1
     t.press("tab", " ")  # space presses too
     assert t.model.last == "success" and t.model.presses == 2
+
+
+def test_buttons_page_solid_checkbox_follows_the_plain_one(open_page):
+    t = open_page(buttons.PAGE)
+    assert "[ ] I accept the terms" in t.screen()
+    t.click("agree-solid")
+    assert t.model.agree and " ✓  solid=True" in t.screen() and "[✓] I accept the terms" in t.screen()
+
+
+def test_choices_solid_radio_group_and_tabs_follow_the_plain_ones(open_page):
+    t = open_page(choices.PAGE)
+    assert " ●  small" in t.screen() and "(●) small" in t.screen()
+    t.click("solid-size").press("down")
+    assert t.model.size == "medium" and " ●  medium" in t.screen() and "(●) medium" in t.screen()
 
 
 def test_buttons_share_one_handler_through_value(open_page):

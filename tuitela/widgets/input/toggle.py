@@ -1,6 +1,7 @@
 """Toggles: Checkbox and Switch.
 
     Checkbox(m.agree, "I accept", on_change=set_agree)                         # set_agree(m, checked)
+    Checkbox(m.agree, "I accept", on_change=set_agree, solid=True)             # a filled box, no brackets
 """
 
 from __future__ import annotations
@@ -50,16 +51,19 @@ class _Toggle(Widget):
 
 class Checkbox(_Toggle):
     """[✓] label. `Checkbox(m.agree, "I accept", on_change=set_agree)`: space, enter or a click calls
-    `set_agree(model, checked)`."""
+    `set_agree(model, checked)`. `solid=True` draws the box as a block of color instead of the brackets."""
 
-    __slots__ = ()
+    __slots__ = ("solid",)
 
     def __init__(self, checked: bool = False, label: str = "", *,
                  on_change: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 style: StyleLike = None, **layout) -> None:
+                 solid: bool = False, style: StyleLike = None, **layout) -> None:
         super().__init__(label, checked, on_change, value, key, style, layout)
+        self.solid = solid
 
     def _mark(self):
+        if self.solid:
+            return (" ✓ ", "bold $bg on $success") if self.checked else ("   ", "$muted on $border")
         return ("[✓]", "bold $success") if self.checked else ("[ ]", "$muted")
 
 
