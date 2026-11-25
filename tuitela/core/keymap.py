@@ -14,7 +14,7 @@ _NAMES = {label: name for name, label in KEY_LABELS.items()}
 
 def key_from_label(label: str) -> str:
     """The key a shortcut label stands for: "↑/k" -> "up", "space" -> " ", "ctrl+p" -> "ctrl+p"."""
-    first = label if label == "/" else label.split("/")[0]
+    first = label if label == "/" else label.split("/", maxsplit=1)[0]
     return _NAMES.get(first, first)
 
 

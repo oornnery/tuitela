@@ -163,7 +163,7 @@ ESC_DELAY = 0.05  # seconds the App waits after a read that ended inside a seque
 
 def _bits(code: str) -> int:
     try:
-        return max(0, int(code.split(":")[0]) - 1)
+        return max(0, int(code.split(":", maxsplit=1)[0]) - 1)
     except ValueError:
         return 0
 

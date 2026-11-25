@@ -479,7 +479,7 @@ class App(Router, Dev):
             return replace(msg, target=self._last.target_at(msg.x, msg.y))
         return msg
 
-    def _apply(self, msg: Any) -> bool:
+    def _apply(self, msg: Any) -> bool:  # noqa: C901 - one `match` over every kind of message, a case each
         """Process one message. Return False to stop."""
         if isinstance(msg, _Crash):
             raise msg.error
