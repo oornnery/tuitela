@@ -26,7 +26,7 @@ tuitela/testing.py    Tester and assert_snapshot
 examples/             counter, todo, pomodoro, countdown, explorer, monitor, editor, pipeline, terminal, mux,
                       inline, stress, chat (the chat needs the `chat` dependency group)
 tests/                mirrors the package; snapshots in tests/snapshots/
-docs/                 the gallery (README.md) and its images
+docs/                 the gallery (README.md), the reference (one file per demo group) and their images
 ```
 
 ## Conventions
@@ -113,6 +113,10 @@ assert t.model.rating.stars == 2
   A missing snapshot fails. After an intended visual change, rewrite them with
   `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q` and look at the diff before committing.
 - Tests mirror the package (`tests/core/`, `tests/widgets/<group>/`, `tests/demo/`, `tests/examples/`...).
+- `docs/<group>.md` and the index in `docs/README.md` are written from the demo pages (the module docstring, the
+  sample, the image). After changing a page, rewrite them with
+  `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q tests/docs`; never edit them by hand. A new page needs
+  its image in `docs/images/pages/`, and a public node must be in some page's sample.
 
 ## Checks
 

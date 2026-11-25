@@ -9,6 +9,7 @@ from .app import (
     loading,
     log,
     overlay,
+    scope,
     screens,
     selection,
     settings,
@@ -17,10 +18,11 @@ from .app import (
     tools,
     workers,
 )
-from .basics import component, layout, panes, placement, text
+from .basics import component, frame, layout, panes, placement, text
 from .data import collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
 from .input import (
     autocomplete,
+    buttons,
     choices,
     controls,
     declarative,
@@ -47,10 +49,11 @@ from .visual import (
 )
 
 PAGES = tuple(m.PAGE for m in (
-    text, layout, placement, component, panes,             # Basics
-    form, declarative, fields, editing, modal, validation, autocomplete, controls, choices, pairs, pickers,   # Input
-    lists, table, tabs, files, finder, jsonview, markdown, logs, collapsible,      # Data
+    text, layout, placement, frame, component, panes,  # Basics
+    form, buttons, declarative, fields, editing, modal, validation, autocomplete, controls, choices, pairs,  # Input
+    pickers,
+    lists, table, tabs, files, finder, jsonview, markdown, logs, collapsible,  # Data
     charts, graphics, diagrams, nodes, timers, animations, effects, logo, bigtext, widgets, dashboard,  # Visual
-    dialogs, settings, screens, dragdrop, selection, loading, overlay, workers, terminal, tools, themes, log,  # App
-    events,
+    dialogs, settings, screens, scope, dragdrop, selection, loading, overlay, workers, terminal, tools, themes,  # App
+    log, events,
 ))

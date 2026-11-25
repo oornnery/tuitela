@@ -4,6 +4,7 @@ from datetime import date
 
 from tuitela.demo.pages.input import (
     autocomplete,
+    buttons,
     choices,
     controls,
     declarative,
@@ -83,8 +84,8 @@ def test_autocomplete_picks_by_key_and_by_click(open_page):
 
 def test_controls_slider_tags_and_breadcrumbs(open_page):
     t = open_page(controls.PAGE)
-    t.press("right", "tab", "left", "tab").type("go").press("enter", "tab", "left", "enter")
-    assert t.model.volume == 45 and t.model.brightness == 0.65
+    t.press("right", "tab", "left", "tab", "right", "tab").type("go").press("enter", "tab", "left", "enter")
+    assert t.model.volume == 50 and t.model.brightness == 0.65  # the third slider (no label) moves the volume too
     assert t.model.tags.tags == ("python", "tui", "go") and t.model.crumb == 2
     t.press("r")
     assert t.model.crumb == len(controls.PATH) - 1
@@ -127,3 +128,33 @@ def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
     t = open_page(declarative.PAGE, (112, 34))
     t.press("shift+tab", "down", "right", "down", "right", "down", "down", "enter")  # out of the form: the tree
     assert t.model.lines == (5, 5) and "▌" in t.screen()  # a leaf picked: its line is marked
+
+
+def test_buttons_show_every_variant_and_only_the_focused_one_is_filled(open_page):
+    t = open_page(buttons.PAGE)
+    screen = t.screen()
+    assert " Default " in screen and "[ Default ]" not in screen  # the focused button has no brackets
+    assert all(f"[ {name.capitalize()} ]" in screen for name in buttons.VARIANTS[1:])
+    t.press("tab", "enter")
+    assert t.model.last == "primary" and t.model.presses == 1
+    t.press("tab", " ")  # space presses too
+    assert t.model.last == "success" and t.model.presses == 2
+
+
+def test_buttons_share_one_handler_through_value(open_page):
+    t = open_page(buttons.PAGE)
+    t.click(("remove", 1))
+    assert t.model.fruits == ("apple", "grape") and t.model.last == "removed banana"
+    t.click(("remove", 0)).click(("remove", 0))
+    assert t.model.fruits == () and "Restore" in t.screen()
+    t.press("r")
+    assert t.model.fruits == buttons.FRUITS
+
+
+def test_buttons_page_toggles_and_the_clickable_keeps_the_focus(open_page):
+    t = open_page(buttons.PAGE)
+    focus = t.focus
+    t.click("hand")
+    assert t.model.last == "the hand (a Clickable)" and t.focus == focus  # a Clickable never takes the focus
+    t.click("agree").click("notify")
+    assert t.model.agree and not t.model.notify

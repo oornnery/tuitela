@@ -127,6 +127,38 @@ def test_screens_push_and_pop_with_an_answer_several_levels_deep():
     assert t.app.base_model().state.answers[-1] == "cancelled"
 
 
+def test_screens_a_modal_screen_answers_on_enter_and_closes_with_esc():
+    t = open_page("Screens")
+    t.press("d")
+    assert "modal=True" in t.screen() and "Rename in a dialog" in t.screen()  # the dialog, over the page
+    t.press("ctrl+a").type("boxed").press("enter")
+    assert t.app.base_model().state.name == "boxed"
+    t.press("d", "esc")  # a modal screen pops itself: on_close gets None
+    assert t.app.base_model().state.answers[-1] == "cancelled"
+
+
+def test_sub_models_one_view_and_one_handler_serve_both_pads():
+    t = open_page("Sub-models")
+    click_text(t, "write in the left pad").type("hi").press("enter")
+    click_text(t, "write in the right pad").type("yo").press("enter").type("again").press("enter")
+    state = t.app.base_model().state
+    assert state.left.sent == ("hi",) and state.right.sent == ("yo", "again")
+    assert state.left.draft.value == "" and "left · 1 sent" in t.screen() and "right · 2 sent" in t.screen()
+
+
+def test_sub_models_mounted_keys_and_scoped_buttons_reach_the_player():
+    t = open_page("Sub-models")
+    volume = t.app.base_model().state.player.volume
+    t.press("pgup", "pgup", "pgdn")  # the mounted update: its keys work on the player
+    assert t.app.base_model().state.player.volume == volume + 1
+    assert "pgup louder" in t.screen()  # and show in the footer
+    click_text(t, "[ + ]")  # a button inside the Scope: its handler gets the player
+    assert t.app.base_model().state.player.volume == volume + 2
+    t.press("m", "pgup")
+    player = t.app.base_model().state.player
+    assert player.muted and player.volume == volume + 2  # muted: the volume keys are off
+
+
 def test_async_data_loads_on_open_fails_on_purpose_and_reloads(monkeypatch):
     monkeypatch.setattr(loading, "DELAY", 0)
     t = open_page("Async data", cmds=True)

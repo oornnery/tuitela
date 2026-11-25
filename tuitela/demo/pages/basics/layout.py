@@ -35,6 +35,6 @@ def view(_state):
 
 PAGE = Page("Layout", "Basics", "Row/Col, grow, %, align, Grid, Fit, Box and Panel", view, '''
 Row(Box("a", grow=1), Box("b", grow=2), Box("c", width="20%"), gap=1)
-Row(a, b, align="center")         Fit({0: narrow, 100: wide})   # a child per width
+Row(a, b, align="center")   Col(a, b, gap=1)   Fit({0: narrow, 100: wide})  # by width
 Grid(Span(a, cols=2), b, c, columns="1fr 1fr 16")    Grid(*cards, min_cell=24)
 ''')

@@ -51,7 +51,8 @@ class Modal(Align):
                  shadow: bool = True, **panel) -> None:
         window = Panel(*children, title=title, focused=True, style=Style(fg="$fg", bg="$surface"), width=width,
                        padding=(1, 2), id=id, **panel)
-        super().__init__(window, "center", "middle", margin=1, backdrop=True, shadow=shadow, id=BACKDROP)
+        # grow: in the column of a view that yields, the Modal still takes the whole screen to center itself
+        super().__init__(window, "center", "middle", margin=1, backdrop=True, shadow=shadow, id=BACKDROP, grow=1)
 
     # `with Modal(title=...)`: what is yielded inside goes in the window
     def _held(self) -> bool:

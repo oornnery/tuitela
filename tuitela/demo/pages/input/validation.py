@@ -38,8 +38,8 @@ def view(s: State):
             yield FormField("Postal code", Input(f[1], placeholder="digits only"), error=errs[1],
                             counter=(len(f[1].value), POSTAL_DIGITS), grow=1)
         with Row(gap=2):
-            yield FormField("Amount", Input(f[2], prefix="$ ", placeholder="0.00"), hint="accepts digits and a dot",
-                            grow=1)
+            yield FormField("Amount", Input(f[2], prefix="$ ", suffix=" USD", placeholder="0.00"),
+                            hint="accepts digits and a dot", grow=1)
             yield FormField("Password", Input(f[3], password=True), error=errs[3],
                             hint=f"at least {MIN_PASSWORD} characters", required=True, grow=1)
         if ok:
@@ -51,5 +51,5 @@ def view(s: State):
 PAGE = Page("Validation", "Input", "FormField with error, hint and counter; Input with prefix and filters", view, '''
 postal = Field(allowed=r"[0-9]", max_length=8)       # digits only, up to 8
 FormField("Postal code", Input(m.postal), error=err, counter=(len(m.postal.value), 8))
-Input(m.amount, prefix="$ ")       Input(m.password, password=True)
+Input(m.amount, prefix="$ ", suffix=" USD")       Input(m.password, password=True)
 ''', State())

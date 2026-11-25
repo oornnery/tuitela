@@ -41,5 +41,6 @@ def copy_json(s: State):
 PAGE = Page("JSON", "Data", "A JSON tree, copy to the clipboard and Shimmer", view, '''
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
 Tree(m.json, on_select=show)         m.json.current.key    # "$.users[0].name"
-return m, copy(text)                 # clipboard (OSC 52)        Shimmer("loading…")
+return m, copy(text)                 # clipboard (OSC 52)
+Shimmer("loading…")                  # a light that runs over the text
 ''', State(), update)

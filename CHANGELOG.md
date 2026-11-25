@@ -10,6 +10,13 @@ change in any minor version.
   `with Row(...):`, `Col`, `Box`, `Panel`, `Grid`, `Wrap`, `Layers`, `Align`/`Center`, `Viewport`, `Modal` and `Dock`
   (the body) take the nodes yielded in their block. Anywhere a node goes, a generator is a column.
 - Python 3.14 and 3.15 are tested in CI and listed in the package metadata.
+- Demo: three new pages. Buttons (the five variants, sizes, `value=`, Checkbox, Switch and Clickable), Frame
+  (Header, Footer, Help, Rule, Dock, Spacer and Clock) and Sub-models (`update.mount` and `Scope`). More options on
+  the pages that were there: a modal screen, `Progress(stack=)`, `Paginator(kind="numbers")`,
+  `Slider(label=False)`, `Breadcrumbs(separator=)`, `Input(suffix=)`, `Text(wrap=False)`, `Box(title_align=)` and
+  `Panel(dim=True)`.
+- A reference in `docs/`: one file per demo group, each page with its description, an image and its sample code,
+  and an index of where each public name is shown. It is written from the demo pages and checked by the tests.
 
 ### Changed (breaking)
 - Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`
@@ -22,6 +29,8 @@ change in any minor version.
   container).
 
 ### Fixed
+- A `Modal` yielded by a view (`with Modal(...):`) is centered on the screen; it was drawn at the top.
+- No more `Exception ignored in ... _forget` lines when the interpreter exits with models still alive.
 - Python 3.13: a thread job's `on_done` / `on_error` could arrive before its last `on_progress` calls.
 - Windows: a dropped file quoted with `'...'` is found (the quotes were kept as part of the path).
 - Explorer example: tree keys, search and the finder use `/` on Windows too; sorting by size keeps folders in name

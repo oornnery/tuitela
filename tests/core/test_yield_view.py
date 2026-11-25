@@ -102,6 +102,14 @@ def test_a_modal_screen_may_fill_its_modal_with_with():
     assert t.dialog is None and "rename milk?" not in t.screen()
 
 
+def test_a_yielded_modal_is_centered_on_the_screen():
+    t = Tester(App(Todos(), Update(), dialog_shell), (40, 15))
+    rows = t.click("rename").screen().split("\n")[:15]
+    top = next(i for i, row in enumerate(rows) if "┌─ Rename" in row)
+    bottom = next(i for i, row in enumerate(rows) if "└" in row)
+    assert top > 0 and abs(top - (len(rows) - 1 - bottom)) <= 1  # as much room above the window as below it
+
+
 class Shell(Model):
     page: Todos = Todos()
 

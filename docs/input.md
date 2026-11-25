@@ -1,0 +1,208 @@
+# Input
+
+The Input pages of the demo (`uv run tuitela`): what each one shows, how it looks and the code behind it.
+
+[Back to the gallery](README.md) · [Basics](basics.md) · **Input** · [Data](data.md) · [Visual](visual.md) · [App](app.md)
+
+## Form
+
+Form: Input, TextArea, Switch, Select, Checkbox and Button; tab walks them in the order they are drawn.
+
+![Form](images/pages/input-form.svg)
+
+```python
+Input(m.name, placeholder="your name", on_submit=save)    # save(m, text)
+Switch(m.active, "notifications", on_change=set_active)   # plain values: a callback
+Select(m.mode)        Checkbox(m.agree, "I accept", on_change=set_agree)
+Button("Save", variant="primary", on_click=save)   # return m, toast("saved")
+```
+
+Names in the sample: `Button`, `Checkbox`, `Input`, `Select`, `Switch`.
+
+The whole page: [tuitela/demo/pages/input/form.py](../tuitela/demo/pages/input/form.py).
+
+## Buttons
+
+Buttons: the five variants, sizes and styles, one handler for many buttons with `value=`, Checkbox and Switch
+in both states, and a Clickable (any node as a click target).
+
+![Buttons](images/pages/input-buttons.svg)
+
+```python
+Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
+Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
+Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="italic")
+Checkbox(m.agree, "I accept", on_change=set_agree)
+Switch(m.sound, "sound", on_change=set_sound)        # plain values: a callback each
+Clickable(Text("✕"), on_click=clear, tip="clear")     # any node as a click target
+```
+
+Names in the sample: `Button`, `Checkbox`, `Clickable`, `Switch`, `Text`.
+
+The whole page: [tuitela/demo/pages/input/buttons.py](../tuitela/demo/pages/input/buttons.py).
+
+## Forms extra
+
+Forms extra: a declarative Form with validation and submit; the syntax tree next to the code it reads.
+
+![Forms extra](images/pages/input-forms-extra.svg)
+
+```python
+form = FormState((FormItem("email", "E-mail", required=True, validate=check),
+                  FormItem("terms", "I accept", "check", required=True)))
+Form(m.form, on_submit=send)              # send(m, values) on a valid submit
+Tree(ast_tree(source), on_select=show_lines)     # node.data: (first, last) line
+```
+
+Names in the sample: `ast_tree`, `Form`, `FormItem`, `FormState`, `Tree`.
+
+The whole page: [tuitela/demo/pages/input/declarative.py](../tuitela/demo/pages/input/declarative.py).
+
+## Fields
+
+Fields: variations of Input and TextArea, a masked Input and a code editor with highlighting.
+
+![Fields](images/pages/input-fields.svg)
+
+```python
+Input(m.text, placeholder="type something…")    Input(m.password, password=True)
+Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
+TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
+TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
+```
+
+Names in the sample: `Input`, `TextArea`, `unmask`.
+
+The whole page: [tuitela/demo/pages/input/fields.py](../tuitela/demo/pages/input/fields.py).
+
+## Editing
+
+Editing: TextArea with undo/redo, selection, search with `Field.find` and copy to the clipboard.
+
+![Editing](images/pages/input-editing.svg)
+
+```python
+TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
+Input(m.query, on_submit=find_next)
+m.set(text=m.text.find(m.query.value))       # selects the next match
+return m, [copy(m.text.copy()), toast("copied")]
+```
+
+Names in the sample: `copy`, `Input`, `TextArea`, `toast`.
+
+The whole page: [tuitela/demo/pages/input/editing.py](../tuitela/demo/pages/input/editing.py).
+
+## Modal editor
+
+Modal editor: a Vim-like buffer with sample code; `:w` and `:q` only say what an app would do.
+
+![Modal editor](images/pages/input-modal-editor.svg)
+
+```python
+editor: ModalEditorState = ModalEditorState().load(source)       # in the model
+ModalEditor(m.editor, on_command=run, language="python", relative=True)
+def run(m, cmd): ...          # EditorCommand("w", "notes.txt") for ":w notes.txt"
+m.editor.registers    m.editor.marks    m.editor.macro_into    # all in the state
+```
+
+Names in the sample: `ModalEditor`, `ModalEditorState`.
+
+The whole page: [tuitela/demo/pages/input/modal.py](../tuitela/demo/pages/input/modal.py).
+
+## Validation
+
+Validation: FormField with error, hint and counter; Input with prefix; Field with filters.
+
+![Validation](images/pages/input-validation.svg)
+
+```python
+postal = Field(allowed=r"[0-9]", max_length=8)       # digits only, up to 8
+FormField("Postal code", Input(m.postal), error=err, counter=(len(m.postal.value), 8))
+Input(m.amount, prefix="$ ", suffix=" USD")       Input(m.password, password=True)
+```
+
+Names in the sample: `Field`, `FormField`, `Input`.
+
+The whole page: [tuitela/demo/pages/input/validation.py](../tuitela/demo/pages/input/validation.py).
+
+## Autocomplete
+
+Autocomplete: a field with suggestions in a floating dropdown (by prefix or fuzzy search).
+
+![Autocomplete](images/pages/input-autocomplete.svg)
+
+```python
+field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
+Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
+# ITEMS: str or (text, description); a click outside closes the dropdown
+```
+
+Names in the sample: `Autocomplete`, `Suggest`.
+
+The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages/input/autocomplete.py).
+
+## Controls
+
+Controls: Slider, Tags and Breadcrumbs.
+
+![Controls](images/pages/input-controls.svg)
+
+```python
+Slider(m.volume, step=5, on_change=set_volume)   # set_volume(m, value); label=False
+Tags(m.tags)                                  # TagsState: typing, enter, ⌫, clicks
+Breadcrumbs(("home", "docs"), on_pick=go_to, separator=" / ")   # go_to(m, index)
+```
+
+Names in the sample: `Breadcrumbs`, `Slider`, `Tags`.
+
+The whole page: [tuitela/demo/pages/input/controls.py](../tuitela/demo/pages/input/controls.py).
+
+## Choices
+
+Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs.
+
+![Choices](images/pages/input-choices.svg)
+
+```python
+RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
+List(m.langs, multi=True)            # ListState(LANGS).chosen: space, a, n, clicks
+Stepper(STEPS, m.step, on_change=go_step)       Button("Next", on_click=advance)
+Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close)   # × closes: close(m, index)
+```
+
+Names in the sample: `Button`, `List`, `RadioGroup`, `Stepper`, `Tabs`.
+
+The whole page: [tuitela/demo/pages/input/choices.py](../tuitela/demo/pages/input/choices.py).
+
+## Key-value
+
+Key-value: KeyValueEditor for headers, with rows switched on and off and the pairs it gives.
+
+![Key-value](images/pages/input-key-value.svg)
+
+```python
+headers = KeyValueState((KeyValueRow(True, Field("Accept"), Field("*/*")),))
+KeyValueEditor(m.headers, on_change=changed)   # changed(m, pairs) on each change
+m.headers.pairs()     # (("Accept", "*/*"),): the enabled rows with a key
+```
+
+Names in the sample: `Field`, `KeyValueEditor`, `KeyValueRow`, `KeyValueState`.
+
+The whole page: [tuitela/demo/pages/input/pairs.py](../tuitela/demo/pages/input/pairs.py).
+
+## Pickers
+
+Pickers: ready-made dialogs to open and save a file and to pick a folder, a date and a color.
+
+![Pickers](images/pages/input-pickers.svg)
+
+```python
+return m, pick_file(".", on_pick=opened)          # opened(m, Path); only_dirs=True
+return m, pick_file(".", save=True, name="notes.txt", on_pick=saved)   # asks first
+return m, pick_date(on_pick=dated, on_cancel=cancelled)     # dated(m, date)
+return m, pick_color("#7aa2f7", on_pick=colored)            # colored(m, "#rrggbb")
+```
+
+Names in the sample: `pick_color`, `pick_date`, `pick_file`.
+
+The whole page: [tuitela/demo/pages/input/pickers.py](../tuitela/demo/pages/input/pickers.py).

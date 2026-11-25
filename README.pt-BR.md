@@ -963,9 +963,10 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 
 ## O demo
 
-`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 49 páginas: cada widget e
+`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 52 páginas: cada widget e
 suas opções, ao vivo, ao lado do código que o desenha. `ctrl+p` busca as páginas, `ctrl+t` troca o tema e `f12`
-salva um SVG da tela.
+salva um SVG da tela. A [referência](docs/README.md#reference) (em inglês) traz cada página com a imagem e o código
+de exemplo.
 
 | | |
 |---|---|

@@ -956,9 +956,10 @@ file and shell tools stay inside the current folder.
 
 ## The demo
 
-`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 49 pages: every widget and its
+`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 52 pages: every widget and its
 options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctrl+t` changes the theme and
-`f12` saves an SVG of the screen.
+`f12` saves an SVG of the screen. The [reference](docs/README.md#reference) has every page with its image and
+its sample code.
 
 | | |
 |---|---|

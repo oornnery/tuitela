@@ -43,6 +43,8 @@ def view(s: State):
                 yield Text(NOTES[s.note])
                 with Row():
                     yield Paginator(s.note, len(NOTES), on_change=set_note)
+                    yield Text("   ")
+                    yield Paginator(s.note, len(NOTES), kind="numbers", on_change=set_note)
                     yield Text("   n, ←/→ on the dots or a click", style="$muted")
 
 

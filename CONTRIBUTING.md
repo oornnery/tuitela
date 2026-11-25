@@ -243,5 +243,9 @@ code. To add one:
 1. Create `tuitela/demo/pages/<group>/<name>.py`, starting from a similar page.
 2. Import it in `tuitela/demo/pages/__init__.py` and put its `PAGE` in the right place of `PAGES`.
 3. Run `uv run tuitela` to look at it, and the tests in `tests/demo/`.
+4. Rewrite the reference: `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q tests/docs`. `docs/<group>.md`
+   and the index in `docs/README.md` come from the pages (the module docstring, the sample and the image in
+   `docs/images/pages/`), so they are never edited by hand. `tests/docs` fails while a page has no image or a
+   public node is in no sample.
 
 New library features also land in the demo and, where it fits, in the chat example.
