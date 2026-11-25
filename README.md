@@ -270,6 +270,9 @@ App(Note(), layout_view).run()
 - `Fit({0: narrow, 80: medium, 120: wide})` draws the child for the width it gets.
 - Borders are `"square"` (the default; `set_border` changes it), `"rounded"`, `"double"`, `"heavy"`, `"dashed"`,
   `"dotted"` and `"ascii"`. `Rule("part", align="center")` draws a line with its title in the middle.
+- `Row(a, b, c, justify="between")` places the room its children leave free: "start" (the default), "center",
+  "end", "between", "around" or "evenly"; `align=` places them on the other axis. `min_height=` and
+  `max_height=` limit a height as `min_width=` and `max_width=` limit a width.
 - `Box` adds a border, padding, a title on the top border and a subtitle on the bottom one
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` is a box whose border lights up when the focus is
   inside. `style="on $surface"` fills it with a color.
@@ -977,7 +980,7 @@ file and shell tools stay inside the current folder.
 
 ## The demo
 
-`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 62 pages: every widget and its
+`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 63 pages: every widget and its
 options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctrl+t` changes the theme and
 `f12` saves an SVG of the screen. The [reference](docs/README.md#reference) has every page with an animation of
 it in use and its sample code.

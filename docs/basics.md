@@ -57,11 +57,30 @@ Names in the sample: `Align`, `Box`, `Center`, `Layers`, `Panel`, `Table`, `Wrap
 
 The whole page: [tuitela/demo/pages/basics/placement.py](../tuitela/demo/pages/basics/placement.py).
 
+## Alignment
+
+Alignment: where a Row or a Col puts its children. `align` on the cross axis, `justify` on the main one (the room
+the children leave free), and `min_height` and `max_height` as limits of a height, as `min_width` and `max_width`
+are of a width.
+
+![Alignment](images/pages/basics-alignment.svg)
+
+```python
+Col(a, b, align="center")          # "stretch" (the default), "start", "center", "end"
+Row(a, b, c, justify="between")    # "start", "center", "end", "between", "around",
+Col(a, b, justify="end")           # "evenly": where the room the children leave goes
+Panel(rows, grow=1, max_height=6)  # min_height and max_height, as for the width
+Stack(a, b, align="center")        # what Row and Col are: alone, a column
+```
+
+Names in the sample: `Col`, `Panel`, `Row`, `Stack`.
+
+The whole page: [tuitela/demo/pages/basics/align.py](../tuitela/demo/pages/basics/align.py).
+
 ## Boxes
 
 Boxes: the title and the subtitle of a Box in their own style, the borders of a Panel, its highlight pinned on or
-off, a panel as wide as its text beside one that fills the row with a color, the cross alignment of a Col and a
-plain Stack.
+off, and a panel as wide as its text beside one that fills the row with a color.
 
 ![Boxes](images/pages/basics-boxes.gif)
 
@@ -71,11 +90,9 @@ Panel(child, title="Files", subtitle="9 of 459", subtitle_style="$primary")
 Panel(child, border="double")      Panel(child, border=False)   # rounded, heavy, asci
 Panel(child, focused=True)         # pinned; left out, the App's focus decides
 Row(Panel(a), Panel(b, style="on $surface", grow=1))    # fits its text; fills the row
-Col(a, b, align="center")          # "stretch" (the default), "start", "center", "end"
-Stack(a, b, gap=0, align="center")                 # what Row and Col are: a column
 ```
 
-Names in the sample: `Box`, `Col`, `Panel`, `Row`, `Stack`.
+Names in the sample: `Box`, `Panel`, `Row`.
 
 The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basics/boxes.py).
 

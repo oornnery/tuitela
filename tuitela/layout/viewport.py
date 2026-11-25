@@ -63,7 +63,8 @@ def _heights(column: Stack, width: int, token: object) -> list[int]:
 
 def _plain(node: Node) -> bool:
     """No size of its own: it measures as its content."""
-    return node.width is None and node.height is None and node.min_width is None and node.max_width is None
+    return (node.width is None and node.height is None and node.min_width is None and node.max_width is None
+            and node.min_height is None and node.max_height is None)
 
 
 class ScrollState(Model):
@@ -233,7 +234,8 @@ class Viewport(Container, Widget):
         while isinstance(node, Component) and not isinstance(node, Widget) and _plain(node) and node.id is None \
                 and not node.selectable and type(node)._render is Component._render:
             node = node.tree()
-        if type(node)._render is not Stack._render or not isinstance(node, Stack) or node.horizontal:
+        if type(node)._render is not Stack._render or not isinstance(node, Stack) or node.horizontal \
+                or node.justify != "start":  # a justified column places its rows by the room left: draw it whole
             return None
         if any(c.grow for c in node.children):  # grow children share the full height: lay out everything
             return None

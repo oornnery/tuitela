@@ -119,7 +119,7 @@ Where each name of the public API is shown:
 | `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
 | `Clock` | [Frame](basics.md#frame) |
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
-| `Col` | [Layout](basics.md#layout) · [Boxes](basics.md#boxes) |
+| `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) |
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
 | `color_mode` | [Themes](app.md#themes) |
 | `Component` | [Components](basics.md#components) |
@@ -184,7 +184,7 @@ Where each name of the public API is shown:
 | `NodeEditor` | [Node editor](visual.md#node-editor) |
 | `NodeEditorState` | [Node editor](visual.md#node-editor) |
 | `Paginator` | [Tabs](data.md#tabs) |
-| `Panel` | [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Layers](app.md#layers) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
+| `Panel` | [Layout extras](basics.md#layout-extras) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Layers](app.md#layers) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
 | `pick_color` | [Pickers](input.md#pickers) |
 | `pick_date` | [Pickers](input.md#pickers) |
 | `pick_file` | [Pickers](input.md#pickers) |
@@ -200,7 +200,7 @@ Where each name of the public API is shown:
 | `RadioGroup` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Rain` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
-| `Row` | [Layout](basics.md#layout) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) |
+| `Row` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) |
 | `Rule` | [Frame](basics.md#frame) |
 | `run_inline` | [Tools](app.md#tools) |
 | `save_frame` | [Tools](app.md#tools) |
@@ -221,7 +221,7 @@ Where each name of the public API is shown:
 | `Sparkline` | [Components](basics.md#components) · [Charts](visual.md#charts) |
 | `Spinner` | [Charts](visual.md#charts) |
 | `SplitPane` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) |
-| `Stack` | [Boxes](basics.md#boxes) |
+| `Stack` | [Alignment](basics.md#alignment) |
 | `Stepper` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Style` | [Text](basics.md#text) |
 | `Suggest` | [Autocomplete](input.md#autocomplete) |
