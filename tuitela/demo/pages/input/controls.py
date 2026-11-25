@@ -39,10 +39,14 @@ def view(s: State):
                 yield Text("bright", style="$muted", width=9)
                 yield Slider(s.brightness, minimum=0, maximum=1, step=BRIGHTNESS_STEP, on_change=set_brightness,
                              style="$warning", grow=1)
+            with Row():
+                yield Text("no label", style="$muted", width=9)
+                yield Slider(s.volume, step=VOLUME_STEP, label=False, on_change=set_volume, style="$success", grow=1)
         with Panel(title="Tags (enter adds · ⌫ deletes · click × removes)"):
             yield Tags(s.tags)
         with Panel(title="Breadcrumbs"):
             yield Breadcrumbs(PATH[: s.crumb + 1], on_pick=go_to)
+            yield Breadcrumbs(PATH[: s.crumb + 1], on_pick=go_to, separator=" / ")
             yield Text("")
             yield Text(f"click a part, or ←/→ and enter (now: {PATH[s.crumb]})", style="$muted")
 
@@ -56,7 +60,7 @@ def reset_path(s: State) -> State:
 
 
 PAGE = Page("Controls", "Input", "Slider, Tags and Breadcrumbs", view, '''
-Slider(m.volume, step=5, on_change=set_volume)      # set_volume(m, value)
+Slider(m.volume, step=5, on_change=set_volume)   # set_volume(m, value); label=False
 Tags(m.tags)                                  # TagsState: typing, enter, ⌫, clicks
-Breadcrumbs(("home", "docs", "guide"), on_pick=go_to)   # go_to(m, index)
+Breadcrumbs(("home", "docs"), on_pick=go_to, separator=" / ")   # go_to(m, index)
 ''', State(), update)

@@ -46,7 +46,7 @@ def sample(s: State) -> State:
     return s.set(t=s.t + 1)
 
 
-PAGE = Page("Widgets+", "Visual", "LineChart, Calendar and Diff (from Ratatui, Bubble Tea and OpenTUI)", view, '''
+PAGE = Page("Widgets+", "Visual", "LineChart (braille), Calendar and Diff", view, '''
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
 Calendar(m.day, on_pick=set_due)   # DateState: arrows, pgup/pgdn, { }, t
 Diff(before, after)

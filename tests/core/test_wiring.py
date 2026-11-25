@@ -1,6 +1,8 @@
 """Wiring: states found in the model, focus kept by the App, routing, callbacks, effects and screens."""
 
 import asyncio
+import gc
+import sys
 
 import pytest
 
@@ -42,6 +44,7 @@ from tuitela import (
     settings,
     work,
 )
+from tuitela.core import wiring
 from tuitela.core.keys import Press
 from tuitela.core.wiring import get_path, index, set_path
 from tuitela.render.node import render
@@ -649,3 +652,19 @@ def test_a_spinner_without_a_frame_asks_the_app_for_its_next_frame():
     t = Tester(App(Flags(), Update(), lambda m: Spinner()), (4, 1))
     assert t.app._last.refresh is not None and t.screen().strip()
     assert render(Spinner(), 4, 1).refresh is None  # without an App it is a still frame
+
+
+class Part(Model):
+    n: int = 0
+
+
+def test_a_model_that_dies_at_exit_is_forgotten_without_the_module_globals(monkeypatch):
+    """When the interpreter exits, a module's globals are already None by the time the last models die."""
+    old = Part()
+    wiring._succeed(old, Part(1))
+    failures: list = []
+    monkeypatch.setattr(sys, "unraisablehook", failures.append)
+    monkeypatch.setattr(wiring, "_successors", None)
+    del old
+    gc.collect()
+    assert failures == []

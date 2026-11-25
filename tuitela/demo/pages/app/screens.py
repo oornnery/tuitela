@@ -1,11 +1,13 @@
-"""Screens: push(model, view, update, on_close=) opens a screen above, pop(value) closes it with an answer."""
+"""Screens: push(model, view, update, on_close=) opens a screen above, pop(value) closes it with an answer; with
+`modal=True` the screen is a dialog in a `Modal`."""
 
 from __future__ import annotations
 
-from .... import Button, Center, Col, Field, Footer, Input, Model, Panel, Row, Text, Update, markup, pop, push
+from .... import Button, Center, Col, Field, Footer, Input, Modal, Model, Panel, Row, Text, Update, markup, pop, push
 from ...page import Page
 
 SCREEN_WIDTH = 60
+DIALOG_WIDTH = 56
 
 
 class Rename(Model):
@@ -51,6 +53,13 @@ def screen(r: Rename):
         yield Footer()
 
 
+def dialog(r: Rename):
+    """The same model in a `Modal`: with `modal=True` the App closes it on esc, ctrl+c or a click outside."""
+    with Modal(title="Rename", width=DIALOG_WIDTH):
+        yield Text("modal=True: esc, ctrl+c or a click outside closes it", style="$muted")
+        yield Input(r.name, placeholder="a new name", on_submit=save)
+
+
 class State(Model):
     name: str = "untitled"
     answers: tuple[str, ...] = ()
@@ -70,16 +79,25 @@ def open_screen(s: State):
     return s, push(Rename(Field(s.name)), screen, screen_update, on_close=renamed)
 
 
+@update.key("d", help="rename in a dialog")
+def open_dialog(s: State):
+    return s, push(Rename(Field(s.name)), dialog, on_close=renamed, modal=True)
+
+
 def view(s: State):
     with Col(gap=1):
         yield markup(f"[$muted]name:[/] [bold]{s.name}")
-        yield Row(Button("Rename… (r)", variant="primary", on_click=open_screen))
+        with Row(gap=2):
+            yield Button("Rename… (r)", variant="primary", on_click=open_screen)
+            yield Button("Rename in a dialog… (d)", on_click=open_dialog)
         yield Text("answers: " + (", ".join(s.answers) or "none yet"), style="$muted")
         yield Text("the screen above gets the keys and the focus; esc or Cancel pops it with None", style="$muted")
 
 
-PAGE = Page("Screens", "App", "push a screen with its own model; pop(value) answers", view, '''
+PAGE = Page("Screens", "App", "push a screen or a Modal with its own model; pop(value) answers", view, '''
 return m, push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
 def save(r): return r, pop(r.name.value)       # renamed(m, value) runs below
 def cancel(r): return r, pop(None)             # screens stack: push again from there
+return m, push(Rename(), dialog, on_close=renamed, modal=True)    # esc closes it
+def dialog(r): return Modal(Input(r.name, on_submit=save), title="Rename")
 ''', State(), update)

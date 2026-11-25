@@ -19,8 +19,9 @@ def view(_state):
         yield Row(*swatches[:5], gap=1)
         yield Row(*swatches[5:], gap=1)
         with Row(gap=1):
-            with Box(border=True, border_style="$border", padding=(0, 1), title="wrap", grow=1):
+            with Box(border=True, border_style="$border", padding=(0, 1), title="wrap, then wrap=False", grow=1):
                 yield Text(SAMPLE)
+                yield Text(SAMPLE, wrap=False, style="$muted")
             with Box(border=True, border_style="$border", padding=(0, 1), title="align", grow=1):
                 yield Text("left")
                 yield Text("center", align="center")
@@ -31,4 +32,5 @@ PAGE = Page("Text", "Basics", "styled spans, markup and theme colors", view, '''
 Text(("bold", "bold"), " normal ", ("struck", "strike $muted"))
 markup("[bold $primary]markup[/] with [$success]colors[/]")
 Style(fg="$error", italic=True) | "underline"      # combines styles
+Text(long, wrap=False)     Text("total", align="right")     # one line, cut; align
 ''')

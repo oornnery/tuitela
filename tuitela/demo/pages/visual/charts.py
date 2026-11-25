@@ -11,6 +11,7 @@ WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TARGETS = (0.7, 0.25, 1.0, 0.5)
 SPINNERS = (("$primary", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"), ("$secondary", "|/-\\"), ("$success", "◐◓◑◒"), ("$warning", ".oOo"))
 LOOP_FRAMES = 120
+STACK = ((0.25, "$warning"), (0.1, "$secondary"))  # the parts after the filled one: used, cache, free
 
 
 STEP = 0.08  # seconds between two samples of the fake data
@@ -38,6 +39,7 @@ def view(s: State):
         yield Row(label("Progress"), Progress((s.t % LOOP_FRAMES) / LOOP_FRAMES, label=True, grow=1))
         yield Row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1))
         yield Row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1))
+        yield Row(label("stack"), Progress(0.45, stack=STACK, grow=1))
         yield Text("            space changes the smooth bar's target; approach() moves toward it each step",
                    style="$muted")
         yield Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1))
@@ -65,6 +67,7 @@ def new_target(s: State) -> State:
 
 PAGE = Page("Charts", "Visual", "Progress, Sparkline, BarChart and Spinner", view, '''
 Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
+Progress(0.45, stack=((0.25, "$warning"), (0.1, "$secondary")))   # used, cache, free
 @update.every(0.08)        # new data; approach(m.value, target) eases toward it
 Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
 ''', State(), update)

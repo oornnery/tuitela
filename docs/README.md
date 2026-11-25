@@ -3,7 +3,8 @@
 Every image here is drawn by tuitela itself: the examples and the demo run headless, driven
 with keys, typing and clicks. Still shots are SVG; animations are GIF.
 
-[Back to the README](../README.md) · [Português (Brasil)](../README.pt-BR.md)
+[Back to the README](../README.md) · [Português (Brasil)](../README.pt-BR.md) · [Reference](#reference): every
+demo page with its image and its code
 
 ## Animations
 
@@ -84,3 +85,162 @@ with keys, typing and clicks. Still shots are SVG; animations are GIF.
 | **Form** ![Form](images/demo-form.svg) | **Table** ![Table](images/demo-table.svg) |
 | **Charts** ![Charts](images/demo-charts.svg) | **Graphics** ![Graphics](images/demo-graphics.svg) |
 | **Dashboard** ![Dashboard](images/demo-dashboard.svg) | **A dialog over a page** ![Dialog](images/demo-dialog.svg) |
+
+<!-- reference: written by tests/docs/test_reference.py -->
+
+## Reference
+
+Every page of the demo, with what it shows, an image and its sample code, one file per group:
+
+[Basics](basics.md) · [Input](input.md) · [Data](data.md) · [Visual](visual.md) · [App](app.md)
+
+Where each name of the public API is shown:
+
+| Name | Pages |
+|---|---|
+| `Align` | [Layout extras](basics.md#layout-extras) |
+| `App` | [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
+| `area_text` | [Selection](app.md#selection) |
+| `ast_tree` | [Forms extra](input.md#forms-extra) |
+| `Autocomplete` | [Autocomplete](input.md#autocomplete) |
+| `BarChart` | [Charts](visual.md#charts) |
+| `BigText` | [BigText](visual.md#bigtext) |
+| `blend` | [Animations](visual.md#animations) |
+| `Box` | [Layout](basics.md#layout) · [Layout extras](basics.md#layout-extras) · [Loading](app.md#loading) |
+| `Breadcrumbs` | [Controls](input.md#controls) |
+| `Button` | [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
+| `Calendar` | [Widgets+](visual.md#widgets) |
+| `cancel` | [Workers](app.md#workers) |
+| `Canvas` | [Graphics](visual.md#graphics) |
+| `Center` | [Layout extras](basics.md#layout-extras) |
+| `Checkbox` | [Form](input.md#form) · [Buttons](input.md#buttons) |
+| `choose` | [Dialogs](app.md#dialogs) |
+| `Click` | [Events](app.md#events) |
+| `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
+| `Clock` | [Frame](basics.md#frame) |
+| `Code` | [Files](data.md#files) |
+| `Col` | [Layout](basics.md#layout) |
+| `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
+| `color_mode` | [Themes](app.md#themes) |
+| `Component` | [Components](basics.md#components) |
+| `confirm` | [Dialogs](app.md#dialogs) |
+| `copy` | [Editing](input.md#editing) · [JSON](data.md#json) |
+| `Diagram` | [Diagrams](visual.md#diagrams) |
+| `Diff` | [Widgets+](visual.md#widgets) |
+| `Dock` | [Frame](basics.md#frame) |
+| `Drag` | [Drag and drop](app.md#drag-and-drop) |
+| `drag_ghost` | [Drag and drop](app.md#drag-and-drop) |
+| `dropped_paths` | [Drag and drop](app.md#drag-and-drop) |
+| `Field` | [Validation](input.md#validation) · [Key-value](input.md#key-value) · [Screens](app.md#screens) |
+| `file_roots` | [Files](data.md#files) |
+| `find` | [Dialogs](app.md#dialogs) |
+| `Finder` | [Finder](data.md#finder) |
+| `FinderState` | [Finder](data.md#finder) |
+| `Fireworks` | [Effects](visual.md#effects) |
+| `Fit` | [Layout](basics.md#layout) |
+| `Footer` | [Frame](basics.md#frame) |
+| `Form` | [Forms extra](input.md#forms-extra) |
+| `FormField` | [Validation](input.md#validation) |
+| `FormItem` | [Forms extra](input.md#forms-extra) |
+| `FormState` | [Forms extra](input.md#forms-extra) |
+| `frame_now` | [Animations](visual.md#animations) |
+| `Gauge` | [Timers](visual.md#timers) |
+| `Graph` | [Diagrams](visual.md#diagrams) |
+| `GraphEdge` | [Diagrams](visual.md#diagrams) |
+| `GraphNode` | [Diagrams](visual.md#diagrams) |
+| `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
+| `Header` | [Frame](basics.md#frame) · [Tools](app.md#tools) |
+| `Heatmap` | [Timers](visual.md#timers) |
+| `Help` | [Frame](basics.md#frame) |
+| `Image` | [Graphics](visual.md#graphics) |
+| `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) |
+| `json_tree` | [JSON](data.md#json) |
+| `Key` | [Events](app.md#events) |
+| `KeyValueEditor` | [Key-value](input.md#key-value) |
+| `KeyValueRow` | [Key-value](input.md#key-value) |
+| `KeyValueState` | [Key-value](input.md#key-value) |
+| `Layers` | [Layout extras](basics.md#layout-extras) · [Drag and drop](app.md#drag-and-drop) |
+| `LineChart` | [Widgets+](visual.md#widgets) |
+| `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) |
+| `Log` | [Log view](data.md#log-view) · [Live log](app.md#live-log) |
+| `Logo` | [Logo](visual.md#logo) |
+| `LogState` | [Log view](data.md#log-view) |
+| `Markdown` | [Markdown](data.md#markdown) |
+| `markup` | [Text](basics.md#text) |
+| `Menu` | [Panes](basics.md#panes) |
+| `menu` | [Panes](basics.md#panes) |
+| `MenuState` | [Panes](basics.md#panes) |
+| `Modal` | [Screens](app.md#screens) |
+| `ModalEditor` | [Modal editor](input.md#modal-editor) |
+| `ModalEditorState` | [Modal editor](input.md#modal-editor) |
+| `Model` | [Terminal](app.md#terminal) |
+| `move_between` | [Drag and drop](app.md#drag-and-drop) |
+| `NodeBox` | [Node editor](visual.md#node-editor) |
+| `NodeEditor` | [Node editor](visual.md#node-editor) |
+| `NodeEditorState` | [Node editor](visual.md#node-editor) |
+| `Paginator` | [Tabs](data.md#tabs) |
+| `Panel` | [Layout extras](basics.md#layout-extras) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
+| `pick_color` | [Pickers](input.md#pickers) |
+| `pick_date` | [Pickers](input.md#pickers) |
+| `pick_file` | [Pickers](input.md#pickers) |
+| `pick_theme` | [Themes](app.md#themes) |
+| `Pixels` | [Graphics](visual.md#graphics) |
+| `Plot` | [Graphics](visual.md#graphics) |
+| `pop` | [Screens](app.md#screens) |
+| `Progress` | [Charts](visual.md#charts) |
+| `prompt` | [Dialogs](app.md#dialogs) |
+| `pulse` | [Animations](visual.md#animations) |
+| `push` | [Screens](app.md#screens) |
+| `QRCode` | [Graphics](visual.md#graphics) |
+| `RadioGroup` | [Choices](input.md#choices) |
+| `Rain` | [Effects](visual.md#effects) |
+| `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) |
+| `Row` | [Layout](basics.md#layout) · [Frame](basics.md#frame) |
+| `Rule` | [Frame](basics.md#frame) |
+| `run_inline` | [Tools](app.md#tools) |
+| `save_frame` | [Tools](app.md#tools) |
+| `Scope` | [Sub-models](app.md#sub-models) |
+| `Scroll` | [Events](app.md#events) |
+| `Select` | [Form](input.md#form) |
+| `Sequence` | [Diagrams](visual.md#diagrams) |
+| `set_border` | [Tools](app.md#tools) |
+| `Setting` | [Settings](app.md#settings) |
+| `settings` | [Settings](app.md#settings) |
+| `Shimmer` | [JSON](data.md#json) |
+| `Slider` | [Controls](input.md#controls) |
+| `Snow` | [Effects](visual.md#effects) |
+| `Spacer` | [Frame](basics.md#frame) |
+| `Span` | [Layout](basics.md#layout) |
+| `Sparkline` | [Components](basics.md#components) · [Charts](visual.md#charts) |
+| `Spinner` | [Charts](visual.md#charts) |
+| `SplitPane` | [Panes](basics.md#panes) |
+| `Stepper` | [Choices](input.md#choices) |
+| `Style` | [Text](basics.md#text) |
+| `Suggest` | [Autocomplete](input.md#autocomplete) |
+| `Switch` | [Form](input.md#form) · [Buttons](input.md#buttons) |
+| `Table` | [Layout extras](basics.md#layout-extras) · [Table](data.md#table) |
+| `TableState` | [Table](data.md#table) |
+| `Tabs` | [Choices](input.md#choices) · [Tabs](data.md#tabs) |
+| `Tags` | [Controls](input.md#controls) |
+| `Terminal` | [Terminal](app.md#terminal) |
+| `TerminalState` | [Terminal](app.md#terminal) |
+| `Text` | [Text](basics.md#text) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
+| `TextArea` | [Fields](input.md#fields) · [Editing](input.md#editing) |
+| `Theme` | [Themes](app.md#themes) |
+| `Timer` | [Timers](visual.md#timers) · [Animations](visual.md#animations) |
+| `TimerState` | [Timers](visual.md#timers) |
+| `toast` | [Editing](input.md#editing) · [Dialogs](app.md#dialogs) |
+| `Tooltip` | [Panes](basics.md#panes) |
+| `Tree` | [Forms extra](input.md#forms-extra) · [Lists](data.md#lists) · [Files](data.md#files) · [JSON](data.md#json) |
+| `TreeState` | [Files](data.md#files) · [JSON](data.md#json) |
+| `Tween` | [Animations](visual.md#animations) |
+| `unmask` | [Fields](input.md#fields) |
+| `Update` | [Sub-models](app.md#sub-models) |
+| `Viewport` | [Files](data.md#files) · [Markdown](data.md#markdown) · [Selection](app.md#selection) |
+| `Wire` | [Node editor](visual.md#node-editor) |
+| `work` | [Async data](app.md#async-data) · [Workers](app.md#workers) |
+| `Wrap` | [Layout extras](basics.md#layout-extras) · [Settings](app.md#settings) |
+
+Nodes that no page shows: `Node` (the base class of everything that is drawn); `Widget` (the base class of the widgets); `Stack` (what `Row` and `Col` are); `FrameMeter` (needs `App(meter=True)`; `examples/stress.py` uses it); `GraphView` (what `Diagram` draws for a flowchart); `SequenceView` (what `Diagram` draws for a sequence); `ThemePicker` (the dialog that `pick_theme()` opens); `Toasts` (what `toast()` shows).
+
+<!-- reference: end -->

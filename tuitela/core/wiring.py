@@ -131,8 +131,10 @@ def _places(obj: Any, path: Path) -> Iterator[tuple[Any, Path]]:
                 yield from _places(value, (*path, name))
 
 
-def _forget(key: int, _gone: Any) -> None:
-    _successors.pop(key, None)
+def _forget(successors: dict[int, Any], key: int, _gone: Any) -> None:
+    """The model `key` died. The table comes as an argument: at interpreter exit this module's globals are
+    already None when the last models die."""
+    successors.pop(key, None)
 
 
 def _succeed(old: Any, new: Any) -> None:
@@ -140,7 +142,7 @@ def _succeed(old: Any, new: Any) -> None:
         return
     key = id(old)
     with suppress(TypeError):  # a model that cannot be weakly referenced (__slots__) has no lineage
-        _successors[key] = (weakref.ref(old, partial(_forget, key)), new)
+        _successors[key] = (weakref.ref(old, partial(_forget, _successors, key)), new)
 
 
 def _lineage(obj: Any) -> set[int]:

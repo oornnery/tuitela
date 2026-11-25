@@ -1,4 +1,5 @@
-"""More layout: wrap, padding, Align, a sliding drawer (Align slide) and a Table with draggable rows."""
+"""More layout: wrap, padding, Align, the title of a Box on each side, a dim Panel, a sliding drawer (Align slide)
+and a Table with draggable rows."""
 
 from __future__ import annotations
 
@@ -61,6 +62,11 @@ def page(s: State):
                 yield Box(Text("padded (1, 2)"), padding=(1, 2), style="on $surface")
             with Panel(title="Align", grow=1):
                 yield Align(Text("right, bottom", style="$primary"), "right", "bottom")
+        with Row(gap=1):
+            for side in ("left", "center", "right"):
+                yield Box(Text(f'title_align="{side}"', align="center"), border=True, border_style="$border",
+                          title="title", title_align=side, grow=1)
+            yield Panel(Text("Panel(dim=True)", align="center"), title="dim", dim=True, grow=1)
         with Panel(title="Table (drag the rows, or shift+↑/↓)"):
             yield Table(s.tasks, id="tasks")
         with Row():
@@ -106,8 +112,11 @@ def shift_row(s: State, key: Key) -> State:
     return s.set(tasks=tasks.set(rows=reorder(tasks.rows, tasks.index, dst), sort=None, index=dst))
 
 
-PAGE = Page("Layout extras", "Basics", "wrap, padding, Align, a sliding drawer and draggable table rows", view, '''
+ABOUT = "wrap, padding, Align, box titles, a dim Panel, a sliding drawer and draggable rows"
+PAGE = Page("Layout extras", "Basics", ABOUT, view, '''
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
+Center(child)                        # Align(child, "center", "middle")
+Box(child, border=True, title="title", title_align="center")    Panel(child, dim=True)
 Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ''', State(), update)
