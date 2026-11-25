@@ -42,14 +42,13 @@ The whole page: [tuitela/demo/pages/basics/layout.py](../tuitela/demo/pages/basi
 More layout: wrap, padding, Align, the title and the subtitle of a Box on each side, a dim Panel and a filled
 one, a sliding drawer (Align slide) and a Table with draggable rows.
 
-![Layout extras](images/pages/basics-layout-extras.svg)
+![Layout extras](images/pages/basics-layout-extras.gif)
 
 ```python
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
 Center(child)                        # Align(child, "center", "middle")
 Box(child, border=True, title="title", title_align="center")    Panel(child, dim=True)
-Panel(child, title="Files", subtitle="9 of 459")    # on the bottom border
-Panel(child, title="filled", style="on $surface")   # a block of color
+Panel(child, title="Files", subtitle="9 of 459")    Panel(child, style="on $surface")
 Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ```
@@ -58,17 +57,40 @@ Names in the sample: `Align`, `Box`, `Center`, `Layers`, `Panel`, `Table`, `Wrap
 
 The whole page: [tuitela/demo/pages/basics/placement.py](../tuitela/demo/pages/basics/placement.py).
 
+## Boxes
+
+Boxes: the title and the subtitle of a Box in their own style, the borders of a Panel, its highlight pinned on or
+off, a panel as wide as its text beside one that fills the row with a color, the cross alignment of a Col and a
+plain Stack.
+
+![Boxes](images/pages/basics-boxes.gif)
+
+```python
+Box(child, border=True, title="title", title_style="italic $warning")
+Panel(child, title="Files", subtitle="9 of 459", subtitle_style="$primary")
+Panel(child, border="double")      Panel(child, border=False)   # rounded, heavy, asci
+Panel(child, focused=True)         # pinned; left out, the App's focus decides
+Row(Panel(a), Panel(b, style="on $surface", grow=1))    # fits its text; fills the row
+Col(a, b, align="center")          # "stretch" (the default), "start", "center", "end"
+Stack(a, b, gap=0, align="center")                 # what Row and Col are: a column
+```
+
+Names in the sample: `Box`, `Col`, `Panel`, `Row`, `Stack`.
+
+The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basics/boxes.py).
+
 ## Frame
 
 Frame: Header, Footer and Help (the lines around an app), Rule in its variations, Dock (edges around a body),
 Spacer and Clock.
 
-![Frame](images/pages/basics-frame.svg)
+![Frame](images/pages/basics-frame.gif)
 
 ```python
 Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)   # clock="%H:%M"
 Footer()                      # the app's shortcuts and the focused widget's keys
-Footer([("ctrl+s", "save")], "v1.2")     Help(pairs)      # the same line, anywhere
+Footer([("ctrl+s", "save")], "main", "v1.2", gap=4)    # what goes at the right
+Help(pairs, wrap=False)       # the same line of keys, anywhere; cut, not wrapped
 Rule()     Rule("section")     Rule("double", char="═", style="$primary")
 Dock(body, top=bar, bottom=Footer(), left=menu)   # the edges keep their size
 Row(Text("left"), Spacer(), Clock())     # a Spacer takes the free columns
@@ -77,6 +99,27 @@ Row(Text("left"), Spacer(), Clock())     # a Spacer takes the free columns
 Names in the sample: `Clock`, `Dock`, `Footer`, `Header`, `Help`, `Row`, `Rule`, `Spacer`, `Text`.
 
 The whole page: [tuitela/demo/pages/basics/frame.py](../tuitela/demo/pages/basics/frame.py).
+
+## Scrolling
+
+Scrolling: a Viewport that scrolls by itself, one whose position lives in the model, one anchored at the bottom
+with no scrollbar and one scrolled sideways; a vertical SplitPane and a Tooltip shown by a value, not by the
+pointer.
+
+![Scrolling](images/pages/basics-scrolling.gif)
+
+```python
+Viewport(child)                    # scrolls by itself: the wheel, pgup/pgdn, home/end
+Viewport(child, m.offset)          # the position lives in the model
+Viewport(child, m.offset, anchor="bottom", scrollbar=False)   # 0 shows the end: a log
+Viewport(table, x=m.x)             # sideways: the child keeps its own width
+SplitPane(top, bottom, m.split, vertical=True)     # SplitState(0.5, vertical=True)
+Tooltip(child, "saved", show=m.saved)              # shown by a value, not the pointer
+```
+
+Names in the sample: `SplitPane`, `Tooltip`, `Viewport`.
+
+The whole page: [tuitela/demo/pages/basics/scroll.py](../tuitela/demo/pages/basics/scroll.py).
 
 ## Components
 
@@ -106,11 +149,41 @@ Names in the sample: `Component`, `Panel`, `Sparkline`, `Text`.
 
 The whole page: [tuitela/demo/pages/basics/component.py](../tuitela/demo/pages/basics/component.py).
 
+## Custom widgets
+
+Custom widgets: a Node draws itself (`_measure` and `_render`); a Widget also takes keys and clicks and answers
+with events, which the App hands to `on_<event>`. Here a Level bar (a Node) and a star Rating (a Widget over a plain
+int).
+
+![Custom widgets](images/pages/basics-custom-widgets.gif)
+
+```python
+class Level(Node):                               # only draws
+    def _measure(self, max_w): return max_w, 1
+    def _render(self, buf, rect):
+        filled = "█" * round(rect.w * self.share)
+        buf.put(rect.x, rect.y, filled, self.style.cell, rect)
+
+class Rating(Widget):                            # takes keys (and clicks) too
+    def __init__(self, stars, *, on_change=None, key=None, **layout):
+        super().__init__(key=key, on={"change": on_change}, **layout)
+        self.stars = stars
+    def handles(self, msg): return getattr(msg, "name", None) in ("left", "right")
+    def react(self, msg):                        # no state of its own: an event
+        return None, (("change", self.stars + (1 if msg.name == "right" else -1)),)
+
+Rating(m.taste, on_change=set_taste)             # set_taste(m, stars)
+```
+
+Names in the sample: `Node`, `Widget`.
+
+The whole page: [tuitela/demo/pages/basics/custom.py](../tuitela/demo/pages/basics/custom.py).
+
 ## Panes
 
 Panes: menu bar with submenus, draggable SplitPane, Tooltip, a Clickable with a tip and context menu.
 
-![Panes](images/pages/basics-panes.svg)
+![Panes](images/pages/basics-panes.gif)
 
 ```python
 bar: MenuState = MenuState(items=[("File", [("Export", ["PNG"])])], horizontal=True)

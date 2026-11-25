@@ -313,4 +313,4 @@ def view(m: Demo):
 
 def main() -> None:
     App(Demo(), update, view, hover=True, screenshot_key="f12", border="square", confirm_quit=quit_question,
-        select=True, record_key="f11", focus_events=True).run()
+        select=True, record_key="f11", focus_events=True, meter=True).run()

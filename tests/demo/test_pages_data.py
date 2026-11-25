@@ -2,7 +2,19 @@
 
 from tuitela import Scroll
 from tuitela.demo.page import Searched
-from tuitela.demo.pages.data import collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
+from tuitela.demo.pages.data import (
+    code,
+    collapsible,
+    extras,
+    files,
+    finder,
+    jsonview,
+    lists,
+    logs,
+    markdown,
+    table,
+    tabs,
+)
 
 
 def test_lists_pick_from_the_list_and_the_tree(open_page):
@@ -106,3 +118,49 @@ def test_collapsible_kept_in_the_app_in_the_model_and_as_a_bool(open_page):
     assert not t.model.details.open
     t.press("tab", "enter")
     assert t.model.advanced and t.model.toggles == 1 and "retries: 3" in t.screen()
+
+
+def test_data_extras_list_and_table_take_their_own_mark_and_looks(open_page):
+    t = open_page(extras.PAGE)
+    screen = t.screen()
+    assert "▸ [ ] apple" in screen and "[✓] banana" in screen  # marker="▸" on a multi List
+    assert "apple     fruit" in screen and "no rows yet" in screen  # gap=4 after the widest name; empty=
+    t.press(" ")
+    assert t.model.last == "List on_change: apple, banana"
+
+
+def test_data_extras_tree_tells_what_opened_and_where_the_mark_went(open_page):
+    t = open_page(extras.PAGE)
+    assert "no files" in t.screen()
+    t.click("tree")  # a click on the marked row opens it
+    assert t.model.last == "Tree on_toggle: src" and "app.py" in t.screen()
+    t.press("down")
+    assert t.model.last == "Tree on_move: app.py"
+
+
+def test_data_extras_drawn_only_widgets_and_the_finder_with_its_preview_below(open_page):
+    t = open_page(extras.PAGE)
+    lines = t.screen().splitlines()
+    assert any("One ×" in line and "Three ×" in line for line in lines)  # Tabs(closable=True)
+    assert any("New" in line and "Save" in line and "Close" in line for line in lines)  # Menu(horizontal=True)
+    assert "command…" in t.screen()
+    query = next(i for i, line in enumerate(lines) if "command…" in line)
+    preview = next(i for i, line in enumerate(lines) if "runs: build" in line)
+    assert preview > query + 1  # side=False: under the list, not beside it
+    t.click("cmds").type("li").press("enter")
+    assert t.model.last == "Finder on_pick: lint"
+
+
+def test_code_page_numbers_from_a_start_marks_a_line_and_has_a_copy_button(open_page):
+    t = open_page(code.PAGE)
+    screen = t.screen()
+    assert "40 " in screen and "41▌" in screen and "⧉" in screen
+    assert '"name"' in screen and "[project]" in screen  # the json and toml blocks
+
+
+def test_code_page_diff_shows_as_much_context_as_asked(open_page):
+    t = open_page(code.PAGE)
+    assert t.model.context == 3 and t.screen().count("@@") == 2 and " three" in t.screen()  # one hunk
+    t.press("c")
+    assert t.model.context == 0 and t.screen().count("@@") == 4  # no context: the two changes are two hunks
+    assert " three" not in t.screen()

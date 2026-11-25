@@ -119,8 +119,7 @@ PAGE = Page("Layout extras", "Basics", ABOUT, view, '''
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
 Center(child)                        # Align(child, "center", "middle")
 Box(child, border=True, title="title", title_align="center")    Panel(child, dim=True)
-Panel(child, title="Files", subtitle="9 of 459")    # on the bottom border
-Panel(child, title="filled", style="on $surface")   # a block of color
+Panel(child, title="Files", subtitle="9 of 459")    Panel(child, style="on $surface")
 Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ''', State(), update)

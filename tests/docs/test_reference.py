@@ -1,6 +1,7 @@
-"""The reference in docs/ is written from the demo: one section per page with its description, its image and its
-sample, and an index of the public names the samples use. `TUITELA_UPDATE_SNAPSHOTS=1` rewrites the Markdown; the
-images are drawn apart, and a page without one fails here."""
+"""The reference in docs/ is written from the demo: one section per page with its description, its image (an
+animation of the page being used, or a still when nothing on it moves) and its sample, and an index of the public
+names the samples use. `TUITELA_UPDATE_SNAPSHOTS=1` rewrites the Markdown; the images are drawn apart, and a page
+without one fails here."""
 
 from __future__ import annotations
 
@@ -19,18 +20,8 @@ from tuitela.render.node import Node
 
 DOCS = Path(__file__).parents[2] / "docs"
 START, END = "<!-- reference: written by tests/docs/test_reference.py -->", "<!-- reference: end -->"
-ANIMATED = {"Terminal": "images/terminal-demo.gif"}  # a page shown by an example's animation, not by its own still
-# the public nodes that no page shows, and why
-NOT_SHOWN = {
-    "Node": "the base class of everything that is drawn",
-    "Widget": "the base class of the widgets",
-    "Stack": "what `Row` and `Col` are",
-    "FrameMeter": "needs `App(meter=True)`; `examples/stress.py` uses it",
-    "GraphView": "what `Diagram` draws for a flowchart",
-    "SequenceView": "what `Diagram` draws for a sequence",
-    "ThemePicker": "the dialog that `pick_theme()` opens",
-    "Toasts": "what `toast()` shows",
-}
+EXAMPLE = {"Terminal": "images/terminal-demo.gif"}  # a page shown by an example's animation, not by its own image
+FORMATS = ("gif", "svg")  # a page's image: the animation when it has one, else the still
 
 
 def slug(text: str) -> str:
@@ -44,7 +35,11 @@ def anchor(heading: str) -> str:
 
 
 def image(page: Page) -> str:
-    return ANIMATED.get(page.name) or f"images/pages/{slug(f'{page.group} {page.name}')}.svg"
+    """The page's image, as a path from docs/: the first of FORMATS that exists (the still's name when none does)."""
+    if page.name in EXAMPLE:
+        return EXAMPLE[page.name]
+    paths = [f"images/pages/{slug(f'{page.group} {page.name}')}.{kind}" for kind in FORMATS]
+    return next((path for path in paths if (DOCS / path).exists()), paths[-1])
 
 
 COMMENT = re.compile(r"(^|\s{2,})#.*", re.MULTILINE)  # a `#` inside a string has no spaces before it
@@ -97,15 +92,14 @@ def index() -> str:
         pages = [f"[{p.name}]({slug(p.group)}.md#{anchor(p.name)})" for p in demo.PAGES if name in SHOWN[p.name]]
         if pages:
             rows.append(f"| `{name}` | {' · '.join(pages)} |")
-    left_out = "; ".join(f"`{name}` ({why})" for name, why in NOT_SHOWN.items())
     return "\n".join((
         START, "",
         "## Reference", "",
-        "Every page of the demo, with what it shows, an image and its sample code, one file per group:", "",
+        "Every page of the demo, with what it shows, an animation of it in use (a still when nothing on it "
+        "moves) and its sample code, one file per group:", "",
         groups, "",
         "Where each name of the public API is shown:", "",
         "| Name | Pages |", "|---|---|", *rows, "",
-        f"Nodes that no page shows: {left_out}.", "",
         END,
     ))
 
@@ -135,9 +129,14 @@ def test_every_page_has_its_image():
     assert not missing, f"no image for: {missing} (the shots script draws them)"
 
 
-def test_every_public_node_is_in_a_sample_or_has_a_reason_not_to_be():
+def test_every_public_node_is_in_a_sample():
     samples = {name for names in SHOWN.values() for name in names}
     nodes = {name for name in tuitela.__all__
              if inspect.isclass(getattr(tuitela, name)) and issubclass(getattr(tuitela, name), Node)}
-    assert nodes - samples - set(NOT_SHOWN) == set()
-    assert set(NOT_SHOWN) & samples == set()  # a node that got a page leaves the list
+    assert nodes - samples == set()
+
+
+def test_a_page_has_one_image_only():
+    twice = [slug(f"{page.group} {page.name}") for page in demo.PAGES
+             if all((DOCS / f"images/pages/{slug(f'{page.group} {page.name}')}.{kind}").exists() for kind in FORMATS)]
+    assert not twice, f"an animation and a still of the same page: {twice}"

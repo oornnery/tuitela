@@ -1,0 +1,102 @@
+"""Data extras: the mark and the selected look of a List and of a Table, a Table with no rows, a Tree that tells what
+opened and where the mark went, Tabs and a Menu that are only drawn, and a Finder with its preview below the list."""
+
+from __future__ import annotations
+
+from .... import (
+    Col,
+    List,
+    ListState,
+    Menu,
+    Model,
+    Panel,
+    Row,
+    Table,
+    TableState,
+    Tabs,
+    Text,
+    Tree,
+    TreeNode,
+)
+from ....widgets.data.finder import Finder, FinderState
+from ...page import Page
+
+FRUITS = ("apple", "banana", "grape")
+COLUMNS = ("name", "kind")
+FOODS = (("apple", "fruit"), ("carrot", "root"), ("rice", "grain"))
+FILES = (TreeNode("src", (TreeNode("app.py"), TreeNode("view.py"))), TreeNode("docs", (TreeNode("guide.md"),)),
+         TreeNode("README.md"))
+ACTIONS = ("New", ("Save", "ctrl+s"), None, "Close")
+COMMANDS = ("build", "test", "lint", "format", "publish", "clean")
+SELECTED = "bold $bg on $warning"  # the marked row, instead of the theme's primary
+COLUMN_GAP = 4
+TREE_ROWS = 5
+FINDER_ROWS = 6
+
+
+class State(Model):
+    picks: ListState = ListState(FRUITS, chosen=frozenset({1}))
+    table: TableState = TableState(COLUMNS, FOODS)
+    cmds: FinderState = FinderState(COMMANDS)
+    last: str = "nothing yet"
+
+
+def chosen(s: State, items: tuple[str, ...]) -> State:
+    return s.set(last=f"List on_change: {', '.join(items) or 'none'}")
+
+
+def opened(s: State, node: TreeNode) -> State:
+    return s.set(last=f"Tree on_toggle: {node.label}")
+
+
+def marked(s: State, node: TreeNode) -> State:
+    return s.set(last=f"Tree on_move: {node.label}")
+
+
+def ran(s: State, command: str) -> State:
+    return s.set(last=f"Finder on_pick: {command}")
+
+
+def about(command: str) -> Text:
+    return Text(f"runs: {command}", style="$muted")
+
+
+def rows(s: State):
+    with Row(gap=1):
+        with Panel(title="List", subtitle="marker=, selected_style=", grow=1):
+            yield List(s.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
+        with Panel(title="Table", subtitle="header_style=, gap=4", grow=1):
+            yield Table(s.table, header_style="bold $secondary", selected_style=SELECTED, gap=COLUMN_GAP)
+        with Panel(title="Table", subtitle="empty=", grow=1):
+            yield Table((), columns=COLUMNS, empty="no rows yet")
+
+
+def trees():
+    with Row(gap=1, height=TREE_ROWS):
+        with Panel(title="Tree", subtitle="on_toggle=, on_move=", grow=1):
+            yield Tree(FILES, on_toggle=opened, on_move=marked, key="tree")
+        with Panel(title="Tree", subtitle="empty=", grow=1):
+            yield Tree((), empty="no files", key="none")
+        with Panel(title="drawn only", subtitle="closable=, horizontal=", grow=1):
+            yield Tabs(("One", "Two", "Three"), 1, closable=True)
+            yield Menu(ACTIONS, 1, horizontal=True)
+
+
+def view(s: State):
+    with Col(gap=1):
+        yield from rows(s)
+        yield from trees()
+        with Panel(title="Finder(side=False, placeholder=, title=)", subtitle=f"last event · {s.last}"):
+            yield Finder(s.cmds, preview=about, side=False, placeholder="command…", title="about", on_pick=ran,
+                         height=FINDER_ROWS)
+
+
+PAGE = Page("Data extras", "Data", "marks and looks of List and Table, empty Table and Tree, Tree events, a Finder "
+            "with its preview below", view, '''
+List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
+Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
+Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
+Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
+Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
+Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
+''', State())

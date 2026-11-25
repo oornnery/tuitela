@@ -1,8 +1,9 @@
-"""Autocomplete: a field with suggestions in a floating dropdown (by prefix or fuzzy search)."""
+"""Autocomplete: a field with suggestions in a floating dropdown, by prefix or fuzzy search, or with rows the page
+works out itself (commands that start with `/`)."""
 
 from __future__ import annotations
 
-from .... import Autocomplete, Col, FormField, Model, Suggest, Text
+from .... import Autocomplete, Col, Field, FormField, Model, Suggest, Text, Update
 from ...page import Page
 
 HEADERS = (
@@ -14,12 +15,49 @@ HEADERS = (
 )
 LANGS = ("Python", "Rust", "Go", "Haskell", "Elixir", "TypeScript", "JavaScript", "Lua", "Zig", "OCaml", "Ruby",
          "Kotlin", "Swift", "Clojure", "Erlang")
+COMMANDS = (("/clear", "empty the list"), ("/help", "show the keys"), ("/quit", "leave the app"),
+            ("/tasks", "list the tasks"), ("/theme", "pick a theme"))
+COMMAND_ROWS = 3  # rows of the command dropdown: the others scroll
+COMMAND_WIDTH = 34
 
 
 class State(Model):
     header: Suggest = Suggest()
     lang: Suggest = Suggest(fuzzy=True)
     picked: str = ""
+    draft: Field = Field()  # a plain Field: the page decides the rows and which one is marked
+    menu: int = 0
+    ran: str = ""
+
+    @property
+    def rows(self) -> tuple[tuple[str, str], ...]:
+        text = self.draft.value
+        return tuple(c for c in COMMANDS if c[0].startswith(text)) if text.startswith("/") else ()
+
+    @property
+    def choosing(self) -> bool:
+        return bool(self.rows)
+
+
+def edited(s: State, _text: str) -> State:
+    return s.set(menu=0)
+
+
+def ran(s: State, text: str) -> State:
+    return s.set(ran=text, draft=Field(), menu=0)
+
+
+update = Update()
+
+
+@update.key("up", "down", help="command", when="choosing")
+def move(s: State, key) -> State:
+    return s.set(menu=(s.menu + (1 if key.name == "down" else -1)) % len(s.rows))
+
+
+@update.key("tab", help="complete", when="choosing")
+def complete(s: State) -> State:
+    return s.set(draft=Field(s.rows[s.menu][0]), menu=0)
 
 
 def picked(s: State, text: str) -> State:
@@ -34,13 +72,20 @@ def view(s: State):
         yield FormField("Language (fuzzy search)",
                         Autocomplete(s.lang, LANGS, placeholder="type pyt, tsc, hkl…", on_pick=picked),
                         hint="fuzzy=True: the letters only need to appear in order")
-        yield Text("The dropdown floats over what comes below and opens upward when it does not fit.", style="$muted")
-        yield Text(f"values: {s.header.value or '—'} · {s.lang.value or '—'} · last picked: {s.picked or '—'}",
-                   style="$muted")
+        yield FormField("Command (rows of your own)",
+                        Autocomplete(s.draft, suggestions=s.rows, index=s.menu, query=s.draft.value,
+                                     placeholder="type /", on_change=edited, on_submit=ran, keeps=("tab",),
+                                     max_rows=COMMAND_ROWS, dropdown_width=COMMAND_WIDTH),
+                        hint="a Field and suggestions=: ↑/↓ and tab are the page's keys · enter runs")
+        yield Text(f"values: {s.header.value or '—'} · {s.lang.value or '—'} · last picked: {s.picked or '—'}"
+                   f" · ran: {s.ran or '—'}", style="$muted")
 
 
 PAGE = Page("Autocomplete", "Input", "suggestions in a floating dropdown, by prefix or fuzzy search", view, '''
 field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
-''', State())
+Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
+             keeps=("tab",), max_rows=3, dropdown_width=34,       # a plain Field: the
+             on_change=edited, on_submit=run)        # rows and the mark are yours
+''', State(), update)

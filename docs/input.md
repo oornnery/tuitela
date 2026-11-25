@@ -8,7 +8,7 @@ The Input pages of the demo (`uv run tuitela`): what each one shows, how it look
 
 Form: Input, TextArea, Switch, Select, Checkbox and Button; tab walks them in the order they are drawn.
 
-![Form](images/pages/input-form.svg)
+![Form](images/pages/input-form.gif)
 
 ```python
 Input(m.name, placeholder="your name", on_submit=save)    # save(m, text)
@@ -27,7 +27,7 @@ Buttons: the five variants, plain (brackets; only the focused one is filled) and
 color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, and a
 Clickable (any node as a click target).
 
-![Buttons](images/pages/input-buttons.svg)
+![Buttons](images/pages/input-buttons.gif)
 
 ```python
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
@@ -47,7 +47,7 @@ The whole page: [tuitela/demo/pages/input/buttons.py](../tuitela/demo/pages/inpu
 
 Forms extra: a declarative Form with validation and submit; the syntax tree next to the code it reads.
 
-![Forms extra](images/pages/input-forms-extra.svg)
+![Forms extra](images/pages/input-forms-extra.gif)
 
 ```python
 form = FormState((FormItem("email", "E-mail", required=True, validate=check),
@@ -64,7 +64,7 @@ The whole page: [tuitela/demo/pages/input/declarative.py](../tuitela/demo/pages/
 
 Fields: variations of Input and TextArea, a masked Input and a code editor with highlighting.
 
-![Fields](images/pages/input-fields.svg)
+![Fields](images/pages/input-fields.gif)
 
 ```python
 Input(m.text, placeholder="type something…")    Input(m.password, password=True)
@@ -81,7 +81,7 @@ The whole page: [tuitela/demo/pages/input/fields.py](../tuitela/demo/pages/input
 
 Editing: TextArea with undo/redo, selection, search with `Field.find` and copy to the clipboard.
 
-![Editing](images/pages/input-editing.svg)
+![Editing](images/pages/input-editing.gif)
 
 ```python
 TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
@@ -98,7 +98,7 @@ The whole page: [tuitela/demo/pages/input/editing.py](../tuitela/demo/pages/inpu
 
 Modal editor: a Vim-like buffer with sample code; `:w` and `:q` only say what an app would do.
 
-![Modal editor](images/pages/input-modal-editor.svg)
+![Modal editor](images/pages/input-modal-editor.gif)
 
 ```python
 editor: ModalEditorState = ModalEditorState().load(source)       # in the model
@@ -115,7 +115,7 @@ The whole page: [tuitela/demo/pages/input/modal.py](../tuitela/demo/pages/input/
 
 Validation: FormField with error, hint and counter; Input with prefix; Field with filters.
 
-![Validation](images/pages/input-validation.svg)
+![Validation](images/pages/input-validation.gif)
 
 ```python
 postal = Field(allowed=r"[0-9]", max_length=8)       # digits only, up to 8
@@ -129,14 +129,18 @@ The whole page: [tuitela/demo/pages/input/validation.py](../tuitela/demo/pages/i
 
 ## Autocomplete
 
-Autocomplete: a field with suggestions in a floating dropdown (by prefix or fuzzy search).
+Autocomplete: a field with suggestions in a floating dropdown, by prefix or fuzzy search, or with rows the page
+works out itself (commands that start with `/`).
 
-![Autocomplete](images/pages/input-autocomplete.svg)
+![Autocomplete](images/pages/input-autocomplete.gif)
 
 ```python
 field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
+Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
+             keeps=("tab",), max_rows=3, dropdown_width=34,       # a plain Field: the
+             on_change=edited, on_submit=run)        # rows and the mark are yours
 ```
 
 Names in the sample: `Autocomplete`, `Suggest`.
@@ -147,7 +151,7 @@ The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages
 
 Controls: Slider, Tags and Breadcrumbs.
 
-![Controls](images/pages/input-controls.svg)
+![Controls](images/pages/input-controls.gif)
 
 ```python
 Slider(m.volume, step=5, on_change=set_volume)   # set_volume(m, value); label=False
@@ -163,7 +167,7 @@ The whole page: [tuitela/demo/pages/input/controls.py](../tuitela/demo/pages/inp
 
 Choices: RadioGroup (plain and solid), a List with checkboxes, Stepper and closable Tabs, solid too.
 
-![Choices](images/pages/input-choices.svg)
+![Choices](images/pages/input-choices.gif)
 
 ```python
 RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
@@ -181,7 +185,7 @@ The whole page: [tuitela/demo/pages/input/choices.py](../tuitela/demo/pages/inpu
 
 Key-value: KeyValueEditor for headers, with rows switched on and off and the pairs it gives.
 
-![Key-value](images/pages/input-key-value.svg)
+![Key-value](images/pages/input-key-value.gif)
 
 ```python
 headers = KeyValueState((KeyValueRow(True, Field("Accept"), Field("*/*")),))
@@ -197,7 +201,7 @@ The whole page: [tuitela/demo/pages/input/pairs.py](../tuitela/demo/pages/input/
 
 Pickers: ready-made dialogs to open and save a file and to pick a folder, a date and a color.
 
-![Pickers](images/pages/input-pickers.svg)
+![Pickers](images/pages/input-pickers.gif)
 
 ```python
 return m, pick_file(".", on_pick=opened)          # opened(m, Path); only_dirs=True
@@ -209,3 +213,24 @@ return m, pick_color("#7aa2f7", on_pick=colored)            # colored(m, "#rrggb
 Names in the sample: `pick_color`, `pick_date`, `pick_file`.
 
 The whole page: [tuitela/demo/pages/input/pickers.py](../tuitela/demo/pages/input/pickers.py).
+
+## Input extras
+
+Input extras: a Calendar drawn for a fixed month and one without arrows, a TextArea that wraps, Tags and a
+Select that tell the page what changed, and a ModalEditor with no line numbers and no status line, wrapping its
+lines.
+
+![Input extras](images/pages/input-input-extras.gif)
+
+```python
+Calendar(2026, 1, selected=15, today=date(2026, 1, 8))    # a fixed month, drawn only
+Calendar(m.day, nav=False)               # a DateState, without the « ‹ › » arrows
+TextArea(m.notes, wrap=True, on_change=changed)          # changed(m, text)
+Tags(m.tags, placeholder="add a label…", on_change=tagged)       # tagged(m, tags)
+Select(m.mode, on_change=mode_changed)                   # mode_changed(m, option)
+ModalEditor(m.editor, line_numbers=False, status=False, wrap=True)
+```
+
+Names in the sample: `Calendar`, `ModalEditor`, `Select`, `Tags`, `TextArea`.
+
+The whole page: [tuitela/demo/pages/input/extras.py](../tuitela/demo/pages/input/extras.py).

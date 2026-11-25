@@ -29,7 +29,7 @@ def log_line(i: int) -> Text:
 
 def view(s: State):
     log = Col(*each(range(LOG_LINES), log_line))  # each line is built once, not on every frame
-    with Col(gap=1):
+    with Col(gap=1, grow=1):  # the rows the page gets: the log scrolls inside its panel
         yield Text("drag to select inside a panel; it is copied when you release", style="$muted")
         with Row(gap=1):
             with Panel(title="notes", selectable=True, grow=1):
