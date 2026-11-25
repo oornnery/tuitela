@@ -29,14 +29,16 @@ def overlay(on: bool, label: str) -> bool | str:
 
 def view(s: State):
     stats = [Text(line) for line in ROWS]
-    return Col(
-        Row(Checkbox(s.panel, "Panel loading", on_change=set_panel, key="panel"),
-            Checkbox(s.box, "Box loading", on_change=set_box, key="box"), gap=3),
-        Row(Text("label ", style="$muted"), Input(s.label, placeholder="empty: spinner only", grow=1)),
-        Row(Panel(*stats, title="Panel(..., loading=…)", loading=overlay(s.panel, s.label.value), grow=1),
-            Box(*stats, border=True, padding=(0, 1), loading=overlay(s.box, s.label.value), grow=1), gap=2),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Row(gap=3):
+            yield Checkbox(s.panel, "Panel loading", on_change=set_panel, key="panel")
+            yield Checkbox(s.box, "Box loading", on_change=set_box, key="box")
+        with Row():
+            yield Text("label ", style="$muted")
+            yield Input(s.label, placeholder="empty: spinner only", grow=1)
+        with Row(gap=2):
+            yield Panel(*stats, title="Panel(..., loading=…)", loading=overlay(s.panel, s.label.value), grow=1)
+            yield Box(*stats, border=True, padding=(0, 1), loading=overlay(s.box, s.label.value), grow=1)
 
 
 PAGE = Page("Loading", "App", "loading= on a Box or Panel: faded content under a spinner", view, '''

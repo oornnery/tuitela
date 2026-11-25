@@ -73,9 +73,12 @@ def dec(m: Counter) -> Counter:
 
 def view(m: Counter):
     color = "$success" if m.count >= 0 else "$error"
-    buttons = Row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
-    card = Panel(Col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
-    return Col(Center(card, grow=1), Footer())
+    with Center(grow=1), Panel(title="Counter", padding=(1, 3)), Col(gap=1):
+        yield markup(f"value: [bold {color}]{m.count}[/]")
+        with Row(gap=2):
+            yield Button("−", on_click=dec)
+            yield Button("+", on_click=inc, variant="primary")
+    yield Footer()
 
 
 if __name__ == "__main__":
@@ -85,9 +88,10 @@ if __name__ == "__main__":
 
 ![The counter](docs/images/counter.svg)
 
-`+` and `-` call `inc` and `dec`. Tab moves between the two buttons; enter, space or a click presses one.
-`Footer()` lists the keys, and each label is the first line of the function's docstring. `q` quits, `ctrl+t`
-opens the theme picker, and `run()` returns the final model.
+The view yields its nodes from top to bottom, and `with` puts what is yielded in its block inside a container
+(here a column, in a panel, in the center). `+` and `-` call `inc` and `dec`. Tab moves between the two buttons;
+enter, space or a click presses one. `Footer()` lists the keys, and each label is the first line of the function's
+docstring. `q` quits, `ctrl+t` opens the theme picker, and `run()` returns the final model.
 
 ## How it works
 
@@ -315,13 +319,20 @@ def yield_view(m: Todos):
 App(Todos(), yield_view).run()
 ```
 
-- Calls are the usual form and fit short views. `yield` with `with` is the one other form, for long views: they
-  read top to bottom, and `if` and `for` replace `x if c else None` and building lists.
+- Both forms draw the same screen. A view that yields reads top to bottom, and `if` and `for` replace
+  `x if c else None` and building lists; the examples and the demo are written this way. A short node is still a
+  call: `yield Row(Text("name"), Input(m.name))`.
 - `with` works on the containers whose children are a plain list: `Row`, `Col`, `Wrap`, `Layers`, `Grid`, `Box`,
   `Panel`, `Modal`, `Align`, `Center`, `Viewport`, and `Dock`, where the block is the body and the edges stay
   keywords (`with Dock(top=Header("app"), bottom=Footer()):`). Several nodes in a one-child container make a
   column. A container takes its children as arguments or from its block, not both; `with` outside a view that
   yields is an error.
+- One `with` opens several containers, each inside the one before it:
+  `with Center(grow=1), Panel(title="card"), Col(gap=1):`.
+- `yield from part(m)` puts the nodes of another generator in the open container, as if they were written there;
+  `yield part(m)` makes them a column of their own.
+- What a view yields shares the screen like any column: the node that takes the free rows says so
+  (`with Dock(bottom=Footer(), grow=1):`).
 - Wherever a node goes, a generator is a column: `Panel(rows(m))`, `lazy(part, item)`, a screen's or a dialog's
   view, `render_to_string(view(m), 40, 10)`. The column grows when something in it grows.
 

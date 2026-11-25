@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import Col, Logo, Text
+from tuitela import Logo, Text
 
 from .config import INTRO_HOLD, INTRO_SUBTITLE
 from .state import Chat
@@ -16,5 +16,5 @@ def end_intro(m: Chat) -> Chat:
 
 
 def intro_view():
-    hint = Text("press any key to skip", style="$muted", align="center")
-    return Col(Logo(WORD, subtitle=INTRO_SUBTITLE, rain=True, hold=INTRO_HOLD, on_done=end_intro, grow=1), hint)
+    yield Logo(WORD, subtitle=INTRO_SUBTITLE, rain=True, hold=INTRO_HOLD, on_done=end_intro, grow=1)
+    yield Text("press any key to skip", style="$muted", align="center")

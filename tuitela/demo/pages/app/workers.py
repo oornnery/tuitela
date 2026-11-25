@@ -110,19 +110,20 @@ def cancel_all(s: State):
 
 def view(s: State):
     status = dict(s.status)
-    return Col(
-        Panel(Row(Text("progress ", style="bold"), Progress(s.progress, label=True, grow=1)),
-              Text(f"download: {status['download']}", style="$muted"),
-              Text(f"flaky: {status['flaky']}", style="$muted"), title="generator jobs: on_progress, on_error"),
-        Panel(Text(status["primes"], style="$muted"), title="thread job: heavy computation, on_done"),
-        Wrap(Button("Download (d)", variant="primary", on_click=start, value="download"),
-            Button("Primes (p)", on_click=start, value="primes"),
-            Button("Failing job (f)", variant="warning", on_click=start, value="flaky"),
-            Button("Cancel (c)", variant="error", on_click=cancel_all), gap=2),
-        Text("start a job and open another page: it keeps running, and the result is here when you come back",
-             style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Panel(title="generator jobs: on_progress, on_error"):
+            yield Row(Text("progress ", style="bold"), Progress(s.progress, label=True, grow=1))
+            yield Text(f"download: {status['download']}", style="$muted")
+            yield Text(f"flaky: {status['flaky']}", style="$muted")
+        with Panel(title="thread job: heavy computation, on_done"):
+            yield Text(status["primes"], style="$muted")
+        with Wrap(gap=2):
+            yield Button("Download (d)", variant="primary", on_click=start, value="download")
+            yield Button("Primes (p)", on_click=start, value="primes")
+            yield Button("Failing job (f)", variant="warning", on_click=start, value="flaky")
+            yield Button("Cancel (c)", variant="error", on_click=cancel_all)
+        yield Text("start a job and open another page: it keeps running, and the result is here when you come back",
+                   style="$muted")
 
 
 PAGE = Page("Workers", "App", "background jobs with progress, errors and cancel", view, '''

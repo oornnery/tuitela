@@ -47,13 +47,12 @@ def searched(s: State, msg: Searched) -> State:
 
 def view(s: State):
     fruits = found(s)
-    return Row(
-        Panel(List(fruits, render=fruit_text, on_select=pick_fruit, empty="nothing found"),
-              title=f"List ({len(fruits)})", grow=1),
-        Panel(Tree(FILES, on_select=pick_file), Text(f"chosen: {s.chosen}", style="$muted"), title="Tree", grow=1),
-        gap=1,
-        grow=1,
-    )
+    with Row(gap=1, grow=1):
+        with Panel(title=f"List ({len(fruits)})", grow=1):
+            yield List(fruits, render=fruit_text, on_select=pick_fruit, empty="nothing found")
+        with Panel(title="Tree", grow=1):
+            yield Tree(FILES, on_select=pick_file)
+            yield Text(f"chosen: {s.chosen}", style="$muted")
 
 
 PAGE = Page("Lists", "Data", "List with a custom render, search and Tree", view, '''

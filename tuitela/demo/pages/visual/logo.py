@@ -41,18 +41,21 @@ def finished(s: State) -> State:
 
 
 def view(s: State):
-    logo = Logo("tuitela", subtitle=SUBTITLE if s.subtitle else "", rain=s.rain, font=FONTS[s.font],
-                reveal=int(s.reveal), hold=HOLD, on_done=finished, key=("logo", s.plays), grow=1)
-    options = Row(
-        RadioGroup(tuple(FONTS), s.font, on_change=set_font),
-        Col(Switch(s.subtitle, "subtitle", on_change=set_subtitle), Switch(s.rain, "rain", on_change=set_rain)),
-        Col(Text("reveal (frames)", style="$muted"),
-            Slider(s.reveal, minimum=REVEAL_FRAMES[0], maximum=REVEAL_FRAMES[1], on_change=set_reveal, width=30)),
-        gap=4,
-    )
-    status = Text(f"on_done called {s.shown} time(s), {HOLD:.0f}s after the logo is whole · enter restarts",
-                  style="$muted")
-    return Col(Panel(logo, title="Logo", grow=1), options, status, gap=1, grow=1)
+    with Col(gap=1, grow=1):
+        with Panel(title="Logo", grow=1):
+            yield Logo("tuitela", subtitle=SUBTITLE if s.subtitle else "", rain=s.rain, font=FONTS[s.font],
+                       reveal=int(s.reveal), hold=HOLD, on_done=finished, key=("logo", s.plays), grow=1)
+        with Row(gap=4):
+            yield RadioGroup(tuple(FONTS), s.font, on_change=set_font)
+            with Col():
+                yield Switch(s.subtitle, "subtitle", on_change=set_subtitle)
+                yield Switch(s.rain, "rain", on_change=set_rain)
+            with Col():
+                yield Text("reveal (frames)", style="$muted")
+                yield Slider(s.reveal, minimum=REVEAL_FRAMES[0], maximum=REVEAL_FRAMES[1], on_change=set_reveal,
+                             width=30)
+        yield Text(f"on_done called {s.shown} time(s), {HOLD:.0f}s after the logo is whole · enter restarts",
+                   style="$muted")
 
 
 update = Update()

@@ -3,7 +3,7 @@ results, an info line and the footer."""
 
 from __future__ import annotations
 
-from tuitela import Col, Footer, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
+from tuitela import Footer, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
 from tuitela.core.state import Lines
 from tuitela.render.buffer import Buffer as Screen
 from tuitela.render.node import Rect
@@ -60,14 +60,18 @@ def found(lines: Lines, first: int, last: int, search: str) -> bool:
     return lines.text.find(search, lines.start(first), end) >= 0
 
 
-def header(m: Editor) -> Node:
+def header(m: Editor):
     buf = m.current
-    name = m.shown(buf.path) if buf.path else "[new file]"
     unsaved = len(m.dirty)
-    return Row(Text(" tuitela edit ", style="bold $bg on $primary"), Text(f" {name}", style="bold", wrap=False),
-               Text(" [modified]" if buf.editor.dirty else "", style="$warning", wrap=False), Spacer(),
-               Text(f"{unsaved} unsaved  " if unsaved else "", style="$warning", wrap=False),
-               Text(f"{m.root.name} ", style="$muted", wrap=False))
+    with Row():
+        yield Text(" tuitela edit ", style="bold $bg on $primary")
+        yield Text(f" {m.shown(buf.path) if buf.path else '[new file]'}", style="bold", wrap=False)
+        if buf.editor.dirty:
+            yield Text(" [modified]", style="$warning", wrap=False)
+        yield Spacer()
+        if unsaved:
+            yield Text(f"{unsaved} unsaved  ", style="$warning", wrap=False)
+        yield Text(f"{m.root.name} ", style="$muted", wrap=False)
 
 
 def info(m: Editor) -> Node:
@@ -84,21 +88,26 @@ def hit_row(hit: Hit) -> Text:
     return Text((f"{hit.file}", "$secondary"), (f":{hit.line}  ", "$muted"), hit.text, wrap=False)
 
 
-def body(m: Editor) -> Node:
+def body(m: Editor):
     buf = m.current
     editor = ModalEditor(buf.editor, on_command=run, language=language_of(buf.path), relative=m.relative,
                          wrap=m.wrap, grow=1)
-    text = Row(editor, Overview(editor), grow=1)
-    if m.tree is None:
-        return text
-    tree = Panel(Tree(m.tree, on_select=picked), title=m.root.name, width=TREE_WIDTH, padding=0)
-    return Row(tree, text, grow=1)
+    with Row(grow=1):
+        if m.tree is not None:
+            with Panel(title=m.root.name, width=TREE_WIDTH, padding=0):
+                yield Tree(m.tree, on_select=picked)
+        yield editor
+        yield Overview(editor)
 
 
 def view(m: Editor):
+    yield from header(m)
     # the buffer tabs take clicks (switch, ×) but never the focus: the keys stay with the editor
-    tabs = Tabs([label(b) for b in m.buffers], m.active, on_change=switch_to, on_close=close_buffer, focusable=False)
-    title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
-    results = Panel(List(m.hits, render=hit_row, on_select=jump), title=title, height=RESULTS_ROWS,
-                    padding=0) if m.results else None
-    return Col(header(m), tabs, body(m), results, info(m), Footer())
+    yield Tabs([label(b) for b in m.buffers], m.active, on_change=switch_to, on_close=close_buffer, focusable=False)
+    yield from body(m)
+    if m.results:
+        title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
+        with Panel(title=title, height=RESULTS_ROWS, padding=0):
+            yield List(m.hits, render=hit_row, on_select=jump)
+    yield info(m)
+    yield Footer()

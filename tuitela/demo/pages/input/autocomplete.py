@@ -27,17 +27,16 @@ def picked(s: State, text: str) -> State:
 
 
 def view(s: State):
-    return Col(
-        FormField("HTTP header (prefix)", Autocomplete(s.header, HEADERS, placeholder="type Acc…", on_pick=picked),
-                  hint="↑/↓ choose · tab or enter accept · esc close"),
-        FormField("Language (fuzzy search)", Autocomplete(s.lang, LANGS, placeholder="type pyt, tsc, hkl…",
-                                                          on_pick=picked),
-                  hint="fuzzy=True: the letters only need to appear in order"),
-        Text("The dropdown floats over what comes below and opens upward when it does not fit.", style="$muted"),
-        Text(f"values: {s.header.value or '—'} · {s.lang.value or '—'} · last picked: {s.picked or '—'}",
-             style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield FormField("HTTP header (prefix)",
+                        Autocomplete(s.header, HEADERS, placeholder="type Acc…", on_pick=picked),
+                        hint="↑/↓ choose · tab or enter accept · esc close")
+        yield FormField("Language (fuzzy search)",
+                        Autocomplete(s.lang, LANGS, placeholder="type pyt, tsc, hkl…", on_pick=picked),
+                        hint="fuzzy=True: the letters only need to appear in order")
+        yield Text("The dropdown floats over what comes below and opens upward when it does not fit.", style="$muted")
+        yield Text(f"values: {s.header.value or '—'} · {s.lang.value or '—'} · last picked: {s.picked or '—'}",
+                   style="$muted")
 
 
 PAGE = Page("Autocomplete", "Input", "suggestions in a floating dropdown, by prefix or fuzzy search", view, '''

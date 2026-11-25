@@ -152,3 +152,28 @@ def test_an_error_inside_a_with_block_leaves_nothing_open():
         render_to_string(broken(), 5, 1)
     with pytest.raises(RuntimeError, match="yield"), Col():
         pass
+
+
+def letters():
+    yield "b"
+    yield "c"
+
+
+def spread():
+    with Row(gap=1):
+        yield "a"
+        yield from letters()
+
+
+def test_yield_from_puts_the_nodes_in_the_open_container():
+    assert render_to_string(spread(), 5, 1) == "a b c"  # `yield letters()` would be a column inside the row
+
+
+def stacked():
+    with Box(border=True), Row(gap=1):
+        yield "a"
+        yield "b"
+
+
+def test_one_with_opens_containers_inside_each_other():
+    assert render_to_string(stacked(), 5, 3) == render_to_string(Box(Row("a", "b", gap=1), border=True), 5, 3)

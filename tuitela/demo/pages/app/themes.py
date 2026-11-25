@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import THEMES, Button, Col, Row, Text, Update, color_mode, current_theme, pick_theme
+from .... import THEMES, Button, Row, Text, Update, color_mode, current_theme, pick_theme
 from ....render.style import TOKENS
 from ...page import Page
 
@@ -11,14 +11,19 @@ NAME_WIDTH = 18
 
 def view(_state):
     active = current_theme().name
-    rows = [Row(Text(name, style="bold" if name == active else "$muted", wrap=False, width=NAME_WIDTH),
-                *[Text("   ", style=f"on {getattr(theme, t)}", wrap=False) for t in TOKENS])
-            for name, theme in THEMES.items()]
-    legend = Text("   ".join(t[:3] for t in TOKENS), style="$muted", wrap=False)
-    return Col(Row(Text("", width=NAME_WIDTH), legend), *rows, Text(""),
-               Row(Button("Pick a theme (enter)", variant="primary", on_click=pick),
-                   Text("  ctrl+t opens the picker on any page", style="$muted")),
-               Text(f"terminal color mode: {color_mode()} (set_color_mode changes it)", style="$muted"))
+    with Row():
+        yield Text("", width=NAME_WIDTH)
+        yield Text("   ".join(t[:3] for t in TOKENS), style="$muted", wrap=False)
+    for name, theme in THEMES.items():
+        with Row():
+            yield Text(name, style="bold" if name == active else "$muted", wrap=False, width=NAME_WIDTH)
+            for token in TOKENS:
+                yield Text("   ", style=f"on {getattr(theme, token)}", wrap=False)
+    yield Text("")
+    with Row():
+        yield Button("Pick a theme (enter)", variant="primary", on_click=pick)
+        yield Text("  ctrl+t opens the picker on any page", style="$muted")
+    yield Text(f"terminal color mode: {color_mode()} (set_color_mode changes it)", style="$muted")
 
 
 update = Update()

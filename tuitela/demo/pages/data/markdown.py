@@ -36,7 +36,8 @@ Scroll with pgup/pgdn, home/end or the mouse wheel.
 
 
 def view(s: None):
-    return Panel(Viewport(Markdown(DOC, copy=True), focusable=True), title="Markdown inside a Viewport", grow=1)
+    with Panel(title="Markdown inside a Viewport", grow=1):
+        yield Viewport(Markdown(DOC, copy=True), focusable=True)
 
 
 PAGE = Page("Markdown", "Data", "Markdown with colored code, inside a Viewport", view, '''

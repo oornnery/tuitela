@@ -39,8 +39,8 @@ def clear(s: State) -> State:
 
 
 def view(s: State):
-    return Panel(Log(s.log, timestamps=True, grow=1), title=f"{len(s.log)} lines · {'paused' if s.paused else 'live'}",
-                 grow=1)
+    with Panel(title=f"{len(s.log)} lines · {'paused' if s.paused else 'live'}", grow=1):
+        yield Log(s.log, timestamps=True, grow=1)
 
 
 PAGE = Page("Live log", "App", "@update.every timer + a Log that follows the end", view, '''

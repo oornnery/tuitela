@@ -76,17 +76,13 @@ MENU_PADDING = 6  # margins plus the gap between the label and its description
 
 
 def welcome(m: Chat):
-    return Panel(
-        markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!"),
-        Text(""),
-        markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help"),
-        *([] if m.prefs.header else  # without the header, the state shows here
-          [Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")]),
-        Text(f"  folder: {ROOT}", style="$muted"),
-        border_style="$secondary",
-        padding=(0, 1),
-        width=80,
-    )
+    with Panel(border_style="$secondary", padding=(0, 1), width=80):
+        yield markup(f"[bold $secondary]{LOGO}[/] Welcome to [bold]tuitela chat[/]!")
+        yield Text("")
+        yield markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
+        if not m.prefs.header:  # without the header, the state shows here
+            yield Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")
+        yield Text(f"  folder: {ROOT}", style="$muted")
 
 
 def thinking_view(e: Entry, i: int, live: bool):
@@ -133,14 +129,20 @@ def raw_box(text: str):
 
 
 def tool_view(e: Entry, i: int):
-    more = [raw_icon(e, i, "click to view the full result"), Text(" ")] if e.received else []
-    call = Row(bullet("$success", i), *more, Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted")))
-    results = [r for r in e.detail.split("\n")[1:] if r]
+    with Row():
+        yield bullet("$success", i)
+        if e.received:
+            yield raw_icon(e, i, "click to view the full result")
+            yield Text(" ")
+        yield Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted"))
     if e.raw and e.received:
-        return Col(call, Row(Text("  "), raw_box(e.received)))
-    if not results:
-        return call
-    return Col(call, *(Text((f"  {RESULT} ", "$muted"), (r, "$muted")) for r in results))
+        with Row():
+            yield Text("  ")
+            yield raw_box(e.received)
+        return
+    for result in e.detail.split("\n")[1:]:
+        if result:
+            yield Text((f"  {RESULT} ", "$muted"), (result, "$muted"))
 
 
 def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
@@ -247,15 +249,11 @@ def sidebar(m: Chat):
 
 
 def status(m: Chat):
-    if not m.busy:
-        return None
     secs = time.monotonic() - m.started  # the spinner draws again on its own, so the seconds go on
-    doing = "Waiting for you…" if m.asks else "Thinking…"
-    return Row(
-        Spinner(),
-        Text(f" {doing} ", style="$secondary"),
-        Text(f"({secs:.0f}s · esc to stop)", style="$muted"),
-    )
+    with Row():
+        yield Spinner()
+        yield Text(f" {'Waiting for you…' if m.asks else 'Thinking…'} ", style="$secondary")
+        yield Text(f"({secs:.0f}s · esc to stop)", style="$muted")
 
 
 def prompt_field(m: Chat):
@@ -271,16 +269,17 @@ def prompt_field(m: Chat):
 def terminal_pane(m: Chat):
     """Your shell under the conversation while it is open (f3 hides it and gives the keys back). Only you see
     and type in it: the assistant has no access to the pane."""
-    if not m.term_open or m.term is None:
-        return None
     title = f"{m.term.title or 'terminal'} · {TERMINAL_KEY} back to the chat"
-    return Panel(Terminal(m.term, on_exit=terminal_closed), title=title, padding=0, height=TERMINAL_ROWS)
+    with Panel(title=title, padding=0, height=TERMINAL_ROWS):
+        yield Terminal(m.term, on_exit=terminal_closed)
 
 
-def spaced(m: Chat, last: int) -> list:
-    """The messages, each with a blank line before it. In compact mode only the agent steps (thinking, tools,
-    files read) stay together; prompts and answers remain apart. `each` builds a message again only when it
-    changed, so a long conversation costs little per frame."""
+def log(m: Chat):
+    """The welcome card and the messages, each with a blank line before it. In compact mode only the agent steps
+    (thinking, tools, files read) stay together; prompts and answers remain apart. `each` builds a message again
+    only when it changed, so a long conversation costs little per frame."""
+    yield from welcome(m)
+    last = len(m.entries) - 1
     shown: list = []
     before = None
     for i, e in enumerate(m.entries):
@@ -289,7 +288,7 @@ def spaced(m: Chat, last: int) -> list:
         glued = m.prefs.compact and before in STEPS and e.role in STEPS
         shown.append((i, e, m.busy and i == last, not glued))
         before = e.role
-    return each(shown, message, m.prefs.markdown, key=itemgetter(0))
+    yield from each(shown, message, m.prefs.markdown, key=itemgetter(0))
 
 
 def message(shown: tuple[int, Entry, bool, bool], markdown: bool):
@@ -301,21 +300,24 @@ def message(shown: tuple[int, Entry, bool, bool], markdown: bool):
 
 def view(m: Chat):
     if m.playing_intro:
-        return intro_view()
-    last = len(m.entries) - 1
-    log = Viewport(Col(welcome(m), *spaced(m, last)), m.scroll, anchor="bottom", selectable=True, grow=1)
-    prompt = Panel(
-        Row(Text("> ", style="$muted"), prompt_field(m)),
-        border_style="$border",
-        padding=(0, 1),
-    )
-    wide = partial(screen, m, log, prompt, m.prefs.sidebar)
-    return Box(Fit({0: partial(screen, m, log, prompt, False), SIDEBAR_FROM: wide}), padding=(1, 2))
+        yield from intro_view()
+        return
+    talk = Viewport(log(m), m.scroll, anchor="bottom", selectable=True, grow=1)
+    prompt = Panel(Row(Text("> ", style="$muted"), prompt_field(m)), border_style="$border", padding=(0, 1))
+    with Box(padding=(1, 2), grow=1):
+        yield Fit({0: partial(screen, m, talk, prompt, False),
+                   SIDEBAR_FROM: partial(screen, m, talk, prompt, m.prefs.sidebar)})
 
 
-def screen(m: Chat, log: Node, prompt: Node, side: bool) -> Node:
+def screen(m: Chat, talk: Node, prompt: Node, side: bool):
     """The conversation, with the side panel when it is on and the terminal is wide enough for it."""
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
-    return Dock(Col(log, status(m), terminal_pane(m), prompt, gap=1), top=header(m) if m.prefs.header else None,
-                right=sidebar(m) if side else None, bottom=footer, gap=1)
+    top = header(m) if m.prefs.header else None
+    with Dock(top=top, right=sidebar(m) if side else None, bottom=footer, gap=1, grow=1), Col(gap=1):
+        yield talk
+        if m.busy:
+            yield from status(m)
+        if m.term_open and m.term is not None:
+            yield from terminal_pane(m)
+        yield prompt

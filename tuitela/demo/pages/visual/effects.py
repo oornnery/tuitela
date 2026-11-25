@@ -23,12 +23,14 @@ class State(Model):
 def section(s: State):
     name = SECTIONS[s.section]
     if name == "Reveal":
-        return Col(Reveal(TITLE, speed=2, style="bold", key=("title", s.plays)),
-                   Reveal(SECRET, decode=True, style="bold $success", key=("secret", s.plays)),
-                   Text("enter restarts", style="$muted"), gap=1)
+        with Col(gap=1):
+            yield Reveal(TITLE, speed=2, style="bold", key=("title", s.plays))
+            yield Reveal(SECRET, decode=True, style="bold $success", key=("secret", s.plays))
+            yield Text("enter restarts", style="$muted")
+        return
     card = Panel(Text(f"{name}(content=card)"), Text(NOTES[name], style="$muted"), title="on top",
                  style="on $surface", width=CARD_WIDTH)
-    return BACKGROUNDS[name](content=Center(card), grow=1)
+    yield BACKGROUNDS[name](content=Center(card), grow=1)
 
 
 def set_section(s: State, index: int) -> State:
@@ -36,7 +38,9 @@ def set_section(s: State, index: int) -> State:
 
 
 def view(s: State):
-    return Col(Tabs(SECTIONS, s.section, on_change=set_section), section(s), gap=1)
+    with Col(gap=1):
+        yield Tabs(SECTIONS, s.section, on_change=set_section)
+        yield from section(s)
 
 
 update = Update()

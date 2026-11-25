@@ -1,6 +1,6 @@
 """A password: shown as dots, checked for length and never printed. Only its strength leaves the prompt."""
 
-from tuitela import Col, Field, Input, Model, Quit, Row, Text, Update, markup, run_inline
+from tuitela import Field, Input, Model, Quit, Row, Text, Update, markup, run_inline
 
 MIN_LENGTH = 8
 DOTS = "•" * 8  # the final line shows a fixed number of dots: not even the length leaks into the scrollback
@@ -37,11 +37,15 @@ def cancel(m: Secret) -> Secret:
 
 def view(m: Secret):
     if m.done:  # the last frame stays in the scrollback: dots only, never the text
-        return markup(f"[bold]?[/] Password [$primary]{DOTS}[/] [$muted]({strength(m.draft.value)})[/]")
-    note = (Text(f"  ✗ {m.error}", style="$error") if m.error
-            else Text(f"  {strength(m.draft.value)}", style="$muted"))
-    field = Input(m.draft, password=True, on_submit=submit, on_change=typed, on_cancel=cancel, grow=1)
-    return Col(Row(markup("[bold $primary]?[/] Password "), field), note)
+        yield markup(f"[bold]?[/] Password [$primary]{DOTS}[/] [$muted]({strength(m.draft.value)})[/]")
+        return
+    with Row():
+        yield markup("[bold $primary]?[/] Password ")
+        yield Input(m.draft, password=True, on_submit=submit, on_change=typed, on_cancel=cancel, grow=1)
+    if m.error:
+        yield Text(f"  ✗ {m.error}", style="$error")
+    else:
+        yield Text(f"  {strength(m.draft.value)}", style="$muted")
 
 
 def ask() -> str | None:

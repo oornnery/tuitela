@@ -73,9 +73,12 @@ def dec(m: Counter) -> Counter:
 
 def view(m: Counter):
     color = "$success" if m.count >= 0 else "$error"
-    buttons = Row(Button("−", on_click=dec), Button("+", on_click=inc, variant="primary"), gap=2)
-    card = Panel(Col(markup(f"value: [bold {color}]{m.count}[/]"), buttons, gap=1), title="Counter", padding=(1, 3))
-    return Col(Center(card, grow=1), Footer())
+    with Center(grow=1), Panel(title="Counter", padding=(1, 3)), Col(gap=1):
+        yield markup(f"value: [bold {color}]{m.count}[/]")
+        with Row(gap=2):
+            yield Button("−", on_click=dec)
+            yield Button("+", on_click=inc, variant="primary")
+    yield Footer()
 
 
 if __name__ == "__main__":
@@ -85,9 +88,10 @@ if __name__ == "__main__":
 
 ![O contador](docs/images/counter.svg)
 
-`+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter, espaço ou um clique aperta o botão.
-`Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da função. `q` sai, `ctrl+t` abre o
-seletor de temas e `run()` devolve o modelo final.
+A view produz os nós de cima para baixo com `yield`, e `with` põe o que é produzido no bloco dentro de um contêiner
+(aqui uma coluna, num painel, no centro). `+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter,
+espaço ou um clique aperta o botão. `Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da
+função. `q` sai, `ctrl+t` abre o seletor de temas e `run()` devolve o modelo final.
 
 ## Como funciona
 
@@ -316,13 +320,20 @@ def yield_view(m: Todos):
 App(Todos(), yield_view).run()
 ```
 
-- Chamadas são a forma de sempre e servem para views curtas. `yield` com `with` é a única outra forma, para views
-  longas: elas se leem de cima para baixo, e `if` e `for` substituem `x if c else None` e listas montadas à mão.
+- As duas formas desenham a mesma tela. Uma view com `yield` se lê de cima para baixo, e `if` e `for` substituem
+  `x if c else None` e listas montadas à mão; os exemplos e a demo são escritos assim. Um nó curto continua sendo
+  uma chamada: `yield Row(Text("name"), Input(m.name))`.
 - `with` funciona nos contêineres cujos filhos são uma lista simples: `Row`, `Col`, `Wrap`, `Layers`, `Grid`,
   `Box`, `Panel`, `Modal`, `Align`, `Center`, `Viewport`, e `Dock`, em que o bloco é o corpo e as bordas
   continuam como argumentos nomeados (`with Dock(top=Header("app"), bottom=Footer()):`). Vários nós num contêiner
   de um filho só viram uma coluna. Um contêiner recebe os filhos como argumentos ou pelo bloco, não os dois; `with`
   fora de uma view com `yield` é um erro.
+- Um `with` abre vários contêineres, cada um dentro do anterior:
+  `with Center(grow=1), Panel(title="card"), Col(gap=1):`.
+- `yield from part(m)` põe os nós de outro gerador no contêiner aberto, como se estivessem escritos ali;
+  `yield part(m)` faz deles uma coluna própria.
+- O que a view produz divide a tela como qualquer coluna: o nó que fica com as linhas livres diz isso
+  (`with Dock(bottom=Footer(), grow=1):`).
 - Onde cabe um nó, um gerador é uma coluna: `Panel(rows(m))`, `lazy(part, item)`, a view de uma tela ou de um
   diálogo, `render_to_string(view(m), 40, 10)`. A coluna cresce quando algo dentro dela cresce.
 

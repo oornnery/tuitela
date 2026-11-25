@@ -8,7 +8,7 @@ Drag boxes and wires with the mouse; ctrl+t switches the theme.
 
 import operator
 
-from tuitela import App, Col, Footer, Header, Model, Panel, Update
+from tuitela import App, Footer, Header, Model, Panel, Update
 from tuitela.graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
@@ -111,7 +111,6 @@ def change_number(m: Pipeline, key):
     return refresh(m.set(numbers=numbers, status=f"{selected} = {dict(numbers)[selected]}"))
 
 
-
 def changed(m: Pipeline, change: Edit) -> Pipeline:
     """A wire or a box changed (already applied to `m.editor`): forget removed boxes and recompute."""
     if change.kind == "moved":
@@ -125,11 +124,10 @@ def changed(m: Pipeline, change: Edit) -> Pipeline:
 
 def view(m: Pipeline):
     counts = f"{len(m.editor.boxes)} boxes · {len(m.editor.wires)} wires"
-    return Col(
-        Header("pipeline", m.status, right=counts),
-        Panel(NodeEditor(m.editor, on_change=changed, grow=1), title="dataflow", grow=1),
-        Footer(),
-    )
+    yield Header("pipeline", m.status, right=counts)
+    with Panel(title="dataflow", grow=1):
+        yield NodeEditor(m.editor, on_change=changed, grow=1)
+    yield Footer()
 
 
 if __name__ == "__main__":

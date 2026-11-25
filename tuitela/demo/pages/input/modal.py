@@ -38,24 +38,31 @@ def short(text: str) -> str:
 
 def side(e: ModalEditorState):
     """What lives in the state: registers, marks, the macro being recorded and the mode."""
-    registers = [Text((f'"{name} ', "$primary"), (short(text), "$muted"), wrap=False)
-                 for name, text, _ in e.registers] or [Text("yank or delete something", style="$muted")]
-    marks = [Text((f"'{name} ", "$primary"), (f"line {line + 1}, col {column + 1}", "$muted"))
-             for name, line, column in e.marks] or [Text("ma sets mark a, 'a jumps", style="$muted")]
     recording = f"recording @{e.macro_into}" if e.macro_into else "qa…q records, @a plays"
     last = f" · last @{e.last_macro}" if e.last_macro else ""
-    return Col(
-        Panel(Col(*registers), title="registers"),
-        Panel(Col(*marks), title="marks"),
-        Panel(Text(recording + last, style="$muted"), title="macros"),
-        Panel(Text(e.mode, style="$muted"), title="mode (v V ctrl+v)"),
-        width=SIDE_WIDTH,
-    )
+    with Col(width=SIDE_WIDTH):
+        with Panel(title="registers"):
+            for name, text, _ in e.registers:
+                yield Text((f'"{name} ', "$primary"), (short(text), "$muted"), wrap=False)
+            if not e.registers:
+                yield Text("yank or delete something", style="$muted")
+        with Panel(title="marks"):
+            for name, line, column in e.marks:
+                yield Text((f"'{name} ", "$primary"), (f"line {line + 1}, col {column + 1}", "$muted"))
+            if not e.marks:
+                yield Text("ma sets mark a, 'a jumps", style="$muted")
+        with Panel(title="macros"):
+            yield Text(recording + last, style="$muted")
+        with Panel(title="mode (v V ctrl+v)"):
+            yield Text(e.mode, style="$muted")
 
 
 def view(s: State):
-    editor = ModalEditor(s.editor, on_command=run, language="python", relative=True, grow=1)
-    return Col(Row(editor, side(s.editor), gap=1, grow=1), Help(KEYS), gap=1)
+    with Col(gap=1):
+        with Row(gap=1, grow=1):
+            yield ModalEditor(s.editor, on_command=run, language="python", relative=True, grow=1)
+            yield from side(s.editor)
+        yield Help(KEYS)
 
 
 PAGE = Page("Modal editor", "Input", "Vim-like modal editing: counts, operators, text objects, visual and block, "

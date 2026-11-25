@@ -89,16 +89,15 @@ def run(s: State, key: str):
 
 
 def view(s: State):
-    buttons = [Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
-               for i, (k, name, _) in enumerate(ACTIONS)]
-    return Col(
-        Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer."),
-        Wrap(*buttons, gap=2),
-        markup(f"[$muted]last answer:[/] [bold]{s.reply}"),
-        Rule(),
-        *(Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted")) for k, name, desc in ACTIONS),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer.")
+        with Wrap(gap=2):
+            for i, (k, name, _) in enumerate(ACTIONS):
+                yield Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
+        yield markup(f"[$muted]last answer:[/] [bold]{s.reply}")
+        yield Rule()
+        for k, name, desc in ACTIONS:
+            yield Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted"))
 
 
 PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command list and toast", view, '''

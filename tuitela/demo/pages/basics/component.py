@@ -31,19 +31,23 @@ class Quota(Component):
 
     def build(self):
         color = "$error" if self.used > 0.85 else "$warning" if self.used > 0.6 else "$success"
-        return Row(Text(self.label, style="$muted", width=10), Progress(self.used, style=color, label=True, grow=1))
+        with Row():
+            yield Text(self.label, style="$muted", width=10)
+            yield Progress(self.used, style=color, label=True, grow=1)
 
 
 def view(_state):
     up = [0.2, 0.3, 0.25, 0.5, 0.6, 0.55, 0.8, 0.9]
-    return Col(
-        Row(Stat("Sales", "$12.4k", 0.18, up, grow=1), Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1),
-            Stat("Errors", "37", -0.12, up[::-1], grow=1), gap=1),
-        Panel(Quota("disk", 0.42), Quota("memory", 0.71), Quota("cpu", 0.93),
-              title="Quota (component inside a Panel)"),
-        Text("Library widgets are classes; yours are too. build() runs once per frame.", style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Row(gap=1):
+            yield Stat("Sales", "$12.4k", 0.18, up, grow=1)
+            yield Stat("Visits", "8,210", 0.05, up[::2] + up[1::2], grow=1)
+            yield Stat("Errors", "37", -0.12, up[::-1], grow=1)
+        with Panel(title="Quota (component inside a Panel)"):
+            yield Quota("disk", 0.42)
+            yield Quota("memory", 0.71)
+            yield Quota("cpu", 0.93)
+        yield Text("Library widgets are classes; yours are too. build() runs once per frame.", style="$muted")
 
 
 PAGE = Page("Components", "Basics", "build your own widgets with Component and build()", view, '''

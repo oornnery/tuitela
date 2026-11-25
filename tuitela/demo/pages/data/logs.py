@@ -33,19 +33,18 @@ def set_stamps(s: State, on: bool) -> State:
 
 
 def view(s: State):
-    filters = Wrap(*(Checkbox(level in s.levels, level, on_change=toggle_level, value=level) for level in LEVELS),
-                  gap=2)
     status = ("following the end" if s.log.offset == 0
               else f"scrolled up {s.log.offset} line(s) · {s.log.unseen} new · end follows again")
-    return Col(
-        Row(Switch(s.running, "writing", on_change=set_running), Switch(s.stamps, "timestamps", on_change=set_stamps),
-            gap=3),
-        filters,
-        Panel(Log(s.log, timestamps=s.stamps, levels=s.levels), title=f"Log · {len(s.log)} lines", grow=1),
-        Text(status, style="$muted"),
-        gap=1,
-        grow=1,
-    )
+    with Col(gap=1, grow=1):
+        with Row(gap=3):
+            yield Switch(s.running, "writing", on_change=set_running)
+            yield Switch(s.stamps, "timestamps", on_change=set_stamps)
+        with Wrap(gap=2):
+            for level in LEVELS:
+                yield Checkbox(level in s.levels, level, on_change=toggle_level, value=level)
+        with Panel(title=f"Log · {len(s.log)} lines", grow=1):
+            yield Log(s.log, timestamps=s.stamps, levels=s.levels)
+        yield Text(status, style="$muted")
 
 
 update = Update()

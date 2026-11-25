@@ -22,18 +22,20 @@ def changed(s: State, pairs: tuple[tuple[str, str], ...]) -> State:
 
 
 def view(s: State):
-    sent = [Text((f"{k}: ", "$primary"), v) for k, v in s.headers.pairs()] or [Text("nothing", style="$muted")]
-    return Col(
-        Panel(KeyValueEditor(s.headers, on_change=changed), title="KeyValueEditor"),
-        Row(
-            Panel(Col(*sent), title=f"pairs() · {s.changes} change(s)", grow=1),
-            Panel(Text("tab/shift+tab walk the cells (and leave at the ends) · ↑/↓ change row · enter adds a "
-                       "row · ctrl+d deletes · space on [✓] turns a row off · a click moves to a cell",
-                       style="$muted"), title="keys", grow=1),
-            gap=1,
-        ),
-        gap=1,
-    )
+    pairs = s.headers.pairs()
+    with Col(gap=1):
+        with Panel(title="KeyValueEditor"):
+            yield KeyValueEditor(s.headers, on_change=changed)
+        with Row(gap=1):
+            with Panel(title=f"pairs() · {s.changes} change(s)", grow=1):
+                for k, v in pairs:
+                    yield Text((f"{k}: ", "$primary"), v)
+                if not pairs:
+                    yield Text("nothing", style="$muted")
+            with Panel(title="keys", grow=1):
+                yield Text("tab/shift+tab walk the cells (and leave at the ends) · ↑/↓ change row · enter adds a "
+                           "row · ctrl+d deletes · space on [✓] turns a row off · a click moves to a cell",
+                           style="$muted")
 
 
 PAGE = Page("Key-value", "Input", "KeyValueEditor: editable pairs with rows on and off", view, '''

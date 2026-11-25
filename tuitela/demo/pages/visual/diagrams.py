@@ -42,14 +42,15 @@ def mark(s: State, node: str) -> State:
 
 
 def view(s: State):
-    editor = Panel(TextArea(s.source), title="text", width=EDITOR_WIDTH)
-    drawing = Panel(Diagram(s.source.value, selected=s.selected, on_select=mark), title="drawing", grow=1)
-    return Col(
-        Tabs(NAMES, s.sample, on_change=show_sample),
-        Row(editor, drawing, gap=1, height=HEIGHT),
-        Text("edit the text: the drawing follows · click a node to mark it · f2 switches the sample", style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        yield Tabs(NAMES, s.sample, on_change=show_sample)
+        with Row(gap=1, height=HEIGHT):
+            with Panel(title="text", width=EDITOR_WIDTH):
+                yield TextArea(s.source)
+            with Panel(title="drawing", grow=1):
+                yield Diagram(s.source.value, selected=s.selected, on_select=mark)
+        yield Text("edit the text: the drawing follows · click a node to mark it · f2 switches the sample",
+                   style="$muted")
 
 
 update = Update()

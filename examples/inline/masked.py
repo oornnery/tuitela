@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from tuitela import Col, Field, Input, Model, Quit, Row, Text, Update, focus, markup, run_inline
+from tuitela import Field, Input, Model, Quit, Row, Text, Update, focus, markup, run_inline
 
 DATE_MASK, PHONE_MASK = "00/00/0000", "(000) 000-0000"
 
@@ -39,16 +39,18 @@ def cancel(m: Contact) -> Contact:
 
 def view(m: Contact):
     if m.done:
-        return markup(f"[bold]?[/] born [$primary]{m.born.value}[/] · phone [$primary]{m.phone.value}[/]")
-    note = (Text(f"  ✗ {m.error}", style="$error") if m.error
-            else Text("  tab or enter moves on · esc cancels", style="$muted"))
-    return Col(
-        Row(markup("[bold $primary]?[/] Date of birth "),
-            Input(m.born, mask=DATE_MASK, on_submit=next_field, on_cancel=cancel, width=12)),
-        Row(markup("[bold $primary]?[/] Phone         "),
-            Input(m.phone, mask=PHONE_MASK, on_submit=submit, on_cancel=cancel, width=16)),
-        note,
-    )
+        yield markup(f"[bold]?[/] born [$primary]{m.born.value}[/] · phone [$primary]{m.phone.value}[/]")
+        return
+    with Row():
+        yield markup("[bold $primary]?[/] Date of birth ")
+        yield Input(m.born, mask=DATE_MASK, on_submit=next_field, on_cancel=cancel, width=12)
+    with Row():
+        yield markup("[bold $primary]?[/] Phone         ")
+        yield Input(m.phone, mask=PHONE_MASK, on_submit=submit, on_cancel=cancel, width=16)
+    if m.error:
+        yield Text(f"  ✗ {m.error}", style="$error")
+    else:
+        yield Text("  tab or enter moves on · esc cancels", style="$muted")
 
 
 def ask() -> Contact:

@@ -190,47 +190,43 @@ def wave(t: float, shift: float) -> float:
     return 0.5 + 0.45 * math.sin(t * 0.08 + shift) * math.cos(t * 0.013 + shift / 2)
 
 
-def charts(m: Stress) -> Grid:
+def charts(m: Stress):
     t = m.tick
     series = [[wave(t - HISTORY + i, s) for i in range(HISTORY)] for s in (0.0, 2.1, 4.2)]
     bars = [(name, round(wave(t, i * 1.3), 2)) for i, name in enumerate(BARS)]
     spark = [wave(t - HISTORY + i, 5.0) for i in range(HISTORY)]
-    return Grid(
-        LineChart(series, colors=("$primary", "$secondary", "$success"), minimum=0, maximum=1, height=8),
-        Col(BarChart(bars, maximum=1, style="$warning"), Sparkline(spark, maximum=1, style="$success")),
-        Gauge(wave(t, 1.0), label="load", style="$primary"),
-        Gauge(wave(t, 3.0), label="queue", style="$error"),
-        columns=4, gap=1,
-    )
+    with Grid(columns=4, gap=1):
+        yield LineChart(series, colors=("$primary", "$secondary", "$success"), minimum=0, maximum=1, height=8)
+        with Col():
+            yield BarChart(bars, maximum=1, style="$warning")
+            yield Sparkline(spark, maximum=1, style="$success")
+        yield Gauge(wave(t, 1.0), label="load", style="$primary")
+        yield Gauge(wave(t, 3.0), label="queue", style="$error")
 
 
 def left(m: Stress):
     rate = LOG_RATES[m.rate]
-    return Col(
-        Panel(Table(m.table, zebra=True, grow=1),
-              title=f"1 · table · {ROWS:,} rows · row {m.table.index + 1:,} · {state(m, 'table')}", grow=1),
-        Panel(Log(m.log, grow=1),
-              title=f"2 · log · {rate:,} lines/s · {m.lines:,} received · {state(m, 'log')}", grow=1),
-        grow=1,
-    )
+    with Panel(title=f"1 · table · {ROWS:,} rows · row {m.table.index + 1:,} · {state(m, 'table')}", grow=1):
+        yield Table(m.table, zebra=True, grow=1)
+    with Panel(title=f"2 · log · {rate:,} lines/s · {m.lines:,} received · {state(m, 'log')}", grow=1):
+        yield Log(m.log, grow=1)
 
 
 def right(m: Stress):
-    return Col(
-        Panel(charts(m), title=f"3 · charts · {FPS} fps · {state(m, 'charts')}"),
-        Panel(Viewport(Markdown(DOC), m.doc_offset, grow=1),
-              title=f"4 · markdown · {DOC_SECTIONS} sections · line {m.doc_offset} · {state(m, 'doc')}", grow=1),
-        grow=1,
-    )
+    with Panel(title=f"3 · charts · {FPS} fps · {state(m, 'charts')}"):
+        yield charts(m)
+    doc = f"4 · markdown · {DOC_SECTIONS} sections · line {m.doc_offset} · {state(m, 'doc')}"
+    with Panel(title=doc, grow=1), Viewport(offset=m.doc_offset, grow=1):
+        yield Markdown(DOC)
 
 
 def view(m: Stress):
-    return Col(
-        Header("stress", "every load at once", right=FrameMeter()),
-        Row(left(m), right(m), gap=1, grow=1),
-        Text("the loads turn on and off with 1-4 (a: all); the meter above should stay green", style="$muted"),
-        Footer(),
-    )
+    yield Header("stress", "every load at once", right=FrameMeter())
+    with Row(gap=1, grow=1):
+        yield left(m)
+        yield right(m)
+    yield Text("the loads turn on and off with 1-4 (a: all); the meter above should stay green", style="$muted")
+    yield Footer()
 
 
 def main() -> None:

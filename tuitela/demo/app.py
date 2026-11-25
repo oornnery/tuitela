@@ -303,8 +303,9 @@ def shell(m: Demo, ratio: float) -> SplitPane:
 
 def view(m: Demo):
     header = Header("tuitela", "component gallery", right=current_theme().name, busy=True, clock=True)
-    body = Fit({0: partial(shell, m, NARROW_RATIO), WIDE: partial(shell, m, SIDEBAR_RATIO)})
-    return Box(Dock(body, top=header, bottom=Footer(None, f"{m.section + 1}/{len(PAGES)}"), gap=1), padding=(1, 2))
+    footer = Footer(None, f"{m.section + 1}/{len(PAGES)}")
+    with Box(padding=(1, 2), grow=1), Dock(top=header, bottom=footer, gap=1):
+        yield Fit({0: partial(shell, m, NARROW_RATIO), WIDE: partial(shell, m, SIDEBAR_RATIO)})
 
 
 def main() -> None:

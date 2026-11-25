@@ -1,7 +1,7 @@
 """Your shell inside a tuitela panel: the title comes from the shell (OSC), ctrl+\\ quits (twice: it asks first),
 f12 switches the theme, the wheel and shift+pgup/pgdn scroll back. Quits when the shell exits."""
 
-from tuitela import App, Col, Footer, Header, Model, Panel
+from tuitela import App, Footer, Header, Model, Panel
 from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState
 
 THEME_KEY = "f12"  # every other key belongs to the shell; programs in it rarely use f12
@@ -20,11 +20,10 @@ def exited(m: Shell):
 
 
 def view(m: Shell):
-    return Col(
-        Header("tuitela terminal", m.term.title or "shell"),
-        Panel(Terminal(m.term, on_exit=exited), title=m.term.title or "shell", padding=0, grow=1),
-        Footer(),
-    )
+    yield Header("tuitela terminal", m.term.title or "shell")
+    with Panel(title=m.term.title or "shell", padding=0, grow=1):
+        yield Terminal(m.term, on_exit=exited)
+    yield Footer()
 
 
 if __name__ == "__main__":

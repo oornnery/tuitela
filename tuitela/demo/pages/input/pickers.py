@@ -34,17 +34,21 @@ def answer(label: str, value: str) -> Text:
 
 
 def view(s: State):
-    buttons = [Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
-               for tag, (label, key) in DIALOGS.items()]
     swatch = Text(" " * LABEL_WIDTH, (SWATCH, Style(bg=s.color)), wrap=False)
-    return Col(
-        Wrap(*buttons, gap=2),
-        Panel(answer("file", s.file), answer("save", s.saved), answer("folder", s.folder), answer("date", s.day),
-              answer("color", s.color), swatch, swatch, title="Latest answers"),
-        Text(s.last, style="$muted"),
-        Text("a file dropped onto the terminal while the dialog is open is picked right away", style="$muted"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Wrap(gap=2):
+            for tag, (label, key) in DIALOGS.items():
+                yield Button(f"{label} ({key})", variant="primary", on_click=open_dialog, value=tag)
+        with Panel(title="Latest answers"):
+            yield answer("file", s.file)
+            yield answer("save", s.saved)
+            yield answer("folder", s.folder)
+            yield answer("date", s.day)
+            yield answer("color", s.color)
+            yield swatch
+            yield swatch
+        yield Text(s.last, style="$muted")
+        yield Text("a file dropped onto the terminal while the dialog is open is picked right away", style="$muted")
 
 
 def file_picked(s: State, path: Path) -> State:

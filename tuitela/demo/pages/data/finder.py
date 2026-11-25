@@ -42,9 +42,12 @@ def opened(s: State, path: str):
 
 
 def view(s: State):
-    status = Text(("opened ", "$muted"), (s.opened, "bold $success")) if s.opened else \
-        Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
-    return Col(Finder(s.files, preview=preview, on_pick=opened, grow=1), status, gap=1)
+    with Col(gap=1):
+        yield Finder(s.files, preview=preview, on_pick=opened, grow=1)
+        if s.opened:
+            yield Text(("opened ", "$muted"), (s.opened, "bold $success"))
+        else:
+            yield Text("type to search · ↑/↓ move · enter or a second click opens · esc clears", style="$muted")
 
 
 update = Update()

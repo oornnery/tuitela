@@ -81,15 +81,21 @@ def switch_tab(s: State, tab: int) -> State:
     return s.set(tab=tab)
 
 
-def view(s: State):
+def board(s: State):
     files = "\n".join(s.files[-MAX_FILES:]) or "drag files from the file manager onto the terminal"
-    page = Col(
-        Tabs(s.tabs, s.tab, on_change=switch_tab, drag=s.tab_drag, id="days"),
-        Row(column(s, "todo"), column(s, "done"), gap=1),
-        Panel(Text(files, style="$muted" if not s.files else None), title=f"dropped files ({len(s.files)})"),
-        gap=1,
-    )
-    return Layers(page, ghost(s))
+    with Col(gap=1):
+        yield Tabs(s.tabs, s.tab, on_change=switch_tab, drag=s.tab_drag, id="days")
+        with Row(gap=1):
+            yield column(s, "todo")
+            yield column(s, "done")
+        with Panel(title=f"dropped files ({len(s.files)})"):
+            yield Text(files, style="$muted" if not s.files else None)
+
+
+def view(s: State):
+    with Layers():
+        yield board(s)
+        yield ghost(s)
 
 
 update = Update()

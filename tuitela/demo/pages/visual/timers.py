@@ -40,23 +40,23 @@ def ring(s: State):
 def view(s: State):
     running = "running" if s.watch.running else "stopped"
     done = s.timer.finished()
-    return Col(
-        Row(
-            Panel(Timer(s.watch, big=True, colors=("$primary", "$secondary")), Text(running, style="$muted"),
-                  Wrap(Button("Start/Pause (space)", on_click=toggle_watch),
-                       Button("Reset (r)", on_click=reset)),
-                  title="Stopwatch: TimerState()", grow=1),
-            Panel(Timer(s.timer, on_done=ring, style="bold"),
-                  Gauge(s.timer.ratio(), label="elapsed", style="$error" if done else "$warning"),
-                  Text(f"on_done called {s.rings} time(s)", style="$muted"),
-                  Button("Countdown (c)", on_click=toggle_timer),
-                  title=f"Countdown: TimerState({COUNTDOWN:.0f})", width="40%"),
-            gap=1,
-        ),
-        Panel(Row(Text("\n".join(WEEKDAYS), style="$muted"), Text(" "), Heatmap(HEAT)),
-              title="Heatmap (one column per week)"),
-        gap=1,
-    )
+    with Col(gap=1):
+        with Row(gap=1):
+            with Panel(title="Stopwatch: TimerState()", grow=1):
+                yield Timer(s.watch, big=True, colors=("$primary", "$secondary"))
+                yield Text(running, style="$muted")
+                with Wrap():
+                    yield Button("Start/Pause (space)", on_click=toggle_watch)
+                    yield Button("Reset (r)", on_click=reset)
+            with Panel(title=f"Countdown: TimerState({COUNTDOWN:.0f})", width="40%"):
+                yield Timer(s.timer, on_done=ring, style="bold")
+                yield Gauge(s.timer.ratio(), label="elapsed", style="$error" if done else "$warning")
+                yield Text(f"on_done called {s.rings} time(s)", style="$muted")
+                yield Button("Countdown (c)", on_click=toggle_timer)
+        with Panel(title="Heatmap (one column per week)"), Row():
+            yield Text("\n".join(WEEKDAYS), style="$muted")
+            yield Text(" ")
+            yield Heatmap(HEAT)
 
 
 update = Update()

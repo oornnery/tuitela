@@ -42,12 +42,11 @@ def view(s: State):
     path = node.data if node is not None else None
     title = f"{path.name} · enter opened {s.opened}" if path is not None and s.opened else (
         path.name if path is not None else "preview")
-    return Row(
-        Panel(Tree(s.tree, on_select=picked), title=ROOT.name, width="35%"),
-        Panel(Viewport(preview(path), focusable=True, key=title), title=title, grow=1),
-        gap=1,
-        grow=1,
-    )
+    with Row(gap=1, grow=1):
+        with Panel(title=ROOT.name, width="35%"):
+            yield Tree(s.tree, on_select=picked)
+        with Panel(title=title, grow=1):
+            yield Viewport(preview(path), focusable=True, key=title)
 
 
 PAGE = Page("Files", "Data", "Lazy Tree of the real folder and a preview with Code/Markdown", view, '''
