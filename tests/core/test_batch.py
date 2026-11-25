@@ -69,7 +69,7 @@ def test_inline_keys_read_together_reach_the_input_after_the_view_grew():
 def test_a_burst_of_keys_into_one_input_builds_one_frame(monkeypatch):
     built = []
     original = node.render
-    monkeypatch.setattr("tuitela.core.app.render", lambda *a, **k: built.append(1) or original(*a, **k))
+    monkeypatch.setattr("tuitela.core.draw.render", lambda *a, **k: built.append(1) or original(*a, **k))
     t = Tester(App(Lines(), {}, lines_view, quit_keys=()), (40, 5))
     built.clear()
     t.batch(*(Key(k) for k in "hello"))

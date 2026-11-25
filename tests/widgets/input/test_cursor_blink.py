@@ -3,7 +3,7 @@
 import time
 
 from tuitela import Align, App, Field, Input, Layers, ModalEditor, Model, Text, render
-from tuitela.core.app import CURSOR_BLINK
+from tuitela.core.draw import CURSOR_BLINK
 from tuitela.render.node import RenderContext
 from tuitela.render.style import REVERSE
 from tuitela.testing import Tester
