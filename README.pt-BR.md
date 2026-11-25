@@ -268,9 +268,13 @@ App(Note(), layout_view).run()
   encaixa quantas colunas couberem; `Span(child, cols=2)` ocupa várias células.
 - `Dock(body, top=, bottom=, left=, right=)` dá às bordas o tamanho delas e ao corpo o resto.
 - `Fit({0: narrow, 80: medium, 120: wide})` desenha o filho certo para a largura disponível.
-- `Box` põe borda, padding e título; `Panel` é uma caixa cuja borda acende quando o foco está dentro.
+- `Box` põe borda, padding, um título na borda de cima e um subtítulo na de baixo
+  (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` é uma caixa cuja borda acende quando o foco está
+  dentro. `style="on $surface"` preenche a caixa com uma cor.
 - `Viewport` rola o filho e acompanha o widget focado.
-- `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `SplitPane`, `Collapsible` e `Tooltip` cobrem o resto.
+- `SplitPane(menu, page, ratio=0.2, maximum=0.4)` põe um divisor entre dois painéis, arrastado com o mouse ou
+  movido com ctrl+←/→; `minimum` e `maximum` dizem até onde ele vai.
+- `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` e `Tooltip` cobrem o resto.
 
 ### Views com `yield`
 
@@ -389,6 +393,9 @@ App(Signup(), signup_view).run()
 - `value=` substitui o valor do evento: `Button("Remove", on_click=remove, value=i)` chama `remove(m, i)`. É
   assim que ações por item funcionam sem lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` transforma qualquer nó em alvo de clique.
+- Um `Button` é um bloco na cor da variante; o que tem o foco fica mais claro, em negrito e sublinhado.
+  `solid=True` também desenha como blocos de cor as marcas de um `Checkbox` e de um `RadioGroup`, e a aba ativa
+  de `Tabs`.
 - `List`, `Table` e `Tree` também aceitam uma sequência simples; aí o App guarda a linha marcada. Use
   `ListState`, `TableState` ou `TreeState` quando o modelo precisa do índice.
 
@@ -531,7 +538,9 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 | `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
 
-Outros efeitos: `toast(message, kind, title)`, `copy(text)` (área de transferência via OSC 52), `focus(path)`,
+Outros efeitos: `toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
+título na borda de cima e o subtítulo na de baixo), `copy(text)` (área de transferência via OSC 52),
+`focus(path)`,
 `focus_back()`, `push(...)`, `pop(value)`, `send(msg)` e `cancel(name)` para um job em andamento.
 
 `work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada

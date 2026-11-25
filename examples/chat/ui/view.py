@@ -269,8 +269,8 @@ def prompt_field(m: Chat):
 def terminal_pane(m: Chat):
     """Your shell under the conversation while it is open (f3 hides it and gives the keys back). Only you see
     and type in it: the assistant has no access to the pane."""
-    title = f"{m.term.title or 'terminal'} · {TERMINAL_KEY} back to the chat"
-    with Panel(title=title, padding=0, height=TERMINAL_ROWS):
+    back = f"{TERMINAL_KEY} back to the chat"
+    with Panel(title=m.term.title or "terminal", subtitle=back, padding=0, height=TERMINAL_ROWS):
         yield Terminal(m.term, on_exit=terminal_closed)
 
 

@@ -1,5 +1,5 @@
-"""Buttons: the five variants, sizes and styles, one handler for many buttons with `value=`, Checkbox and Switch
-in both states, and a Clickable (any node as a click target)."""
+"""Buttons: the five variants (blocks of color; the focused one is lighter), sizes and styles, one handler for many
+buttons with `value=`, Checkbox (plain and solid) and Switch, and a Clickable (any node as a click target)."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def sizes(s: State):
 
 
 def fruit_rows(s: State):
-    with Panel(title="value=: one handler, many buttons", grow=1):
+    with Panel(title="value=: one handler, many buttons", grow=1), Col(gap=1):  # the gap: blocks do not touch
         for i, fruit in enumerate(s.fruits):
             with Row():
                 yield Text(fruit, width=NAME_WIDTH)
@@ -68,7 +68,9 @@ def fruit_rows(s: State):
 
 def toggles(s: State):
     with Panel(title="Checkbox, Switch and Clickable", grow=1):
-        yield Checkbox(s.agree, "I accept the terms", on_change=set_agree, key="agree")
+        with Row(gap=3):
+            yield Checkbox(s.agree, "I accept the terms", on_change=set_agree, key="agree")
+            yield Checkbox(s.agree, "solid=True", on_change=set_agree, solid=True, key="agree-solid")
         yield Switch(s.notify, "notifications", on_change=set_notify, key="notify")
         yield Clickable(Text("✋ a Clickable: any node, never focused", style="$secondary"), on_click=waved,
                         tip="click it: the focus stays where it was", key="hand")
@@ -76,7 +78,7 @@ def toggles(s: State):
 
 def view(s: State):
     with Col(gap=1):
-        with Panel(title="variant= (only the focused button is filled)"), Row(gap=2):
+        with Panel(title="variant= (the focused button is lighter, bold and underlined)"), Row(gap=2):
             for variant in VARIANTS:
                 yield Button(variant.capitalize(), variant=variant, on_click=pressed, value=variant)
         yield from sizes(s)
@@ -91,7 +93,7 @@ PAGE = Page("Buttons", "Input", "Button variants, sizes and value=; Checkbox, Sw
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
 Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
 Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="italic")
-Checkbox(m.agree, "I accept", on_change=set_agree)
+Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box
 Switch(m.sound, "sound", on_change=set_sound)        # plain values: a callback each
 Clickable(Text("✕"), on_click=clear, tip="clear")     # any node as a click target
 ''', State(), update)

@@ -19,6 +19,9 @@ from .stack import box_values
 FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
 
+LABEL_ROOM = 6  # columns a title leaves to the border: a corner, a line and a space on each side
+
+
 def _child(children: tuple[Child, ...]) -> Node | None:
     if not children:
         return None
@@ -32,12 +35,17 @@ class Box(Container):
 
         Box(child, padding=1)                       # space around: 1, (1, 2) or 4 values, like CSS
         Box(child, border=True, title="Notes")
+        Box(child, border=True, title="Notes", subtitle="3 of 9")     # the subtitle: on the bottom border
+
+    `title_align` and `subtitle_align` are "left", "center" or "right" (the title starts at the left, the
+    subtitle at the right). Both take a str or a `Text`, and need a border.
 
     `loading=True` (or a label: `loading="fetching…"`) fades the content and shows a spinner that turns by
     itself over it, with the label.
     """
 
-    __slots__ = ("border", "border_style", "child", "loading", "padding", "title", "title_align", "title_style")
+    __slots__ = ("border", "border_style", "child", "loading", "padding", "subtitle", "subtitle_align",
+                 "subtitle_style", "title", "title_align", "title_style")
 
     @property
     def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
@@ -53,6 +61,9 @@ class Box(Container):
         title: str | Text | None = None,
         title_style: StyleLike = "bold",
         title_align: str = "left",
+        subtitle: str | Text | None = None,
+        subtitle_style: StyleLike = "$muted",
+        subtitle_align: str = "right",
         loading: bool | str = False,
         **layout,
     ) -> None:
@@ -71,6 +82,9 @@ class Box(Container):
         self.title = None if title == "" else title  # an empty title draws a plain border
         self.title_style = as_style(title_style)
         self.title_align = title_align
+        self.subtitle = None if subtitle == "" else subtitle
+        self.subtitle_style = as_style(subtitle_style)
+        self.subtitle_align = subtitle_align
 
     def _held(self) -> bool:
         return self.child is not None
@@ -86,16 +100,15 @@ class Box(Container):
     def _measure(self, max_w: int) -> tuple[int, int]:
         t, r, b, left = self._extras()
         cw, ch = self.child.measure(max(0, max_w - left - r)) if self.child else (0, 0)
-        if self.title is not None and self.border:
-            cw = max(cw, self._title_width() + 4)
+        if self.border:  # the labels on the border, with a corner and a line on each side
+            if self.title is not None:
+                cw = max(cw, _label_width(self.title) + 4)
+            if self.subtitle is not None:
+                cw = max(cw, _label_width(self.subtitle) + 4)
         return cw + left + r, ch + t + b
 
     def text_area(self, rect: Rect) -> Rect:
         return rect.inset(*self._extras())
-
-    def _title_width(self) -> int:
-        t = self.title
-        return str_width(t.plain if isinstance(t, Text) else t or "") + 2
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self._paint(buf, rect)
@@ -116,12 +129,16 @@ class Box(Container):
             buf.put(x + 2, y, label, as_style("$fg").cell, line)
 
     def _paint(self, buf: Buffer, rect: Rect) -> None:
-        cell = self.style.cell
-        buf.fill(rect, " ", cell)
+        over, buf.over = buf.over, 0  # what is inside this box is drawn over it, not over the layer below
+        if over:
+            buf.wipe(rect, self.style.cell)
+        else:
+            buf.fill(rect, " ", self.style.cell)
         if self.border and rect.w >= 2 and rect.h >= 2:
             self._draw_border(buf, rect)
         if self.child is not None:
             self.child.render(buf, rect.inset(*self._extras()))
+        buf.over = over
 
     def _draw_border(self, buf: Buffer, rect: Rect) -> None:
         tl, tr, bl, br, hz, vt = BORDERS[self.border or default_border()]
@@ -132,15 +149,26 @@ class Box(Container):
         for yy in range(y + 1, y + h - 1):
             buf.put(x, yy, vt, bc, rect)
             buf.put(x + w - 1, yy, vt, bc, rect)
-        if self.title is None or w < 6:
+        if self.title is not None:
+            self._draw_label(buf, rect, y, self.title, self.title_style, self.title_align)
+        if self.subtitle is not None:
+            self._draw_label(buf, rect, y + h - 1, self.subtitle, self.subtitle_style, self.subtitle_align)
+
+    def _draw_label(self, buf: Buffer, rect: Rect, y: int, label: str | Text, style: Style, align: str) -> None:
+        """A title or a subtitle over the border line `y`, with a space on each side."""
+        if rect.w < LABEL_ROOM:
             return
-        title = self.title if isinstance(self.title, Text) else Text(self.title)
-        tw = min(self._title_width() - 2, w - 6)
-        free = w - 6 - tw
-        tx = x + 3 + {"left": 0, "center": free // 2, "right": free}.get(self.title_align, 0)
-        line = Rect(tx - 1, y, tw + 2, 1)
-        buf.fill(line, " ", bc)
-        Text(title, style=self.style | self.title_style, wrap=False).render(buf, Rect(tx, y, tw, 1))
+        width = min(_label_width(label) - 2, rect.w - LABEL_ROOM)
+        free = rect.w - LABEL_ROOM - width
+        x = rect.x + 3 + {"center": free // 2, "right": free}.get(align, 0)
+        buf.fill(Rect(x - 1, y, width + 2, 1), " ", (self.style | self.border_style).cell)
+        text = label if isinstance(label, Text) else Text(label)
+        Text(text, style=self.style | style, wrap=False).render(buf, Rect(x, y, width, 1))
+
+
+def _label_width(label: str | Text) -> int:
+    """Columns of a title or a subtitle on the border, with the space on each side."""
+    return str_width(label.plain if isinstance(label, Text) else label) + 2
 
 
 @lru_cache(maxsize=4096)
@@ -160,6 +188,7 @@ class Panel(Box):
 
         Panel(items, title="Tasks", grow=1)     # lights up when the focused widget is inside it
         Panel(items, title="Log", dim=True)     # inactive panel: faded content
+        Panel(items, title="Files", subtitle="9 of 459")     # the subtitle: on the bottom border
         Panel(items, title="Repos", loading="fetching…")     # faded content under a spinner
 
     `focused=True/False` pins the highlight (it is decided by the App's focus when left out).
@@ -191,7 +220,8 @@ class Panel(Box):
         if self.auto and self.border and buf.ctx is not None and rect.w >= 2 and rect.h >= 2 \
                 and any(entry[0] == buf.ctx.focus for entry in buf.widgets[first:]):
             lit = Box(border=self.border, border_style=LIT_BORDER, title=self.title, title_style=LIT_TITLE,
-                      title_align=self.title_align, style=self.style)
+                      title_align=self.title_align, subtitle=self.subtitle, subtitle_style=self.subtitle_style,
+                      subtitle_align=self.subtitle_align, style=self.style)
             lit._draw_border(buf, rect)  # the focus is inside: draw the border again, lit
         if self.dim:
             bg_hex = current_theme().bg

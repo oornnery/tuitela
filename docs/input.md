@@ -23,8 +23,8 @@ The whole page: [tuitela/demo/pages/input/form.py](../tuitela/demo/pages/input/f
 
 ## Buttons
 
-Buttons: the five variants, sizes and styles, one handler for many buttons with `value=`, Checkbox and Switch
-in both states, and a Clickable (any node as a click target).
+Buttons: the five variants (blocks of color; the focused one is lighter), sizes and styles, one handler for many
+buttons with `value=`, Checkbox (plain and solid) and Switch, and a Clickable (any node as a click target).
 
 ![Buttons](images/pages/input-buttons.svg)
 
@@ -32,7 +32,7 @@ in both states, and a Clickable (any node as a click target).
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
 Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
 Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="italic")
-Checkbox(m.agree, "I accept", on_change=set_agree)
+Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box
 Switch(m.sound, "sound", on_change=set_sound)        # plain values: a callback each
 Clickable(Text("✕"), on_click=clear, tip="clear")     # any node as a click target
 ```
@@ -159,15 +159,16 @@ The whole page: [tuitela/demo/pages/input/controls.py](../tuitela/demo/pages/inp
 
 ## Choices
 
-Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs.
+Choices: RadioGroup (plain and solid), a List with checkboxes, Stepper and closable Tabs, solid too.
 
 ![Choices](images/pages/input-choices.svg)
 
 ```python
 RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
+RadioGroup(SIZES, m.size, on_change=set_size, solid=True)      # marks as blocks
 List(m.langs, multi=True)            # ListState(LANGS).chosen: space, a, n, clicks
 Stepper(STEPS, m.step, on_change=go_step)       Button("Next", on_click=advance)
-Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close)   # × closes: close(m, index)
+Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close, solid=True)   # × closes
 ```
 
 Names in the sample: `Button`, `List`, `RadioGroup`, `Stepper`, `Tabs`.

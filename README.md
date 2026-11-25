@@ -268,9 +268,13 @@ App(Note(), layout_view).run()
   columns as it can; `Span(child, cols=2)` spans cells.
 - `Dock(body, top=, bottom=, left=, right=)` gives the edges their own size and the body the rest.
 - `Fit({0: narrow, 80: medium, 120: wide})` draws the child for the width it gets.
-- `Box` adds a border, padding and a title; `Panel` is a box whose border lights up when the focus is inside.
+- `Box` adds a border, padding, a title on the top border and a subtitle on the bottom one
+  (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` is a box whose border lights up when the focus is
+  inside. `style="on $surface"` fills it with a color.
 - `Viewport` scrolls its child and follows the focused widget.
-- `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `SplitPane`, `Collapsible` and `Tooltip` cover the rest.
+- `SplitPane(menu, page, ratio=0.2, maximum=0.4)` puts a divider between two panes, dragged with the mouse or
+  moved with ctrl+←/→; `minimum` and `maximum` say how far it goes.
+- `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` and `Tooltip` cover the rest.
 
 ### Views that yield
 
@@ -388,6 +392,8 @@ App(Signup(), signup_view).run()
 - `value=` replaces the event's value: `Button("Remove", on_click=remove, value=i)` calls `remove(m, i)`. This
   is how per-item actions work without lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
+- A `Button` is a block of its variant's color; the focused one is lighter, bold and underlined. `solid=True`
+  draws the marks of a `Checkbox` and a `RadioGroup`, and the active tab of `Tabs`, as blocks of color too.
 - `List`, `Table` and `Tree` also take a plain sequence; the App then keeps the marked row. Use `ListState`,
   `TableState` or `TreeState` when the model needs the index.
 
@@ -530,7 +536,9 @@ that context in the model while the dialog is open.
 | `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
 
-Other effects: `toast(message, kind, title)`, `copy(text)` (clipboard over OSC 52), `focus(path)`,
+Other effects: `toast(message, kind, title, subtitle=)` (a box in the corner, its border in the color of the
+kind, the title on the top border and the subtitle on the bottom one), `copy(text)` (clipboard over OSC 52),
+`focus(path)`,
 `focus_back()`, `push(...)`, `pop(value)`, `send(msg)` and `cancel(name)` for a running job.
 
 `work` runs a function or a generator in a thread, or an async function or async generator on the event loop.

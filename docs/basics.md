@@ -39,8 +39,8 @@ The whole page: [tuitela/demo/pages/basics/layout.py](../tuitela/demo/pages/basi
 
 ## Layout extras
 
-More layout: wrap, padding, Align, the title of a Box on each side, a dim Panel, a sliding drawer (Align slide)
-and a Table with draggable rows.
+More layout: wrap, padding, Align, the title and the subtitle of a Box on each side, a dim Panel and a filled
+one, a sliding drawer (Align slide) and a Table with draggable rows.
 
 ![Layout extras](images/pages/basics-layout-extras.svg)
 
@@ -48,6 +48,8 @@ and a Table with draggable rows.
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
 Center(child)                        # Align(child, "center", "middle")
 Box(child, border=True, title="title", title_align="center")    Panel(child, dim=True)
+Panel(child, title="Files", subtitle="9 of 459")    # on the bottom border
+Panel(child, title="filled", style="on $surface")   # a block of color
 Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ```

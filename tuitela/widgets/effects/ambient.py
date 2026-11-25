@@ -95,7 +95,9 @@ class Ambient(Node):
         if self.density > 0:
             self._draw(buf, rect, frame_now(buf, AMBIENT_FPS))
         if self.content is not None:
+            buf.over += 1  # a layer over the effect: its boxes do not take the colors of the drops
             self.content.render(buf, rect)
+            buf.over -= 1
 
     def _draw(self, buf: Buffer, rect: Rect, frame: int) -> None:
         raise NotImplementedError

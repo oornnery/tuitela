@@ -86,9 +86,9 @@ def test_dialog_open_change_and_close_draw():
     async def script(pilot):
         await pilot.press("c")
         assert "sure?" in pilot.screen()
-        before = pilot.screen()
+        before = list(pilot.app._last.styles)
         await pilot.press("left")  # moves the focus inside the dialog: the model stays the same
-        assert pilot.screen() != before
+        assert pilot.app._last.styles != before  # the focused button is the lighter one: only colors change
         await pilot.press("esc")
         assert "sure?" not in pilot.screen()
 

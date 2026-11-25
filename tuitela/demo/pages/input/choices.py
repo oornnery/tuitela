@@ -1,4 +1,4 @@
-"""Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs."""
+"""Choices: RadioGroup (plain and solid), a List with checkboxes, Stepper and closable Tabs, solid too."""
 
 from __future__ import annotations
 
@@ -63,8 +63,10 @@ def view(s: State):
     chosen = ", ".join(s.langs.chosen_items) or "none"
     with Row(gap=1):
         with Col(width="40%"):
-            with Panel(title="RadioGroup"):
-                yield RadioGroup(SIZES, s.size, on_change=set_size)
+            with Panel(title="RadioGroup, and solid=True"):
+                with Row(gap=4):
+                    yield RadioGroup(SIZES, s.size, on_change=set_size)
+                    yield RadioGroup(SIZES, s.size, on_change=set_size, solid=True, key="solid-size")
                 yield Text(f"size: {s.size}", style="$muted")
             with Panel(title="multi List (space, a, n)"):
                 yield List(s.langs, multi=True)
@@ -73,9 +75,9 @@ def view(s: State):
             with Panel(title="Stepper (←/→ or click a step)"):
                 yield Stepper(STEPS, s.step, on_change=go_step)
                 yield Row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance))
-            with Panel(title="Tabs with on_close (←/→ · del closes · click ×)"):
+            with Panel(title="Tabs: on_close and solid=True (←/→ · del closes · click ×)"):
                 if s.tabs:
-                    yield Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close)
+                    yield Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close, solid=True)
                 else:
                     yield Text("all closed (r reopens)", style="$muted")
 
@@ -90,7 +92,8 @@ def reopen(s: State) -> State:
 
 PAGE = Page("Choices", "Input", "RadioGroup, a List with checkboxes, Stepper and closable Tabs", view, '''
 RadioGroup(["small", "medium"], m.size, on_change=set_size)    # set_size(m, option)
+RadioGroup(SIZES, m.size, on_change=set_size, solid=True)      # marks as blocks
 List(m.langs, multi=True)            # ListState(LANGS).chosen: space, a, n, clicks
 Stepper(STEPS, m.step, on_change=go_step)       Button("Next", on_click=advance)
-Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close)   # × closes: close(m, index)
+Tabs(m.tabs, m.tab, on_change=set_tab, on_close=close, solid=True)   # × closes
 ''', State(), update)

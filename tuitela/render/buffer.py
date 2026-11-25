@@ -55,8 +55,8 @@ def _over(cs: CellStyle, old: CellStyle) -> CellStyle:
 
 
 class Buffer:
-    __slots__ = ("areas", "chars", "ctx", "cursor", "floats", "h", "overlays", "refresh", "regions", "styles", "w",
-                 "widgets")
+    __slots__ = ("areas", "base", "chars", "ctx", "cursor", "floats", "h", "over", "overlays", "refresh", "regions",
+                 "styles", "w", "widgets")
 
     def __init__(self, w: int, h: int, base: CellStyle = DEFAULT, ctx: Any = None) -> None:
         self.w = max(0, w)
@@ -64,6 +64,10 @@ class Buffer:
         n = self.w * self.h
         self.chars: list[str] = [" "] * n
         self.styles: list[CellStyle] = [base] * n
+        self.base = base
+        # how many layers are under what is being drawn (`Layers`, the content over an effect): a `Box` drawn
+        # there is opaque, so it does not take the colors of the layer below
+        self.over = 0
         # areas of nodes with an `id`, in drawing order (the last one is on top)
         self.regions: list[tuple[Hashable, Rect]] = []
         # text areas of `selectable` nodes, in drawing order, each with len(regions) when it was registered:
@@ -140,6 +144,17 @@ class Buffer:
             moved = _moved(r, x, dy0, view)
             if moved is not None:
                 self.areas.append((moved, kept[index]))
+
+    def wipe(self, rect: Rect, cs: CellStyle) -> None:
+        """Blank the area in `cs` over the buffer's base colors: unlike `fill`, a None color takes nothing from
+        the cells it covers (a box in a layer above others)."""
+        self.fill(rect, " ", cs)
+        x0, y0, x1, y1 = self._clip(rect)
+        if x0 >= x1:
+            return
+        cell = _over(cs, self.base)
+        for y in range(y0, y1):
+            self.styles[y * self.w + x0 : y * self.w + x1] = [cell] * (x1 - x0)
 
     def recolor(self, rect: Rect, fn: Callable[[CellStyle], CellStyle]) -> None:
         """Replace the style of each cell in the area with `fn(style)` (use a cached `fn`)."""

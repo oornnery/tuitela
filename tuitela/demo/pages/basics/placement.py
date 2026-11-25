@@ -1,5 +1,5 @@
-"""More layout: wrap, padding, Align, the title of a Box on each side, a dim Panel, a sliding drawer (Align slide)
-and a Table with draggable rows."""
+"""More layout: wrap, padding, Align, the title and the subtitle of a Box on each side, a dim Panel and a filled
+one, a sliding drawer (Align slide) and a Table with draggable rows."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ SLIDE_FRAMES = 12
 DRAWER_WIDTH = 24
 WRAP_WIDTH = 36
 DRAWER_ITEMS = ("Inbox", "Today", "Upcoming", "Archive")
+SIDES = ("left", "center", "right")  # where the title and the subtitle of a Box go
 
 
 class State(Model):
@@ -63,10 +64,11 @@ def page(s: State):
             with Panel(title="Align", grow=1):
                 yield Align(Text("right, bottom", style="$primary"), "right", "bottom")
         with Row(gap=1):
-            for side in ("left", "center", "right"):
-                yield Box(Text(f'title_align="{side}"', align="center"), border=True, border_style="$border",
-                          title="title", title_align=side, grow=1)
-            yield Panel(Text("Panel(dim=True)", align="center"), title="dim", dim=True, grow=1)
+            for side in SIDES:
+                yield Box(Text(f'"{side}"', align="center"), border=True, border_style="$border", title="title",
+                          title_align=side, subtitle="subtitle", subtitle_align=side, grow=1)
+            yield Panel(Text("dim=True", align="center"), title="dim", dim=True, grow=1)
+            yield Panel(Text("on $surface", align="center"), title="filled", style="on $surface", grow=1)
         with Panel(title="Table (drag the rows, or shift+↑/↓)"):
             yield Table(s.tasks, id="tasks")
         with Row():
@@ -112,11 +114,13 @@ def shift_row(s: State, key: Key) -> State:
     return s.set(tasks=tasks.set(rows=reorder(tasks.rows, tasks.index, dst), sort=None, index=dst))
 
 
-ABOUT = "wrap, padding, Align, box titles, a dim Panel, a sliding drawer and draggable rows"
+ABOUT = "wrap, padding, Align, box titles and subtitles, dim and filled panels, a drawer and draggable rows"
 PAGE = Page("Layout extras", "Basics", ABOUT, view, '''
 Wrap(*chips, gap=1)   Box(child, padding=(1, 2))   Align(child, "right", "bottom")
 Center(child)                        # Align(child, "center", "middle")
 Box(child, border=True, title="title", title_align="center")    Panel(child, dim=True)
+Panel(child, title="Files", subtitle="9 of 459")    # on the bottom border
+Panel(child, title="filled", style="on $surface")   # a block of color
 Layers(page, Align(menu, "left", slide=m.slide))   # Tween(0, 1, frames=12).started()
 Table(m.tasks)      # tasks: TableState(cols, rows, draggable=True): drag the rows
 ''', State(), update)

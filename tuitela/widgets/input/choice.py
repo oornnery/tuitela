@@ -1,6 +1,7 @@
 """RadioGroup: exclusive options over a plain value. (Several choices: `List(..., multi=True)`.)
 
     RadioGroup(SIZES, m.size, on_change=set_size)          # set_size(m, option): a plain value and a callback
+    RadioGroup(SIZES, m.size, on_change=set_size, solid=True)      # the marks as blocks of color
 """
 
 from __future__ import annotations
@@ -22,16 +23,18 @@ class RadioGroup(Widget):
         RadioGroup(["pix", "card", "invoice"], m.payment, on_change=set_payment)   # set_payment(m, option)
 
     `selected` is the chosen option or its index. ↑/↓ (k/j), pgup/pgdn, home/end or a click choose another one
-    and call `on_change(model, option)`. It scrolls to keep the chosen option visible.
+    and call `on_change(model, option)`. It scrolls to keep the chosen option visible. `solid=True` draws
+    each mark as a block of color instead of the parentheses.
     """
 
-    __slots__ = ("options", "selected")
+    __slots__ = ("options", "selected", "solid")
 
     def __init__(self, options: Sequence[str], selected: int | str = 0, *, on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None,
+                 value: Any = UNSET, key: Hashable | None = None, solid: bool = False,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         self.options = options
+        self.solid = solid
         self.selected = options.index(selected) if isinstance(selected, str) else selected
 
     def _choice(self, msg: Any) -> int | None:
@@ -53,14 +56,19 @@ class RadioGroup(Widget):
     def _measure(self, max_w: int) -> tuple[int, int]:
         return min(max_w, max((str_width(o) + 4 for o in self.options), default=0)), len(self.options)
 
+    def _mark(self, on: bool) -> tuple[str, Style]:
+        if self.solid:
+            return (" ● ", Style(fg="$bg", bg="$primary", bold=True)) if on else ("   ", Style(bg="$border"))
+        return ("(●)", Style(fg="$primary", bold=True)) if on else ("( )", Style(fg="$muted"))
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
         tag = self._tag()
         start = first_shown(self.selected, rect.h)
         for row, i in enumerate(range(start, min(len(self.options), start + rect.h))):
             line, option = Rect(rect.x, rect.y + row, rect.w, 1), self.options[i]
             on = i == self.selected
-            mark = (self.style | Style(fg="$primary", bold=True)) if on else (self.style | Style(fg="$muted"))
-            x = buf.put(line.x, line.y, "(●) " if on else "( ) ", mark.cell, line)
+            mark, look = self._mark(on)
+            x = buf.put(line.x, line.y, mark, (self.style | look).cell, line) + 1
             label = self.style | (Style(fg="$primary", bold=True) if on and self.focused else Style())
             buf.put(x, line.y, option, label.cell, line)
             buf.regions.append(((tag, i), line))

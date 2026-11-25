@@ -39,7 +39,7 @@ def view(s: State):
         with Row(gap=3):
             yield Switch(s.running, "writing", on_change=set_running)
             yield Switch(s.stamps, "timestamps", on_change=set_stamps)
-        with Wrap(gap=2):
+        with Wrap(gap=2, line_gap=1):
             for level in LEVELS:
                 yield Checkbox(level in s.levels, level, on_change=toggle_level, value=level)
         with Panel(title=f"Log · {len(s.log)} lines", grow=1):

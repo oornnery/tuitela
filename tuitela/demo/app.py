@@ -48,7 +48,9 @@ from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
 
 SIDEBAR_RATIO = 0.18  # share of the width the menu starts with
+SIDEBAR_LIMITS = (0.12, 0.3)  # how far its divider goes: the menu never takes the room of the page
 NARROW_RATIO = 0.3  # the same below WIDE columns, where 18% would cut the page names
+NARROW_LIMITS = (0.2, 0.45)
 WIDE = 110
 CODE_ROWS = 32  # terminal rows from which each page shows its code
 FOCUS_KEY = "f6"  # switches between the menu and the page from anywhere
@@ -294,18 +296,19 @@ def page_view(m: Demo):
             yield code_box(p.code)
 
 
-def shell(m: Demo, ratio: float) -> SplitPane:
+def shell(m: Demo, ratio: float, limits: tuple[float, float]) -> SplitPane:
     """The menu and the page. Each width keeps its own divider, so the menu stays readable on a narrow terminal."""
     sidebar = Panel(Sidebar(m.section, on_change=Demo.go, on_open=enter_page, on_key=menu), title="tuitela")
     return SplitPane(Box(sidebar, padding=(0, 1, 0, 0)), Box(page_view(m), padding=(0, 0, 0, 1)),
-                     ratio=ratio, key=("shell", ratio))
+                     ratio=ratio, minimum=limits[0], maximum=limits[1], key=("shell", ratio))
 
 
 def view(m: Demo):
     header = Header("tuitela", "component gallery", right=current_theme().name, busy=True, clock=True)
     footer = Footer(None, f"{m.section + 1}/{len(PAGES)}")
     with Box(padding=(1, 2), grow=1), Dock(top=header, bottom=footer, gap=1):
-        yield Fit({0: partial(shell, m, NARROW_RATIO), WIDE: partial(shell, m, SIDEBAR_RATIO)})
+        yield Fit({0: partial(shell, m, NARROW_RATIO, NARROW_LIMITS),
+                   WIDE: partial(shell, m, SIDEBAR_RATIO, SIDEBAR_LIMITS)})
 
 
 def main() -> None:

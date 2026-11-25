@@ -86,6 +86,21 @@ def test_layout_extras_rows_move_by_key_and_by_drag():
 # ---------------------------------------------------------------- App
 
 
+def test_layout_extras_shows_subtitles_on_each_side_and_a_filled_panel():
+    lines = open_page("Layout extras").screen().splitlines()
+    bottom = next(line for line in lines if line.count("subtitle") == 3)
+    assert "└─ subtitle ─" in bottom and "─ subtitle ─┘" in bottom  # left, center and right, on the bottom border
+    assert any("─ filled ─" in line for line in lines) and any("on $surface" in line for line in lines)
+
+
+def test_dialogs_toast_is_a_box_with_its_title_and_how_many_were_shown():
+    t = open_page("Dialogs")
+    t.press("n")
+    lines = t.screen().splitlines()
+    top = next(i for i, line in enumerate(lines) if "─ Info ─" in line)
+    assert "a toast of kind info" in lines[top + 1] and "─ 1 shown ─┘" in lines[top + 2]
+
+
 def test_dialogs_answer_through_callbacks_on_the_page_state():
     t = open_page("Dialogs")
     click_text(t, "confirm (c)")
@@ -152,7 +167,7 @@ def test_sub_models_mounted_keys_and_scoped_buttons_reach_the_player():
     t.press("pgup", "pgup", "pgdn")  # the mounted update: its keys work on the player
     assert t.app.base_model().state.player.volume == volume + 1
     assert "pgup louder" in t.screen()  # and show in the footer
-    click_text(t, "[ + ]")  # a button inside the Scope: its handler gets the player
+    click_text(t, " + ")  # a button inside the Scope: its handler gets the player
     assert t.app.base_model().state.player.volume == volume + 2
     t.press("m", "pgup")
     player = t.app.base_model().state.player

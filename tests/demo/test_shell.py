@@ -116,6 +116,21 @@ def test_dragging_the_divider_resizes_the_menu():
     assert moved.x > divider.x
 
 
+def divider_x(t: Tester) -> int:
+    return next(r.x for target, r in t.app._last.regions if isinstance(target, tuple) and target[1:] == ("divider",))
+
+
+def test_the_menu_never_takes_more_than_its_share_of_the_width():
+    t = gallery()
+    x = divider_x(t)
+    t.send(Click(x, 5)).send(MouseMove(SIZE[0] - 4, 5, "left")).send(Release(SIZE[0] - 4, 5))
+    assert divider_x(t) <= SIZE[0] * demo.app.SIDEBAR_LIMITS[1]  # dragged across the page, stopped at the limit
+    assert "Text ·" in t.screen()  # the page still has room for its title
+    x = divider_x(t)
+    t.send(Click(x, 5)).send(MouseMove(0, 5, "left")).send(Release(0, 5))
+    assert divider_x(t) >= SIZE[0] * demo.app.SIDEBAR_LIMITS[0] - 4 and "› Text" in t.screen()
+
+
 def test_searchable_page_search_closes_on_enter_and_clears_on_esc():
     t = open_page("Table")
     t.press("/")

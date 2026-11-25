@@ -34,8 +34,10 @@ class Layers(Container):
         return self.children[0].measure(max_w) if self.children else (0, 0)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        for c in self.children:
+        for i, c in enumerate(self.children):
+            buf.over += i > 0  # above the first layer a Box is opaque: it takes no color from what is under it
             c.render(buf, rect)
+            buf.over -= i > 0
 
 
 class Modal(Align):

@@ -99,7 +99,8 @@ def test_every_panel_shows_its_metric(running):
     screen = t.screen()
     assert t.model.cpu[-1] == 0.5 and t.model.cores == (0.5, 0.0)
     assert "50% busy" in screen and "cores · 2" in screen
-    assert "memory · 4.0 GB of 16.0 GB" in screen and "■ cache 4.0 GB" in screen and "512.0 MB of 2.0 GB" in screen
+    assert "─ memory ─" in screen and "─ 4.0 GB of 16.0 GB ─" in screen  # the title and, below, the subtitle
+    assert "■ cache 4.0 GB" in screen and "512.0 MB of 2.0 GB" in screen
     assert "25% of 100.0 GB" in screen and "Package" in screen and "91°C" in screen
     assert "load 1.20 1.00 0.80" in screen and "▲ rising" in screen and "up 01:02" in screen
     assert "python" in screen and t.focus == ("procs",)
@@ -177,5 +178,5 @@ def test_runs_headless_on_the_real_system_at_any_width():
     t = Tester(App(state.Monitor(), monitor_update.update, monitor_view.view), (140, 42))
     for width in (140, 100, 60):
         t.send(probe.sample()).resize(width, 42)
-        assert "processes ·" in t.screen()
+        assert "─ processes" in t.screen()
     assert monitor_view.human(1536) == "1.5 KB" and monitor_view.duration(90_000) == "1d 01:00"
