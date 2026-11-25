@@ -1,4 +1,4 @@
-"""Blocks of color: a Button is one; `solid=True` draws the marks of a Checkbox, a RadioGroup and Tabs as blocks."""
+"""`solid=True`: a Button, the marks of a Checkbox and of a RadioGroup, and the active tab drawn as blocks of color."""
 
 from tuitela import App, Button, Checkbox, Model, RadioGroup, Row, Style, Tabs, blend, render
 from tuitela.testing import Tester
@@ -8,30 +8,40 @@ def colors(buf, y: int, start: int, end: int) -> set:
     return {buf.styles[y * buf.w + x] for x in range(start, end)}
 
 
-def test_a_button_is_a_block_of_its_variant_color_without_brackets():
-    buf = render(Row(Button("Save", variant="success").pin(False)), 20, 1)
-    assert buf.lines()[0] == "  Save" and "[" not in buf.lines()[0]
-    width = Button("Save").measure(20)[0]
-    assert width == len("  Save  ")  # two cells of color on each side of the label
-    assert colors(buf, 0, 0, width) == {Style(fg="$bg", bg="$success").cell}
+def test_a_button_keeps_its_brackets_unless_it_is_solid():
+    plain = render(Row(Button("Save", variant="success").pin(False)), 20, 1)
+    solid = render(Row(Button("Save", variant="success", solid=True).pin(False)), 20, 1)
+    assert plain.lines()[0] == "[ Save ]" and solid.lines()[0] == "  Save"
+    width = Button("Save", solid=True).measure(20)[0]
+    assert width == Button("Save").measure(20)[0]  # the same room: a row of buttons does not move
+    assert colors(solid, 0, 0, width) == {Style(fg="$bg", bg="$success").cell}
+    assert plain.styles[2] == Style(fg="$success").cell  # plain: the label in the variant color, no fill
 
 
-def test_a_default_button_rests_on_the_border_color():
-    buf = render(Row(Button("Cancel").pin(False)), 20, 1)
-    assert colors(buf, 0, 0, Button("Cancel").measure(20)[0]) == {Style(fg="$fg", bg="$border").cell}
+def test_the_focused_plain_button_is_the_only_one_filled():
+    focused = render(Row(Button("Save").pin(True)), 20, 1)
+    assert focused.lines()[0] == "  Save" and focused.styles[0] == Style(fg="$bg", bg="$primary", bold=True).cell
+    danger = render(Row(Button("Delete", variant="error").pin(True)), 20, 1)
+    assert danger.styles[0] == Style(fg="$bg", bg="$error", bold=True).cell
 
 
-def test_the_focused_button_is_lighter_bold_and_underlined():
-    rest = render(Row(Button("Save", variant="error").pin(False)), 20, 1).styles[2]
-    focused = render(Row(Button("Save", variant="error").pin(True)), 20, 1).styles[2]
+def test_a_solid_default_button_rests_on_the_border_color():
+    buf = render(Row(Button("Cancel", solid=True).pin(False)), 20, 1)
+    width = Button("Cancel", solid=True).measure(20)[0]
+    assert colors(buf, 0, 0, width) == {Style(fg="$fg", bg="$border").cell}
+
+
+def test_the_focused_solid_button_is_lighter_bold_and_underlined():
+    rest = render(Row(Button("Save", variant="error", solid=True).pin(False)), 20, 1).styles[2]
+    focused = render(Row(Button("Save", variant="error", solid=True).pin(True)), 20, 1).styles[2]
     lit = blend("$error", "$fg", 0.5)
     assert focused != rest and focused == Style(fg="$bg", bg=lit, bold=True, underline=True).cell
-    default = render(Row(Button("Save").pin(True)), 20, 1).styles[2]
+    default = render(Row(Button("Save", solid=True).pin(True)), 20, 1).styles[2]
     assert default == Style(fg="$fg", bg=blend("$border", "$fg", 0.5), bold=True, underline=True).cell
 
 
-def test_a_button_fills_the_width_it_is_given():
-    buf = render(Row(Button("Go", variant="primary", width=12).pin(False)), 20, 1)
+def test_a_solid_button_fills_the_width_it_is_given():
+    buf = render(Row(Button("Go", variant="primary", solid=True, width=12).pin(False)), 20, 1)
     assert colors(buf, 0, 0, 12) == {Style(fg="$bg", bg="$primary").cell} and buf.lines()[0] == "     Go"
 
 
@@ -61,8 +71,8 @@ def set_tab(m: Form, tab: int) -> Form:
 def form_view(m: Form):
     yield Tabs(("One", "Two"), m.tab, on_change=set_tab, solid=True, key="tabs")
     with Row(gap=1):
-        yield Button("Cancel", key="cancel")
-        yield Button("Save", on_click=save, variant="primary", key="save")
+        yield Button("Cancel", solid=True, key="cancel")
+        yield Button("Save", on_click=save, variant="primary", solid=True, key="save")
     yield Checkbox(m.agree, "agree", on_change=set_agree, solid=True, key="agree")
     yield RadioGroup(("small", "large"), m.size, on_change=set_size, solid=True, key="size")
 

@@ -23,4 +23,4 @@ def test_code_box_only_on_a_tall_terminal():
 
 def test_buttons_wrap_instead_of_being_squeezed():
     screen = gallery((80, 24), "Pickers").screen()
-    assert "  Date (d)      Color (c)" in screen  # whole labels, on a second line
+    assert "[ Color (c) ]" in screen

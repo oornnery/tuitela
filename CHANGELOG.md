@@ -20,7 +20,9 @@ change in any minor version.
 - `Box` and `Panel` take a `subtitle`, drawn on the bottom border (`subtitle_align`, "right" by default, and
   `subtitle_style`).
 - `toast(..., subtitle=)`: a line on the bottom border of the toast.
-- `solid=True` on `Checkbox`, `RadioGroup` and `Tabs` draws the marks (and the active tab) as blocks of color.
+- `solid=True`, a second look: a `Button` always drawn as a block of its variant's color, with no brackets (the
+  focused one is lighter, bold and underlined), and the marks of a `Checkbox` and a `RadioGroup` and the active
+  tab of `Tabs` as blocks of color. The bracket look stays the default.
 - `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The
   demo uses them: its menu no longer takes the room of the page.
 
@@ -30,9 +32,6 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
-- A `Button` is always a block of its variant's color (`$border` for "default"), with no brackets; the focused
-  one is lighter, bold and underlined. The plain text of a screen no longer tells which button has the focus:
-  a test reads `Tester.focus` for that.
 - A toast is a box: its border takes the color of the kind and the title goes on the top border.
 - The examples and the demo write their views with `yield` and `with`. The README shows `with A(...), B(...):`
   (containers inside each other in one line) and `yield from part(m)` (another generator's nodes in the open

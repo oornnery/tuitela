@@ -392,8 +392,9 @@ App(Signup(), signup_view).run()
 - `value=` replaces the event's value: `Button("Remove", on_click=remove, value=i)` calls `remove(m, i)`. This
   is how per-item actions work without lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
-- A `Button` is a block of its variant's color; the focused one is lighter, bold and underlined. `solid=True`
-  draws the marks of a `Checkbox` and a `RadioGroup`, and the active tab of `Tabs`, as blocks of color too.
+- `solid=True` is a second look, a block of color instead of brackets: on a `Button` (always filled with its
+  variant's color; the focused one is lighter, bold and underlined), on the marks of a `Checkbox` and a
+  `RadioGroup`, and on the active tab of `Tabs`.
 - `List`, `Table` and `Tree` also take a plain sequence; the App then keeps the marked row. Use `ListState`,
   `TableState` or `TreeState` when the model needs the index.
 

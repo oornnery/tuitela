@@ -23,13 +23,15 @@ The whole page: [tuitela/demo/pages/input/form.py](../tuitela/demo/pages/input/f
 
 ## Buttons
 
-Buttons: the five variants (blocks of color; the focused one is lighter), sizes and styles, one handler for many
-buttons with `value=`, Checkbox (plain and solid) and Switch, and a Clickable (any node as a click target).
+Buttons: the five variants, plain (brackets; only the focused one is filled) and solid (always a block of
+color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, and a
+Clickable (any node as a click target).
 
 ![Buttons](images/pages/input-buttons.svg)
 
 ```python
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
+Button("Save", variant="primary", solid=True)       # a block of color, no brackets
 Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
 Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="italic")
 Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box
