@@ -1,7 +1,7 @@
 """The Basics pages of the gallery that run on their own, without the shell around them."""
 
 from tuitela import default_solid, set_solid
-from tuitela.demo.pages.basics import boxes, custom, frame, looks, scroll
+from tuitela.demo.pages.basics import align, boxes, custom, frame, looks, scroll
 
 
 def test_frame_shows_headers_footers_rules_and_the_page_shortcuts(open_page):
@@ -35,7 +35,6 @@ def test_boxes_show_title_styles_borders_and_a_pinned_highlight(open_page):
     assert screen.count("─ title ─") == 3 and screen.count("─ subtitle ─") == 3  # one box per title style
     assert "╔" in screen and "┏" in screen and "╭" in screen and "+--" in screen  # double, heavy, rounded, ascii
     assert "border=False" in screen and "─ fits ─" in screen and "─ fills ─" in screen
-    assert all(f"Col: {side}" in screen for side in boxes.CROSS)
 
 
 def test_boxes_fitting_panel_is_as_wide_as_its_text_and_the_other_takes_the_row(open_page):
@@ -119,3 +118,15 @@ def test_frame_rule_can_have_its_title_in_the_middle(open_page):
     line = next(row for row in open_page(frame.PAGE).screen().splitlines() if "centered" in row)
     left, right = line.split("centered")
     assert abs(left.count("─") - right.count("─")) <= 1
+
+
+def test_alignment_page_shows_align_justify_and_the_height_limits(open_page):
+    lines = open_page(align.PAGE).screen().splitlines()
+    assert all(any(f"align: {side}" in line for line in lines) for side in align.CROSS)
+    between = next(line for line in lines if line.lstrip("│ ").startswith("between"))
+    assert between.rstrip(" │").endswith("c")  # the last chip at the right end of the row
+    start = next(line for line in lines if line.lstrip("│ ").startswith("start"))
+    assert " a   b   c " in start  # one column apart: the gap of the row
+    limited = next(i for i, line in enumerate(lines) if "max_height=6" in line)
+    top = next(i for i, line in enumerate(lines) if "─ grow=1 ─" in line)
+    assert limited - top + 1 == align.COLUMN_ROWS  # stopped at its max_height, not stretched to the row

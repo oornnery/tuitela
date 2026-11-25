@@ -32,7 +32,8 @@ def _percent(value: str) -> float:
 
 class Node:
     # `_size`: (width, token, height) a Viewport remembers for a child it got again (`lazy`), see `Viewport`
-    __slots__ = ("_size", "grow", "height", "id", "max_width", "min_width", "selectable", "style", "width")
+    __slots__ = ("_size", "grow", "height", "id", "max_height", "max_width", "min_height", "min_width", "selectable",
+                 "style", "width")
     _size: tuple[int, object, int]
     own_targets = False  # True: the widget registers click targets per item, not the whole area
     # True: it only draws cells (no widget, float, clock or animation), so a column may skip it where it does
@@ -48,6 +49,8 @@ class Node:
         height: int | None = None,
         min_width: int | None = None,
         max_width: int | None = None,
+        min_height: int | None = None,
+        max_height: int | None = None,
         id: Hashable | None = None,
         selectable: bool = False,
     ) -> None:
@@ -59,6 +62,8 @@ class Node:
         self.height = height
         self.min_width = min_width
         self.max_width = max_width
+        self.min_height = min_height
+        self.max_height = max_height
         self.id = id
         self.selectable = selectable
 
@@ -79,7 +84,11 @@ class Node:
             w, h = self._measure(self.clamp_width(max_w, max_w) if self.max_width is not None else max_w)
             w = self.clamp_width(w, max_w)
         if self.height is not None:
-            h = self.height
+            return w, self.height
+        if self.max_height is not None:
+            h = min(h, self.max_height)
+        if self.min_height is not None:
+            h = max(h, self.min_height)
         return w, h
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -548,16 +557,20 @@ def one_node(children: Sequence[Child]) -> Node:
 
 
 CROSS = ("stretch", "start", "center", "end")
+JUSTIFY = ("start", "center", "end", "between", "around", "evenly")  # where the free room of the main axis goes
 
 
 class Stack(Container):
     """Row or column. Children with grow share the remaining space.
 
     `align` positions the children on the cross axis: "stretch" (fill it all, default), "start", "center" or "end".
-    A None child is left out: `Col(header if m.header else None, body)`.
+    `justify` places them on the main axis when they leave room free (no child grows): "start" (default),
+    "center", "end", "between" (the room between them), "around" (a share around each, half of it at the ends) or
+    "evenly" (the same share at the ends and between). A None child is left out: `Col(header if m.header else
+    None, body)`.
     """
 
-    __slots__ = ("align", "children", "gap")
+    __slots__ = ("align", "children", "gap", "justify")
     children: Sequence[Node]  # a tuple once filled by `with`
     horizontal = False  # Row sets it: one constructor for both, so building a Row or a Col is one call shorter
 
@@ -566,16 +579,19 @@ class Stack(Container):
         return all(c.inert for c in self.children)
 
     def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
-                 **layout) -> None:
+                 justify: str = "start", **layout) -> None:
         if layout:
             super().__init__(style, **layout)
         else:  # the common case: no keyword dict to build and unpack
             super().__init__(style)
         if align not in CROSS:
             raise ValueError(f"align: {', '.join(CROSS)}")
+        if justify not in JUSTIFY:
+            raise ValueError(f"justify: {', '.join(JUSTIFY)}")
         self.children = [c if isinstance(c, Node) else as_node(c) for c in children if c is not None]
         self.gap = gap
         self.align = align
+        self.justify = justify
 
     def _held(self) -> bool:
         return bool(self.children)
@@ -640,7 +656,7 @@ class Stack(Container):
             if s >= 0:
                 continue
             share = free - given if i == last else free * (-s) // total_grow
-            limit = kids[i].max_width if self.horizontal else None
+            limit = kids[i].max_width if self.horizontal else kids[i].max_height
             sizes[i] = share if limit is None else min(share, limit)
             given += sizes[i]
 
@@ -649,7 +665,11 @@ class Stack(Container):
             buf.fill(rect, " ", self.style.cell)
         pos = rect.x if self.horizontal else rect.y
         end = pos + (rect.w if self.horizontal else rect.h)
-        for c, size in zip(self.children, self._sizes(rect), strict=True):
+        sizes = self._sizes(rect)
+        if self.justify != "start":
+            self._render_justified(buf, rect, sizes, pos, end)
+            return
+        for c, size in zip(self.children, sizes, strict=True):
             if pos >= end:
                 break
             n = min(size, end - pos)
@@ -658,11 +678,42 @@ class Stack(Container):
                 c.render(buf, self._cross(c, rect, pos, n))
             pos += size + self.gap
 
+    def _render_justified(self, buf: Buffer, rect: Rect, sizes: list[int], pos: int, end: int) -> None:
+        """Draw the children with the free room of the main axis placed as `justify` says (kept apart from the
+        usual loop: most rows and columns start at the start, and that loop is the hot path of a frame)."""
+        for c, size, shift in zip(self.children, sizes, self._shifts(sizes, end - pos), strict=True):
+            pos += shift
+            if pos >= end:
+                break
+            n = min(size, end - pos)
+            if n > 0:
+                c.render(buf, self._cross(c, rect, pos, n))
+            pos += size + self.gap
+
+    def _shifts(self, sizes: list[int], main: int) -> list[int]:
+        """The cells of free room to leave before each child for `justify`: none when nothing is left over."""
+        n = len(sizes)
+        free = main - sum(sizes) - self.gap * max(0, n - 1)
+        if free <= 0 or not n:
+            return [0] * n
+        mode = self.justify
+        if mode in ("end", "center"):
+            return [free if mode == "end" else free // 2] + [0] * (n - 1)
+        if mode == "between":
+            starts = [free * i / max(1, n - 1) for i in range(n)] if n > 1 else [0.0]
+        else:  # around: half a share at each end; evenly: a whole share at each end
+            share = free / (n if mode == "around" else n + 1)
+            first = share / 2 if mode == "around" else share
+            starts = [first + share * i for i in range(n)]
+        offsets = [round(s) for s in starts]  # where each child starts, past the room before it
+        return [b - a for a, b in zip([0, *offsets], offsets, strict=False)]
+
     def _cross(self, c: Node, rect: Rect, pos: int, n: int) -> Rect:
         """Child area: the main axis is already decided; here `align` applies on the cross axis."""
         if self.horizontal:
-            if self.align == "stretch":
-                return Rect(pos, rect.y, n, rect.h)
+            if self.align == "stretch":  # as tall as the row, up to the child's own max_height
+                h = rect.h if c.max_height is None else min(rect.h, c.max_height)
+                return Rect(pos, rect.y, n, h)
             h = min(c.measure(n)[1], rect.h)
             off = {"start": 0, "center": (rect.h - h) // 2, "end": rect.h - h}[self.align]
             return Rect(pos, rect.y + off, n, h)

@@ -47,6 +47,11 @@ change in any minor version.
 - `Finder(boxed=True)`: the list in a box with the query over a rule inside it, the preview in the box beside.
   `find(..., boxed=True)` opens the finder that way, over the darkened screen, with no window around it; the
   editor example's file picker uses it.
+- `Row(..., justify=)` and `Col(..., justify=)`: where the room the children leave free goes ("start",
+  "center", "end", "between", "around", "evenly").
+- `min_height=` and `max_height=` on every node, as `min_width=` and `max_width=`: a growing child of a `Col`
+  stops at its `max_height`, and so does a child a `Row` stretches.
+- Demo: an Alignment page (align, justify and the height limits), out of the Boxes page.
 - `fuzzy_filter(text, rows)`: the rows whose letters appear in order, best first. The `:` prompt of the
   `ModalEditor`, the command field of the demo and the chat's `/` menu match with it.
 - `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The

@@ -270,6 +270,9 @@ App(Note(), layout_view).run()
 - `Fit({0: narrow, 80: medium, 120: wide})` desenha o filho certo para a largura disponível.
 - As bordas são `"square"` (o padrão; `set_border` troca), `"rounded"`, `"double"`, `"heavy"`, `"dashed"`,
   `"dotted"` e `"ascii"`. `Rule("part", align="center")` desenha uma linha com o título no meio.
+- `Row(a, b, c, justify="between")` distribui o espaço que os filhos deixam livre: "start" (o padrão),
+  "center", "end", "between", "around" ou "evenly"; `align=` posiciona no outro eixo. `min_height=` e
+  `max_height=` limitam a altura como `min_width=` e `max_width=` limitam a largura.
 - `Box` põe borda, padding, um título na borda de cima e um subtítulo na de baixo
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` é uma caixa cuja borda acende quando o foco está
   dentro. `style="on $surface"` preenche a caixa com uma cor.
@@ -984,7 +987,7 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 
 ## O demo
 
-`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 62 páginas: cada widget e
+`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 63 páginas: cada widget e
 suas opções, ao vivo, ao lado do código que o desenha. `ctrl+p` busca as páginas, `ctrl+t` troca o tema e `f12`
 salva um SVG da tela. A [referência](docs/README.md#reference) (em inglês) traz cada página com uma animação dela
 em uso e o código de exemplo.
