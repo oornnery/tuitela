@@ -268,6 +268,8 @@ App(Note(), layout_view).run()
   columns as it can; `Span(child, cols=2)` spans cells.
 - `Dock(body, top=, bottom=, left=, right=)` gives the edges their own size and the body the rest.
 - `Fit({0: narrow, 80: medium, 120: wide})` draws the child for the width it gets.
+- Borders are `"square"` (the default; `set_border` changes it), `"rounded"`, `"double"`, `"heavy"`, `"dashed"`,
+  `"dotted"` and `"ascii"`. `Rule("part", align="center")` draws a line with its title in the middle.
 - `Box` adds a border, padding, a title on the top border and a subtitle on the bottom one
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` is a box whose border lights up when the focus is
   inside. `style="on $surface"` fills it with a color.
@@ -392,9 +394,11 @@ App(Signup(), signup_view).run()
 - `value=` replaces the event's value: `Button("Remove", on_click=remove, value=i)` calls `remove(m, i)`. This
   is how per-item actions work without lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` makes any node a click target.
-- `solid=True` is a second look, a block of color instead of brackets: on a `Button` (always filled with its
-  variant's color; the focused one is lighter, bold and underlined), on the marks of a `Checkbox` and a
-  `RadioGroup`, and on the active tab of `Tabs`.
+- `solid=True` is a second look, blocks of color instead of brackets and lines: a `Button` always filled with
+  its variant's color (the focused one is lighter, bold and underlined), the marks of a `Checkbox`, a
+  `RadioGroup` and a `Stepper`, a `Switch` that says ON or OFF, a filled `Slider`, the active tab of `Tabs`, and
+  `Header` and `Footer` as bars. `set_solid(True)` makes it the default of every widget that does not say, the
+  buttons of the dialogs included.
 - `List`, `Table` and `Tree` also take a plain sequence; the App then keeps the marked row. Use `ListState`,
   `TableState` or `TreeState` when the model needs the index.
 
@@ -965,7 +969,7 @@ file and shell tools stay inside the current folder.
 
 ## The demo
 
-`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 61 pages: every widget and its
+`uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 62 pages: every widget and its
 options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctrl+t` changes the theme and
 `f12` saves an SVG of the screen. The [reference](docs/README.md#reference) has every page with an animation of
 it in use and its sample code.

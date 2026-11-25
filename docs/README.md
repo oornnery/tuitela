@@ -108,12 +108,12 @@ Where each name of the public API is shown:
 | `blend` | [Animations](visual.md#animations) |
 | `Box` | [Layout](basics.md#layout) · [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Loading](app.md#loading) |
 | `Breadcrumbs` | [Controls](input.md#controls) |
-| `Button` | [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
+| `Button` | [Looks](basics.md#looks) · [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
 | `Calendar` | [Input extras](input.md#input-extras) · [Widgets+](visual.md#widgets) |
 | `cancel` | [Workers](app.md#workers) |
 | `Canvas` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
 | `Center` | [Layout extras](basics.md#layout-extras) |
-| `Checkbox` | [Form](input.md#form) · [Buttons](input.md#buttons) |
+| `Checkbox` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `choose` | [Dialogs](app.md#dialogs) |
 | `Click` | [Events](app.md#events) |
 | `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
@@ -139,7 +139,7 @@ Where each name of the public API is shown:
 | `FinderState` | [Finder](data.md#finder) |
 | `Fireworks` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Fit` | [Layout](basics.md#layout) |
-| `Footer` | [Frame](basics.md#frame) |
+| `Footer` | [Looks](basics.md#looks) · [Frame](basics.md#frame) |
 | `Form` | [Forms extra](input.md#forms-extra) |
 | `FormField` | [Validation](input.md#validation) |
 | `FormItem` | [Forms extra](input.md#forms-extra) |
@@ -152,7 +152,7 @@ Where each name of the public API is shown:
 | `GraphNode` | [Diagrams](visual.md#diagrams) |
 | `GraphView` | [Diagrams](visual.md#diagrams) |
 | `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
-| `Header` | [Frame](basics.md#frame) · [Tools](app.md#tools) |
+| `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
 | `Help` | [Frame](basics.md#frame) |
 | `Image` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
@@ -196,7 +196,7 @@ Where each name of the public API is shown:
 | `pulse` | [Animations](visual.md#animations) |
 | `push` | [Screens](app.md#screens) |
 | `QRCode` | [Graphics](visual.md#graphics) |
-| `RadioGroup` | [Choices](input.md#choices) |
+| `RadioGroup` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Rain` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Row` | [Layout](basics.md#layout) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) |
@@ -209,10 +209,11 @@ Where each name of the public API is shown:
 | `Sequence` | [Diagrams](visual.md#diagrams) |
 | `SequenceView` | [Diagrams](visual.md#diagrams) |
 | `set_border` | [Tools](app.md#tools) |
+| `set_solid` | [Looks](basics.md#looks) |
 | `Setting` | [Settings](app.md#settings) |
 | `settings` | [Settings](app.md#settings) |
 | `Shimmer` | [JSON](data.md#json) · [Effect variants](visual.md#effect-variants) |
-| `Slider` | [Controls](input.md#controls) |
+| `Slider` | [Looks](basics.md#looks) · [Controls](input.md#controls) |
 | `Snow` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Spacer` | [Frame](basics.md#frame) |
 | `Span` | [Layout](basics.md#layout) |
@@ -220,13 +221,13 @@ Where each name of the public API is shown:
 | `Spinner` | [Charts](visual.md#charts) |
 | `SplitPane` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) |
 | `Stack` | [Boxes](basics.md#boxes) |
-| `Stepper` | [Choices](input.md#choices) |
+| `Stepper` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Style` | [Text](basics.md#text) |
 | `Suggest` | [Autocomplete](input.md#autocomplete) |
-| `Switch` | [Form](input.md#form) · [Buttons](input.md#buttons) |
+| `Switch` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Table` | [Layout extras](basics.md#layout-extras) · [Table](data.md#table) · [Data extras](data.md#data-extras) |
 | `TableState` | [Table](data.md#table) |
-| `Tabs` | [Choices](input.md#choices) · [Tabs](data.md#tabs) · [Data extras](data.md#data-extras) |
+| `Tabs` | [Looks](basics.md#looks) · [Choices](input.md#choices) · [Tabs](data.md#tabs) · [Data extras](data.md#data-extras) |
 | `Tags` | [Controls](input.md#controls) · [Input extras](input.md#input-extras) |
 | `Terminal` | [Terminal](app.md#terminal) |
 | `TerminalState` | [Terminal](app.md#terminal) |

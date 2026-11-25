@@ -19,6 +19,7 @@ from .stack import box_values
 FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
 
+SIDES = ("left", "center", "right")  # where a Rule puts its title
 LABEL_ROOM = 6  # columns a title leaves to the border: a corner, a line and a space on each side
 
 
@@ -320,15 +321,19 @@ class Collapsible(Widget):
 
 
 class Rule(Node):
-    """Horizontal line, with an optional title."""
+    """Horizontal line, with an optional title: at the left, or where `align` says ("center", "right")."""
 
     inert = True
-    __slots__ = ("char", "title")
+    __slots__ = ("align", "char", "title")
 
-    def __init__(self, title: str | None = None, *, style: StyleLike = "$border", char: str = "─", **layout) -> None:
+    def __init__(self, title: str | None = None, *, style: StyleLike = "$border", char: str = "─",
+                 align: str = "left", **layout) -> None:
         super().__init__(style, **layout)
+        if align not in SIDES:
+            raise ValueError(f"Rule: align must be one of {', '.join(SIDES)} (got {align!r})")
         self.title = title
         self.char = char
+        self.align = align
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, 1
@@ -338,4 +343,6 @@ class Rule(Node):
         buf.put(rect.x, rect.y, self.char * rect.w, cell, rect)
         if self.title:
             t = truncate(f" {self.title} ", max(0, rect.w - 4))
-            buf.put(rect.x + 2, rect.y, t, (self.style | Style(bold=True)).cell, rect)
+            free = rect.w - 4 - str_width(t)
+            x = rect.x + 2 + {"center": free // 2, "right": free}.get(self.align, 0)
+            buf.put(x, rect.y, t, (self.style | Style(bold=True)).cell, rect)

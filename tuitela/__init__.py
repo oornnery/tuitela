@@ -44,7 +44,15 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.geometry import Rect
     from .render.markup import markup
     from .render.node import Col, Component, Node, Row, Stack, Text, Widget, each, lazy, render, render_to_string
-    from .render.style import Style, color_mode, default_border, set_border, set_color_mode
+    from .render.style import (
+        Style,
+        color_mode,
+        default_border,
+        default_solid,
+        set_border,
+        set_color_mode,
+        set_solid,
+    )
     from .render.syntax import Code
     from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
     from .widgets.data.ast import ast_tree
@@ -226,6 +234,8 @@ _SOURCES = {
     "Text": "render.node",
     "color_mode": "render.style",
     "default_border": "render.style",
+    "default_solid": "render.style",
+    "set_solid": "render.style",
     "set_border": "render.style",
     "set_color_mode": "render.style",
     "Style": "render.style",
@@ -470,6 +480,7 @@ __all__ = [
     "decode_png",
     "decode_ppm",
     "default_border",
+    "default_solid",
     "drag_ghost",
     "dropped_paths",
     "each",
@@ -512,6 +523,7 @@ __all__ = [
     "set_at",
     "set_border",
     "set_color_mode",
+    "set_solid",
     "set_theme",
     "settings",
     "slide",

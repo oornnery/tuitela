@@ -14,7 +14,7 @@ from ...core.keys import PICK_KEYS, Click, Key
 from ...render.anim import blend
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Child, Rect, Widget, as_node
-from ...render.style import Style, StyleLike
+from ...render.style import Style, StyleLike, is_solid
 from ...render.text import str_width
 from .field import Callback
 
@@ -31,17 +31,18 @@ class Button(Widget):
     brackets, so two buttons never look selected at once. A click, enter or space calls `on_click`.
 
     `solid=True` is the other look: always a block of the variant color (`$border` for "default"), with no
-    brackets; the focused one is lighter, bold and underlined.
+    brackets; the focused one is lighter, bold and underlined. Left out, `set_solid` decides.
     """
 
     __slots__ = ("label", "solid", "variant")
 
     def __init__(self, label: str, *, on_click: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 variant: str = "default", solid: bool = False, style: StyleLike = None, **layout) -> None:
+                 variant: str = "default", solid: bool | None = None, style: StyleLike = None,
+                 **layout) -> None:
         super().__init__(style, key=key, value=value, on={"click": on_click}, **layout)
         self.label = label
         self.variant = variant
-        self.solid = solid
+        self.solid = is_solid(solid)
 
     def handles(self, msg: Any) -> bool:
         return "click" in self.on and (isinstance(msg, Click) or (isinstance(msg, Key) and msg.name in PICK_KEYS))

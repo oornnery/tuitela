@@ -38,9 +38,9 @@ def view(s: State):
             yield Footer(KEYS, "main", "v1.2", gap=RIGHT_GAP)
             yield Help(KEYS, wrap=False)
         with Row(gap=1):
-            with Panel(title="Rule(title, char=, style=)", grow=1):
+            with Panel(title="Rule(title, align=, char=, style=)", grow=1):
                 yield Rule()
-                yield Rule("section")
+                yield Rule("centered", align="center")
                 yield Rule("double", char="═", style="$primary")
             with Panel(title="Dock(body, top=, bottom=, left=, right=)", grow=1):
                 yield Dock(Text("body", align="center"), top=Text("top", style="$primary"),
@@ -60,7 +60,7 @@ Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)   # clock="%H:
 Footer()                      # the app's shortcuts and the focused widget's keys
 Footer([("ctrl+s", "save")], "main", "v1.2", gap=4)    # what goes at the right
 Help(pairs, wrap=False)       # the same line of keys, anywhere; cut, not wrapped
-Rule()     Rule("section")     Rule("double", char="═", style="$primary")
+Rule()     Rule("part", align="center")     Rule("double", char="═", style="$primary")
 Dock(body, top=bar, bottom=Footer(), left=menu)   # the edges keep their size
 Row(Text("left"), Spacer(), Clock())     # a Spacer takes the free columns
 ''', State(), update)

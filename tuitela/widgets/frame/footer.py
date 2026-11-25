@@ -10,9 +10,10 @@ from typing import Any
 
 from ...core.keymap import key_from_label, keys_in_label
 from ...core.keys import Press
+from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.node import Component, Node, Rect, Row, Text
-from ...render.style import StyleLike
+from ...render.style import StyleLike, is_solid
 from ...render.text import str_width
 
 
@@ -89,15 +90,17 @@ class Footer(Component):
         Footer([("ctrl+s", "send")]) # these (key, description) pairs instead
     """
 
-    __slots__ = ("gap", "keys", "right")
+    __slots__ = ("gap", "keys", "right", "solid")
 
     def __init__(self, keys: Iterable[tuple[str, str]] | None = None, *right: Any, gap: int = 2,
-                 **layout) -> None:
+                 solid: bool | None = None, **layout) -> None:
         super().__init__(**layout)
+        self.solid = is_solid(solid)
         self.keys = keys
         self.right = right
         self.gap = gap
 
     def build(self) -> Node:
         extras = [r if isinstance(r, Node) else Text(str(r), style="$muted", wrap=False) for r in self.right if r]
-        return Row(Help(self.keys, wrap=False, grow=1), *extras, gap=self.gap)
+        row = Row(Help(self.keys, wrap=False, grow=1), *extras, gap=self.gap)
+        return Box(row, style="on $surface") if self.solid else row  # solid: a bar from edge to edge

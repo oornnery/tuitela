@@ -268,6 +268,8 @@ App(Note(), layout_view).run()
   encaixa quantas colunas couberem; `Span(child, cols=2)` ocupa várias células.
 - `Dock(body, top=, bottom=, left=, right=)` dá às bordas o tamanho delas e ao corpo o resto.
 - `Fit({0: narrow, 80: medium, 120: wide})` desenha o filho certo para a largura disponível.
+- As bordas são `"square"` (o padrão; `set_border` troca), `"rounded"`, `"double"`, `"heavy"`, `"dashed"`,
+  `"dotted"` e `"ascii"`. `Rule("part", align="center")` desenha uma linha com o título no meio.
 - `Box` põe borda, padding, um título na borda de cima e um subtítulo na de baixo
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` é uma caixa cuja borda acende quando o foco está
   dentro. `style="on $surface"` preenche a caixa com uma cor.
@@ -393,9 +395,11 @@ App(Signup(), signup_view).run()
 - `value=` substitui o valor do evento: `Button("Remove", on_click=remove, value=i)` chama `remove(m, i)`. É
   assim que ações por item funcionam sem lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` transforma qualquer nó em alvo de clique.
-- `solid=True` é um segundo visual, um bloco de cor no lugar dos colchetes: num `Button` (sempre preenchido com
-  a cor da variante; o que tem o foco fica mais claro, em negrito e sublinhado), nas marcas de um `Checkbox` e
-  de um `RadioGroup`, e na aba ativa de `Tabs`.
+- `solid=True` é um segundo visual, blocos de cor no lugar de colchetes e linhas: um `Button` sempre preenchido
+  com a cor da variante (o que tem o foco fica mais claro, em negrito e sublinhado), as marcas de um `Checkbox`,
+  de um `RadioGroup` e de um `Stepper`, um `Switch` que diz ON ou OFF, um `Slider` preenchido, a aba ativa de
+  `Tabs`, e `Header` e `Footer` como barras. `set_solid(True)` torna esse o padrão de todo widget que não diz o
+  contrário, inclusive dos botões dos diálogos.
 - `List`, `Table` e `Tree` também aceitam uma sequência simples; aí o App guarda a linha marcada. Use
   `ListState`, `TableState` ou `TreeState` quando o modelo precisa do índice.
 
@@ -972,7 +976,7 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 
 ## O demo
 
-`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 61 páginas: cada widget e
+`uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 62 páginas: cada widget e
 suas opções, ao vivo, ao lado do código que o desenha. `ctrl+p` busca as páginas, `ctrl+t` troca o tema e `f12`
 salva um SVG da tela. A [referência](docs/README.md#reference) (em inglês) traz cada página com uma animação dela
 em uso e o código de exemplo.

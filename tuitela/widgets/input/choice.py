@@ -13,7 +13,7 @@ from ...core.keys import Click, Key, row_step
 from ...render.buffer import Buffer
 from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Widget
-from ...render.style import Style, StyleLike
+from ...render.style import Style, StyleLike, is_solid
 from ...render.text import str_width
 
 
@@ -30,11 +30,11 @@ class RadioGroup(Widget):
     __slots__ = ("options", "selected", "solid")
 
     def __init__(self, options: Sequence[str], selected: int | str = 0, *, on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, solid: bool = False,
+                 value: Any = UNSET, key: Hashable | None = None, solid: bool | None = None,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         self.options = options
-        self.solid = solid
+        self.solid = is_solid(solid)
         self.selected = options.index(selected) if isinstance(selected, str) else selected
 
     def _choice(self, msg: Any) -> int | None:
