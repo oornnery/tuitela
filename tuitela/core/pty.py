@@ -99,7 +99,8 @@ class PtyProcess:
             # preexec_fn: the child must take the pty as its controlling terminal (no other stdlib way on 3.10)
             self._popen = subprocess.Popen(  # noqa: S603 - argv list from the app, no shell
                 list(argv), stdin=slave, stdout=slave, stderr=slave, env=env, cwd=cwd,
-                start_new_session=True, preexec_fn=_take_terminal, close_fds=True)
+                start_new_session=True, preexec_fn=_take_terminal,  # noqa: PLW1509 - one ioctl in the child, before exec
+                close_fds=True)
         except BaseException:
             os.close(master)
             raise

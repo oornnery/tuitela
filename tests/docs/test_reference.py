@@ -78,8 +78,8 @@ def section(page: Page) -> str:
 def group_doc(group: str) -> str:
     links = " · ".join(f"**{g}**" if g == group else f"[{g}]({slug(g)}.md)" for g in GROUPS)
     head = (f"# {group}", "",
-            f"The {group} pages of the demo (`uv run tuitela`): what each one shows, how it looks and the code "
-            "behind it.", "",
+            (f"The {group} pages of the demo (`uv run tuitela`): what each one shows, how it looks and the code "
+             "behind it."), "",
             f"[Back to the gallery](README.md) · {links}", "")
     return "\n".join((*head, *(section(page) for page in demo.PAGES if page.group == group)))
 
@@ -95,8 +95,8 @@ def index() -> str:
     return "\n".join((
         START, "",
         "## Reference", "",
-        "Every page of the demo, with what it shows, an animation of it in use (a still when nothing on it "
-        "moves) and its sample code, one file per group:", "",
+        ("Every page of the demo, with what it shows, an animation of it in use (a still when nothing on it "
+         "moves) and its sample code, one file per group:"), "",
         groups, "",
         "Where each name of the public API is shown:", "",
         "| Name | Pages |", "|---|---|", *rows, "",

@@ -193,6 +193,8 @@ def open_bookmarks(m: Explorer):
 @update.key("S", help="size", when="on_folder")
 def measure(m: Explorer):
     key = m.key
+    if key is None:
+        return m
     return m.set(sizing=key), work(partial(folder_size, m.root, key), name="size", on_done=sized, on_error=unsized)
 
 
@@ -236,6 +238,8 @@ def create(m: Explorer, name: str, *, folder: str):
 
 @update.key("r", help="rename", when="marked")
 def ask_rename(m: Explorer):
+    if m.key is None:
+        return m
     return m, prompt(f"Rename {m.path.name} to", title="Rename", text=m.path.name,
                      on_submit=partial(renamed, key=m.key))
 
@@ -252,6 +256,8 @@ def renamed(m: Explorer, name: str, *, key: str):
 
 @update.key("d", help="delete", when="marked")
 def ask_delete(m: Explorer):
+    if m.key is None:
+        return m
     path = m.path
     what = f"the folder {path.name} and everything in it" if is_folder(path) else path.name
     return m, confirm(f"Delete {what}? This cannot be undone.", title="Delete", yes="Delete", danger=True,

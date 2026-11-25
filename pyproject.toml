@@ -71,6 +71,14 @@ select = [
     "S",            # bandit security checks
     "BLE",          # no blind `except Exception` without a reason
     "N",            # naming
+    "A",            # no name that hides a builtin (see flake8-builtins below for the API names that do)
+    "C90",          # a ceiling on branching in one function (see mccabe below)
+    "PLC", "PLE", "PLW",  # pylint: imports at the top of the module (PLC0415), plain errors and warnings
+    "T20",          # no `print` in the package
+    "ISC",          # no accidental string concatenation
+    "G", "LOG",     # logging calls
+    "PGH",          # no blanket `# noqa` or `# type: ignore`
+    "RSE", "SLOT", "T10", "EXE", "YTT", "ICN", "INT", "FA",  # small correctness checks, clean today
 ]
 ignore = [
     # Runtime aliases (`Event = Union[...]`, 7 cases). On 3.10 `A | B` also works at runtime,
@@ -90,17 +98,35 @@ ignore = [
     "PT011",
     # `Quit` is an exception used as a control signal, not an error.
     "N818",
+    # The theme, the default border, the color mode and the solid look are settings of the library: globals
+    # set through one function each (`set_theme`, `set_border`...).
+    "PLW0603",
+    # The render loops narrow their loop variable in place (`c, w = " ", 1`): one name per cell, no copy.
+    "PLW2901",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests: plain asserts, seeded random fuzzing and subprocess runs of the package are expected.
-"tests/**" = ["S101", "S311", "S603", "S607", "S108", "PERF401"]
+# Tests: plain asserts, seeded random fuzzing and subprocess runs of the package are expected; a test imports
+# inside itself what it checks is loaded lazily, and builds small callbacks in place.
+"tests/**" = ["S101", "S311", "S603", "S607", "S108", "PERF401", "PLC0415", "PLW0108"]
+# The examples are programs: they print their result (the inline ones return a value to a plain script).
+"examples/**" = ["T201"]
 # These files adjust sys.path before importing the example package.
 "examples/chat/__main__.py" = ["E402"]
 "tests/examples/test_chat.py" = ["E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["tuitela"]
+
+[tool.ruff.lint.flake8-builtins]
+# Names of the public API that are also builtins: a node's `id=`, the `quit` effect, `help=` on a shortcut,
+# `open=` on a Collapsible and the `format` of a clock.
+ignorelist = ["id", "quit", "help", "open", "format"]
+
+[tool.ruff.lint.mccabe]
+# The most branching a function has today, the message loop aside (it has a `noqa` with the reason): a new
+# function may not go past it. `complexipy` gives the finer picture when one needs splitting.
+max-complexity = 16
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
@@ -111,7 +137,16 @@ skips = ["B404", "B603"]
 python-version = "3.10"
 
 [tool.ty.src]
-include = ["tuitela"]
+# The package and the examples (what a user of the library writes). The chat example needs its own dependency
+# group, which the check does not install; the tests read models through `Tester` and are left to pytest.
+include = ["tuitela", "examples"]
+exclude = ["examples/chat"]
+
+[tool.ty.terminal]
+error-on-warning = true  # a warning fails the check, here and in CI
+
+[tool.ty.rules]
+unused-ignore-comment = "error"  # a `# type: ignore` that hides nothing is removed
 
 [tool.mypy]
 files = ["tuitela"]

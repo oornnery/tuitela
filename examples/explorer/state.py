@@ -64,7 +64,7 @@ class Explorer(Model):
     @property
     def key(self) -> str | None:
         found = self.tree.current
-        return found.key if found is not None else None
+        return str(found.key) if found is not None else None
 
     @property
     def marked(self) -> bool:

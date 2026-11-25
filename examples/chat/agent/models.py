@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import urllib.request
 from dataclasses import dataclass, field
 
 MODELS_URL = "https://openrouter.ai/api/v1/models"
@@ -56,9 +58,6 @@ def _model_limits(item: dict) -> tuple[int, float, float]:
 # MODELS_URL is a fixed https URL, so the urlopen below (bandit B310) cannot open a file: or custom scheme.
 def fetch_models():
     """Cmd (runs in a thread): fetch every OpenRouter model that accepts tools."""
-    import json
-    import urllib.request
-
     try:
         with urllib.request.urlopen(MODELS_URL, timeout=MODELS_TIMEOUT) as resp:  # nosec B310
             data = json.load(resp).get("data", [])

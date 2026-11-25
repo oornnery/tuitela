@@ -60,7 +60,7 @@ class Mux(Model):
 
     def new_term(self) -> tuple[Mux, Any, int]:
         term = TerminalState(id=self.next_id, escape=(PREFIX,))
-        return self.set(terms=(*self.terms, term), next_id=self.next_id + 1), term.start(), term.id
+        return self.set(terms=(*self.terms, term), next_id=self.next_id + 1), term.start(), self.next_id
 
 
 # ---------------------------------------------------------------- layout trees

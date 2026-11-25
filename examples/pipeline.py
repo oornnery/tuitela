@@ -7,12 +7,13 @@ Drag boxes and wires with the mouse; ctrl+t switches the theme.
 """
 
 import operator
+from collections.abc import Callable
 
 from tuitela import App, Footer, Header, Model, Panel, Update
 from tuitela.graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 
 # kind -> (title, inputs, function of the input values); "number" boxes hold their own value
-OPERATIONS = {
+OPERATIONS: dict[str, tuple[str, tuple[str, ...], Callable[..., int]]] = {
     "add": ("Add", ("a", "b"), operator.add),
     "mul": ("Multiply", ("a", "b"), operator.mul),
     "neg": ("Negate", ("x",), operator.neg),
