@@ -38,6 +38,7 @@ def test_profiled_app_prints_a_summary_on_exit(monkeypatch, capsys):
     assert report.startswith("tuitela profile: ")
     for phase in (*PHASES, "total", "messages"):
         assert f"\n{phase}" in report
+    assert app._meter is not None
     frames = app._meter.frames
     assert len(frames) >= 2 and all(f["render"] > 0 for f in frames)
 

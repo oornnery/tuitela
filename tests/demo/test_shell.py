@@ -80,7 +80,7 @@ def test_page_timers_run_on_the_page_state_only_while_it_is_open():
     t.press(" ").tick()
     assert len(t.model.state.log) == 2  # paused: the timer is off
     t.app.model = t.model.go(section_of("Text"))
-    assert all("new_line" not in repr(e.msg) for e in demo.update.timers(t.model))
+    assert all("new_line" not in repr(getattr(e, "msg", e)) for e in demo.update.timers(t.model))
 
 
 def test_footer_shows_the_page_keys_and_the_gallery_keys():

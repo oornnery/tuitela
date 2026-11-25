@@ -100,7 +100,8 @@ def test_box_bg_inherited_by_text():
 def test_key_parser():
     p = KeyParser()
     keys = p.feed(b"a\x1b[A\x1b[1;5C\r\x7f\x03\x1b\x1b[Z")
-    assert [k.name for k in keys] == ["a", "up", "ctrl+right", "enter", "backspace", "ctrl+c", "esc", "shift+tab"]
+    names = [getattr(k, "name", k) for k in keys]
+    assert names == ["a", "up", "ctrl+right", "enter", "backspace", "ctrl+c", "esc", "shift+tab"]
     # utf-8 split across reads
     data = "ç".encode()
     assert p.feed(data[:1]) == []

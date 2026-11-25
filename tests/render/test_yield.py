@@ -49,6 +49,7 @@ def test_with_collects_the_yields_inside_it_in_order():
 
 def test_the_with_containers_are_frozen_and_hold_their_yields():
     root = Box(nested(("z",), True)).child
+    assert isinstance(root, Col)
     row = root.children[1]
     assert isinstance(row, Row) and isinstance(row.children, tuple) and len(row.children) == 3
 

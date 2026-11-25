@@ -122,7 +122,7 @@ def reorder(items: tuple, source_index: int, target_index: int) -> tuple:
     return move(tuple(items), source_index, target_index - source_index)[0]
 
 
-def move_between(lists: Mapping[Hashable, tuple], source: tuple, target: Any) -> dict:
+def move_between(lists: Mapping[Any, tuple], source: tuple, target: Any) -> dict:
     """Move the item `source = (list, index)` to `target = (list, index)` or to the end of `target = list`.
     Return a new dict with the changed lists (the original does not change).
 

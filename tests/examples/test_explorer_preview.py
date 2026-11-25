@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Bitmap
+from tuitela import App, Bitmap, Image
 from tuitela.core.effects import Call
 from tuitela.graphics.image import load_bitmap
 from tuitela.render.node import render
@@ -128,7 +128,8 @@ def test_large_images_are_refused_before_decoding(root, monkeypatch):
 def test_decoded_images_are_shrunk_before_they_reach_the_view(root):
     (root / "wide.png").write_bytes(png(preview.PREVIEW_SIDE * 2, 4))
     node = preview.preview(root, root / "wide.png")
-    assert isinstance(node.source, Bitmap) and (node.source.width, node.source.height) == (preview.PREVIEW_SIDE, 2)
+    assert isinstance(node, Image) and isinstance(node.source, Bitmap)
+    assert (node.source.width, node.source.height) == (preview.PREVIEW_SIDE, 2)
 
 
 def test_the_finder_preview_does_not_decode_images(root, monkeypatch):

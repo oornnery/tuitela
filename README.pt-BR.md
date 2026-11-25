@@ -398,8 +398,11 @@ App(Signup(), signup_view).run()
 - `Autocomplete(m.draft, suggestions=rows, index=m.menu, columns=True)` é uma linha de comando: os nomes em
   colunas sobre o campo e a descrição do marcado numa caixa. `ModalEditor(commands=...)` mostra o mesmo sobre o
   prompt `:`, com busca fuzzy, e `info=` põe o texto do próprio app na linha de status.
+  `fuzzy_filter(text, rows)` mantém as linhas cujas letras aparecem em ordem, a melhor primeiro: a mesma busca
+  para linhas suas.
 - `Help(pairs, rows=True)` lista um atalho por linha: num `Panel` com título, é o menu de uma tecla.
-  `Finder(m.files, preview=show, boxed=True)` desenha a lista e a prévia cada uma numa caixa.
+  `Finder(m.files, preview=show, boxed=True)` desenha a lista e a prévia cada uma numa caixa, e
+  `find(..., boxed=True)` abre assim, sem janela em volta.
 - `solid=True` é um segundo visual, blocos de cor no lugar de colchetes e linhas: um `Button` sempre preenchido
   com a cor da variante (o que tem o foco fica mais claro, em negrito e sublinhado), as marcas de um `Checkbox`,
   de um `RadioGroup` e de um `Stepper`, um `Switch` que diz ON ou OFF, um `Slider` preenchido, a aba ativa de

@@ -13,7 +13,7 @@ def test_one_plain_string_builds_the_same_text_as_spans():
 def test_row_and_col_share_one_constructor_and_differ_by_direction():
     row, col = Row("a", None, Text("b"), gap=1, grow=1), Col("a", Text("b"))
     assert (row.horizontal, col.horizontal, row.gap, row.grow) == (True, False, 1, 1)
-    assert [c.plain for c in row.children] == ["a", "b"]
+    assert [c.plain for c in row.children if isinstance(c, Text)] == ["a", "b"]
     assert render_to_string(row, 5, 1) == "a b" and render_to_string(col, 2, 2) == "a\nb"
 
 
@@ -25,4 +25,4 @@ def items():
 
 def test_a_collected_view_holds_nodes_only_and_grows_with_its_children():
     column = as_node(items())
-    assert [type(c) for c in column.children] == [Text, Text] and column.grow == 1
+    assert isinstance(column, Col) and [type(c) for c in column.children] == [Text, Text] and column.grow == 1

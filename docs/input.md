@@ -140,12 +140,13 @@ description of the marked one in a box.
 field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
+rows = fuzzy_filter(m.draft.value, COMMANDS)        # letters in order, best first
 Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
              keeps=("tab",), max_rows=3, columns=True,    # a plain Field: your rows,
              on_change=edited, on_submit=run)             # shown as a command line
 ```
 
-Names in the sample: `Autocomplete`, `Suggest`.
+Names in the sample: `Autocomplete`, `fuzzy_filter`, `Suggest`.
 
 The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages/input/autocomplete.py).
 

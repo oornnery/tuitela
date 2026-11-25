@@ -16,7 +16,7 @@ def open_page(name: str) -> Tester:
 
 def test_each_key_of_a_footer_hint_is_its_own_button():
     buf = render(Help([("↑/k/↓/j", "move"), ("←↑↓→", "day"), ("/", "search")], wrap=False), 60, 1)
-    keys = {(r.x, target.key) for target, r in buf.regions}
+    keys = {(r.x, target.key) for target, r in buf.regions if isinstance(target, Press)}
     assert {(0, "up"), (2, "k"), (4, "down"), (6, "j")} <= keys  # one button per key
     assert {"left", "up", "down", "right", "/"} <= {key for _, key in keys}
     whole = next(r for target, r in buf.regions if target == Press("up") and r.w > 1)

@@ -172,6 +172,7 @@ def expected_rgba(color_type: int, lines: list[bytes], palette=None, alpha=None)
             elif color_type == 2:
                 out += line[x * 3 : x * 3 + 3] + b"\xff"
             elif color_type == 3:
+                assert palette is not None and alpha is not None
                 i = line[x]
                 out += bytes(palette[i]) + bytes((alpha[i] if i < len(alpha) else 255,))
             elif color_type == 4:

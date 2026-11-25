@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .... import Button, Col, Model, Rule, Text, Update, Wrap, alert, choose, confirm, find, markup, prompt, toast
+from .... import Button, Col, Model, Text, Update, Wrap, alert, choose, confirm, find, markup, prompt, toast
 from ...page import Page
 
 KINDS = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal: on_close"), ("c", "confirm", "yes/no: on_yes, on_no, danger"),
            ("o", "choose", "options as buttons: on_pick, on_cancel"), ("p", "prompt", "asks for text: on_submit"),
            ("l", "commands", "find with notes: (text, value, note)"), ("f", "find", "fuzzy finder with a preview"),
+           ("b", "boxed", "find(..., boxed=True): two boxes, no window"),
            ("n", "toast", "notification: kind, title, subtitle, seconds"))
 FILES = ("src/app.py", "src/models/user.py", "tests/test_app.py", "docs/guide.md", "README.md")
 FOODS = (("apple", "apple", "fruit"), ("carrot", "carrot", "vegetable"), ("rice", "rice", "grain"),
@@ -74,6 +75,10 @@ def open_find(s: State):
     return s, find(FILES, title="Find a file", preview=preview, on_pick=answered, on_cancel=cancelled)
 
 
+def open_boxed(s: State):
+    return s, find(FILES, preview=preview, on_pick=answered, on_cancel=cancelled, boxed=True)
+
+
 def open_toast(s: State):
     kind = KINDS[s.toasts % len(KINDS)]
     shown = f"{s.toasts + 1} shown"
@@ -81,7 +86,8 @@ def open_toast(s: State):
 
 
 OPEN: dict[str, Callable[..., Any]] = {"a": open_alert, "c": open_confirm, "o": open_choose, "p": open_prompt,
-                                       "l": open_commands, "f": open_find, "n": open_toast}
+                                       "l": open_commands, "f": open_find, "b": open_boxed,
+                                       "n": open_toast}
 update = Update.from_keys(OPEN)
 
 
@@ -96,7 +102,6 @@ def view(s: State):
             for i, (k, name, _) in enumerate(ACTIONS):
                 yield Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
         yield markup(f"[$muted]last answer:[/] [bold]{s.reply}")
-        yield Rule()
         for k, name, desc in ACTIONS:
             yield Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted"))
 
@@ -105,6 +110,6 @@ PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command l
 return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
 return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
 return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
-return m, find(files, preview=show, on_pick=open_file)
+return m, find(files, preview=show, on_pick=open_file)     # boxed=True: two boxes
 return m, toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")   # in a box
 ''', State(), update)

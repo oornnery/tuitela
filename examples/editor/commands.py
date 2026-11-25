@@ -129,7 +129,7 @@ def find_file(m: Editor):
     if not m.files:
         return m, toast("still indexing the project…")
     items = [(name, str(m.root / name)) for name in m.files]
-    return m, find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}")
+    return m, find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}", boxed=True)
 
 
 def preview(value: str):

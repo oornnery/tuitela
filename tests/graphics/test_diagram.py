@@ -117,6 +117,19 @@ SEQUENCE = "\n".join((
 
 
 
+def flow(source: str) -> Graph:
+    """A diagram the test knows is a flowchart."""
+    found = parse_diagram(source)
+    assert isinstance(found, Graph)
+    return found
+
+
+def parsed_sequence(source: str) -> Sequence:
+    """A diagram the test knows is a sequence."""
+    found = parse_diagram(source)
+    assert isinstance(found, Sequence)
+    return found
+
 def three(direction="down"):
     return Graph(direction=direction).add(
         GraphNode("a", "Source"), GraphNode("b", "Step", shape="round"), GraphNode("c", "End", shape="circle"),
@@ -184,7 +197,7 @@ def test_invalid_inputs_raise_clear_errors(make, message):
 
 def test_add_rejects_other_types():
     with pytest.raises(TypeError):
-        Graph().add("a")  # type: ignore[arg-type]
+        Graph().add("a")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 # ---------------------------------------------------------------- layout
@@ -406,7 +419,7 @@ sequence
 
 
 def test_parse_native_flow():
-    g = parse_diagram(NATIVE_FLOW)
+    g = flow(NATIVE_FLOW)
     assert isinstance(g, Graph) and g.direction == "right"
     assert [(n.id, n.label, n.shape) for n in g.nodes] == [
         ("A", "Start", "box"), ("B", "Decision", "diamond"), ("C", "Process", "round"), ("D", "End", "circle")]
@@ -419,7 +432,7 @@ def test_parse_native_flow():
     ("graph TD", "down"), ("graph TB", "down"), ("flowchart LR", "right"), ("graph BT", "up"), ("graph RL", "left"),
 ])
 def test_flow_headers(header, direction):
-    assert parse_diagram(f"{header}\n  A --> B").direction == direction
+    assert flow(f"{header}\n  A --> B").direction == direction
 
 
 @pytest.mark.parametrize(("arrow", "kind"), [
@@ -427,19 +440,19 @@ def test_flow_headers(header, direction):
     ("===", "thick"),
 ])
 def test_each_edge_kind(arrow, kind):
-    g = parse_diagram(f"graph TD\n  A {arrow} B")
+    g = flow(f"graph TD\n  A {arrow} B")
     assert g.edges[0].kind == kind
     assert kind in EDGE_KINDS
 
 
 def test_mermaid_flow_chains_quotes_and_line_breaks():
-    g = parse_diagram('%% comment\nflowchart LR\n  A["Hello<br>world"]-->B-->|x|C;\n  B --- A\n')
+    g = flow('%% comment\nflowchart LR\n  A["Hello<br>world"]-->B-->|x|C;\n  B --- A\n')
     assert g.node("A").label == "Hello\nworld"
     assert [(e.source, e.target, e.label) for e in g.edges] == [("A", "B", ""), ("B", "C", "x"), ("B", "A", "")]
 
 
 def test_bare_reference_keeps_earlier_shape_and_later_shape_wins():
-    g = parse_diagram("flow\n  A(One) --> B\n  B --> A\n  B{Two}")
+    g = flow("flow\n  A(One) --> B\n  B --> A\n  B{Two}")
     assert g.node("A").shape == "round" and g.node("B").shape == "diamond" and g.node("B").label == "Two"
 
 
@@ -460,7 +473,7 @@ def test_english_sequence_keywords_match_portuguese_aliases():
 
 
 def test_parse_native_sequence():
-    s = parse_diagram(NATIVE_SEQUENCE)
+    s = parsed_sequence(NATIVE_SEQUENCE)
     assert isinstance(s, Sequence) and s.participants == ("Browser", "API", "Store")
     assert [(st.kind, st.source, st.target, st.text) for st in s.steps] == [
         ("message", "Browser", "API", "GET /users"), ("message", "API", "Store", "SELECT"),
@@ -469,7 +482,7 @@ def test_parse_native_sequence():
 
 
 def test_parse_mermaid_sequence():
-    s = parse_diagram("""sequenceDiagram
+    s = parsed_sequence("""sequenceDiagram
     autonumber
     participant C as Client
     participant S
@@ -519,7 +532,7 @@ def test_diagram_widget_shows_errors_instead_of_raising():
 
 
 def test_diagram_widget_click_targets():
-    g = parse_diagram(NATIVE_FLOW)
+    g = flow(NATIVE_FLOW)
     lay = layout_graph(g)
     buf = render(Diagram(NATIVE_FLOW, selected="B", id="d"), lay.width, lay.height)
     box = lay.box("C")
@@ -528,7 +541,7 @@ def test_diagram_widget_click_targets():
 
 def test_flow_accepts_label_in_the_middle_of_the_arrow():
     source = "flow\n A -- yes --> B\n B -. maybe .-> C\n C == now ==> D\n D --- E --> F\n A -- prepaid --- F"
-    graph = parse_diagram(source)
+    graph = flow(source)
     assert [(e.source, e.target, e.label, e.kind) for e in graph.edges] == [
         ("A", "B", "yes", "arrow"), ("B", "C", "maybe", "dotted"), ("C", "D", "now", "thick"),
         ("D", "E", "", "line"), ("E", "F", "", "arrow"), ("A", "F", "prepaid", "line")]

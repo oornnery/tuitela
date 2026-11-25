@@ -141,12 +141,14 @@ skips = ["B404", "B603"]
 
 [tool.ty.environment]
 python-version = "3.10"
+# the tests import the example packages (`monitor`, `editor`...) and their own helpers (`conftest`)
+extra-paths = ["examples", "tests"]
 
 [tool.ty.src]
-# The package and the examples (what a user of the library writes). The chat example needs its own dependency
-# group, which the check does not install; the tests read models through `Tester` and are left to pytest.
-include = ["tuitela", "examples"]
-exclude = ["examples/chat"]
+# The package, the examples (what a user of the library writes) and the tests. The chat example and its test
+# need their own dependency group, which the check does not install.
+include = ["tuitela", "examples", "tests"]
+exclude = ["examples/chat", "tests/examples/test_chat.py"]
 
 [tool.ty.terminal]
 error-on-warning = true  # a warning fails the check, here and in CI

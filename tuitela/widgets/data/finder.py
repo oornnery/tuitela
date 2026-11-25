@@ -22,7 +22,8 @@ from ...core.effects import Pop, Push, answer, dialog
 from ...core.keys import Click, Key, Paste, Scroll
 from ...core.state import Field, Model, clamp
 from ...layout.box import Panel
-from ...layout.overlay import Modal
+from ...layout.overlay import BACKDROP, Modal
+from ...layout.stack import Align
 from ...render.buffer import Buffer
 from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Child, Text, Widget
@@ -144,6 +145,16 @@ def rank(query: str, texts: Sequence[str], lowered: Sequence[str], candidates: S
 
 
 # ---------------------------------------------------------------- state
+
+
+def fuzzy_filter(query: str, items: Sequence[Any]) -> list[Any]:
+    """The items whose text has the letters of `query` in order, best match first (ties: the shorter text, then
+    their order). An item is a str or a tuple whose first element is its text (`(name, description)`).
+
+        fuzzy_filter("wq", [("write", "..."), ("write-quit", "...")])     # [("write-quit", "...")]
+    """
+    texts = [_text_of(item) for item in items]
+    return [items[i] for i in rank(query, texts, [t.lower() for t in texts], range(len(items)))]
 
 
 def _text_of(item: Any) -> str:
@@ -412,9 +423,15 @@ class FindDialog(Model):
     finder: FinderState
     title: str = "Find"
     preview: Callable[[Any], Child] | None = None
+    boxed: bool = False
 
 
-def _view(f: FindDialog) -> Modal:
+def _view(f: FindDialog) -> Align:
+    if f.boxed:  # the boxes of the finder over the darkened screen, with no window around them
+        width = FINDER_DIALOG_WIDTH if f.preview is not None else FINDER_DIALOG_PLAIN_WIDTH
+        finder = Finder(f.finder, preview=f.preview, boxed=True, on_pick=_picked, id=FINDER_TAG, width=width,
+                        height=FINDER_DIALOG_ROWS + BOX_ROWS)
+        return Align(finder, "center", "middle", margin=1, backdrop=True, shadow=True, id=BACKDROP, grow=1)
     return Modal(
         Finder(f.finder, preview=f.preview, height=FINDER_DIALOG_ROWS, on_pick=_picked, id=FINDER_TAG),
         Text(""),
@@ -429,12 +446,17 @@ def _picked(f: FindDialog, value: Any) -> tuple[FindDialog, Pop]:
 
 
 def find(items: Sequence[Any], *, on_pick: Callable | None = None, on_cancel: Callable | None = None,
-         preview: Callable[[Any], Child] | None = None, title: str = "Find", query: str = "") -> Push:
+         preview: Callable[[Any], Child] | None = None, title: str = "Find", query: str = "",
+         boxed: bool = False) -> Push:
     """Fuzzy finder in a modal: calls `on_pick(model, value)` or `on_cancel(model)`. Items: str, (text, value) or
     (text, value, note), the note drawn muted on the right (a command palette: the command's key or help).
 
         return m, find(m.files, on_pick=open_file, preview=show)
         return m, find([("Save", "save", "ctrl+s"), ("Quit", "quit", "q")], title="Commands", on_pick=run)
+        return m, find(m.files, on_pick=open_file, preview=show, boxed=True)   # boxes, no window around them
+
+    `boxed=True` draws the finder's boxed look (`Finder(boxed=True)`) over the darkened screen, without the
+    window, its title or the line of keys.
     """
     state = FinderState(tuple(items), query=Field(query))
-    return dialog(FindDialog(state, title, preview), _view, on_pick=on_pick, on_cancel=on_cancel)
+    return dialog(FindDialog(state, title, preview, boxed), _view, on_pick=on_pick, on_cancel=on_cancel)

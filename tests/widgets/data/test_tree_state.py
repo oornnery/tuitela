@@ -82,7 +82,8 @@ def test_plain_roots_the_app_keeps_the_mark_and_what_is_open():
 
 def test_with_roots_follows_the_marked_node_by_id():
     s = TreeState(ROOTS, index=2)
-    assert s.with_roots(ROOTS[::-1]).current.label == "README.md"
+    current = s.with_roots(ROOTS[::-1]).current
+    assert current is not None and current.label == "README.md"
 
 
 def picked_path(m: Explorer, node: TreeNode) -> Explorer:

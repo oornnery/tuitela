@@ -79,7 +79,7 @@ class MenuState(Model):
     mouse hover are handled too; `_picked(ev, tag)` tells the chosen item.
     """
 
-    items: tuple = ()
+    items: Sequence = ()  # any sequence of items: kept as a tuple of MenuItem
     index: int = 0
     horizontal: bool = False
     sub: MenuState | None = None

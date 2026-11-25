@@ -146,6 +146,7 @@ Where each name of the public API is shown:
 | `FormState` | [Forms extra](input.md#forms-extra) |
 | `frame_now` | [Animations](visual.md#animations) |
 | `FrameMeter` | [Tools](app.md#tools) |
+| `fuzzy_filter` | [Autocomplete](input.md#autocomplete) |
 | `Gauge` | [Timers](visual.md#timers) |
 | `Graph` | [Diagrams](visual.md#diagrams) |
 | `GraphEdge` | [Diagrams](visual.md#diagrams) |

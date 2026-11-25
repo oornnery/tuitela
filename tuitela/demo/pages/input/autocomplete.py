@@ -4,7 +4,7 @@ description of the marked one in a box."""
 
 from __future__ import annotations
 
-from .... import Autocomplete, Col, Field, FormField, Model, Suggest, Text, Update
+from .... import Autocomplete, Col, Field, FormField, Model, Suggest, Text, Update, fuzzy_filter
 from ...page import Page
 
 HEADERS = (
@@ -32,7 +32,7 @@ class State(Model):
     @property
     def rows(self) -> tuple[tuple[str, str], ...]:
         text = self.draft.value
-        return tuple(c for c in COMMANDS if c[0].startswith(text)) if text.startswith("/") else ()
+        return tuple(fuzzy_filter(text, COMMANDS)) if text.startswith("/") else ()  # "/tm" finds /theme
 
     @property
     def choosing(self) -> bool:
@@ -85,6 +85,7 @@ PAGE = Page("Autocomplete", "Input", "suggestions in a floating dropdown, by pre
 field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
+rows = fuzzy_filter(m.draft.value, COMMANDS)        # letters in order, best first
 Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
              keeps=("tab",), max_rows=3, columns=True,    # a plain Field: your rows,
              on_change=edited, on_submit=run)             # shown as a command line

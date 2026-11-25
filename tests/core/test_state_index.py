@@ -12,11 +12,11 @@ class Labelled(Model):
 
 
 class InDict(Model):
-    fields: dict = None  # type: ignore[assignment]
+    fields: dict = None  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
 
 class InList(Model):
-    fields: list = None  # type: ignore[assignment]
+    fields: list = None  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
 
 def test_a_state_after_a_plain_value_in_a_tuple_keeps_its_edits():

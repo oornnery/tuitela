@@ -13,6 +13,8 @@ from tuitela import (
     Spacer,
     Text,
     Update,
+    find,
+    fuzzy_filter,
     render_to_string,
 )
 from tuitela.testing import Tester
@@ -113,3 +115,42 @@ def test_the_editor_matches_its_commands_by_scattered_letters_best_first():
     t.press("esc", ":").type("wr")
     names = next(line for line in t.screen().splitlines() if "write-quit" in line)
     assert names.index("write ") < names.index("write-quit")  # the closer match comes first
+
+
+def test_fuzzy_filter_keeps_the_rows_whose_letters_appear_in_order_best_first():
+    rows = (("write", "w"), ("write-quit", "wq"), ("quit", "q"), ("theme", "t"))
+    assert [name for name, _ in fuzzy_filter("wq", rows)] == ["write-quit"]
+    assert [name for name, _ in fuzzy_filter("wr", rows)] == ["write", "write-quit"]  # the shorter one first
+    assert fuzzy_filter("", rows) == list(rows)  # nothing typed: every row, in its order
+    assert fuzzy_filter("th", ["theme", "path"]) == ["theme", "path"]  # plain strings too
+
+
+class Files(Model):
+    opened: str = ""
+
+
+def opened(m: Files, path: str) -> Files:
+    return m.set(opened=path)
+
+
+def open_finder(m: Files):
+    return m, find(("app.py", "view.py", "README.md"), on_pick=opened, preview=about_file, boxed=True)
+
+
+def about_file(path: str) -> Text:
+    return Text(f"about {path}")
+
+
+def test_a_boxed_find_dialog_is_two_boxes_with_no_window_around_them():
+    t = Tester(App(Files(), Update.from_keys({"f": open_finder}), notes_view_of_files), (70, 16))
+    t.press("f")
+    lines = t.screen().splitlines()
+    top = next(i for i, line in enumerate(lines) if line.count("┌") == 2)  # the list and the preview, side by side
+    assert "─ Find ─" not in t.screen() and "enter pick" not in t.screen()  # no window title, no line of keys
+    assert "─ app.py ─" in lines[top] and "about app.py" in t.screen()
+    t.type("vi").press("enter")
+    assert t.model.opened == "view.py" and t.dialog is None
+
+
+def notes_view_of_files(m: Files):
+    return Text(f"opened {m.opened or '-'}")
