@@ -149,7 +149,6 @@ def custom(m: Timers):
     return m, prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
 
 
-
 def quit_question(m: Timers) -> str | None:
     """q and ctrl+c ask first while a timer runs."""
     return "A timer is running. Quit anyway?" if m.running else None

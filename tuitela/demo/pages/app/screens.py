@@ -51,7 +51,6 @@ def screen(r: Rename):
         yield Footer()
 
 
-
 class State(Model):
     name: str = "untitled"
     answers: tuple[str, ...] = ()

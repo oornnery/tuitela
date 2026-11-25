@@ -75,7 +75,6 @@ def view(s: State):
         yield hint(s)
 
 
-
 CODE = '''
 class M(Model):
     term: TerminalState = TerminalState(escape=("f6",))  # f6 never reaches the shell

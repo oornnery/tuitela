@@ -50,7 +50,6 @@ def view(s: State):
             yield Button("target B", variant="success", id="B")
 
 
-
 PAGE = Page("Events", "App", "keys, clicks and scrolling arrive as messages", view, '''
 @update.on((Key, Click, Scroll))       # any of them: record it in the state
 def record(s, msg):

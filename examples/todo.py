@@ -52,7 +52,6 @@ def clear_done(m: Todos):
     return m, confirm(f"Remove {m.done} done task(s)?", yes="Remove", danger=True, on_yes=remove_done)
 
 
-
 def item(t: Todo) -> Text:
     if t.done:
         return Text(("✓ ", "$success"), (t.title, "strike $muted"))

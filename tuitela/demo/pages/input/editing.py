@@ -34,7 +34,6 @@ def view(s: State):
         yield Help(KEYS)
 
 
-
 def to_search(s: State):
     return s, focus("query")
 

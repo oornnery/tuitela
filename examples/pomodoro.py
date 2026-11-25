@@ -54,7 +54,6 @@ def reset(m: Pomodoro) -> Pomodoro:
     return m.set(left=m.total, running=False)
 
 
-
 def quit_question(m: Pomodoro) -> str | None:
     """q and ctrl+c ask first while the clock runs."""
     return "The clock is running. Quit anyway?" if m.running else None

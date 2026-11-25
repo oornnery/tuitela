@@ -43,7 +43,6 @@ def view(s: State):
         yield Log(s.log, timestamps=True, grow=1)
 
 
-
 PAGE = Page("Live log", "App", "@update.every timer + a Log that follows the end", view, '''
 @update.every(0.4, unless="paused")          # runs only while the page is open
 def new_line(m): return m.set(log=m.log.write("saved", level="success"))

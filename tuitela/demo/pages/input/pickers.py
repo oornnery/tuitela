@@ -51,7 +51,6 @@ def view(s: State):
         yield Text("a file dropped onto the terminal while the dialog is open is picked right away", style="$muted")
 
 
-
 def file_picked(s: State, path: Path) -> State:
     return s.set(file=path.name, last="on_pick(m, Path)")
 

@@ -111,7 +111,6 @@ def change_number(m: Pipeline, key):
     return refresh(m.set(numbers=numbers, status=f"{selected} = {dict(numbers)[selected]}"))
 
 
-
 def changed(m: Pipeline, change: Edit) -> Pipeline:
     """A wire or a box changed (already applied to `m.editor`): forget removed boxes and recompute."""
     if change.kind == "moved":
