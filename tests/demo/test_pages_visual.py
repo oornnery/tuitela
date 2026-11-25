@@ -15,7 +15,9 @@ from tuitela.demo.pages.visual import (
     graphics,
     logo,
     nodes,
+    options,
     timers,
+    variants,
     widgets,
 )
 
@@ -163,3 +165,50 @@ def test_widgets_calendar_picks_a_day(open_page):
     assert t.model.picked == f"{t.model.day.value:%Y-%m-%d}" and t.model.picked in t.screen()
     t.tick()
     assert t.model.t == 1
+
+
+def test_chart_options_page_draws_every_variation(open_page):
+    screen = open_page(options.PAGE).screen()
+    assert screen.count("■") >= 2 * options.WEEKS * 7  # the two heatmaps
+    assert "labels=False" in screen and "legend=False" in screen
+    assert "█" in screen and "▀" in screen  # the half-block canvas
+    assert "•" in screen  # the char canvas
+    assert screen.count("└┬") == 2  # two plots, each with its x axis
+
+
+def test_chart_options_zoomed_plot_keeps_its_limits(open_page):
+    screen = open_page(options.PAGE).screen()
+    axis = next(line for line in screen.splitlines() if " 3  " in line and " 4  " in line)
+    zoomed = axis.split("│ │")[1]
+    assert zoomed.split() == ["2", "3", "4", "5", "6", "│"]  # xlim=(2, 6); the plot beside it starts at 0
+    assert "━ sin" in screen and screen.count("━ sin") == 1  # legend=False on the zoomed one
+
+
+def test_effect_variants_play_again_on_enter(open_page):
+    t = open_page(variants.PAGE)
+    screen = t.screen()
+    assert all(name in screen for name in ("Rain", "Snow", "Fireworks", "Logo", "Reveal", "Shimmer"))
+    assert "a shimmer in other colors" in screen and variants.WORDS not in screen  # the reveal has just started
+    t.press("enter")
+    assert t.model.plays == 1
+
+
+def test_diagrams_built_in_code_are_drawn_by_their_own_views(open_page):
+    t = open_page(diagrams.PAGE)
+    t.press("right", "right")  # the third tab: a Graph built in code, drawn by GraphView
+    assert diagrams.NAMES[t.model.sample] == "Graph()" and "Review" in t.screen() and "GraphNode(" in t.screen()
+    t.press("tab", "right", "enter")  # into the drawing: the next node, picked
+    assert t.model.selected == "review"
+    t.press("f2")  # the fourth: a Sequence, drawn by SequenceView
+    assert diagrams.NAMES[t.model.sample] == "Sequence()" and "runs in a thread" in t.screen()
+    assert t.model.selected is None
+    t.press("f2")
+    assert t.model.sample == 0 and "Ready?" in t.screen()  # and around to the first
+
+
+def test_nodes_each_kind_of_change_has_its_own_callback(open_page):
+    t = open_page(nodes.PAGE, (100, 30))
+    t.press("tab", "right")
+    assert t.model.event == "on_move: read"
+    t.press("delete")
+    assert t.model.event == "on_remove: read" and t.model.status.startswith("removed")

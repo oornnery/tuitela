@@ -8,7 +8,7 @@ The Data pages of the demo (`uv run tuitela`): what each one shows, how it looks
 
 Lists: List with a custom render and search; a Tree that opens and closes.
 
-![Lists](images/pages/data-lists.svg)
+![Lists](images/pages/data-lists.gif)
 
 ```python
 List(fruits, render=fruit_text, on_select=pick)   # the App keeps mark and scroll
@@ -24,7 +24,7 @@ The whole page: [tuitela/demo/pages/data/lists.py](../tuitela/demo/pages/data/li
 
 Table: a TableState with stripes, the marked row, sorting by column, cell editing and search.
 
-![Table](images/pages/data-table.svg)
+![Table](images/pages/data-table.gif)
 
 ```python
 rows: TableState = TableState(("name", "year"), ROWS)      # in the model
@@ -41,7 +41,7 @@ The whole page: [tuitela/demo/pages/data/table.py](../tuitela/demo/pages/data/ta
 
 Tabs: Tabs with content per tab and a Paginator to switch pages inside a tab.
 
-![Tabs](images/pages/data-tabs.svg)
+![Tabs](images/pages/data-tabs.gif)
 
 ```python
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
@@ -56,7 +56,7 @@ The whole page: [tuitela/demo/pages/data/tabs.py](../tuitela/demo/pages/data/tab
 
 Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code/Markdown.
 
-![Files](images/pages/data-files.svg)
+![Files](images/pages/data-files.gif)
 
 ```python
 tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they open
@@ -73,7 +73,7 @@ The whole page: [tuitela/demo/pages/data/files.py](../tuitela/demo/pages/data/fi
 
 Finder: fuzzy search over a few thousand fake file paths, with matched letters and a preview.
 
-![Finder](images/pages/data-finder.svg)
+![Finder](images/pages/data-finder.gif)
 
 ```python
 files: FinderState = FinderState(paths)     # str or (text, value) items
@@ -89,7 +89,7 @@ The whole page: [tuitela/demo/pages/data/finder.py](../tuitela/demo/pages/data/f
 
 JSON: a tree with colored keys and values that opens and closes; and copy to the clipboard.
 
-![JSON](images/pages/data-json.svg)
+![JSON](images/pages/data-json.gif)
 
 ```python
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
@@ -106,7 +106,7 @@ The whole page: [tuitela/demo/pages/data/jsonview.py](../tuitela/demo/pages/data
 
 Markdown with colored code, inside a scrolling Viewport.
 
-![Markdown](images/pages/data-markdown.svg)
+![Markdown](images/pages/data-markdown.gif)
 
 ```python
 Viewport(Markdown(text))    # scrolls by itself: wheel, pgup/pgdn, home/end
@@ -118,11 +118,29 @@ Names in the sample: `Markdown`, `Viewport`.
 
 The whole page: [tuitela/demo/pages/data/markdown.py](../tuitela/demo/pages/data/markdown.py).
 
+## Code
+
+Code: a read-only block highlighted by language, with line numbers that start anywhere, marked lines and a copy
+button; and Diff with as many lines of context around each change as asked.
+
+![Code](images/pages/data-code.gif)
+
+```python
+Code(source, "python", start=40, highlight_lines={41}, copy=True)   # ⧉ copies it
+Code(text, "json", line_numbers=False)      Code(text, "toml")      # None: plain text
+Diff(old, new)                      # three lines around each change
+Diff(old, new, context=0)           # only the changed lines
+```
+
+Names in the sample: `Code`, `Diff`.
+
+The whole page: [tuitela/demo/pages/data/code.py](../tuitela/demo/pages/data/code.py).
+
 ## Log view
 
 Log view: a LogState written by a timer; levels filter the view, scrolling up stops following the end.
 
-![Log view](images/pages/data-log-view.svg)
+![Log view](images/pages/data-log-view.gif)
 
 ```python
 log: LogState = LogState(max_lines=500)               # in the model
@@ -139,7 +157,7 @@ The whole page: [tuitela/demo/pages/data/logs.py](../tuitela/demo/pages/data/log
 
 Collapsible: sections that open and close, kept by the App, in the model, or as a bool with a callback.
 
-![Collapsible](images/pages/data-collapsible.svg)
+![Collapsible](images/pages/data-collapsible.gif)
 
 ```python
 Collapsible("Details", body, summary="1 line")    # the App keeps whether it is open
@@ -150,3 +168,23 @@ Collapsible("Advanced", body, open=m.advanced, on_toggle=set_open)   # (m, is_op
 Names in the sample: `Collapsible`.
 
 The whole page: [tuitela/demo/pages/data/collapsible.py](../tuitela/demo/pages/data/collapsible.py).
+
+## Data extras
+
+Data extras: the mark and the selected look of a List and of a Table, a Table with no rows, a Tree that tells what
+opened and where the mark went, Tabs and a Menu that are only drawn, and a Finder with its preview below the list.
+
+![Data extras](images/pages/data-data-extras.gif)
+
+```python
+List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
+Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
+Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
+Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
+Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
+Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
+```
+
+Names in the sample: `Finder`, `List`, `Menu`, `Table`, `Tabs`, `Tree`.
+
+The whole page: [tuitela/demo/pages/data/extras.py](../tuitela/demo/pages/data/extras.py).

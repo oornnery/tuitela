@@ -6,6 +6,7 @@ from .app import (
     dialogs,
     dragdrop,
     events,
+    layers,
     loading,
     log,
     overlay,
@@ -18,8 +19,9 @@ from .app import (
     tools,
     workers,
 )
-from .basics import component, frame, layout, panes, placement, text
-from .data import collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
+from .basics import boxes, component, custom, frame, layout, panes, placement, scroll, text
+from .data import code, collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
+from .data import extras as data_extras
 from .input import (
     autocomplete,
     buttons,
@@ -34,6 +36,7 @@ from .input import (
     pickers,
     validation,
 )
+from .input import extras as input_extras
 from .visual import (
     animations,
     bigtext,
@@ -44,16 +47,20 @@ from .visual import (
     graphics,
     logo,
     nodes,
+    options,
     timers,
+    variants,
     widgets,
 )
 
 PAGES = tuple(m.PAGE for m in (
-    text, layout, placement, frame, component, panes,  # Basics
+    text, layout, placement, boxes, frame, scroll, component, custom, panes,  # Basics
     form, buttons, declarative, fields, editing, modal, validation, autocomplete, controls, choices, pairs,  # Input
-    pickers,
-    lists, table, tabs, files, finder, jsonview, markdown, logs, collapsible,  # Data
-    charts, graphics, diagrams, nodes, timers, animations, effects, logo, bigtext, widgets, dashboard,  # Visual
-    dialogs, settings, screens, scope, dragdrop, selection, loading, overlay, workers, terminal, tools, themes,  # App
+    pickers, input_extras,
+    lists, table, tabs, files, finder, jsonview, markdown, code, logs, collapsible, data_extras,  # Data
+    charts, options, graphics, diagrams, nodes, timers, animations, effects, variants, logo, bigtext, widgets,  # Visual
+    dashboard,
+    dialogs, settings, screens, scope, layers, dragdrop, selection, loading, overlay, workers, terminal, tools,  # App
+    themes,
     log, events,
 ))

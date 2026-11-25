@@ -8,7 +8,7 @@ The App pages of the demo (`uv run tuitela`): what each one shows, how it looks 
 
 Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast, all with callbacks.
 
-![Dialogs](images/pages/app-dialogs.svg)
+![Dialogs](images/pages/app-dialogs.gif)
 
 ```python
 return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
@@ -26,7 +26,7 @@ The whole page: [tuitela/demo/pages/app/dialogs.py](../tuitela/demo/pages/app/di
 
 Settings: the `settings` dialog, switches and choices applied live while it is open.
 
-![Settings](images/pages/app-settings.svg)
+![Settings](images/pages/app-settings.gif)
 
 ```python
 items = [Setting("wrap", "Wrap long lines", m.wrap),
@@ -44,7 +44,7 @@ The whole page: [tuitela/demo/pages/app/settings.py](../tuitela/demo/pages/app/s
 Screens: push(model, view, update, on_close=) opens a screen above, pop(value) closes it with an answer; with
 `modal=True` the screen is a dialog in a `Modal`.
 
-![Screens](images/pages/app-screens.svg)
+![Screens](images/pages/app-screens.gif)
 
 ```python
 return m, push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
@@ -63,7 +63,7 @@ The whole page: [tuitela/demo/pages/app/screens.py](../tuitela/demo/pages/app/sc
 Sub-models: `update.mount(path, sub_update)` sends keys to a part of the model, and `Scope(child, path)` makes the
 widgets inside it work on that part. Two note pads share one view and one handler; the player has its own keys.
 
-![Sub-models](images/pages/app-sub-models.svg)
+![Sub-models](images/pages/app-sub-models.gif)
 
 ```python
 player = Update()                       # handlers get a Player, not the whole model
@@ -78,11 +78,31 @@ Names in the sample: `Scope`, `Update`.
 
 The whole page: [tuitela/demo/pages/app/scope.py](../tuitela/demo/pages/app/scope.py).
 
+## Layers
+
+Layers: nodes drawn one over the other. A card placed with Align (a margin from the edges, a backdrop that darkens
+the page), a Modal with no shadow, the Toasts stack drawn by hand in a corner and the ThemePicker as a layer of
+the page.
+
+![Layers](images/pages/app-layers.gif)
+
+```python
+Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
+Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
+Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
+ThemePicker(m.row, active=current_theme().name)     # what pick_theme() opens
+Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes")
+```
+
+Names in the sample: `Align`, `current_theme`, `Layers`, `Modal`, `Text`, `ThemePicker`, `Toast`, `Toasts`.
+
+The whole page: [tuitela/demo/pages/app/layers.py](../tuitela/demo/pages/app/layers.py).
+
 ## Drag and drop
 
 Drag and drop: kanban with Drag and List(drag=...), reorderable tabs and files dropped on the terminal.
 
-![Drag and drop](images/pages/app-drag-and-drop.svg)
+![Drag and drop](images/pages/app-drag-and-drop.gif)
 
 ```python
 drag = Drag(accepts=("todo", "done"))     List(m.todo, drag=m.drag, id="todo")
@@ -98,7 +118,7 @@ The whole page: [tuitela/demo/pages/app/dragdrop.py](../tuitela/demo/pages/app/d
 
 Text selection: drag inside a panel to select its text; it is copied when you release (App(select=True)).
 
-![Selection](images/pages/app-selection.svg)
+![Selection](images/pages/app-selection.gif)
 
 ```python
 App(model, update, view, select=True)               # turns mouse selection on
@@ -115,7 +135,7 @@ The whole page: [tuitela/demo/pages/app/selection.py](../tuitela/demo/pages/app/
 
 Async data: work(fn, on_done=, on_error=) runs the fetch in a thread; the state says loading, ready or failed.
 
-![Async data](images/pages/app-async-data.svg)
+![Async data](images/pages/app-async-data.gif)
 
 ```python
 return m.set(loading=True), work(fetch, on_done=loaded, on_error=failed)  # a thread
@@ -132,7 +152,7 @@ The whole page: [tuitela/demo/pages/app/loading.py](../tuitela/demo/pages/app/lo
 
 Loading: `loading=` on a Box or Panel fades its content under a spinner that turns by itself.
 
-![Loading](images/pages/app-loading.svg)
+![Loading](images/pages/app-loading.gif)
 
 ```python
 Panel(rows, title="Orders", loading=m.busy)            # True: spinner only
@@ -148,7 +168,7 @@ The whole page: [tuitela/demo/pages/app/overlay.py](../tuitela/demo/pages/app/ov
 
 Workers: background jobs with progress, errors and cancel. They keep running while you visit other pages.
 
-![Workers](images/pages/app-workers.svg)
+![Workers](images/pages/app-workers.gif)
 
 ```python
 return m, work(download, name="download", on_progress=step,  # each yield
@@ -182,9 +202,9 @@ The whole page: [tuitela/demo/pages/app/terminal.py](../tuitela/demo/pages/app/t
 
 ## Tools
 
-Tools: what the app gives you around the widgets: capture, recording, automation, inline mode.
+Tools: what the app gives you around the widgets: capture, recording, the frame meter, automation, inline mode.
 
-![Tools](images/pages/app-tools.svg)
+![Tools](images/pages/app-tools.gif)
 
 ```python
 App(m, update, view, screenshot_key="f12", record_key="f11", select=True).run()
@@ -193,9 +213,10 @@ await pilot.press("a"); await pilot.click("save"); await pilot.wait_for("saved")
 pilot.screenshot("shot.svg")           save_frame(buffer, "shot.ans")
 choice = run_inline(Pick(), update, view).chosen    # below the prompt, no full screen
 set_border("rounded")                  Header("app", clock=True)
+App(m, update, view, meter=True)       FrameMeter(seconds=2)   # ms a frame, fps, kB/s
 ```
 
-Names in the sample: `App`, `Header`, `run_inline`, `save_frame`, `set_border`.
+Names in the sample: `App`, `FrameMeter`, `Header`, `run_inline`, `save_frame`, `set_border`.
 
 The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tools.py).
 
@@ -203,7 +224,7 @@ The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tool
 
 Themes: the palettes that ship with the library and the picker with preview.
 
-![Themes](images/pages/app-themes.svg)
+![Themes](images/pages/app-themes.gif)
 
 ```python
 App(model, update, view, theme="nord", theme_key="ctrl+t")
@@ -221,7 +242,7 @@ The whole page: [tuitela/demo/pages/app/themes.py](../tuitela/demo/pages/app/the
 Live log: an @update.every timer that only runs while the page is open and not paused, and a Log that follows
 the end.
 
-![Live log](images/pages/app-live-log.svg)
+![Live log](images/pages/app-live-log.gif)
 
 ```python
 @update.every(0.4, unless="paused")          # runs only while the page is open
@@ -237,7 +258,7 @@ The whole page: [tuitela/demo/pages/app/log.py](../tuitela/demo/pages/app/log.py
 
 Events: keys, clicks and scrolling arrive as messages; the page keeps the latest in its state.
 
-![Events](images/pages/app-events.svg)
+![Events](images/pages/app-events.gif)
 
 ```python
 @update.on((Key, Click, Scroll))       # any of them: record it in the state

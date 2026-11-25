@@ -1,0 +1,59 @@
+"""The App pages of the gallery that run on their own, without the shell around them."""
+
+from tuitela import App, current_theme, set_theme
+from tuitela.demo.pages.app import layers, tools
+from tuitela.demo.pages.basics import frame
+from tuitela.testing import Tester
+
+
+def test_layers_draws_the_toasts_stack_in_the_corner_by_hand(open_page):
+    lines = open_page(layers.PAGE).screen().splitlines()
+    top = next(i for i, line in enumerate(lines) if "─ Saved ─" in line)
+    assert "3 files written" in lines[top + 1] and "ctrl+z undoes ─┘" in lines[top + 2]
+    assert lines[top].rstrip().endswith("┐") and len(lines[top].rstrip()) == 120 - layers.MARGIN[1]
+
+
+def test_layers_card_opens_over_the_page_and_esc_closes_it(open_page):
+    t = open_page(layers.PAGE)
+    assert "─ card ─" not in t.screen()
+    t.press("c")
+    assert t.model.over == "card" and "─ card ─" in t.screen() and "Layers(page" in t.screen()
+    t.press("esc")
+    assert t.model.over == "" and "─ card ─" not in t.screen()
+
+
+def test_layers_window_is_a_modal_closed_by_its_button(open_page):
+    t = open_page(layers.PAGE)
+    t.press("w")
+    assert "─ Modal ─" in t.screen() and "shadow=False" in t.screen()
+    t.click("close")
+    assert t.model.over == ""
+
+
+def test_layers_theme_picker_marks_a_theme_and_enter_applies_it(open_page):
+    before = current_theme().name
+    try:
+        t = open_page(layers.PAGE)
+        t.press("t")
+        assert "─ ThemePicker ─" in t.screen() and "(current)" in t.screen()
+        start = t.model.theme
+        t.press("down", "enter")
+        assert t.model.over == "" and current_theme().name == layers.NAMES[start + 1]
+    finally:
+        set_theme(before)
+
+
+def test_tools_shows_the_frame_meter_of_an_app_that_keeps_one():
+    page = tools.PAGE
+    off = Tester(App(page.state, page.update, page.view, quit_keys=()), (120, 30))
+    assert "meter off" in off.screen()
+    on = Tester(App(page.state, page.update, page.view, quit_keys=(), meter=True), (120, 30))
+    on.press("tab")
+    assert "meter off" not in on.screen() and " ms" in on.screen() and "fps" in on.screen()
+
+
+def test_frame_footer_keeps_its_gap_and_help_stays_on_one_line(open_page):
+    assert "main    v1.2" in open_page(frame.PAGE).screen()  # Footer(keys, "main", "v1.2", gap=4)
+    narrow = open_page(frame.PAGE, (36, 60)).screen().splitlines()
+    starts = [line.strip("│ ").split(" ·")[0] for line in narrow]
+    assert not any(start in ("/ search", "q quit", "enter open") for start in starts)  # wrap=False: cut, not wrapped

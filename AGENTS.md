@@ -116,7 +116,8 @@ assert t.model.rating.stars == 2
 - `docs/<group>.md` and the index in `docs/README.md` are written from the demo pages (the module docstring, the
   sample, the image). After changing a page, rewrite them with
   `TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q tests/docs`; never edit them by hand. A new page needs
-  its image in `docs/images/pages/`, and a public node must be in some page's sample.
+  its image in `docs/images/pages/` (a GIF of it in use, or an SVG still when nothing on it moves), and every
+  public node must be in some page's sample.
 
 ## Checks
 

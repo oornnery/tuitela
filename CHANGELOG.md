@@ -15,8 +15,15 @@ change in any minor version.
   the pages that were there: a modal screen, `Progress(stack=)`, `Paginator(kind="numbers")`,
   `Slider(label=False)`, `Breadcrumbs(separator=)`, `Input(suffix=)`, `Text(wrap=False)`, `Box(title_align=)` and
   `Panel(dim=True)`.
-- A reference in `docs/`: one file per demo group, each page with its description, an image and its sample code,
-  and an index of where each public name is shown. It is written from the demo pages and checked by the tests.
+- A reference in `docs/`: one file per demo group, each page with its description, an animation of it in use (a
+  still when nothing on it moves) and its sample code, and an index of where each public name is shown. It is
+  written from the demo pages and checked by the tests.
+- Demo: nine more pages, so every option of every public node is on some page, and every public node is in a
+  sample. Boxes, Scrolling and Custom widgets (your own `Node` and `Widget`) in Basics; Input extras; Code and
+  Data extras; Chart options and Effect variants; Layers (`Align` with a margin and a backdrop, `Modal` with no
+  shadow, `Toasts`, `ThemePicker`). On the pages that were there: an `Autocomplete` with rows of its own,
+  `GraphView` and `SequenceView`, the callbacks of each kind of `NodeEditor` change, `FrameMeter`, `Footer(gap=)`
+  and `Help(wrap=False)`. The gallery keeps a frame meter (`App(meter=True)`).
 - `Box` and `Panel` take a `subtitle`, drawn on the bottom border (`subtitle_align`, "right" by default, and
   `subtitle_style`).
 - `toast(..., subtitle=)`: a line on the bottom border of the toast.

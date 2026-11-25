@@ -9,6 +9,7 @@ from tuitela.demo.pages.input import (
     controls,
     declarative,
     editing,
+    extras,
     fields,
     form,
     modal,
@@ -175,3 +176,37 @@ def test_buttons_page_toggles_and_the_clickable_keeps_the_focus(open_page):
     assert t.model.last == "the hand (a Clickable)" and t.focus == focus  # a Clickable never takes the focus
     t.click("agree").click("notify")
     assert t.model.agree and not t.model.notify
+
+
+def test_autocomplete_rows_of_your_own_follow_the_text_and_tab_completes(open_page):
+    t = open_page(autocomplete.PAGE)
+    t.click("draft").type("/t")
+    assert [row[0] for row in t.model.rows] == ["/tasks", "/theme"] and "/theme" in t.screen()
+    t.press("down", "tab")  # the page's update moves the mark and completes: the widget only draws the rows
+    assert t.model.draft.value == "/theme" and t.model.menu == 0
+    t.press("enter")
+    assert t.model.ran == "/theme" and t.model.draft.value == ""
+
+
+def test_input_extras_calendars_are_drawn_without_arrows(open_page):
+    screen = open_page(extras.PAGE).screen()
+    assert screen.count("january 2026") == 2 and "«" not in screen and "›" not in screen
+
+
+def test_input_extras_fields_tell_the_page_what_changed(open_page):
+    t = open_page(extras.PAGE)
+    t.click("notes").type("x")
+    assert t.model.last.startswith("TextArea on_change:")
+    t.click("tags").type("docs").press("enter")
+    assert t.model.last == "Tags on_change: python, tui, docs"
+    t.click("mode").press("down", "enter")  # the click opened the dropdown
+    assert t.model.last == "Select on_change: manual"
+
+
+def test_input_extras_editor_wraps_and_has_no_numbers_or_status_line(open_page):
+    t = open_page(extras.PAGE, (100, 40))
+    screen = t.screen()
+    assert "NORMAL" not in screen  # status=False
+    first = next(line for line in screen.splitlines() if "A long line" in line)
+    assert first.split("A long line")[0].strip(" │") == ""  # line_numbers=False: the text starts the row
+    assert "end of it." in screen and "end of it." not in first  # wrap=True: the line goes on in the next row
