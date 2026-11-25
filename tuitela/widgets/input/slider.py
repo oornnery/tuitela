@@ -9,7 +9,7 @@ from ...core.keys import Click
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
 from ...render.node import UNSET, Widget
-from ...render.style import Style, StyleLike
+from ...render.style import Style, StyleLike, is_solid
 
 # ---------------------------------------------------------------- slider
 
@@ -33,19 +33,21 @@ SLIDER_KEYS = frozenset({"left", "h", "right", "l", "pgdn", "pgup", "home", "end
 class Slider(Widget):
     """Bar with a knob: ━━━━●──── 42. `Slider(m.volume, on_change=set_volume)`: ←/→ (h/l) one `step`,
     pgup/pgdn ten, home/end the ends, a click jumps there; each calls `set_volume(model, new_value)`.
-    With `id`, each position is a click target: (id, value)."""
+    With `id`, each position is a click target: (id, value). `solid=True` draws a filled bar with no knob:
+    █████░░░░ 42."""
 
-    __slots__ = ("amount", "label", "maximum", "minimum", "step")
+    __slots__ = ("amount", "label", "maximum", "minimum", "solid", "step")
 
     def __init__(self, amount: float, *, minimum: float = 0, maximum: float = 100, step: float = 1,
                  on_change: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
-                 label: bool = True, style: StyleLike = "$primary", **layout) -> None:
+                 label: bool = True, solid: bool | None = None, style: StyleLike = "$primary", **layout) -> None:
         super().__init__(style, key=key, value=value, on={"change": on_change}, **layout)
         if maximum <= minimum:
             raise ValueError("Slider: maximum must be greater than minimum")
         self.amount = min(maximum, max(minimum, amount))
         self.minimum, self.maximum, self.step = minimum, maximum, step
         self.label = label
+        self.solid = is_solid(solid)
 
     def handles(self, msg: Any) -> bool:
         if "change" not in self.on:
@@ -74,9 +76,14 @@ class Slider(Widget):
         span = self.maximum - self.minimum
         pos = round((self.amount - self.minimum) / span * (w - 1))
         on = self.style if self.focused else self.style | Style(dim=True)
-        buf.put(rect.x, rect.y, "━" * pos, on.cell, rect)
-        buf.put(rect.x + pos, rect.y, "●", (self.style | Style(bold=True)).cell, rect)
-        buf.put(rect.x + pos + 1, rect.y, "─" * (w - pos - 1), Style(fg="$border").cell, rect)
+        if self.solid:
+            filled = round((self.amount - self.minimum) / span * w)
+            buf.put(rect.x, rect.y, "█" * filled, on.cell, rect)
+            buf.put(rect.x + filled, rect.y, "░" * (w - filled), Style(fg="$border").cell, rect)
+        else:
+            buf.put(rect.x, rect.y, "━" * pos, on.cell, rect)
+            buf.put(rect.x + pos, rect.y, "●", (self.style | Style(bold=True)).cell, rect)
+            buf.put(rect.x + pos + 1, rect.y, "─" * (w - pos - 1), Style(fg="$border").cell, rect)
         if self.label:
             buf.put(rect.x + w, rect.y, self._label(), Style(fg="$fg" if self.focused else "$muted").cell, rect)
         if self.id is not None or "change" in self.on:

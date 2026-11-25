@@ -1,13 +1,14 @@
 """The Basics pages of the gallery that run on their own, without the shell around them."""
 
-from tuitela.demo.pages.basics import boxes, custom, frame, scroll
+from tuitela import default_solid, set_solid
+from tuitela.demo.pages.basics import boxes, custom, frame, looks, scroll
 
 
 def test_frame_shows_headers_footers_rules_and_the_page_shortcuts(open_page):
     t = open_page(frame.PAGE)
     screen = t.screen()
     assert "app · 3 tasks" in screen and "v1.2" in screen and "● online" in screen
-    assert "section" in screen and "═" in screen  # a Rule with a title, another with its own character
+    assert "centered" in screen and "═" in screen  # a Rule with a title, another with its own character
     assert "↑/↓ move" in screen  # Footer(pairs) and Help(pairs)
     assert "b busy" in screen  # Footer(): the shortcuts of the running app
 
@@ -89,3 +90,32 @@ def test_custom_level_is_a_node_that_only_draws(open_page):
     bar = next(line for line in t.screen().splitlines() if "█" in line and "░" in line)
     filled, empty = bar.count("█"), bar.count("░")
     assert abs(filled / (filled + empty) - (3 + 4) / 10) < 0.05  # the mean of the two ratings, out of five stars
+
+
+def test_looks_page_shows_each_widget_plain_and_solid(open_page):
+    screen = open_page(looks.PAGE).screen()
+    assert "[ Save ]" in screen or " Save " in screen
+    assert "━━● sound" in screen and " ON  sound" in screen  # the Switch, both ways
+    assert "(●) small" in screen and " ●  small" in screen
+    assert "█" in screen and "░" in screen  # the solid Slider
+    assert " ✓ Account " in screen and "✓ Account ──" in screen
+
+
+def test_looks_page_switch_sets_the_default_for_the_page_and_its_dialog(open_page):
+    try:
+        t = open_page(looks.PAGE)
+        assert "[ Ask ]" in t.screen() or "[" in t.screen()
+        t.press("s")
+        assert default_solid() and t.model.solid
+        t.press("a")
+        assert t.dialog is not None and "[" not in t.screen().split("Confirm")[1]  # the dialog's buttons too
+        t.press("esc", "s")
+        assert not default_solid()
+    finally:
+        set_solid(False)
+
+
+def test_frame_rule_can_have_its_title_in_the_middle(open_page):
+    line = next(row for row in open_page(frame.PAGE).screen().splitlines() if "centered" in row)
+    left, right = line.split("centered")
+    assert abs(left.count("─") - right.count("─")) <= 1

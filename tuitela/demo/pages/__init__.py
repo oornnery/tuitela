@@ -19,7 +19,7 @@ from .app import (
     tools,
     workers,
 )
-from .basics import boxes, component, custom, frame, layout, panes, placement, scroll, text
+from .basics import boxes, component, custom, frame, layout, looks, panes, placement, scroll, text
 from .data import code, collapsible, files, finder, jsonview, lists, logs, markdown, table, tabs
 from .data import extras as data_extras
 from .input import (
@@ -54,7 +54,7 @@ from .visual import (
 )
 
 PAGES = tuple(m.PAGE for m in (
-    text, layout, placement, boxes, frame, scroll, component, custom, panes,  # Basics
+    text, layout, placement, boxes, looks, frame, scroll, component, custom, panes,  # Basics
     form, buttons, declarative, fields, editing, modal, validation, autocomplete, controls, choices, pairs,  # Input
     pickers, input_extras,
     lists, table, tabs, files, finder, jsonview, markdown, code, logs, collapsible, data_extras,  # Data

@@ -15,7 +15,7 @@ from ...core.state import clamp
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
 from ...render.node import UNSET, Widget
-from ...render.style import Style, StyleLike
+from ...render.style import Style, StyleLike, is_solid
 from ...render.text import str_width
 
 CLOSE_KEYS = ("delete", "ctrl+w")
@@ -43,14 +43,14 @@ class Tabs(Widget):
     __slots__ = ("active", "closable", "drag", "labels", "solid")
 
     def __init__(self, labels: Sequence[str], active: int = 0, *, on_change: Callable | None = None,
-                 on_close: Callable | None = None, closable: bool = False, solid: bool = False,
+                 on_close: Callable | None = None, closable: bool = False, solid: bool | None = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None,
                  drag: Drag | None = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"change": on_change, "close": on_close}, **layout)
         self.labels = labels
         self.active = active
         self.closable = closable or on_close is not None
-        self.solid = solid
+        self.solid = is_solid(solid)
         self.drag = drag
 
     def _target(self) -> Hashable:

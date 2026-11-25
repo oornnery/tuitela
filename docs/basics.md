@@ -79,6 +79,27 @@ Names in the sample: `Box`, `Col`, `Panel`, `Row`, `Stack`.
 
 The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basics/boxes.py).
 
+## Looks
+
+Looks: the widgets that have two. On each row the plain one and, beside it, the same widget with `solid=True`
+(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `set_solid(True)`
+makes the blocks the default of every widget, the buttons of the dialogs included.
+
+![Looks](images/pages/basics-looks.gif)
+
+```python
+Button("Save", solid=True)     Checkbox(m.on, "sound", solid=True)
+Switch(m.on, solid=True)       Slider(m.volume, solid=True)      # ON · █████░░░ 40
+RadioGroup(SIZES, m.size, solid=True)
+Stepper(STEPS, m.step, solid=True)     Tabs(labels, m.tab, solid=True)
+Header("app", "3 tasks", solid=True)   Footer(solid=True)    # bars from edge to edge
+set_solid(True)        # the default of every widget that does not say; dialogs too
+```
+
+Names in the sample: `Button`, `Checkbox`, `Footer`, `Header`, `RadioGroup`, `set_solid`, `Slider`, `Stepper`, `Switch`, `Tabs`.
+
+The whole page: [tuitela/demo/pages/basics/looks.py](../tuitela/demo/pages/basics/looks.py).
+
 ## Frame
 
 Frame: Header, Footer and Help (the lines around an app), Rule in its variations, Dock (edges around a body),
@@ -91,7 +112,7 @@ Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)   # clock="%H:
 Footer()                      # the app's shortcuts and the focused widget's keys
 Footer([("ctrl+s", "save")], "main", "v1.2", gap=4)    # what goes at the right
 Help(pairs, wrap=False)       # the same line of keys, anywhere; cut, not wrapped
-Rule()     Rule("section")     Rule("double", char="═", style="$primary")
+Rule()     Rule("part", align="center")     Rule("double", char="═", style="$primary")
 Dock(body, top=bar, bottom=Footer(), left=menu)   # the edges keep their size
 Row(Text("left"), Spacer(), Clock())     # a Spacer takes the free columns
 ```

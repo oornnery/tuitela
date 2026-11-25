@@ -40,6 +40,8 @@ BORDERS = {
     "double": ("╔", "╗", "╚", "╝", "═", "║"),
     "heavy": ("┏", "┓", "┗", "┛", "━", "┃"),
     "ascii": ("+", "+", "+", "+", "-", "|"),
+    "dashed": ("┌", "┐", "└", "┘", "╌", "╎"),
+    "dotted": ("┌", "┐", "└", "┘", "┈", "┊"),
 }
 
 _default_border = "square"
@@ -55,6 +57,26 @@ def set_border(kind: str) -> None:
 
 def default_border() -> str:
     return _default_border
+
+
+_default_solid = False
+
+
+def set_solid(on: bool) -> None:
+    """Default look of the widgets that have two: `True` draws blocks of color (a `Button` with no brackets, the
+    marks of `Checkbox`, `RadioGroup`, `Switch` and `Stepper`, the active tab, a filled `Slider`, `Header` and
+    `Footer` as bars), dialogs included. A widget's own `solid=` wins."""
+    global _default_solid
+    _default_solid = on
+
+
+def default_solid() -> bool:
+    return _default_solid
+
+
+def is_solid(solid: bool | None) -> bool:
+    """A widget's `solid=`: its own choice, or the library default when left out."""
+    return _default_solid if solid is None else solid
 
 
 TOKENS = ("bg", "surface", "fg", "muted", "border", "primary", "secondary", "success", "warning", "error")

@@ -5,10 +5,11 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from ...layout.box import Box
 from ...layout.stack import Spacer
 from ...render.buffer import Buffer
 from ...render.node import Component, Node, Rect, Row, Text
-from ...render.style import StyleLike
+from ...render.style import StyleLike, is_solid
 from ...render.text import str_width
 from ..feedback.spinner import Spinner
 
@@ -45,14 +46,15 @@ class Header(Component):
         Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)
 
     `busy=True` shows a spinner that turns by itself; `clock=True` shows the current time (or pass a format,
-    e.g. `clock="%H:%M"`).
+    e.g. `clock="%H:%M"`). `solid=True` draws a bar from edge to edge (`$surface`) with the title as a block.
     """
 
-    __slots__ = ("busy", "clock", "right", "subtitle", "title")
+    __slots__ = ("busy", "clock", "right", "solid", "subtitle", "title")
 
     def __init__(self, title: str, subtitle: str | None = None, *, right: Any = None, busy: bool = False,
-                 clock: bool | str = False, **layout) -> None:
+                 clock: bool | str = False, solid: bool | None = None, **layout) -> None:
         super().__init__(**layout)
+        self.solid = is_solid(solid)
         self.busy = busy
         self.clock = clock
         self.title = title
@@ -63,12 +65,12 @@ class Header(Component):
         parts: list = []
         if self.busy:
             parts += [Spinner(), Text(" ")]
-        parts.append(Text((self.title, "bold $primary"), (f" · {self.subtitle}" if self.subtitle else "", "$muted"),
-                          wrap=False))
+        title = (f" {self.title} ", "bold $bg on $primary") if self.solid else (self.title, "bold $primary")
+        parts.append(Text(title, (f" · {self.subtitle}" if self.subtitle else "", "$muted"), wrap=False))
         parts += [Spacer(), Text("  ")]  # the right side never touches the title, however narrow
         if self.right is not None:
             right = self.right
             parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))
         if self.clock:
             parts += [Text("  "), Clock(self.clock) if isinstance(self.clock, str) else Clock()]
-        return Row(*parts)
+        return Box(Row(*parts), style="on $surface") if self.solid else Row(*parts)

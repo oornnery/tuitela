@@ -30,6 +30,11 @@ change in any minor version.
 - `solid=True`, a second look: a `Button` always drawn as a block of its variant's color, with no brackets (the
   focused one is lighter, bold and underlined), and the marks of a `Checkbox` and a `RadioGroup` and the active
   tab of `Tabs` as blocks of color. The bracket look stays the default.
+- `solid=True` on more widgets: a `Switch` that says ON or OFF, a filled `Slider`, the steps of a `Stepper` as
+  blocks, and `Header` and `Footer` as bars from edge to edge. `set_solid(True)` makes the solid look the default
+  of every widget that has it, the buttons of the dialogs included (`default_solid()` reads it).
+- Two more borders, `"dashed"` and `"dotted"`, and `Rule(title, align=)` ("left", "center" or "right").
+- Demo: a Looks page with each of these widgets in its two looks, side by side.
 - `SplitPane(..., minimum=, maximum=)` and `SplitState(minimum=, maximum=)` limit how far the divider goes. The
   demo uses them: its menu no longer takes the room of the page.
 
