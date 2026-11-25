@@ -20,6 +20,7 @@ uvx ruff check                                # lint (rules in [tool.ruff])
 uvx ty@0.0.108 check                          # type checking; the version is pinned, as in CI
 uvx mypy@2.4.1                                # type checking with a second checker (the package only)
 uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
+uvx complexipy@9.0.0 -q                                # no function harder to read than 15 (cognitive complexity)
 ```
 
 `uv run --group dev pytest -q` runs the tests without the chat ones. `uv run --group dev pytest -q --cov` reports
@@ -31,7 +32,7 @@ Screen snapshots live in `tests/snapshots/`. To rewrite them after an intended v
 TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff, ty and bandit, the tests on Linux, Windows and macOS, and the chat tests in a separate job.
+CI (`.github/workflows/ci.yml`) runs ruff, ty, mypy, bandit and complexipy, the tests on Linux, Windows and macOS, and the chat tests in a separate job.
 
 ## Conventions
 

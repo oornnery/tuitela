@@ -453,16 +453,17 @@ def _text_layout(s: str, w: int, wrap: bool) -> tuple[tuple[tuple[int, int, bool
 def _spans(parts: Sequence[Part]):
     for p in parts:
         if isinstance(p, str):
-            if p:
-                yield p.expandtabs(4), EMPTY
+            text, style = p, EMPTY
         elif isinstance(p, Text):
             for t, st in p.spans:
                 yield t, p.style | st
+            continue
         elif isinstance(p, tuple) and len(p) == 2 and isinstance(p[0], str):
-            if p[0]:
-                yield p[0].expandtabs(4), as_style(p[1])
+            text, style = p[0], as_style(p[1])
         else:
             raise TypeError(f"invalid text span: {p!r} (use str, (str, style) or Text)")
+        if text:
+            yield text.expandtabs(4), style
 
 
 Child = Union[Node, str, Iterator[Any]]  # an iterator (a view that yields) is a column of what it yields
@@ -611,10 +612,11 @@ class Stack(Container):
         kids = self.children
         gaps = self.gap * max(0, len(kids) - 1)
         sizes: list[int] = []
-        used = total_grow = 0
+        used = total_grow = last = 0  # last: the position of the last child with grow
         remaining = main - gaps
         for c in kids:
             if c.grow:
+                last = len(sizes)
                 sizes.append(-c.grow)
                 total_grow += c.grow
                 continue
@@ -626,18 +628,21 @@ class Stack(Container):
             sizes.append(n)
             used += n
         if total_grow:
-            free = max(0, main - gaps - used)
-            last = max(i for i, s in enumerate(sizes) if s < 0)
-            given = 0
-            for i, s in enumerate(sizes):
-                if s < 0:
-                    share = free - given if i == last else free * (-s) // total_grow
-                    limit = kids[i].max_width
-                    if self.horizontal and limit is not None:
-                        share = min(share, limit)
-                    sizes[i] = share
-                    given += share
+            self._share(sizes, max(0, main - gaps - used), total_grow, last)
         return sizes
+
+    def _share(self, sizes: list[int], free: int, total_grow: int, last: int) -> None:
+        """The children with grow (a negative size so far) share the `free` cells by their weight; the last
+        one takes what the rounding left. A row respects a child's `max_width`."""
+        kids = self.children
+        given = 0
+        for i, s in enumerate(sizes):
+            if s >= 0:
+                continue
+            share = free - given if i == last else free * (-s) // total_grow
+            limit = kids[i].max_width if self.horizontal else None
+            sizes[i] = share if limit is None else min(share, limit)
+            given += sizes[i]
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.style.bg is not None:

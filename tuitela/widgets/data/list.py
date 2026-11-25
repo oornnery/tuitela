@@ -291,21 +291,27 @@ class Rows(Node):
         sel_style = self.selected_style if self.focused else Style(bg="$surface", bold=True)
         dragged, target = drop_index(self.drag, self.id)
         for r, idx in enumerate(range(offset, min(len(self.items), offset + rect.h))):
-            line = Rect(rect.x, rect.y + r, rect.w, 1)
-            if self.id is not None:
-                buf.regions.append(((self.id, idx), line))
-            t = Text(_as_text(self.items[idx], self.render_item), style=self.style, wrap=False)
-            if idx == self.selected:
-                buf.fill(line, " ", sel_style.cell)
-                buf.put(line.x, line.y, self.marker, sel_style.cell, line)
-                t._force = sel_style
-            if idx == dragged:
-                t._force = DRAGGED
-            elif idx == target:
-                buf.put(line.x, line.y, DROP_MARKER, DROP.cell, line)
-                t._force = DROP
-            if self.checked is not None:
-                on = idx in self.checked
-                box = Style(fg="$success" if on else "$muted", bg=sel_style.bg if idx == self.selected else None)
-                buf.put(line.x + str_width(self.marker) + 1, line.y, CHECKED if on else UNCHECKED, box.cell, line)
-            t.render(buf, Rect(line.x + pad, line.y, max(0, rect.w - pad), 1))
+            self._row(buf, Rect(rect.x, rect.y + r, rect.w, 1), idx, sel_style, (dragged, target), pad)
+
+    def _row(self, buf: Buffer, line: Rect, idx: int, sel_style: Style, drag: tuple[int | None, int | None],
+             pad: int) -> None:
+        """One item on its line: the mark when it is the selected one, where a drag is, its checkbox, its text."""
+        dragged, target = drag
+        selected = idx == self.selected
+        if self.id is not None:
+            buf.regions.append(((self.id, idx), line))
+        t = Text(_as_text(self.items[idx], self.render_item), style=self.style, wrap=False)
+        if selected:
+            buf.fill(line, " ", sel_style.cell)
+            buf.put(line.x, line.y, self.marker, sel_style.cell, line)
+            t._force = sel_style
+        if idx == dragged:
+            t._force = DRAGGED
+        elif idx == target:
+            buf.put(line.x, line.y, DROP_MARKER, DROP.cell, line)
+            t._force = DROP
+        if self.checked is not None:
+            on = idx in self.checked
+            box = Style(fg="$success" if on else "$muted", bg=sel_style.bg if selected else None)
+            buf.put(line.x + str_width(self.marker) + 1, line.y, CHECKED if on else UNCHECKED, box.cell, line)
+        t.render(buf, Rect(line.x + pad, line.y, max(0, line.w - pad), 1))

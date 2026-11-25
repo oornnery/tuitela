@@ -234,28 +234,35 @@ class FormState(Model):
             return self.go(self.focus + (1 if name == "tab" else -1))
         if text is not None and text.handles(Key(name)):
             return self._put(text.handle(Key(name)))
-        if item is not None and item.kind == "choice":
-            # the options are stacked, so ↑/↓ walk them first; at the first or last one they leave the field
-            option, last = self.inputs[self.focus], len(item.options) - 1
-            step = {"up": -1, "down": 1}.get(name, 0)
-            if step and 0 <= option + step <= last:
-                return self._put(option + step)
-            if name == " ":
-                return self._put((option + 1) % len(item.options))
+        walked = self._walk_choice(item, name) if item is not None and item.kind == "choice" else None
+        if walked is not None:
+            return walked
         if name in NEXT_KEYS or name == "enter":
             return self.go(self.focus + 1)
         if name in PREV_KEYS:
             return self.go(self.focus - 1)
-        if item is None:
-            return self
+        return self._change(item, name) if item is not None else self
+
+    def _walk_choice(self, item: Any, name: str) -> FormState | None:
+        """The options of a choice are stacked, so ↑/↓ walk them first (at the first or the last one they
+        leave the field) and space goes to the next one. None: the key is not one of these."""
+        option, last = self.inputs[self.focus], len(item.options) - 1
+        step = {"up": -1, "down": 1}.get(name, 0)
+        if step and 0 <= option + step <= last:
+            return self._put(option + step)
+        return self._put((option + 1) % len(item.options)) if name == " " else None
+
+    def _change(self, item: Any, name: str) -> FormState:
+        """A key that changes the value of the focused field: space on a toggle, ←/→ on a choice, the keys of
+        a slider on a number."""
+        value = self.inputs[self.focus]
         if item.kind in TOGGLE_KINDS and name == " ":
-            return self._put(not self.inputs[self.focus]).set(touched=self.touched | {item.name})
+            return self._put(not value).set(touched=self.touched | {item.name})
         if item.kind == "choice" and name in ("left", "right"):
-            return self._put((self.inputs[self.focus] + (1 if name == "right" else -1)) % len(item.options))
+            return self._put((value + (1 if name == "right" else -1)) % len(item.options))
         if item.kind == "number":
-            moved = slide(self.inputs[self.focus], Key(name), minimum=item.minimum, maximum=item.maximum,
-                          step=item.step)
-            return self._put(moved) if moved != self.inputs[self.focus] else self
+            moved = slide(value, Key(name), minimum=item.minimum, maximum=item.maximum, step=item.step)
+            return self._put(moved) if moved != value else self
         return self
 
     def _clicked(self, target: Any, tag: Hashable | None) -> tuple[str, Any] | None:

@@ -339,18 +339,21 @@ class Table(Widget):
             return False
         return state.handles(msg)
 
+    def _dragging(self, state: TableState, msg: MouseMove | Release) -> TableState:
+        """A row being dragged: the row under the pointer while it moves (never the header), the drop when
+        the button goes up; a move with no button ends a drag whose release was lost."""
+        if isinstance(msg, MouseMove) and msg.button is None:
+            return state.set(dragging=None, over=None)
+        place = self._place(msg.target)
+        row = place[0] if place is not None and place[0] != "header" else None
+        return state.drop(row) if isinstance(msg, Release) else state.set(over=row)
+
     def react(self, msg: Any) -> tuple[Any, Events]:
         state = self.state
         if isinstance(msg, Click):
             return self._click(state, self._place(msg.target))
-        if isinstance(msg, MouseMove):
-            place = self._place(msg.target)
-            if msg.button is None:
-                return state.set(dragging=None, over=None), ()
-            return state.set(over=place[0] if place is not None and place[0] != "header" else None), ()
-        if isinstance(msg, Release):
-            place = self._place(msg.target)
-            return state.drop(place[0] if place is not None and place[0] != "header" else None), ()
+        if isinstance(msg, (MouseMove, Release)):
+            return self._dragging(state, msg), ()
         name = getattr(msg, "name", None)
         if state.editing is None and self.editable:
             if name in SIDE_STEPS:

@@ -139,6 +139,16 @@ class Calendar(Widget):
             if self.id is not None or self.state is not None:
                 buf.regions.append(((self._tag(), target), Rect(x, rect.y, 1, 1)))
 
+    def _day_style(self, day: int, column: int) -> Style:
+        """How a day is drawn: the chosen one filled, today underlined, the weekend muted."""
+        if day == self.selected:
+            return Style(fg="$bg", bg="$primary", bold=True) if self.focused else Style(bg="$surface", bold=True)
+        st = Style(fg="$muted") if column >= WEEKEND_COLUMN else Style()
+        today = self.today
+        if (self.year, self.month, day) == (today.year, today.month, today.day):
+            return st | Style(underline=True, fg="$primary")
+        return st
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self._title(buf, rect)
         muted = Style(fg="$muted").cell
@@ -150,11 +160,6 @@ class Calendar(Widget):
                 if not day:
                     continue
                 x = rect.x + c * 4
-                st = Style(fg="$muted") if c >= WEEKEND_COLUMN else Style()
-                if (self.year, self.month, day) == (self.today.year, self.today.month, self.today.day):
-                    st = st | Style(underline=True, fg="$primary")
-                if day == self.selected:
-                    st = Style(fg="$bg", bg="$primary", bold=True) if self.focused else Style(bg="$surface", bold=True)
-                buf.put(x, y, f"{day:>3}", st.cell, rect)
+                buf.put(x, y, f"{day:>3}", self._day_style(day, c).cell, rect)
                 if self.id is not None or self.state is not None:
                     buf.regions.append(((self._tag(), day), Rect(x, y, 3, 1)))

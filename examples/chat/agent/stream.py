@@ -111,6 +111,31 @@ class Request:
     remembered: MutableSet | None = None
 
 
+async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Future]):
+    """The messages of a turn in the order they come: each `Ask` of the bridge (it goes straight to the update)
+    and each event of the agent, translated, until the events end. `pending` holds the two waits in progress,
+    for the caller to cancel when the turn ends."""
+    next_event = asyncio.ensure_future(events.__anext__())
+    next_ask = asyncio.ensure_future(bridge.queue.get())
+    while True:
+        pending.clear()
+        pending.update((next_event, next_ask))
+        done, _ = await asyncio.wait({next_event, next_ask}, return_when=asyncio.FIRST_COMPLETED)
+        if next_ask in done:
+            yield next_ask.result()
+            next_ask = asyncio.ensure_future(bridge.queue.get())
+            pending.add(next_ask)
+        if next_event in done:
+            try:
+                ev = next_event.result()
+            except StopAsyncIteration:
+                return
+            msg = translate(ev, run)
+            if msg is not None:
+                yield msg
+            next_event = asyncio.ensure_future(events.__anext__())
+
+
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
@@ -122,25 +147,8 @@ def ask(req: Request):
         try:
             async with agent.run_stream_events(req.prompt, message_history=list(req.history), model_settings=settings,
                                                cancellation_token=req.token) as events:
-                it = events.__aiter__()
-                next_event = asyncio.ensure_future(it.__anext__())
-                next_ask = asyncio.ensure_future(bridge.queue.get())
-                pending = {next_event, next_ask}
-                while True:
-                    done, _ = await asyncio.wait({next_event, next_ask}, return_when=asyncio.FIRST_COMPLETED)
-                    if next_ask in done:
-                        yield next_ask.result()  # the Ask goes straight to the update
-                        next_ask = asyncio.ensure_future(bridge.queue.get())
-                    if next_event in done:
-                        try:
-                            ev = next_event.result()
-                        except StopAsyncIteration:
-                            break
-                        msg = translate(ev, req.run)
-                        if msg is not None:
-                            yield msg
-                        next_event = asyncio.ensure_future(it.__anext__())
-                    pending = {next_event, next_ask}
+                async for msg in merged(events.__aiter__(), bridge, req.run, pending):
+                    yield msg
         except RunCancelled:
             yield Failed(req.run, "stopped", failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation

@@ -167,24 +167,31 @@ def reference_put(buf: Buffer, x: int, y: int, s: str, cs, clip: Rect) -> int:
     x0, y0, x1, y1 = buf._clip(clip)
     if y < y0 or y >= y1:
         return x
-    fg, bg, fl, link = cs
-    opaque = fg is not None and bg is not None
+    opaque = cs[0] is not None and cs[1] is not None
     row = y * buf.w
     last_old = st = cs
     for c in s:
         if x >= x1:
             break
-        if x >= x0:
-            i = row + x
-            old = buf.styles[i]
-            if not opaque and old is not last_old:
-                last_old = old
-                st = (fg if fg is not None else old[0], bg if bg is not None else old[1], fl, link)
-            buf._fix_wide(i, row)
-            buf.chars[i] = c
-            buf.styles[i] = st
+        if x < x0:
+            x += 1
+            continue
+        i = row + x
+        old = buf.styles[i]
+        if not opaque and old is not last_old:
+            last_old = old
+            st = drawn_over(cs, old)
+        buf._fix_wide(i, row)
+        buf.chars[i] = c
+        buf.styles[i] = st
         x += 1
     return x
+
+
+def drawn_over(cs, old):
+    """`cs` over `old`: a None color keeps the cell's."""
+    fg, bg, flags, link = cs
+    return fg if fg is not None else old[0], bg if bg is not None else old[1], flags, link
 
 
 STYLES = [(None, None, 0, None), ("31", None, 1, None), (None, "44", 0, None), ("32", "40", 2, "https://x")]

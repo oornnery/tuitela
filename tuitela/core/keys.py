@@ -247,6 +247,12 @@ def _escape(s: str, i: int, flush: bool) -> tuple[Event | None, int] | None:
         return Key("alt+backspace"), i + 2
     if nx not in "[O":
         return Key("alt+" + nx), i + 2
+    return _sequence(s, i, flush)
+
+
+def _sequence(s: str, i: int, flush: bool) -> tuple[Event | None, int] | None:
+    """The CSI or SS3 sequence that starts at the ESC in s[i]: what `_escape` returns for it."""
+    n, nx = len(s), s[i + 1]
     j, end = i + 2, min(n, i + MAX_PENDING)
     while j < end and not _final(s[j]):
         j += 1

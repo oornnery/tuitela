@@ -161,6 +161,15 @@ def _pattern(lang: Language) -> re.Pattern:
     return re.compile("|".join(parts))
 
 
+def _kind(lang: Language, group: str | None, text: str) -> str | None:
+    """The style name of a token: a word is a keyword, a builtin, a constant or plain text (None); a name
+    before `(` that is a keyword stays a keyword."""
+    if group == "word":
+        return ("keyword" if text in lang.keywords else "builtin" if text in lang.builtins
+                else "constant" if text in lang.constants else None)
+    return "keyword" if group == "func" and text in lang.keywords else group
+
+
 @lru_cache(maxsize=4096)
 def highlight_line(line: str, lang_name: str | None) -> tuple[tuple[str, Style], ...]:
     """(text, style) spans of a line. Unknown language: the line without style."""
@@ -170,13 +179,8 @@ def highlight_line(line: str, lang_name: str | None) -> tuple[tuple[str, Style],
     out: list[tuple[str, Style]] = []
     pos = 0
     for m in _pattern(lang).finditer(line):
-        kind = m.lastgroup
         text = m.group()
-        if kind == "word":
-            kind = ("keyword" if text in lang.keywords else "builtin" if text in lang.builtins
-                    else "constant" if text in lang.constants else None)
-        elif kind == "func" and text in lang.keywords:
-            kind = "keyword"
+        kind = _kind(lang, m.lastgroup, text)
         if kind is None:
             continue
         if m.start() > pos:

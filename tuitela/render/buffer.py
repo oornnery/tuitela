@@ -107,6 +107,14 @@ class Buffer:
         if src.refresh is not None:  # a clock inside a scrolled area still asks for its redraw
             self.refresh = src.refresh if self.refresh is None else min(self.refresh, src.refresh)
         x0, y0, x1, y1 = self._clip(clip)
+        self._copy_rows(src, x, y, src_y, h, (x0, y0, x1, y1))
+        dy0 = y - src_y
+        view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
+        self._adopt(src, x, dy0, view)
+
+    def _copy_rows(self, src: Buffer, x: int, y: int, src_y: int, h: int, box: tuple[int, int, int, int]) -> None:
+        """The cells of `blit`: rows src_y..src_y+h of `src` at (x, y), inside `box` (x0, y0, x1, y1)."""
+        x0, y0, x1, y1 = box
         left, right = max(x, x0), min(x + src.w, x1)
         n = right - left
         for row in range(h if n > 0 else 0):
@@ -119,8 +127,10 @@ class Buffer:
                 cs if cs[0] is not None and cs[1] is not None else _over(cs, old)
                 for cs, old in zip(src.styles[si : si + n], self.styles[di : di + n], strict=True)
             ]
-        dy0 = y - src_y
-        view = Rect(max(x, x0), max(y, y0), min(x + src.w, x1) - max(x, x0), min(y + h, y1) - max(y, y0))
+
+    def _adopt(self, src: Buffer, x: int, dy0: int, view: Rect) -> None:
+        """What `src` holds besides cells, moved to where `blit` put it: floats, the cursor, overlays, click
+        regions, widgets and selectable areas. `view` is the part of `src` that shows."""
         for node, r in src.floats:  # floats inside a Viewport bubble up to the screen
             self.floats.append((node, Rect(r.x + x, r.y + dy0, r.w, r.h)))
         if src.cursor is not None:
@@ -200,29 +210,34 @@ class Buffer:
             s = s.translate(_VISIBLE)
         if s.isascii():
             return self._put_ascii(x, y, s, cs, x0, x1)
-        fg, bg = cs[0], cs[1]
-        opaque = fg is not None and bg is not None
+        return self._put_clusters(x, y, s, cs, x0, x1)
+
+    def _put_clusters(self, x: int, y: int, s: str, cs: CellStyle, x0: int, x1: int) -> int:
+        """`put` for text with wide or combined characters: cell by cell, a cluster at a time."""
+        opaque = cs[0] is not None and cs[1] is not None
         row = y * self.w
         chars, styles = self.chars, self.styles
         last_old = st = cs
         for c, w in clusters(s):
             if x >= x1:
                 break
-            if x >= x0:
-                if x + w > x1:
-                    c, w = " ", 1
-                i = row + x
-                old = styles[i]
-                if not opaque and old is not last_old:  # neighbors usually share the style: reuse it
-                    last_old = old
-                    st = _over(cs, old)
-                self._fix_wide(i, row)
-                chars[i] = c
-                styles[i] = st
-                if w == 2:
-                    self._fix_wide(i + 1, row)
-                    chars[i + 1] = CONT
-                    styles[i + 1] = st
+            if x < x0:
+                x += w
+                continue
+            if x + w > x1:
+                c, w = " ", 1
+            i = row + x
+            old = styles[i]
+            if not opaque and old is not last_old:  # neighbors usually share the style: reuse it
+                last_old = old
+                st = _over(cs, old)
+            self._fix_wide(i, row)
+            chars[i] = c
+            styles[i] = st
+            if w == 2:
+                self._fix_wide(i + 1, row)
+                chars[i + 1] = CONT
+                styles[i + 1] = st
             x += w
         return x
 
@@ -273,14 +288,18 @@ class Buffer:
             chars[a:b] = [ch] * n
             if opaque:
                 styles[a:b] = [cs] * n
-                continue
-            first = styles[a]
-            if styles[a:b].count(first) == n:  # span with a single style (the common case): one assignment
-                styles[a:b] = [_over(cs, first)] * n
-                continue
-            for i in range(a, b):
-                old = styles[i]
-                styles[i] = _over(cs, old)
+            else:
+                self._restyle(a, b, cs)
+
+    def _restyle(self, a: int, b: int, cs: CellStyle) -> None:
+        """Draw `cs` over the cells a..b of a row: a None color keeps the one each cell has."""
+        styles = self.styles
+        first = styles[a]
+        if styles[a:b].count(first) == b - a:  # span with a single style (the common case): one assignment
+            styles[a:b] = [_over(cs, first)] * (b - a)
+            return
+        for i in range(a, b):
+            styles[i] = _over(cs, styles[i])
 
     def lines(self) -> list[str]:
         """Plain text, without styles (useful in tests)."""
@@ -314,56 +333,61 @@ def _switch(prev: CellStyle | None, cur: CellStyle) -> str:
 def diff(prev: Buffer | None, cur: Buffer, rows: list[int] | None = None) -> str:
     """ANSI sequence that turns `prev` into `cur` (full frame if prev is None). `rows`: the rows known to
     differ, when the caller already compared them."""
-    w = cur.w
     if prev is not None and (prev.w != cur.w or prev.h != cur.h):
         prev = None
+    if prev is None:  # no previous frame: draw everything
+        pc: list[str] = []
+        pst: list[CellStyle] = []
+        rows = list(range(cur.h))
+    else:
+        pc, pst = prev.chars, prev.styles
+        if rows is None:
+            rows = changed_rows(pc, pst, cur)
     out: list[str] = []
     last_style: CellStyle | None = None
-    cx = cy = -1
-    cc, cst = cur.chars, cur.styles
-    full = prev is None  # no previous frame: draw everything
-    pc = [] if prev is None else prev.chars
-    pst = [] if prev is None else prev.styles
-    if full:
-        rows = list(range(cur.h))
-    elif rows is None:
-        rows = changed_rows(pc, pst, cur)
     for y in rows:
-        a = y * w
-        x = 0
-        while x < w:
-            i = a + x
-            if cc[i] == CONT:
-                x += 1
-                continue
-            st = cst[i]
-            if not full and pc[i] == cc[i] and pst[i] == st:
-                x += 1
-                continue
-            # extend the run while the following cells changed and share the style:
-            # a single "move + color + text" instead of one per cell
-            j = x + 1
-            if full:
-                while j < w and cst[a + j] == st:
-                    j += 1
-            else:
-                while j < w and cst[a + j] == st and (pc[a + j] != cc[a + j] or pst[a + j] != st):
-                    j += 1
-            if j < w and cc[a + j] == CONT:  # do not split a wide character in half
-                j += 1
-            if cy != y or cx != x:
-                out.append(f"\x1b[{y + 1};{x + 1}H")
-            if st != last_style:
-                out.append(_switch(last_style, st))
-                last_style = st
-            out.append("".join(cc[i : a + j]))
-            x = j
-            cx, cy = x, y
+        last_style = _diff_row(out, cur, pc, pst, y, last_style, prev is None)
     if out:
         if last_style is not None and cell_link(last_style):
             out.append(LINK_CLOSE)
         out.append("\x1b[0m")
     return "".join(out)
+
+
+def _diff_row(out: list[str], cur: Buffer, pc: list[str], pst: list[CellStyle], y: int,  # complexipy: ignore
+              last_style: CellStyle | None, full: bool) -> CellStyle | None:
+    """Append what changed in row `y` to `out`, a run of cells at a time; returns the style the terminal is
+    left in. The first run of a row always moves the cursor: the one before ended on another row.
+
+    Kept as one loop: with a function call per run the diff benchmark got slower."""
+    w, cc, cst = cur.w, cur.chars, cur.styles
+    a = y * w
+    x, cx = 0, -1
+    while x < w:
+        i = a + x
+        st = cst[i]
+        if cc[i] == CONT or (not full and pc[i] == cc[i] and pst[i] == st):
+            x += 1
+            continue
+        # extend the run while the following cells changed and share the style:
+        # a single "move + color + text" instead of one per cell
+        j = x + 1
+        if full:
+            while j < w and cst[a + j] == st:
+                j += 1
+        else:
+            while j < w and cst[a + j] == st and (pc[a + j] != cc[a + j] or pst[a + j] != st):
+                j += 1
+        if j < w and cc[a + j] == CONT:  # do not split a wide character in half
+            j += 1
+        if cx != x:
+            out.append(f"\x1b[{y + 1};{x + 1}H")
+        if st != last_style:
+            out.append(_switch(last_style, st))
+            last_style = st
+        out.append("".join(cc[i : a + j]))
+        x = cx = j
+    return last_style
 
 
 def changed_rows(pc: list[str], pst: list[CellStyle], cur: Buffer) -> list[int]:

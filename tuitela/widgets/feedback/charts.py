@@ -126,6 +126,17 @@ class BrailleCanvas:
         return ["".join(chr(0x2800 + c) for c in r) for r in self.cells]
 
 
+def _plotted(series: Sequence[float], cols: int, rows: int, lo: float, hi: float) -> BrailleCanvas:
+    """One series drawn as a line on a canvas of `cols` x `rows` cells, `lo` at the bottom and `hi` at the top."""
+    canvas = BrailleCanvas(cols, rows)
+    pts = [(round(j * (canvas.w - 1) / (len(series) - 1)),
+            round((1 - (v - lo) / (hi - lo)) * (canvas.h - 1))) if math.isfinite(v) else None
+           for j, v in enumerate(series)]
+    for a, b in pairwise(pts):
+        if a is not None and b is not None:  # a gap breaks the line
+            canvas.line(*a, *b)
+    return canvas
+
 class LineChart(Node):
     """Line chart with braille dots. Several series, each with its own color.
 
@@ -168,15 +179,8 @@ class LineChart(Node):
         for i, s in enumerate(self.series):
             if len(s) < 2:
                 continue
-            canvas = BrailleCanvas(cols, rect.h)
-            pts = [(round(j * (canvas.w - 1) / (len(s) - 1)),
-                    round((1 - (v - lo) / (hi - lo)) * (canvas.h - 1))) if math.isfinite(v) else None
-                   for j, v in enumerate(s)]
-            for a, b in pairwise(pts):
-                if a is not None and b is not None:  # a gap breaks the line
-                    canvas.line(*a, *b)
             cell = as_style(self.colors[i % len(self.colors)]).cell
-            for r, line in enumerate(canvas.rows_text()):
+            for r, line in enumerate(_plotted(s, cols, rect.h, lo, hi).rows_text()):
                 for c, ch in enumerate(line):
                     if ch != "⠀":  # an empty cell does not erase the previous series
                         buf.put(rect.x + lw + c, rect.y + r, ch, cell, rect)

@@ -175,6 +175,15 @@ def _block_statement(word: str, rest: str, seq: Sequence) -> Sequence:
     return seq.otherwise(rest) if word == "else" else seq.end()
 
 
+def _statement(word: str, rest: str, text: str, seq: Sequence, names: dict[str, str]) -> Sequence:
+    """The sequence after one line: a block marker (`loop`, `alt`, `end`...) or a message, a note, a name."""
+    if word in SEQUENCE_UNSUPPORTED:
+        raise ValueError(f"{word!r} is not supported yet")
+    if word in MARKER_KINDS:
+        return _block_statement(word, rest.strip(), seq)
+    return _sequence_statement(text, seq, names)
+
+
 def _parse_sequence(lines: list[tuple[int, str]]) -> Sequence:
     seq = Sequence()
     names: dict[str, str] = {}
@@ -185,15 +194,11 @@ def _parse_sequence(lines: list[tuple[int, str]]) -> Sequence:
         if word in SEQUENCE_IGNORED:
             continue
         try:
-            if word in SEQUENCE_UNSUPPORTED:
-                raise ValueError(f"{word!r} is not supported yet")
-            if word in MARKER_KINDS:
-                seq = _block_statement(word, rest.strip(), seq)
-                opened = [*opened, (n, word)] if word in BLOCK_KINDS else opened[:-1] if word == "end" else opened
-            else:
-                seq = _sequence_statement(text, seq, names)
+            seq = _statement(word, rest, text, seq, names)
         except ValueError as e:
             raise ValueError(f"line {n}: {e}") from None
+        if word in MARKER_KINDS:  # a block opens, or `end` closes the last one
+            opened = [*opened, (n, word)] if word in BLOCK_KINDS else opened[:-1] if word == "end" else opened
     if opened:
         n, word = opened[-1]
         raise ValueError(f"line {n}: {word!r} has no 'end'")

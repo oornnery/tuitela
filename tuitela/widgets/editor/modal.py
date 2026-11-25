@@ -248,25 +248,27 @@ class ModalEditorState(Model):
             return name in ESCAPES or self.buffer.handles(msg)
         return name in _first_keys() or name.isdigit() or any(m[0][0] == name for m in self.keymap)
 
+    def _input(self, msg: Any, name: str | None) -> ModalEditorState | None:
+        """The state after a paste, a click or the wheel on the editor, or a key; None when `msg` is not for it."""
+        s = self.set(request=None)
+        if isinstance(msg, Paste):
+            return s._paste(msg)
+        if isinstance(msg, Click) and self._ours(msg.target):
+            return s._click(msg)
+        if isinstance(msg, Scroll) and self._ours(msg.target):
+            step = msg.delta * WHEEL_LINES
+            return s.set(buffer=s.buffer.set(cursor=vertical(s, s.cursor, step)), top=s.top + step)
+        return s._key(name) if isinstance(name, str) else None
+
     def handle(self, msg: Any) -> ModalEditorState:
         name = getattr(msg, "name", None) if isinstance(msg, Key) else None
         if self.macro_into and name == "q" and self.mode not in (INSERT, COMMAND) and not self.pending:
             registers = regs.write(self.registers, self.macro_into, regs.key_text(self.macro_keys))
             return self.set(macro_into="", macro_keys=(), registers=registers, request=None)
-        s = self.set(request=None)
-        before = self.text
-        if isinstance(msg, Paste):
-            s = s._paste(msg)
-        elif isinstance(msg, Click) and self._ours(msg.target):
-            s = s._click(msg)
-        elif isinstance(msg, Scroll) and self._ours(msg.target):
-            step = msg.delta * WHEEL_LINES
-            s = s.set(buffer=s.buffer.set(cursor=vertical(s, s.cursor, step)), top=s.top + step)
-        elif isinstance(name, str):
-            s = s._key(name)
-        else:
+        s = self._input(msg, name)
+        if s is None:
             return self
-        s = s._settle(dirty=s.dirty or s.text != before)
+        s = s._settle(dirty=s.dirty or s.text != self.text)
         if s.marks and s.marks_for is not s.text:
             s = s.set(marks=regs.follow(s.marks, s.marks_for, s.text), marks_for=s.text)
         if self.macro_into and s.macro_into == self.macro_into:  # what nested replays recorded is dropped here

@@ -27,6 +27,8 @@ jobs:
         run: uvx mypy@2.4.1  # a second type checker: it reads variable reuse and overrides more strictly
       - name: bandit
         run: uvx bandit -c pyproject.toml -r tuitela examples -ll
+      - name: complexipy
+        run: uvx complexipy@9.0.0 -q  # cognitive complexity of each function: 15 at most (see pyproject.toml)
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})

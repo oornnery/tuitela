@@ -363,6 +363,19 @@ def _merge(a: Style, b: Style) -> Style:
     return replace(a, **changes)
 
 
+_PREFIXES = {"on": "color", "not": "attribute"}  # a word that changes the next one, and what that one must be
+
+
+def _prefixed(spec: str, prefix: str, word: str) -> tuple[str, Any]:
+    """The Style field and value of `on <color>` (the background) or `not <attribute>` (it turned off)."""
+    if prefix == "on":
+        return "bg", check_color(word)
+    attr = _ALIASES.get(word, word)
+    if attr not in dict(_FLAG_FIELDS):
+        raise ValueError(f"style {spec!r}: unknown attribute {word!r}")
+    return attr, False
+
+
 @lru_cache(maxsize=1024)
 def _parse(spec: str) -> Style:
     kw: dict[str, Any] = {}
@@ -371,19 +384,11 @@ def _parse(spec: str) -> Style:
     while i < len(words):
         w = words[i]
         name = _ALIASES.get(w, w)
-        if name == "on":
+        if name in _PREFIXES:  # "on <color>" and "not <attribute>" take the next word
             if i + 1 >= len(words):
-                raise ValueError(f"style {spec!r}: missing color after 'on'")
-            kw["bg"] = check_color(words[i + 1])
-            i += 2
-            continue
-        if name == "not":
-            if i + 1 >= len(words):
-                raise ValueError(f"style {spec!r}: missing attribute after 'not'")
-            attr = _ALIASES.get(words[i + 1], words[i + 1])
-            if attr not in dict(_FLAG_FIELDS):
-                raise ValueError(f"style {spec!r}: unknown attribute {words[i + 1]!r}")
-            kw[attr] = False
+                raise ValueError(f"style {spec!r}: missing {_PREFIXES[name]} after {name!r}")
+            field, value = _prefixed(spec, name, words[i + 1])
+            kw[field] = value
             i += 2
             continue
         if name in dict(_FLAG_FIELDS):

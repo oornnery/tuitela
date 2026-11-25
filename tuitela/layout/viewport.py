@@ -154,6 +154,12 @@ class Viewport(Container, Widget):
             return max_w, h + self._bar()  # the bottom row holds the horizontal scrollbar
         return w + self._bar(), h
 
+    def _content_h(self, column: Any, sizes: list[int], width: int) -> int:
+        """Rows of the whole content. A plain column is measured once: its height is the sum of its children's."""
+        if column is not None and _plain(column):
+            return sum(sizes) + column.gap * max(0, len(sizes) - 1)
+        return self.child.measure(width)[1]
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
         cw = rect.w - self._bar()
         width = self._content_w(cw)
@@ -161,10 +167,7 @@ class Viewport(Container, Widget):
         view = Rect(rect.x, rect.y, cw, rect.h - (self._bar() if sideways else 0))
         column = None if self.auto or width <= 0 else self._column()
         sizes = [] if column is None else _heights(column, width, _token(buf.ctx))
-        if column is not None and _plain(column):  # measured once: its height is the sum of its children's
-            ch = sum(sizes) + column.gap * max(0, len(sizes) - 1)
-        else:
-            _, ch = self.child.measure(width)
+        ch = self._content_h(column, sizes, width)
         limit = max(0, ch - view.h)
         offset = min(self.offset, limit)
         if self.anchor == "bottom":

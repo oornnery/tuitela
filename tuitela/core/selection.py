@@ -173,15 +173,28 @@ def select_step(state: MouseSelection, msg: Any, buf: Buffer | None,
         return _press(msg, buf, clicks)
     if state.anchor is None or state.area is None:
         return state, False, None
-    if isinstance(msg, MouseMove) and msg.button == "left" and state.clicks > 1:
-        return state, True, None  # shortcut: a drag after a double click does not extend by words, add it if asked
     if isinstance(msg, MouseMove) and msg.button == "left":
-        end = _clamp(state.area, msg.x, msg.y)
-        if not state.dragging and end == state.anchor:
-            return state, False, None
-        return MouseSelection(state.anchor, state.area, TextRange(state.area, state.anchor, end), True), True, None
+        return _dragged(state, msg)
     if isinstance(msg, Release):
-        if not state.dragging or state.range is None or buf is None:
-            return MouseSelection(), False, None
-        return MouseSelection(range=state.range), True, selected_text(buf, state.range)
+        return _released(state, buf)
     return state, False, None
+
+
+def _dragged(state: MouseSelection, msg: MouseMove) -> tuple[MouseSelection, bool, str | None]:
+    """The pointer moved with the button down, after a press inside an area (`anchor` and `area` are set)."""
+    if state.clicks > 1:
+        return state, True, None  # shortcut: a drag after a double click does not extend by words, add it if asked
+    area, anchor = state.area, state.anchor
+    if area is None or anchor is None:
+        return state, False, None
+    end = _clamp(area, msg.x, msg.y)
+    if not state.dragging and end == anchor:
+        return state, False, None
+    return MouseSelection(anchor, area, TextRange(area, anchor, end), True), True, None
+
+
+def _released(state: MouseSelection, buf: Buffer | None) -> tuple[MouseSelection, bool, str | None]:
+    """The button went up: a drag that selected something keeps its range and copies its text."""
+    if not state.dragging or state.range is None or buf is None:
+        return MouseSelection(), False, None
+    return MouseSelection(range=state.range), True, selected_text(buf, state.range)

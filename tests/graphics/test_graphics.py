@@ -481,6 +481,13 @@ def assert_finder(m, top, left):
             assert m[top + r][left + c] == (ring != 2), (top + r, left + c)
 
 
+def assert_alignment(m, r: int, c: int) -> None:
+    """An alignment pattern centered at (r, c): a dark square, a light ring and a dark dot."""
+    for dr in range(-2, 3):
+        for dc in range(-2, 3):
+            assert m[r + dr][c + dc] == (max(abs(dr), abs(dc)) != 1)
+
+
 @pytest.mark.parametrize("version", [1, 2, 7, 10])
 def test_function_patterns_at_standard_coordinates(version):
     text = "x" * PUBLISHED_BYTE_CAPACITY["L"][version - 1]
@@ -495,13 +502,9 @@ def test_function_patterns_at_standard_coordinates(version):
         assert m[6][i] == (i % 2 == 0) and m[i][6] == (i % 2 == 0)
     assert m[4 * version + 9][8]  # dark module
     centers = ALIGN[version]
-    for r in centers:
-        for c in centers:
-            if (r, c) in ((6, 6), (6, centers[-1]), (centers[-1], 6)):
-                continue
-            for dr in range(-2, 3):
-                for dc in range(-2, 3):
-                    assert m[r + dr][c + dc] == (max(abs(dr), abs(dc)) != 1)
+    finders = ((6, 6), (6, centers[-1]), (centers[-1], 6)) if centers else ()  # no alignment over a finder
+    for r, c in ((r, c) for r in centers for c in centers if (r, c) not in finders):
+        assert_alignment(m, r, c)
 
 
 def test_penalty_of_all_dark_matrix():

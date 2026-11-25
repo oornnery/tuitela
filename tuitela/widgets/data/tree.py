@@ -73,23 +73,31 @@ class TreeRow:
     prefix: str
 
 
+# (the branch drawn before a row, what goes under it for its children), by [a level below the roots][the last
+# row of its level]: the roots have no branch
+BRANCHES = ((("", ""), ("", "")), (("├─ ", "│  "), ("└─ ", "   ")))
+
+
 def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozenset(),
                  loaded: dict | None = None) -> list[TreeRow]:
     """Visible tree rows, in order. Use the length to navigate with ↑/↓. `loaded` (node id -> children) holds
     children already loaded, so `load` is not called again."""
     out: list[TreeRow] = []
-
-    def walk(nodes: Sequence[TreeNode], depth: int, guides: str) -> None:
-        for i, n in enumerate(nodes):
-            last = i == len(nodes) - 1
-            branch = "" if depth == 0 else ("└─ " if last else "├─ ")
-            out.append(TreeRow(n, depth, guides + branch))
-            if n.id in expanded and n.expandable:
-                kids = loaded[n.id] if loaded and n.id in loaded else n.kids()
-                walk(kids, depth + 1, guides + ("" if depth == 0 else ("   " if last else "│  ")))
-
-    walk(roots, 0, "")
+    _walk(out, roots, 0, "", expanded, loaded or {})
     return out
+
+
+def _walk(out: list[TreeRow], nodes: Sequence[TreeNode], depth: int, guides: str, expanded: frozenset | set,
+          loaded: dict) -> None:
+    """Add the rows of `nodes` and, under each open one, of its children. `guides` is what is drawn before
+    the branch of a row: the lines of the levels above it."""
+    last_index = len(nodes) - 1
+    for i, n in enumerate(nodes):
+        branch, below = BRANCHES[depth > 0][i == last_index]
+        out.append(TreeRow(n, depth, guides + branch))
+        if n.id in expanded and n.expandable:
+            kids = loaded[n.id] if n.id in loaded else n.kids()
+            _walk(out, kids, depth + 1, guides + below, expanded, loaded)
 
 
 # ---------------------------------------------------------------- the file system

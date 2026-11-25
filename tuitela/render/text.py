@@ -95,38 +95,47 @@ def wrap_ranges(s: str, width: int) -> list[tuple[int, int]]:
         end = base + len(para)
         if str_width(para) <= width:
             out.append((base, end))
-            base = end + 1
-            continue
-        start = len(out)
-        ls: int | None = None
-        le = lw = 0
-        for m in _TOKENS.finditer(para):
-            a, b = base + m.start(), base + m.end()
-            word = m.group()
-            ww = str_width(word)
-            if lw + ww <= width:
-                if ls is None:
-                    ls = a
-                le, lw = b, lw + ww
-                continue
-            if word.isspace():
-                out.append(_rstrip(s, ls, le) if ls is not None else (a, a))
-                ls, lw = None, 0
-                continue
-            if ls is not None:
-                out.append(_rstrip(s, ls, le))
-            while ww > width:
-                cut = _hard_cut(s, a, b, width)
-                out.append((a, cut))
-                a = cut
-                ww = str_width(s[a:b])
-            ls, le, lw = (a, b, ww) if a < b else (None, 0, 0)
-        if ls is not None:
-            out.append(_rstrip(s, ls, le))
-        elif len(out) == start:
-            out.append((end, end))
+        else:
+            out.extend(_wrap_paragraph(s, para, base, width) or [(end, end)])
         base = end + 1
     return out
+
+
+def _wrap_paragraph(s: str, para: str, base: int, width: int) -> list[tuple[int, int]]:
+    """The lines of one paragraph of `s` (it starts at `base`) that is wider than `width`."""
+    out: list[tuple[int, int]] = []
+    ls: int | None = None
+    le = lw = 0
+    for m in _TOKENS.finditer(para):
+        a, b = base + m.start(), base + m.end()
+        word = m.group()
+        ww = str_width(word)
+        if lw + ww <= width:
+            ls = a if ls is None else ls
+            le, lw = b, lw + ww
+            continue
+        if word.isspace():
+            out.append(_rstrip(s, ls, le) if ls is not None else (a, a))
+            ls, lw = None, 0
+            continue
+        if ls is not None:
+            out.append(_rstrip(s, ls, le))
+        ls, le, lw = _cut_long(s, a, b, width, out)
+    if ls is not None:
+        out.append(_rstrip(s, ls, le))
+    return out
+
+
+def _cut_long(s: str, a: int, b: int, width: int, out: list[tuple[int, int]]) -> tuple[int | None, int, int]:
+    """A word s[a:b] wider than a line is cut into full lines, added to `out`. Returns the line its rest starts:
+    (start, end, width), or (None, 0, 0) when nothing is left."""
+    rest = str_width(s[a:b])
+    while rest > width:
+        cut = _hard_cut(s, a, b, width)
+        out.append((a, cut))
+        a = cut
+        rest = str_width(s[a:b])
+    return (a, b, rest) if a < b else (None, 0, 0)
 
 
 def wrap(s: str, width: int) -> list[str]:

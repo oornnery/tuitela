@@ -133,6 +133,22 @@ class _Table(Node):
                 y += 1
 
 
+def _fence_end(lines: list[str], i: int) -> int:
+    """The line that closes the code fence opened at line `i` (the number of lines when none does)."""
+    i += 1
+    while i < len(lines) and not lines[i].strip().startswith("```"):
+        i += 1
+    return i
+
+
+def _table_end(lines: list[str], i: int) -> int:
+    """The line after the table whose header is line `i`."""
+    i += 2
+    while i < len(lines) and "|" in lines[i] and lines[i].strip():
+        i += 1
+    return i
+
+
 def _split(lines: list[str]) -> list[list[str]]:
     """The lines of each top-level block: split at blank lines, but not inside a code fence (the same line
     walk as `_parse`, so a block always starts where the whole parse would be between blocks)."""
@@ -141,19 +157,14 @@ def _split(lines: list[str]) -> list[list[str]]:
     while i < len(lines):
         stripped = lines[i].strip()
         if stripped.startswith("```"):
-            i += 1
-            while i < len(lines) and not lines[i].strip().startswith("```"):
-                i += 1
-        elif not stripped:
-            if i > start:
+            i = _fence_end(lines, i) + 1
+        elif _is_table(lines, i) and stripped:  # a table row may start with ``` without opening a fence
+            i = _table_end(lines, i)
+        else:
+            if not stripped and i > start:
                 out.append(lines[start:i])
-            start = i + 1
-        elif _is_table(lines, i):  # a table row may start with ``` without opening a fence
-            i += 2
-            while i < len(lines) and "|" in lines[i] and lines[i].strip():
-                i += 1
-            continue
-        i += 1
+            start = start if stripped else i + 1
+            i += 1
     if start < len(lines):
         out.append(lines[start:])
     return out
@@ -190,75 +201,88 @@ def _continues(lines: list[str], i: int) -> bool:
     return bool(stripped) and not stripped.startswith(("```", "#", ">")) and not _RULE.fullmatch(stripped)
 
 
+Block = tuple[list[Node], int, bool]  # the nodes of a block, the line after it, it is a list item
+
+
+def _fence(lines: list[str], i: int, copy: bool) -> Block:
+    end = _fence_end(lines, i)
+    lang = lines[i].strip()[3:].strip() or None
+    block = Code("\n".join(lines[i + 1 : end]), lang, line_numbers=False, copy=copy, style="$fg")
+    return [Box(block, style="on $surface", padding=(0, 1))], end + 1, False
+
+
+def _table(lines: list[str], i: int) -> Block:
+    end = _table_end(lines, i)
+    header, aligns = _cells(lines[i]), [_align(c) for c in _cells(lines[i + 1])]
+    return [_Table(header, aligns, [_cells(line) for line in lines[i + 2 : end]])], end, False
+
+
+def _heading(level: int, text: str) -> list[Node]:
+    title = inline(text, style=_HEADING_STYLES.get(level, "bold"))
+    return [title, Rule(style="$primary", char="━")] if level == 1 else [title]
+
+
+def _quote(lines: list[str], i: int) -> Block:
+    end = i
+    while end < len(lines) and lines[end].strip().startswith(">"):
+        end += 1
+    text = " ".join(line.strip()[1:].strip() for line in lines[i:end])
+    return [Row(Text("▎", style="$secondary"), inline(text, style="italic $muted"))], end, False
+
+
+def _bullet(lines: list[str], i: int, indent: str, marker: str, first: str) -> Block:
+    text = [first]
+    while _continues(lines, i + 1):
+        i += 1
+        text.append(lines[i].strip())
+    bullet = "•" if marker in "-*+" else marker
+    row = Row(Text("  " * (len(indent) // 2) + f" {bullet} ", style="$primary"), inline(" ".join(text)))
+    return [row], i + 1, True
+
+
+def _read_block(lines: list[str], i: int, copy: bool) -> Block | None:
+    """The block that starts at line `i`; None when the line is text of a paragraph. A blank line is a block
+    with no nodes: it only ends the paragraph before it."""
+    line = lines[i]
+    stripped = line.strip()
+    if stripped.startswith("```"):
+        return _fence(lines, i, copy)
+    if not stripped:
+        return [], i + 1, False
+    if _is_table(lines, i):
+        return _table(lines, i)
+    if m := _HEADING.match(stripped):
+        return _heading(len(m.group(1)), m.group(2)), i + 1, False
+    if _RULE.fullmatch(stripped):
+        return [Rule()], i + 1, False
+    if stripped.startswith(">"):
+        return _quote(lines, i)
+    if m := _BULLET.match(line):
+        return _bullet(lines, i, m.group(1), m.group(2), m.group(3))
+    return None
+
+
 def _parse(lines: list[str], copy: bool) -> tuple[list[Node], set[int]]:
     """The nodes of `lines` and the positions of the list items among them."""
     out: list[Node] = []
     items: set[int] = set()
     para: list[str] = []
-
-    def flush() -> None:
-        if para:
-            out.append(inline(" ".join(p.strip() for p in para)))
-            para.clear()
-
     i = 0
     while i < len(lines):
-        line = lines[i]
-        stripped = line.strip()
-        if stripped.startswith("```"):
-            flush()
-            lang = stripped[3:].strip() or None
-            code: list[str] = []
+        block = _read_block(lines, i, copy)
+        if block is None:
+            para.append(lines[i])
             i += 1
-            while i < len(lines) and not lines[i].strip().startswith("```"):
-                code.append(lines[i])
-                i += 1
-            block = Code("\n".join(code), lang, line_numbers=False, copy=copy, style="$fg")
-            out.append(Box(block, style="on $surface", padding=(0, 1)))
-        elif not stripped:
-            flush()
-        elif _is_table(lines, i):
-            flush()
-            header, aligns = _cells(line), [_align(c) for c in _cells(lines[i + 1])]
-            i += 2
-            body: list[list[str]] = []
-            while i < len(lines) and "|" in lines[i] and lines[i].strip():
-                body.append(_cells(lines[i]))
-                i += 1
-            out.append(_Table(header, aligns, body))
             continue
-        elif m := _HEADING.match(stripped):
-            flush()
-            level = len(m.group(1))
-            out.append(inline(m.group(2), style=_HEADING_STYLES.get(level, "bold")))
-            if level == 1:
-                out.append(Rule(style="$primary", char="━"))
-        elif _RULE.fullmatch(stripped):
-            flush()
-            out.append(Rule())
-        elif stripped.startswith(">"):
-            flush()
-            quote: list[str] = []
-            while i < len(lines) and lines[i].strip().startswith(">"):
-                quote.append(lines[i].strip()[1:].strip())
-                i += 1
-            out.append(Row(Text("▎", style="$secondary"), inline(" ".join(quote), style="italic $muted")))
-            continue
-        elif m := _BULLET.match(line):
-            flush()
-            indent = len(m.group(1)) // 2
-            marker = m.group(2)
-            bullet = "•" if marker in "-*+" else marker
-            text = [m.group(3)]
-            while _continues(lines, i + 1):
-                i += 1
-                text.append(lines[i].strip())
+        if para:  # a block ends the paragraph being read
+            out.append(inline(" ".join(p.strip() for p in para)))
+            para = []
+        nodes, i, item = block
+        if item:
             items.add(len(out))
-            out.append(Row(Text("  " * indent + f" {bullet} ", style="$primary"), inline(" ".join(text))))
-        else:
-            para.append(line)
-        i += 1
-    flush()
+        out.extend(nodes)
+    if para:
+        out.append(inline(" ".join(p.strip() for p in para)))
     return out, items
 
 

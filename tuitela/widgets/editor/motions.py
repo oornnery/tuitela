@@ -422,6 +422,12 @@ def word_object(t: str, c: int, inner: bool) -> tuple[int, int] | None:
     if kind == 0:  # "aw" on blanks: the blanks and the next word
         word = word_object(t, b, True) if b < end else None
         return a, word[1] if word else b
+    return _with_blanks(t, a, b, start, end)
+
+
+def _with_blanks(t: str, a: int, b: int, start: int, end: int) -> tuple[int, int]:
+    """The word t[a:b] with the blanks after it or, when there are none, the ones before it (a line's bounds
+    are `start` and `end`)."""
     after = b
     while after < end and t[after] in " \t":
         after += 1
@@ -445,30 +451,33 @@ def _quote_object(quote: str):
 
 
 def _bracket_object(opener: str):
-    closer = BRACKETS[opener]
+    return partial(_bracket, opener=opener)
 
-    def fn(t: str, c: int, inner: bool) -> tuple[int, int] | None:
-        here = t[c] if c < len(t) else ""
-        if here == opener:
-            start: int | None = c
-        elif here == closer:
-            start = _scan(t, c, closer, opener, -1)
-        else:
-            start = _scan_open(t, c, opener)
-        if start is None:
-            return None
-        stop = _scan(t, start, opener, closer, 1)
-        if stop is None:
-            return None
-        if not inner:
-            return start, stop + 1
-        first, last = start + 1, stop
-        if first < last and t[first] == "\n":  # a block over whole lines: keep the brackets' own lines
-            first += 1
-            closing_line = line_bounds(t, stop)[0]
-            last = closing_line if not t[closing_line:stop].strip() and closing_line >= first else last
-        return first, last
-    return fn
+
+def _bracket(t: str, c: int, inner: bool, *, opener: str) -> tuple[int, int] | None:
+    """The pair of brackets around position `c` (`opener` says which kind), with or without the brackets."""
+    closer = BRACKETS[opener]
+    here = t[c] if c < len(t) else ""
+    if here == opener:
+        start: int | None = c
+    elif here == closer:
+        start = _scan(t, c, closer, opener, -1)
+    else:
+        start = _scan_open(t, c, opener)
+    stop = _scan(t, start, opener, closer, 1) if start is not None else None
+    if start is None or stop is None:
+        return None
+    return _inside(t, start, stop) if inner else (start, stop + 1)
+
+
+def _inside(t: str, start: int, stop: int) -> tuple[int, int]:
+    """What is between the brackets at `start` and `stop`."""
+    first, last = start + 1, stop
+    if first < last and t[first] == "\n":  # a block over whole lines: keep the brackets' own lines
+        first += 1
+        closing_line = line_bounds(t, stop)[0]
+        last = closing_line if not t[closing_line:stop].strip() and closing_line >= first else last
+    return first, last
 
 
 def _scan_open(t: str, c: int, opener: str) -> int | None:

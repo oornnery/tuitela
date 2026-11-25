@@ -112,6 +112,14 @@ class ModalEditor(Widget):
             height = min(menu.measure(rect.w)[1], rect.h - 1)
             buf.float(menu, Rect(rect.x, rect.y + rect.h - 1 - height, rect.w, height))
 
+    def _marks(self, buf: Buffer, area: Rect, shown: list[str], top: int, offset: int, rows: list) -> None:
+        """What is painted over the text: the matches of the search and the block of a visual block."""
+        s = self.state
+        if s.highlight and s.search:
+            self._matches(buf, area, shown, offset, rows)
+        if s.mode == VISUAL_BLOCK:
+            self._block(buf, area, shown, top, rows)
+
     def _body(self, buf: Buffer, rect: Rect) -> None:
         s = self.state
         lines = s.lines
@@ -138,10 +146,7 @@ class ModalEditor(Widget):
             self._numbers(buf, rect, top, rows, gutter)
         if area.w <= 0:
             return
-        if s.highlight and s.search:
-            self._matches(buf, area, shown, offset, rows)
-        if s.mode == VISUAL_BLOCK:
-            self._block(buf, area, shown, top, rows)
+        self._marks(buf, area, shown, top, offset, rows)
         for y, (i, a, b, x0) in enumerate(rows, rect.y):
             last = b if b == len(shown[i]) else b - 1  # a click past a wrapped row stays on that row
             buf.regions.append(((HERE, top + i, x0, a, last), Rect(rect.x, y, rect.w, 1)))
