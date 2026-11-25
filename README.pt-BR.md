@@ -393,9 +393,9 @@ App(Signup(), signup_view).run()
 - `value=` substitui o valor do evento: `Button("Remove", on_click=remove, value=i)` chama `remove(m, i)`. É
   assim que ações por item funcionam sem lambdas.
 - `Clickable(node, on_click=fn, value=i, tip="...")` transforma qualquer nó em alvo de clique.
-- Um `Button` é um bloco na cor da variante; o que tem o foco fica mais claro, em negrito e sublinhado.
-  `solid=True` também desenha como blocos de cor as marcas de um `Checkbox` e de um `RadioGroup`, e a aba ativa
-  de `Tabs`.
+- `solid=True` é um segundo visual, um bloco de cor no lugar dos colchetes: num `Button` (sempre preenchido com
+  a cor da variante; o que tem o foco fica mais claro, em negrito e sublinhado), nas marcas de um `Checkbox` e
+  de um `RadioGroup`, e na aba ativa de `Tabs`.
 - `List`, `Table` e `Tree` também aceitam uma sequência simples; aí o App guarda a linha marcada. Use
   `ListState`, `TableState` ou `TreeState` quando o modelo precisa do índice.
 

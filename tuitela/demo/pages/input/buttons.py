@@ -1,5 +1,6 @@
-"""Buttons: the five variants (blocks of color; the focused one is lighter), sizes and styles, one handler for many
-buttons with `value=`, Checkbox (plain and solid) and Switch, and a Clickable (any node as a click target)."""
+"""Buttons: the five variants, plain (brackets; only the focused one is filled) and solid (always a block of
+color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, and a
+Clickable (any node as a click target)."""
 
 from __future__ import annotations
 
@@ -48,6 +49,13 @@ def restore(s: State) -> State:
     return s.set(fruits=FRUITS, last="restored the list")
 
 
+def solid(s: State):
+    with Panel(title="solid=True (a block of color; the focused one is lighter)"), Row(gap=2):
+        for variant in VARIANTS:
+            yield Button(variant.capitalize(), variant=variant, solid=True, on_click=pressed,
+                         value=f"solid {variant}", key=("solid", variant))
+
+
 def sizes(s: State):
     with Panel(title="width=, grow= and style="), Row(gap=2):
         yield Button("natural", on_click=pressed, value="natural")
@@ -57,7 +65,7 @@ def sizes(s: State):
 
 
 def fruit_rows(s: State):
-    with Panel(title="value=: one handler, many buttons", grow=1), Col(gap=1):  # the gap: blocks do not touch
+    with Panel(title="value=: one handler, many buttons", grow=1):
         for i, fruit in enumerate(s.fruits):
             with Row():
                 yield Text(fruit, width=NAME_WIDTH)
@@ -78,9 +86,10 @@ def toggles(s: State):
 
 def view(s: State):
     with Col(gap=1):
-        with Panel(title="variant= (the focused button is lighter, bold and underlined)"), Row(gap=2):
+        with Panel(title="variant= (only the focused button is filled)"), Row(gap=2):
             for variant in VARIANTS:
                 yield Button(variant.capitalize(), variant=variant, on_click=pressed, value=variant)
+        yield from solid(s)
         yield from sizes(s)
         with Row(gap=1):
             yield from fruit_rows(s)
@@ -91,6 +100,7 @@ def view(s: State):
 
 PAGE = Page("Buttons", "Input", "Button variants, sizes and value=; Checkbox, Switch and Clickable", view, '''
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
+Button("Save", variant="primary", solid=True)       # a block of color, no brackets
 Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
 Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="italic")
 Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box

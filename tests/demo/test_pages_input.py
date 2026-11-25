@@ -130,19 +130,23 @@ def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
     assert t.model.lines == (5, 5) and "▌" in t.screen()  # a leaf picked: its line is marked
 
 
-def test_buttons_show_every_variant_as_a_block_without_brackets(open_page):
+def test_buttons_show_every_variant_and_only_the_focused_one_is_filled(open_page):
     t = open_page(buttons.PAGE)
-    row = next(line for line in t.screen().splitlines() if "Warning" in line)
-    assert all(name.capitalize() in row for name in buttons.VARIANTS) and "[" not in row
+    screen = t.screen()
+    assert " Default " in screen and "[ Default ]" not in screen  # the focused button has no brackets
+    assert all(f"[ {name.capitalize()} ]" in screen for name in buttons.VARIANTS[1:])
     t.press("tab", "enter")
     assert t.model.last == "primary" and t.model.presses == 1
     t.press("tab", " ")  # space presses too
     assert t.model.last == "success" and t.model.presses == 2
 
 
-def test_buttons_page_solid_checkbox_follows_the_plain_one(open_page):
+def test_buttons_solid_row_has_no_brackets_and_presses_like_the_others(open_page):
     t = open_page(buttons.PAGE)
-    assert "[ ] I accept the terms" in t.screen()
+    row = next(line for line in t.screen().splitlines() if "Warning" in line and "[" not in line)
+    assert all(name.capitalize() in row for name in buttons.VARIANTS)  # five blocks of color, no brackets
+    t.click(("solid", "error"))
+    assert t.model.last == "solid error" and t.model.presses == 1
     t.click("agree-solid")
     assert t.model.agree and " ✓  solid=True" in t.screen() and "[✓] I accept the terms" in t.screen()
 

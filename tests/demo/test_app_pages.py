@@ -167,7 +167,7 @@ def test_sub_models_mounted_keys_and_scoped_buttons_reach_the_player():
     t.press("pgup", "pgup", "pgdn")  # the mounted update: its keys work on the player
     assert t.app.base_model().state.player.volume == volume + 1
     assert "pgup louder" in t.screen()  # and show in the footer
-    click_text(t, " + ")  # a button inside the Scope: its handler gets the player
+    click_text(t, "[ + ]")  # a button inside the Scope: its handler gets the player
     assert t.app.base_model().state.player.volume == volume + 2
     t.press("m", "pgup")
     player = t.app.base_model().state.player

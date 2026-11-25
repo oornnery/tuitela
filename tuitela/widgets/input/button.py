@@ -1,6 +1,7 @@
 """Button and Clickable: a pressable label, and any node as a click target.
 
     Button("Remove", on_click=remove, value=i)                                 # remove(m, i)
+    Button("Save", on_click=save, variant="primary", solid=True)               # a block of color, no brackets
     Clickable(Text("≡"), on_click=toggle_raw, value=i, tip="view raw")         # toggle_raw(m, i)
 """
 
@@ -17,7 +18,7 @@ from ...render.style import Style, StyleLike
 from ...render.text import str_width
 from .field import Callback
 
-LIT = 0.5  # share of `$fg` mixed into the focused button's color: it stands out from the ones at rest
+LIT = 0.5  # share of `$fg` mixed into the focused solid button's color: it stands out from the ones at rest
 
 
 class Button(Widget):
@@ -26,18 +27,21 @@ class Button(Widget):
         Button("Save", on_click=save)                  # save(m)
         Button("Remove", on_click=remove, value=i)     # remove(m, i): per-item actions without lambdas
 
-    A block of the variant color (`$border` for "default") with the label in the middle. The focused one
-    is lighter, bold and underlined, so it stands out in a row of buttons. A click, enter or space calls
-    `on_click`.
+    Only the focused button is filled; without focus it is text in the variant color between
+    brackets, so two buttons never look selected at once. A click, enter or space calls `on_click`.
+
+    `solid=True` is the other look: always a block of the variant color (`$border` for "default"), with no
+    brackets; the focused one is lighter, bold and underlined.
     """
 
-    __slots__ = ("label", "variant")
+    __slots__ = ("label", "solid", "variant")
 
     def __init__(self, label: str, *, on_click: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 variant: str = "default", style: StyleLike = None, **layout) -> None:
+                 variant: str = "default", solid: bool = False, style: StyleLike = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"click": on_click}, **layout)
         self.label = label
         self.variant = variant
+        self.solid = solid
 
     def handles(self, msg: Any) -> bool:
         return "click" in self.on and (isinstance(msg, Click) or (isinstance(msg, Key) and msg.name in PICK_KEYS))
@@ -50,12 +54,25 @@ class Button(Widget):
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         line = Rect(rect.x, rect.y, rect.w, 1)
-        st = self.style | self._look()
-        buf.fill(line, " ", st.cell)
-        buf.put(rect.x + max(0, (rect.w - str_width(self.label)) // 2), rect.y, self.label, st.cell, line)
+        x = rect.x + max(0, (rect.w - str_width(self.label)) // 2)
+        if self.solid or self.focused:
+            st = self.style | (self._solid() if self.solid else self._focused())
+            buf.fill(line, " ", st.cell)
+            buf.put(x, rect.y, self.label, st.cell, line)
+            return
+        st = self.style | Style(fg="$fg" if self.variant == "default" else f"${self.variant}")
+        edge = (self.style | Style(fg="$muted")).cell
+        buf.put(rect.x, rect.y, "[", edge, line)
+        buf.put(rect.x + rect.w - 1, rect.y, "]", edge, line)
+        inner = Rect(rect.x + 1, rect.y, max(0, rect.w - 2), 1)  # a squeezed label is cut, the brackets stay
+        buf.put(max(x, inner.x), rect.y, self.label, st.cell, inner)
 
-    def _look(self) -> Style:
-        """The block's colors: the variant's at rest, lighter (with bold and an underline) under the focus."""
+    def _focused(self) -> Style:
+        """The plain button under the focus: the only one filled."""
+        return Style(fg="$bg", bg="$primary" if self.variant == "default" else f"${self.variant}", bold=True)
+
+    def _solid(self) -> Style:
+        """A solid button: the variant's color at rest, lighter (with bold and an underline) under the focus."""
         plain = self.variant == "default"
         color, text = ("$border", "$fg") if plain else (f"${self.variant}", "$bg")
         if not self.focused:
