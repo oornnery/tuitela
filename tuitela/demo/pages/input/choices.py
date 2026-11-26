@@ -1,4 +1,5 @@
-"""Choices: RadioGroup (plain and solid), a List with checkboxes, Stepper and closable Tabs, solid too."""
+"""Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs; s switches the RadioGroup, the Stepper
+and the Tabs between the plain look and solid=True."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ class State(Model):
     step: int = 0
     tabs: tuple[str, ...] = FILES
     tab: int = 0
+    solid: bool = False
 
 
 def set_size(s: State, size: str) -> State:
@@ -63,21 +65,19 @@ def view(s: State):
     chosen = ", ".join(s.langs.chosen_items) or "none"
     with Row(gap=1):
         with Col(width="40%"):
-            with Panel(title="RadioGroup, and solid=True"):
-                with Row(gap=4):
-                    yield RadioGroup(SIZES, s.size, on_change=set_size)
-                    yield RadioGroup(SIZES, s.size, on_change=set_size, solid=True, key="solid-size")
+            with Panel(title=f"RadioGroup(solid={s.solid})  (s: next)"):
+                yield RadioGroup(SIZES, s.size, on_change=set_size, solid=s.solid)
                 yield Text(f"size: {s.size}", style="$muted")
             with Panel(title="multi List (space, a, n)"):
                 yield List(s.langs, multi=True)
                 yield Text(chosen, style="$muted", wrap=False)
         with Col(grow=1):
-            with Panel(title="Stepper (←/→ or click a step)"):
-                yield Stepper(STEPS, s.step, on_change=go_step)
+            with Panel(title=f"Stepper(solid={s.solid})  (←/→ or click a step)"):
+                yield Stepper(STEPS, s.step, on_change=go_step, solid=s.solid)
                 yield Row(Button("Back", on_click=back), Text(" "), Button("Next", on_click=advance))
-            with Panel(title="Tabs: on_close and solid=True (←/→ · del closes · click ×)"):
+            with Panel(title=f"Tabs: on_close, solid={s.solid} (←/→ · del closes · click ×)"):
                 if s.tabs:
-                    yield Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close, solid=True)
+                    yield Tabs(s.tabs, s.tab, on_change=set_tab, on_close=close, solid=s.solid)
                 else:
                     yield Text("all closed (r reopens)", style="$muted")
 
@@ -88,6 +88,11 @@ update = Update()
 @update.key("r", help="reopen tabs")
 def reopen(s: State) -> State:
     return s.set(tabs=FILES, tab=0)
+
+
+@update.key("s", help="solid")
+def toggle_solid(s: State) -> State:
+    return s.set(solid=not s.solid)
 
 
 PAGE = Page("Choices", "Input", "RadioGroup, a List with checkboxes, Stepper and closable Tabs", view, '''

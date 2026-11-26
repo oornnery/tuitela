@@ -46,6 +46,7 @@ def wide() -> Text:
 
 def viewports(s: State):
     offset = int(s.offset)
+    # four at once on purpose: they scroll in different ways, and one slider moves two of them side by side
     with Row(gap=1, height=VIEW_ROWS):
         with Panel(title="by itself", subtitle="wheel, pgup/pgdn", grow=1):
             yield Viewport(lines(), focusable=True, key="free")

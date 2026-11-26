@@ -86,11 +86,13 @@ def test_layout_extras_rows_move_by_key_and_by_drag():
 # ---------------------------------------------------------------- App
 
 
-def test_layout_extras_shows_subtitles_on_each_side_and_a_filled_panel():
-    lines = open_page("Layout extras").screen().splitlines()
-    bottom = next(line for line in lines if line.count("subtitle") == 3)
-    assert "└─ subtitle ─" in bottom and "─ subtitle ─┘" in bottom  # left, center and right, on the bottom border
+def test_layout_extras_moves_the_subtitle_to_each_side_and_shows_a_filled_panel():
+    t = open_page("Layout extras")
+    lines = t.screen().splitlines()
+    assert any("└─ subtitle ─" in line for line in lines)  # at the left of the bottom border
     assert any("─ filled ─" in line for line in lines) and any("on $surface" in line for line in lines)
+    t.press("t", "t")
+    assert t.model.state.side == "right" and any("─ subtitle ─┘" in line for line in t.screen().splitlines())
 
 
 def test_dialogs_toast_is_a_box_with_its_title_and_how_many_were_shown():
