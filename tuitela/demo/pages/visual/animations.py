@@ -1,9 +1,10 @@
-"""Animations: Tween with easing, a Spring, pulse, blend, typed text and BigText in a gradient, all on the App's
-clock."""
+"""Animations: a Tween whose easing changes with a key (and plays again), a Spring, pulse, blend, typed text and
+BigText in a gradient, all on the App's clock."""
 
 from __future__ import annotations
 
 from collections.abc import Hashable
+from typing import get_args
 
 from .... import Col, Model, Progress, Row, Spring, Text, Timer, TimerState, Tween, Update, blend, pulse
 from ....render.anim import again, elapsed
@@ -12,12 +13,13 @@ from ....widget import Buffer, Node, Rect, frame_now
 from ....widgets.effects.reveal import Reveal
 from ...page import Page
 
-EASES: tuple[Ease, ...] = ("linear", "in", "out", "in_out", "bounce")
+EASES: tuple[Ease, ...] = get_args(Ease)
 FPS = 30
 SLIDE_FRAMES = 40
 PULSE_FRAMES = 40
 MESSAGE = "Animations are just values that change every frame."
 BOUNCY = 10  # spring damping: low enough to overshoot and bounce
+LABEL_WIDTH = 16
 
 
 class Eased(Node):
@@ -74,16 +76,17 @@ class State(Model):
     plays: int = 0  # each restart plays the animations again (they are keyed by it)
     spring: Spring = Spring(damping=BOUNCY)
     clock: TimerState = TimerState().start()
+    ease: Ease = "out"
 
 
 def label(text: str) -> Text:
-    return Text(text, style="$muted", width=12)
+    return Text(text, style="$muted", width=LABEL_WIDTH)
 
 
 def view(s: State):
     with Col(gap=1):
-        for ease in EASES:
-            yield Row(label(f'"{ease}"'), Eased(ease, ("ease", ease, s.plays), grow=1))
+        yield Row(label(f'ease="{s.ease}"'), Eased(s.ease, ("ease", s.ease, s.plays), grow=1))
+        yield Text("e: next easing (it plays again) · space or enter: restart everything", style="$muted")
         yield Row(label("spring"), Sprung(s.spring, grow=1))
         yield Row(label("pulse+blend"), Breathing())
         yield Row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays)))
@@ -96,6 +99,11 @@ update = Update()
 @update.key(" ", "enter", help="restart")
 def restart(s: State) -> State:
     return s.set(plays=s.plays + 1, clock=s.clock.reset().start(), spring=s.spring.to(1 - s.spring.target))
+
+
+@update.key("e", help="next easing")
+def next_ease(s: State) -> State:
+    return s.set(ease=EASES[(EASES.index(s.ease) + 1) % len(EASES)])
 
 
 PAGE = Page("Animations", "Visual", "Tween with easing, Spring, pulse, blend and big text", view, '''

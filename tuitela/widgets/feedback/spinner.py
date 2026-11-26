@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ...render.anim import frame_now
 from ...render.buffer import Buffer
+from ...render.look import defaults
 from ...render.node import Rect, Text
 from ...render.options import SpinnerKind
 from ...render.style import StyleLike
@@ -23,14 +24,15 @@ SPINNER_FPS = 12  # frames per second of a Spinner that drives itself
 
 class Spinner(Text):
     """The waiting animation: `Spinner()` spins by itself (the App draws it again 12 times a second).
-    `kind` names a set of frames ("dots", "line", "arc", "circle", "bounce", "grow", "pulse", "clock");
-    `frames="|/-\\"` gives your own, one character per frame."""
+    `kind` names a set of frames ("dots", "line", "arc", "circle", "bounce", "grow", "pulse", "clock"; left out,
+    the library's `look.spinner`); `frames="|/-\\"` gives your own, one character per frame."""
 
     inert = False  # it asks for its next frame
     __slots__ = ("frames",)
 
-    def __init__(self, *, style: StyleLike = "$secondary", kind: SpinnerKind = "dots", frames: str | None = None,
+    def __init__(self, *, style: StyleLike = "$secondary", kind: SpinnerKind | None = None, frames: str | None = None,
                  **layout) -> None:
+        kind = defaults().spinner if kind is None else kind
         if kind not in SPINNERS:
             raise ValueError(f"Spinner: unknown kind {kind!r} (options: {', '.join(SPINNERS)})")
         frames = SPINNERS[kind] if frames is None else frames

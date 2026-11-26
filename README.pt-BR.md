@@ -744,15 +744,17 @@ São 13 temas prontos: `tokyo-night` (o padrão), `catppuccin-mocha`, `catppucci
 abre o seletor de temas com prévia ao vivo; `fx.pick_theme()` faz o mesmo pelo código. O modo de cor (truecolor,
 256, 16, nenhum) é detectado e o `NO_COLOR` é respeitado.
 
-O tema, a borda padrão, o visual sólido e o modo de cor são o visual da biblioteca, guardado num objeto só,
-`look`. `App(theme=, border=)` é um atalho para ele; dentro de um update, `fx.look(...)` muda o visual e redesenha
-a tela inteira.
+O tema, a borda padrão, o visual sólido, o modo de cor e o visual padrão de cada widget que tem mais de um (abas,
+input, progresso, spinner, grade da tabela, guias da árvore, paginador) são o visual da biblioteca, guardado num
+objeto só, `look`. A opção do próprio widget vence. `App(theme=, border=)` é um atalho para ele; dentro de um
+update, `fx.look(...)` muda o visual e redesenha a tela inteira. O `L` da galeria abre um diálogo com todos.
 
 ```python
 from tuitela import fx, look
 
 look.set(theme="nord", border="rounded", solid=True, colors="256")
-print(look.theme.name, look.border, look.solid, look.colors)  # nord rounded True 256
+look.set(tabs="pill", input="box", grid="full", spinner="arc")  # todo Tabs, Input... que não diz
+print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
 
 
 def go_dark(m: Stopwatch):
@@ -936,7 +938,8 @@ código.
   `render_to_string`,
   `save_frame`.
 - `Style`; `Theme`, `THEMES`.
-- `look`: o tema, a borda padrão, o visual sólido e o modo de cor (`look.set(...)`, `look.theme`...).
+- `look`: o tema, a borda padrão, o visual sólido, o modo de cor e o visual padrão de cada widget
+  (`look.set(...)`, `look.theme`, `look.tabs`...).
 - `Tween`, `Spring` (um valor que segue o alvo), `pulse`, `blend`, `gradient`.
 - `Pilot`: dirige um App rodando (veja [Testes](#testes)).
 

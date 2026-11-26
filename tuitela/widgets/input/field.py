@@ -18,6 +18,7 @@ from ...core.state import Field, Lines, lines_of
 from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.geometry import first_shown
+from ...render.look import defaults
 from ...render.node import UNSET, Rect, Widget
 from ...render.options import InputLook
 from ...render.style import LOW_LINE, REVERSE, Style, StyleLike, as_style
@@ -163,7 +164,7 @@ class Input(_FieldWidget):
 
     `look` draws the field in another way: "plain" (the default: the text alone), "box" (its own border, with
     `label` as the title), "underline" (a line under the text) or "filled" (a `$surface` block). The border and
-    the line are `$primary` while the field has the focus.
+    the line are `$primary` while the field has the focus. Left out, the look is the library's (`look.input`).
 
         Input(m.cmd, look="box", label="Shell")     Input(m.name, look="underline")
     """
@@ -172,9 +173,10 @@ class Input(_FieldWidget):
 
     def __init__(self, field: str | Field, *, placeholder: str = "",
                  password: bool = False, prefix: str = "", suffix: str = "", mask: str | None = None,
-                 look: InputLook = "plain", label: str = "",
+                 look: InputLook | None = None, label: str = "",
                  on_submit: Callback = None, on_cancel: Callback = None, on_change: Callback = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
+        look = defaults().input if look is None else look
         if look not in LOOKS:
             raise ValueError(f"Input: unknown look {look!r} (options: {', '.join(LOOKS)})")
         on = {"submit": on_submit, "cancel": on_cancel, "change": on_change}

@@ -1,7 +1,9 @@
-"""More layout: wrap, padding, Align, the title and the subtitle of a Box on each side, a dim Panel and a filled
-one, a sliding drawer (Align slide) and a Table with draggable rows."""
+"""More layout: wrap, padding, Align, the title and the subtitle of a Box on the side `t` picks, a dim Panel and a
+filled one, a sliding drawer (Align slide) and a Table with draggable rows."""
 
 from __future__ import annotations
+
+from typing import get_args
 
 from .... import (
     Box,
@@ -35,7 +37,7 @@ SLIDE_FRAMES = 12
 DRAWER_WIDTH = 24
 WRAP_WIDTH = 36
 DRAWER_ITEMS = ("Inbox", "Today", "Upcoming", "Archive")
-SIDES: tuple[Side, ...] = ("left", "center", "right")  # where the title and the subtitle of a Box go
+SIDES: tuple[Side, ...] = get_args(Side)  # where the title and the subtitle of a Box go
 
 
 class State(Model):
@@ -44,6 +46,7 @@ class State(Model):
     drawer: bool = False
     places: ListState = ListState(DRAWER_ITEMS)
     slide: Tween = Tween(0.0, 0.0)  # 0 closed, 1 open: it moves by itself (`started`)
+    side: Side = "left"
 
 
 def drawer(s: State) -> Align:
@@ -64,9 +67,9 @@ def page(s: State):
             with Panel(title="Align", grow=1):
                 yield Align(Text("right, bottom", style="$primary"), "right", "bottom")
         with Row(gap=1):
-            for side in SIDES:
-                yield Box(Text(f'"{side}"', align="center"), border=True, border_style="$border", title="title",
-                          title_align=side, subtitle="subtitle", subtitle_align=side, grow=1)
+            yield Box(Text(f'title_align="{s.side}"  (t: next)', align="center"), border=True,
+                      border_style="$border", title="title", title_align=s.side, subtitle="subtitle",
+                      subtitle_align=s.side, grow=2)
             yield Panel(Text("dim=True", align="center"), title="dim", dim=True, grow=1)
             yield Panel(Text("on $surface", align="center"), title="filled", style="on $surface", grow=1)
         with Panel(title="Table (drag the rows, or shift+↑/↓)"):
@@ -94,6 +97,11 @@ def toggle(s: State):
 
 def pick_place(s: State, _place: str):
     return toggle(s)
+
+
+@update.key("t", help="title side", unless="drawer")
+def next_side(s: State) -> State:
+    return s.set(side=SIDES[(SIDES.index(s.side) + 1) % len(SIDES)])
 
 
 @update.key("esc", help="close", when="drawer")

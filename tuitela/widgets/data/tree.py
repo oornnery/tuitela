@@ -19,6 +19,7 @@ from typing import Any
 from ...core.keys import PICK_KEYS, Click, row_step
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
+from ...render.look import defaults
 from ...render.node import UNSET, Node, Rect, Text, Widget, split_events
 from ...render.options import TreeGuides
 from ...render.style import StyleLike
@@ -260,9 +261,9 @@ class Tree(Widget):
     enter, space or a click on the marked row opens/closes a folder (`on_toggle(model, node)`) or chooses a leaf
     (`on_pick(model, node)`); a click on another row marks it. The wheel moves the mark. Each time the mark
     moves to another row (keys, wheel, click) `on_move(model, node)` is called. With no rows it shows `empty`.
-    `guides` draws the lines from a node to its parent: "normal", "bold", "double", "ascii" or "none".
-    Plain roots in a layout that does not give the tree its height (no `grow`, no `height`) need an `id` or
-    `key`, so the App finds what is open before it measures the tree.
+    `guides` draws the lines from a node to its parent: "normal", "bold", "double", "ascii" or "none"
+    (left out, the library's `look.guides`). Plain roots in a layout that does not give the tree its height (no
+    `grow`, no `height`) need an `id` or `key`, so the App finds what is open before it measures the tree.
     """
 
     __slots__ = ("_view", "empty", "guides")
@@ -270,8 +271,9 @@ class Tree(Widget):
 
     def __init__(self, roots: TreeState | Sequence[TreeNode], *, on_pick: Callable | None = None,
                  on_toggle: Callable | None = None, on_move: Callable | None = None, empty: str | Node = "",
-                 guides: TreeGuides = "normal", value: Any = UNSET, key: Hashable | None = None,
+                 guides: TreeGuides | None = None, value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
+        guides = defaults().guides if guides is None else guides
         if guides not in GUIDES:
             raise ValueError(f"Tree: guides must be one of {tuple(GUIDES)} (got {guides!r})")
         state = roots if isinstance(roots, TreeState) else TreeState(tuple(roots))

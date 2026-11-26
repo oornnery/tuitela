@@ -16,6 +16,7 @@ from ..layout.overlay import Layers
 from ..layout.scope import anchored
 from ..layout.stack import Align
 from ..render.buffer import Buffer, diff, scroll_diff
+from ..render.look import defaults
 from ..render.meter import Meter, profiling
 from ..render.node import Node, as_node, render
 from ..render.options import ToastPlace
@@ -200,8 +201,8 @@ class Drawing:
         """Everything `frame` reads: while it stays equal, the next frame would be identical. The pointer counts only
         when the last frame read it (a `Tooltip`): over a view that does not, a mouse move draws nothing."""
         return (self.model, self._toasts, self._selection, self._tip, self.view, current_theme(),
-                default_border(), default_solid(), color_mode(), self._focus, self._views, len(self._screens),
-                self._help, self._pointer if self._pointer_read else None)
+                default_border(), default_solid(), color_mode(), defaults(), self._focus, self._views,
+                len(self._screens), self._help, self._pointer if self._pointer_read else None)
 
     def _release_waiting(self) -> None:
         for done in self._waiting:  # the pilot was waiting for this frame

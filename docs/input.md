@@ -23,9 +23,10 @@ The whole page: [tuitela/demo/pages/input/form.py](../tuitela/demo/pages/input/f
 
 ## Buttons
 
-Buttons: the five variants, plain (brackets; only the focused one is filled) and solid (always a block of
-color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, a
-Clickable (any node as a click target) and a link (a Button with `link=`: focusable, opened by the terminal).
+Buttons: one button in each of the five variants (v) and both looks (s): plain (brackets; filled only while
+focused) and solid (always a block of color); sizes and styles, one handler for many buttons with `value=`,
+Checkbox (s too) and Switch, a Clickable (any node as a click target) and a link (a Button with `link=`: focusable,
+opened by the terminal).
 
 ![Buttons](images/pages/input-buttons.gif)
 
@@ -66,8 +67,9 @@ The whole page: [tuitela/demo/pages/input/declarative.py](../tuitela/demo/pages/
 
 ## Fields
 
-Fields: variations of Input and TextArea, a masked Input, a code editor with highlighting and the looks of an
-Input (its own box with a label, a line under it, a filled block).
+Fields: variations of Input and TextArea, a masked Input, a code editor with highlighting, a TextArea whose line
+numbers f3 switches and one Input whose look f2 switches (plain, its own box with a label, a line under it, a
+filled block). The page keys are function keys: letters go into the focused field.
 
 ![Fields](images/pages/input-fields.gif)
 
@@ -76,7 +78,7 @@ Input(m.text, placeholder="type something…")    Input(m.password, password=Tru
 Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
 TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
 TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
-Input(m.cmd, look="box", label="Shell")    # also look="underline" and look="filled"
+Input(m.cmd, look="box", label="Shell")    # "plain" (default), "underline", "filled"
 ```
 
 Names in the sample: `Input`, `TextArea`, `unmask`.
@@ -158,7 +160,8 @@ The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages
 
 ## Controls
 
-Controls: Slider, Tags and Breadcrumbs.
+Controls: Slider (f2 shows or hides its label), Tags and Breadcrumbs (f3 changes the separator). The page keys
+are function keys: letters go into Tags while it has the focus.
 
 ![Controls](images/pages/input-controls.gif)
 
@@ -174,7 +177,8 @@ The whole page: [tuitela/demo/pages/input/controls.py](../tuitela/demo/pages/inp
 
 ## Choices
 
-Choices: RadioGroup (plain and solid), a List with checkboxes, Stepper and closable Tabs, solid too.
+Choices: RadioGroup, a List with checkboxes, Stepper and closable Tabs; s switches the RadioGroup, the Stepper
+and the Tabs between the plain look and solid=True.
 
 ![Choices](images/pages/input-choices.gif)
 

@@ -18,6 +18,7 @@ from ...core.state import Model
 from ...render.anim import again, clock
 from ...render.anim import gradient as make_gradient
 from ...render.buffer import Buffer, CellStyle
+from ...render.look import defaults
 from ...render.node import Node, Rect
 from ...render.options import ProgressColumn, ProgressLook
 from ...render.style import Style, StyleLike, as_style
@@ -122,7 +123,8 @@ class Progress(Node):
     """Progress bar (0.0 to 1.0). `label=True` shows the percentage next to it.
     `gradient=("$primary", "$success")` paints the filled part as a gradient.
     `stack=((0.2, "$warning"),)` adds segments after the filled part (a stacked bar: used, cache, free).
-    `look="line"` draws a thin line, `look="segments"` blocks with gaps ("bar" is the default).
+    `look="line"` draws a thin line, `look="segments"` blocks with gaps; left out, the library's (`look.progress`,
+    "bar" unless set).
 
     Given a `Task`, or several, it draws one row per task with `columns` chosen among "name", "bar", "count"
     ("3/10"), "percent", "rate" ("2.5/s"), "eta" and "elapsed"; the columns line up from row to row.
@@ -135,9 +137,10 @@ class Progress(Node):
 
     def __init__(self, ratio: float | Task | Sequence[Task], *, style: StyleLike = "$primary", label: bool = False,
                  fill: str | None = None, empty: str | None = None, gradient: Sequence[str] | None = None,
-                 stack: Sequence[tuple[float, StyleLike]] = (), look: ProgressLook = "bar",
+                 stack: Sequence[tuple[float, StyleLike]] = (), look: ProgressLook | None = None,
                  columns: Sequence[ProgressColumn] | None = None, **layout) -> None:
         super().__init__(style, **layout)
+        look = defaults().progress if look is None else look
         if any(part < 0 for part, _ in stack):
             raise ValueError("Progress: stack parts cannot be negative")
         if look not in LOOKS:

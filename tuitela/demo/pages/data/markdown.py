@@ -1,7 +1,9 @@
 """Markdown with colored code, inside a scrolling Viewport or with its table of contents beside it; and Bullets, a
-list of plain text with bullets, numbers, letters or roman numerals, nested by level."""
+list of plain text nested by level, whose marker (bullets, numbers, letters or roman numerals) changes with a key."""
 
 from __future__ import annotations
+
+from typing import get_args
 
 from .... import Bullets, Col, Markdown, Model, Panel, Row, Update, Viewport
 from ....render.options import BulletMarker
@@ -44,14 +46,13 @@ Scroll with pgup/pgdn, home/end or the mouse wheel.
 
 
 STEPS = ("install", "configure", ("the theme", ("colors", "borders"), "the keys"), "run")
-NESTED = ("plan", "build", ("tests", "docs"), "ship")
-SHORT = ("plan", "build", "ship")
-MARKERS: tuple[BulletMarker, ...] = ("a.", "i.")  # side by side, below the numbered list
+MARKERS: tuple[BulletMarker, ...] = get_args(BulletMarker)
 BULLETS_WIDTH = 30  # the column of Bullets beside the document
 
 
 class State(Model):
     toc: bool = False  # the table of contents beside the document (t)
+    marker: BulletMarker = "•"
 
 
 def document(s: State):
@@ -63,15 +64,9 @@ def document(s: State):
         yield Viewport(Markdown(DOC, copy=True), focusable=True)
 
 
-def bullets():
-    with Panel(title="Bullets(items)"):
-        yield Bullets(STEPS)
-    with Panel(title='marker="1."'):
-        yield Bullets(NESTED, marker="1.")
-    with Row(gap=1):
-        for marker in MARKERS:
-            with Panel(title=f'"{marker}"', grow=1):
-                yield Bullets(SHORT, marker=marker)
+def bullets(s: State):
+    with Panel(title=f'Bullets  marker="{s.marker}"', subtitle="m cycles"):
+        yield Bullets(STEPS, marker=s.marker)
 
 
 def view(s: State):
@@ -79,7 +74,7 @@ def view(s: State):
         with Col(grow=1):
             yield from document(s)
         with Col(width=BULLETS_WIDTH):
-            yield from bullets()
+            yield from bullets(s)
 
 
 update = Update()
@@ -88,6 +83,11 @@ update = Update()
 @update.key("t", help="table of contents")
 def toggle_toc(s: State) -> State:
     return s.set(toc=not s.toc)
+
+
+@update.key("m", help="next marker")
+def next_marker(s: State) -> State:
+    return s.set(marker=MARKERS[(MARKERS.index(s.marker) + 1) % len(MARKERS)])
 
 
 PAGE = Page("Markdown", "Data", "Markdown with colored code, in a Viewport or with its contents; Bullets", view, '''

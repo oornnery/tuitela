@@ -85,8 +85,8 @@ def test_autocomplete_picks_by_key_and_by_click(open_page):
 
 def test_controls_slider_tags_and_breadcrumbs(open_page):
     t = open_page(controls.PAGE)
-    t.press("right", "tab", "left", "tab", "right", "tab").type("go").press("enter", "tab", "left", "enter")
-    assert t.model.volume == 50 and t.model.brightness == 0.65  # the third slider (no label) moves the volume too
+    t.press("right", "tab", "left", "tab").type("go").press("enter", "tab", "left", "enter")
+    assert t.model.volume == 45 and t.model.brightness == 0.65
     assert t.model.tags.tags == ("python", "tui", "go") and t.model.crumb == 2
     t.press("r")
     assert t.model.crumb == len(controls.PATH) - 1
@@ -94,7 +94,7 @@ def test_controls_slider_tags_and_breadcrumbs(open_page):
 
 def test_choices_radio_multi_stepper_and_tabs(open_page):
     t = open_page(choices.PAGE)
-    t.press("down", "tab", "tab", "down", " ", "tab", "right")  # the second tab: past the solid RadioGroup
+    t.press("down", "tab", "down", " ", "tab", "right")
     assert t.model.size == "medium" and t.model.langs.chosen == {0, 1} and t.model.step == 1
     t.press("tab", "enter", "tab", "tab", "delete")
     assert t.model.step == 0 and t.model.tabs == choices.FILES[1:]
@@ -131,32 +131,38 @@ def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
     assert t.model.lines == (5, 5) and "▌" in t.screen()  # a leaf picked: its line is marked
 
 
-def test_buttons_show_every_variant_and_only_the_focused_one_is_filled(open_page):
+def test_buttons_variant_key_goes_through_every_variant_and_presses_with_it(open_page):
     t = open_page(buttons.PAGE)
-    screen = t.screen()
-    assert " Default " in screen and "[ Default ]" not in screen  # the focused button has no brackets
-    assert all(f"[ {name.capitalize()} ]" in screen for name in buttons.VARIANTS[1:])
-    t.press("tab", "enter")
+    assert " Primary " in t.screen() and "[ Primary ]" not in t.screen()  # focused: filled, no brackets
+    t.press("enter")
     assert t.model.last == "primary" and t.model.presses == 1
-    t.press("tab", " ")  # space presses too
-    assert t.model.last == "success" and t.model.presses == 2
+    for variant in (*buttons.VARIANTS[2:], *buttons.VARIANTS[:2]):
+        t.press("v")
+        assert t.model.variant == variant and f'variant="{variant}"' in t.screen()
+    t.press("tab")  # the focus away: the plain button shows its brackets
+    assert "[ Primary ]" in t.screen()
+    t.press("shift+tab", " ")  # space presses too
+    assert t.model.last == "primary" and t.model.presses == 2
 
 
-def test_buttons_solid_row_has_no_brackets_and_presses_like_the_others(open_page):
-    t = open_page(buttons.PAGE)
-    row = next(line for line in t.screen().splitlines() if "Warning" in line and "[" not in line)
-    assert all(name.capitalize() in row for name in buttons.VARIANTS)  # five blocks of color, no brackets
-    t.click(("solid", "error"))
-    assert t.model.last == "solid error" and t.model.presses == 1
-    t.click("agree-solid")
-    assert t.model.agree and " ✓  solid=True" in t.screen() and "[✓] I accept the terms" in t.screen()
+def test_buttons_solid_key_drops_the_brackets_of_the_button_and_the_checkbox(open_page):
+    t = open_page(buttons.PAGE).press("tab")
+    assert "[ Primary ]" in t.screen() and "[ ] I accept the terms" in t.screen()
+    t.press("s")
+    assert t.model.solid and "solid=True" in t.screen()
+    assert "[ Primary ]" not in t.screen() and " Primary " in t.screen()  # a block of color, focused or not
+    t.click("agree")
+    assert t.model.agree and " ✓  I accept the terms (solid=True)" in t.screen()
 
 
-def test_choices_solid_radio_group_and_tabs_follow_the_plain_ones(open_page):
+def test_choices_solid_key_switches_the_radio_group_stepper_and_tabs(open_page):
     t = open_page(choices.PAGE)
-    assert " ●  small" in t.screen() and "(●) small" in t.screen()
-    t.click("solid-size").press("down")
-    assert t.model.size == "medium" and " ●  medium" in t.screen() and "(●) medium" in t.screen()
+    assert "(●) small" in t.screen() and "─ RadioGroup(solid=False)" in t.screen()
+    t.press("s")
+    assert t.model.solid and " ●  small" in t.screen() and "(●) small" not in t.screen()
+    assert "Stepper(solid=True)" in t.screen() and "solid=True (" in t.screen()
+    t.press("down")
+    assert t.model.size == "medium" and " ●  medium" in t.screen()
 
 
 def test_buttons_share_one_handler_through_value(open_page):
@@ -221,9 +227,29 @@ def test_buttons_link_takes_the_focus_and_presses_like_a_button(open_page):
     assert t.model.last == "the link" and t.model.presses == 1
 
 
-def test_fields_show_the_looks_of_an_input(open_page):
+def test_fields_f2_switches_the_look_of_an_input_while_letters_stay_text(open_page):
     t = open_page(fields.PAGE)
-    screen = t.screen()
-    assert "─ Shell ─" in screen and 'look="underline"' in screen and 'look="filled"' in screen
-    t.click(("looks", 0)).type("ls")
-    assert t.model.looks[0].value == "ls"
+    assert t.model.look == "box" and "─ Shell ─" in t.screen()
+    t.click("shell").type("ls")
+    assert t.model.shell.value == "ls" and t.model.look == "box"  # letters go into the field
+    for look in ("underline", "filled", "plain", "box"):
+        t.press("f2")
+        assert t.model.look == look and f'Input(look="{look}"' in t.screen()
+    assert t.model.shell.value == "ls"
+
+
+def test_fields_f3_switches_the_line_numbers_of_the_text_area(open_page):
+    t = open_page(fields.PAGE)
+    assert not t.model.numbers and "│ free text" in t.screen()
+    t.press("f3")
+    assert t.model.numbers and "│ 1 free text" in t.screen() and "line_numbers=True)  (f3" in t.screen()
+
+
+def test_controls_f2_hides_the_slider_label_and_f3_changes_the_separator(open_page):
+    t = open_page(controls.PAGE)
+    volume = next(line for line in t.screen().splitlines() if "volume" in line)
+    assert volume.rstrip(" │").endswith("40")
+    t.press("f2", "f3")
+    volume = next(line for line in t.screen().splitlines() if "volume" in line)
+    assert not t.model.label and not volume.rstrip(" │").endswith("40")
+    assert t.model.separator == " / " and "home / projects / tuitela / demo" in t.screen()

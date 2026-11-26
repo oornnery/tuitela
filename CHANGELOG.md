@@ -6,6 +6,13 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- Each widget with more than one look has a library-wide default in `look`: `look.set(tabs=, input=, progress=,
+  spinner=, grid=, guides=, paginator=)` and `look.tabs`...; the widget's own option wins (it defaults to None).
+  `fx.look(...)` and `SetLook` take them too. The gallery's `L` opens a Look dialog that switches every one of
+  them, and the theme, border, solid look and colors, live.
+- Gallery pages show a widget's looks on one instance switched with a key (Tabs `o`/`v`, Charts `l`/`k`,
+  Chart options `h`/`a`/`z`/`m`, Effect variants `e`/`c`/`d`, Animations `e`, Markdown `m`, Layers `p`...)
+  instead of copies side by side.
 - SVG with no dependency: `Image("x.svg")` draws a screen captured by tuitela back as its cells, and any other
   SVG as a picture (rect, circle, ellipse, line, polyline, polygon, path with curves and arcs, solid fill and
   stroke, opacity, groups, transforms; no gradients, filters, masks, CSS or font text). `decode_svg` in

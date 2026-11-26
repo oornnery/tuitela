@@ -84,7 +84,7 @@ The whole page: [tuitela/demo/pages/app/scope.py](../tuitela/demo/pages/app/scop
 
 Layers: nodes drawn one over the other. A card placed with Align (a margin from the edges, a backdrop that darkens
 the page), a Modal with no shadow, a key menu (Help in rows inside a titled Panel), the Toasts stack drawn by hand
-in a corner and the ThemePicker as a layer of the page.
+in a place that changes with a key (the places of `App(toasts=)`) and the ThemePicker as a layer of the page.
 
 ![Layers](images/pages/app-layers.gif)
 

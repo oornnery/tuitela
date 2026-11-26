@@ -6,7 +6,7 @@ The Basics pages of the demo (`uv run tuitela`): what each one shows, how it loo
 
 ## Text
 
-Text: styled spans, markup, theme colors, wrapping and alignment.
+Text: styled spans, markup, theme colors, wrapping (w switches it) and alignment (a).
 
 ![Text](images/pages/basics-text.svg)
 
@@ -23,7 +23,8 @@ The whole page: [tuitela/demo/pages/basics/text.py](../tuitela/demo/pages/basics
 
 ## Layout
 
-Layout: Row/Col with grow, percentage and alignment; Grid with sizes and spans; Fit; borders; Panel.
+Layout: Row/Col with grow, percentage and alignment (a switches it); Grid with sizes and spans; Fit; Box and
+Panel.
 
 ![Layout](images/pages/basics-layout.svg)
 
@@ -39,8 +40,8 @@ The whole page: [tuitela/demo/pages/basics/layout.py](../tuitela/demo/pages/basi
 
 ## Layout extras
 
-More layout: wrap, padding, Align, the title and the subtitle of a Box on each side, a dim Panel and a filled
-one, a sliding drawer (Align slide) and a Table with draggable rows.
+More layout: wrap, padding, Align, the title and the subtitle of a Box on the side `t` picks, a dim Panel and a
+filled one, a sliding drawer (Align slide) and a Table with draggable rows.
 
 ![Layout extras](images/pages/basics-layout-extras.gif)
 
@@ -59,9 +60,9 @@ The whole page: [tuitela/demo/pages/basics/placement.py](../tuitela/demo/pages/b
 
 ## Alignment
 
-Alignment: where a Row or a Col puts its children. `align` on the cross axis, `justify` on the main one (the room
-the children leave free), and `min_height` and `max_height` as limits of a height, as `min_width` and `max_width`
-are of a width.
+Alignment: where a Row or a Col puts its children, switched by key. `align` on the cross axis (a), `justify` on
+the main one (j: the room the children leave free), and `min_height` and `max_height` as limits of a height, as
+`min_width` and `max_width` are of a width.
 
 ![Alignment](images/pages/basics-alignment.svg)
 
@@ -79,16 +80,16 @@ The whole page: [tuitela/demo/pages/basics/align.py](../tuitela/demo/pages/basic
 
 ## Boxes
 
-Boxes: the title and the subtitle of a Box in their own style, the borders of a Panel, its highlight pinned on or
-off, a panel as wide as its text beside one that fills the row with a color, callouts (a Panel by kind) and
-badges (a Text by variant).
+Boxes: one Box and one Panel of each kind, their options switched by a key: the style of the title and the
+subtitle of a Box (t), the border of a Panel (b), its highlight pinned on or off (f), a callout (a Panel by kind, k)
+and a badge (a Text by variant, v); and a panel as wide as its text beside one that fills the row with a color.
 
 ![Boxes](images/pages/basics-boxes.gif)
 
 ```python
 Box(child, border=True, title="title", title_style="italic $warning")
 Panel(child, title="Files", subtitle="9 of 459", subtitle_style="$primary")
-Panel(child, border="double")      Panel(child, border=False)   # rounded, heavy, asci
+Panel(child, border="double")      Panel(child, border=False)   # rounded, heavy, …
 Panel(child, focused=True)         # pinned; left out, the App's focus decides
 Row(Panel(a), Panel(b, style="on $surface", grow=1))    # fits its text; fills the row
 Panel(child, title="Warning", kind="warning")   # a callout: info, success, error
@@ -101,14 +102,14 @@ The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basic
 
 ## Looks
 
-Looks: the widgets that have two. On each row the plain one and, beside it, the same widget with `solid=True`
-(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer.
-`look.set(solid=True)` makes the blocks the default of every widget, the buttons of the dialogs included.
+Looks: the widgets that have two, drawn once: `s` switches them between the plain look and `solid=True` (blocks
+of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `look.set(solid=True)`
+makes the blocks the default of every widget, the buttons of the dialogs included.
 
 ![Looks](images/pages/basics-looks.gif)
 
 ```python
-Button("Save", solid=True)     Checkbox(m.on, "sound", solid=True)
+Button("Save", solid=m.solid)     Checkbox(m.on, "sound", solid=True)
 Switch(m.on, solid=True)       Slider(m.volume, solid=True)      # ON · █████░░░ 40
 RadioGroup(SIZES, m.size, solid=True)
 Stepper(STEPS, m.step, solid=True)     Tabs(labels, m.tab, solid=True)
@@ -122,9 +123,8 @@ The whole page: [tuitela/demo/pages/basics/looks.py](../tuitela/demo/pages/basic
 
 ## Frame
 
-Frame: Header, Footer and Help (the lines around an app), Rule in its variations (the line of a border or any
-character), Dock (edges around a body),
-Spacer and Clock.
+Frame: Header, Footer and Help (the lines around an app), a Rule whose border and title switch by key (the line
+of a border or any character), Dock (edges around a body), Spacer and Clock.
 
 ![Frame](images/pages/basics-frame.gif)
 

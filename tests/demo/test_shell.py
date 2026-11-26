@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo
+from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo, look
 from tuitela.testing import Tester
 
 SIZE = (120, 36)
@@ -96,6 +96,25 @@ def test_palette_goes_to_a_page_and_q_asks_before_quitting():
     assert t.dialog is not None
     t.press("y")
     assert not t.running
+
+
+def test_the_look_dialog_changes_every_page_at_once():
+    t = open_page("Data extras")  # its Table leaves `grid=` out: it follows the look
+    before = t.screen()
+    t.press(demo.app.LOOK_KEY)
+    assert t.dialog is not None and "Look" in t.screen()
+    t.press(*["down"] * demo.app.LOOK_ROWS.index("grid"), "right")  # the grid row: "header" to the next one
+    assert look.grid != "header"
+    t.press("esc")
+    assert t.dialog is None and t.screen() != before
+
+
+def test_the_look_dialog_is_in_the_palette():
+    t = gallery()
+    t.press("ctrl+p").type("look").press("enter")
+    assert t.dialog is not None and "Look" in t.screen()
+    t.press(*["down"] * demo.app.LOOK_ROWS.index("solid"), "enter")
+    assert look.solid
 
 
 def test_the_wheel_scrolls_the_menu_and_a_key_makes_it_follow_again():
