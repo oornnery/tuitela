@@ -108,3 +108,37 @@ def test_auto_picks_the_best_protocol_the_terminal_announces(monkeypatch, env, p
         monkeypatch.setenv(name, value)
     assert image_protocol("auto") == protocol
     assert image_protocol("blocks") == "blocks"
+
+
+class _Screen:
+    def __init__(self) -> None:
+        self.out: list[str] = []
+
+    def write(self, data: str) -> None:
+        self.out.append(data)
+
+
+def test_sixel_pixels_that_go_away_are_covered_by_every_cell_again():
+    from tuitela import App, Col, Model, Text, Update
+
+    class Shown(Model):
+        picture: bool = True
+
+    update = Update()
+
+    @update.key("x")
+    def hide(m: Shown) -> Shown:
+        return m.set(picture=False)
+
+    bmp = Bitmap.from_rows([[(255, 0, 0)] * 4] * 4)
+
+    def view(m: Shown):
+        return Col(Text("top"), Image(bmp, protocol="sixel")) if m.picture else Col(Text("top"))
+
+    app, term, size = App(Shown(), update, view), _Screen(), (20, 4)
+    first = app._draw(term, None, size)
+    app.model = app.model.set(picture=False)
+    term.out.clear()
+    app._draw(term, first, size)
+    written = "".join(term.out)
+    assert "\x1b[2;1H" in written  # the rows under the picture are written again, though their cells did not change
