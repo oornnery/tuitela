@@ -97,6 +97,8 @@ change in any minor version.
   container).
 
 ### Fixed
+- `Timer` showed one second off now and then: the float noise of the monotonic clock (2 s read as
+  1.99999999999999) made a countdown, rounded up, show one second more and a stopwatch one second less.
 - A `Box` or `Panel` drawn over another layer (in `Layers`, or as the `content` of `Rain`, `Snow` and
   `Fireworks`) is opaque: with `style="on $surface"` its text took the text color of what was under it, and
   with no style it kept the background of the layer below.

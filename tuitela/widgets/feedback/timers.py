@@ -38,6 +38,7 @@ def format_duration(seconds: float) -> str:
 # ---------------------------------------------------------------- on the App's clock
 
 TIMER_REFRESH = 0.25  # seconds between two redraws of a running Timer (and the most its on_done is late)
+CLOCK_DIGITS = 6  # a Timer reads the clock to the microsecond: finer digits are float noise
 
 
 def _now(now: float | None) -> float:
@@ -119,7 +120,9 @@ class Timer(Node):
     def text(self, now: float | None = None) -> str:
         """What it shows at `now`: the seconds left of a countdown (rounded up), or the elapsed ones."""
         t = self.state
-        return format_duration(math.ceil(t.left(now)) if t.length else t.elapsed(now))
+        # the clock's float noise (2 s read as 1.99999999999999) must not cross a whole second either way
+        seconds = round(t.left(now) if t.length else t.elapsed(now), CLOCK_DIGITS)
+        return format_duration(math.ceil(seconds) if t.length else seconds)
 
     def _node(self, now: float | None) -> Node:
         text = self.text(now)

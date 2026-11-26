@@ -47,6 +47,15 @@ def test_timer_shows_the_time_and_asks_for_redraws_only_while_it_runs():
         Timer(60)  # ty: ignore[invalid-argument-type]
 
 
+def test_timer_shows_whole_seconds_through_the_clock_rounding():
+    # (62.01 + 2) - 62.01 is 1.99999999999999: just below a power of two the float clock loses digits (CI runners
+    # read about 60 s on the monotonic clock) and the countdown, rounded up, showed one second more
+    since = 62.01
+    countdown, watch = TimerState(10).start(now=since), TimerState().start(now=since)
+    assert Timer(countdown).text(now=since + 2) == "00:08"
+    assert Timer(watch).text(now=since + 2) == "00:02"
+
+
 class Kitchen(Model):
     egg: TimerState = TimerState(180)
     rings: int = 0
