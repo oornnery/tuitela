@@ -51,7 +51,7 @@ from .effects import (
 )
 from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync
-from .routing import Quit, Router, quit
+from .routing import AppKeys, Quit, Router, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
 from .terminal import HeadlessTerminal, open_terminal
 from .update import Timer, Update
@@ -141,9 +141,9 @@ class App(Router, Dev, Drawing):
     """`App(model, update, view)`; `update` is an `Update`, a function `(model, msg)`, or a dict of shortcuts
     `{"+": inc}` (the footer label comes from each docstring). `App(model, view)`: no update.
 
-    `quit_keys=("q", "ctrl+c")` quit when neither the focused widget nor an active `update.key(...)` shortcut takes
-    them (`()`: none). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also
-    applies to `quit` and `raise Quit`. `theme_key="ctrl+t"` opens the theme picker (None: off).
+    `keys=AppKeys(...)` sets the App's own keys: quit (`q` and `ctrl+c` unless a widget or a shortcut takes them),
+    the theme picker (`ctrl+t`), a screenshot and a recording (off). `confirm_quit=fn(model)` returns a question to
+    ask first, or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
     """
 
     Quit = Quit
@@ -162,12 +162,9 @@ class App(Router, Dev, Drawing):
         select: bool = False,
         background: bool = True,
         hot_reload: bool = False,
-        screenshot_key: str | None = None,
-        theme_key: str | None = "ctrl+t",
-        quit_keys: tuple[str, ...] = ("q", "ctrl+c"),
+        keys: AppKeys = AppKeys(),  # noqa: B008  # frozen: one shared default is safe
         confirm_quit: Callable[[Any], str | None] | None = None,
         record: str | Path | None = None,
-        record_key: str | None = None,
         alt_screen: bool = True,
         fps: int = 60,
         inline: bool | int = False,
@@ -178,7 +175,7 @@ class App(Router, Dev, Drawing):
     ) -> None:
         self.model = model
         self._set_update(update, view)
-        self.quit_keys, self.confirm_quit = tuple(quit_keys), confirm_quit
+        self.keys, self.confirm_quit = keys, confirm_quit
         self._init_router()
         self._init_drawing(meter)
         self._init_state()
@@ -191,10 +188,7 @@ class App(Router, Dev, Drawing):
         self.kitty_keys = kitty_keys  # kitty keyboard protocol where supported: ctrl+i != tab, shift+enter...
         self.select = select  # a left drag inside a `selectable` node selects its text and copies it on release
         self.background, self.hot_reload, self.alt_screen = background, hot_reload, alt_screen
-        self.screenshot_key = screenshot_key
-        self.theme_key = theme_key  # e.g. "ctrl+t" opens the theme picker with no code in the app
-        # `record`: the path of an asciicast file for the whole session; `record_key` (e.g. "f11") starts and stops one
-        self.record, self.record_key = record, record_key
+        self.record = record  # the path of an asciicast of the whole session (`keys.record` records a part)
         self.frame_time = 1 / fps
 
     def _set_update(self, update: Callable[..., Any] | dict[str, Callable], view: Callable | None) -> None:
@@ -456,11 +450,11 @@ class App(Router, Dev, Drawing):
         if not isinstance(msg, Key):
             return None
         name = msg.name
-        if self.record_key and name == self.record_key:
+        if self.keys.record and name == self.keys.record:
             self._toggle_recording()
-        elif name == "ctrl+c" and "ctrl+c" in self.quit_keys and self._modal and not self._keeps_ctrl_c(msg):
+        elif name == "ctrl+c" and "ctrl+c" in self.keys.quit and self._modal and not self._keeps_ctrl_c(msg):
             return self._close_dialog()  # a quit confirm takes ctrl+c as its yes
-        elif self.screenshot_key and name == self.screenshot_key:
+        elif self.keys.screenshot and name == self.keys.screenshot:
             self._screenshot()
         elif not self._theme_pressed(msg):
             return None
@@ -468,7 +462,7 @@ class App(Router, Dev, Drawing):
 
     def _theme_pressed(self, key: Key) -> bool:
         """Open the theme picker when `key` is its key (never over a dialog)."""
-        if self._modal or not self.theme_key or key.name != self.theme_key:
+        if self._modal or not self.keys.theme or key.name != self.keys.theme:
             return False
         self._effect(pick_theme())
         return True

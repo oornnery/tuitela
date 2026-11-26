@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from tuitela import App, BarChart, Calendar, DateState, Heatmap, LineChart, Model, Select, SelectState, Sparkline
+from tuitela import App, BarChart, Calendar, CalendarState, Heatmap, LineChart, Model, Select, SelectState, Sparkline
 from tuitela.render.node import render
 from tuitela.testing import Tester
 
@@ -13,7 +13,7 @@ NAN, INF = float("nan"), float("inf")
 
 
 class Diary(Model):
-    day: DateState = DateState()
+    day: CalendarState = CalendarState()
 
 
 def calendar_view(m: Diary) -> Calendar:
@@ -53,7 +53,7 @@ def test_select_state_clamps_its_index_when_the_options_shrink():
     (date(1, 1, 1), ("pgup", "{", "left", "up"), date.min),
 ])
 def test_calendar_stops_at_the_first_and_last_date(day, keys, edge):
-    t = Tester(App(Diary(DateState(day)), {}, calendar_view))
+    t = Tester(App(Diary(CalendarState(day)), {}, calendar_view))
     for key in keys:
         assert t.press(key).model.day.value == edge
     assert str(edge.year) in t.screen()

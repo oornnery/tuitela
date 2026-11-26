@@ -82,6 +82,21 @@ def quit(*_: Any) -> Any:
     raise Quit
 
 
+@dataclass(frozen=True, slots=True)
+class AppKeys:
+    """The App's own keys: `quit` (taken only when neither the focused widget nor an active shortcut takes them;
+    `()`: none), `theme` opens the theme picker, `screenshot` saves an SVG of the screen and `record` starts and
+    stops an asciicast. None turns one off.
+
+        App(model, update, view, keys=AppKeys(quit=("ctrl+q",), screenshot="f12"))
+    """
+
+    quit: tuple[str, ...] = ("q", "ctrl+c")
+    theme: str | None = "ctrl+t"
+    screenshot: str | None = None
+    record: str | None = None
+
+
 def _quit_confirmed(model: Any) -> Any:
     raise Quit(model)
 
@@ -102,13 +117,12 @@ def _add_hint(pairs: list[tuple[str, str]], key: str, what: str) -> None:
 
 class Router:
     """Mixin of `App`: everything about widgets, focus and screens. The App provides `model`, `update`, `view`,
-    `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `quit_keys`."""
+    `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `keys`."""
 
     model: Any
     update: Callable
     view: Callable
-    quit_keys: tuple[str, ...]
-    theme_key: str | None
+    keys: AppKeys
     confirm_quit: Callable[[Any], str | None] | None
     _last: Buffer | None
     _drawn: Any
@@ -145,7 +159,7 @@ class Router:
         dialog, the quit keys wait."""
         if self._modal:
             return self._dialog_update(model, msg)
-        if isinstance(msg, Key) and msg.name in self.quit_keys and not self._shortcut(model, msg):
+        if isinstance(msg, Key) and msg.name in self.keys.quit and not self._shortcut(model, msg):
             raise Quit
         return self.update(model, msg)
 
@@ -175,7 +189,7 @@ class Router:
     def _press(self, key: Key) -> bool:
         """A shortcut clicked on screen (the footer): an app shortcut goes to update even while a text field has
         the focus; the focused widget's own keys (its hints) go to the widget."""
-        if key.name in self.quit_keys or self._shortcut(self.model, key):
+        if key.name in self.keys.quit or self._shortcut(self.model, key):
             return self._run(self._update, self.model, key)
         routed = self._route(key)
         return routed if routed is not None else self._run(self._update, self.model, key)
@@ -187,7 +201,7 @@ class Router:
         if question is None:
             return False
         self._effect(confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
-                             also=self.quit_keys))
+                             also=self.keys.quit))
         return True
 
     def _run(self, fn: Callable, *args: Any) -> bool:
@@ -464,14 +478,14 @@ class Router:
         bindings = getattr(self.update, "bindings", None)
         pairs = list(bindings(self.model)) if callable(bindings) else []
         own = callable(bindings)  # the app has shortcuts of its own: the App's keys join them
-        if self.theme_key and own:  # the App's own theme key, after the app's shortcuts
-            _add_hint(pairs, self.theme_key, "theme")
+        if self.keys.theme and own:  # the App's own theme key, after the app's shortcuts
+            _add_hint(pairs, self.keys.theme, "theme")
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
             entry = self._focused()
             node = self._fresh(entry) if entry is not None else None
         pairs += list(node.hints) if node is not None else []
-        quit_key = self.quit_keys[0] if self.quit_keys and not self._modal else None
+        quit_key = self.keys.quit[0] if self.keys.quit and not self._modal else None
         if quit_key and own and not (node is not None and node.handles(Key(quit_key))):
             _add_hint(pairs, quit_key, "quit")
         return pairs

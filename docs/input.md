@@ -137,7 +137,7 @@ description of the marked one in a box.
 ![Autocomplete](images/pages/input-autocomplete.gif)
 
 ```python
-field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
+field: AutocompleteState = AutocompleteState()  # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
 rows = fuzzy_filter(m.draft.value, COMMANDS)        # letters in order, best first
@@ -146,7 +146,7 @@ Autocomplete(m.draft, suggestions=rows, index=m.menu, query=m.draft.value,
              on_change=edited, on_submit=run)             # shown as a command line
 ```
 
-Names in the sample: `Autocomplete`, `fuzzy_filter`, `Suggest`.
+Names in the sample: `Autocomplete`, `AutocompleteState`, `fuzzy_filter`.
 
 The whole page: [tuitela/demo/pages/input/autocomplete.py](../tuitela/demo/pages/input/autocomplete.py).
 
@@ -227,7 +227,7 @@ lines.
 
 ```python
 Calendar(2026, 1, selected=15, today=date(2026, 1, 8))    # a fixed month, drawn only
-Calendar(m.day, nav=False)               # a DateState, without the « ‹ › » arrows
+Calendar(m.day, nav=False)               # a CalendarState, without the « ‹ › » arrows
 TextArea(m.notes, wrap=True, on_change=changed)          # changed(m, text)
 Tags(m.tags, placeholder="add a label…", on_change=tagged)       # tagged(m, tags)
 Select(m.mode, on_change=mode_changed)                   # mode_changed(m, option)

@@ -1,8 +1,8 @@
-"""Quitting: `quit_keys=` and `confirm_quit=fn(model) -> question | None`."""
+"""Quitting: `keys=AppKeys(quit=...)` and `confirm_quit=fn(model) -> question | None`."""
 
 from __future__ import annotations
 
-from tuitela import App, Col, Footer, Model, Quit, Text, Update, fx
+from tuitela import App, AppKeys, Col, Footer, Model, Quit, Text, Update, fx
 from tuitela.testing import Tester
 
 
@@ -79,11 +79,11 @@ def test_catch_all_handlers_do_not_trap_the_quit_keys():
 
 
 def test_quit_keys_choose_the_keys_and_the_footer_shows_the_first():
-    t = app(quit_keys=("ctrl+q",))
+    t = app(keys=AppKeys(quit=("ctrl+q",)))
     assert "ctrl+q quit" in t.screen()
     assert t.press("q", "ctrl+c").running
     assert not t.press("ctrl+q").running
-    t = app(quit_keys=())
+    t = app(keys=AppKeys(quit=()))
     assert "quit" not in t.screen() and t.press("q", "ctrl+c").running
 
 

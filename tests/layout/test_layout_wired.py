@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from tuitela import App, Click, Col, Field, Input, List, Model, MouseMove, Release, Scroll, Text, Update, render
 from tuitela.layout.box import Collapsible, CollapsibleState, Panel
-from tuitela.layout.panes import SplitPane, SplitState, Tooltip
+from tuitela.layout.panes import SplitPane, SplitPaneState, Tooltip
 from tuitela.layout.viewport import Viewport
 from tuitela.render.node import Rect, Widget
 from tuitela.testing import Tester
@@ -14,7 +14,7 @@ class Page(Model):
     details: CollapsibleState = CollapsibleState()
     open: bool = False
     log: tuple = ()
-    split: SplitState = SplitState(0.5)
+    split: SplitPaneState = SplitPaneState(0.5)
     name: Field = Field()
 
 

@@ -1,7 +1,7 @@
 """Panes: SplitPane with a draggable divider and Tooltip (the context menu lives in `menu`).
 
     SplitPane(files, editor, ratio=0.3)                # drag the divider or ctrl+←/→ (focus inside): no app code
-    SplitPane(files, editor, m.split)                  # a SplitState in the model, when the app reads the ratio
+    SplitPane(files, editor, m.split)                  # a SplitPaneState in the model, when the app reads the ratio
     SplitPane(menu, page, ratio=0.2, maximum=0.4)      # the divider stops there: the menu never takes the page
     Tooltip(Button("Save", on_click=save), "writes the file (ctrl+s)")    # shows while the pointer is over it
 """
@@ -28,13 +28,13 @@ RATIO_STEP = 0.05
 DIVIDER = 1  # width (or height) of the divider, in cells
 
 
-class SplitState(Model):
+class SplitPaneState(Model):
     """Ratio of the first pane and whether the divider is being dragged. The drag starts on a click
     on the divider and ends when the button is released (`Release`); terminals that lose the `Release`
     still end it on the next movement without a button or on a click.
 
-        split: SplitState = SplitState(0.3)                    # in the model: SplitPane(a, b, m.split)
-        split: SplitState = SplitState(0.2, maximum=0.4)       # the first pane takes 40% at most
+        split: SplitPaneState = SplitPaneState(0.3)                    # in the model: SplitPane(a, b, m.split)
+        split: SplitPaneState = SplitPaneState(0.2, maximum=0.4)       # the first pane takes 40% at most
 
     `minimum` and `maximum` are the limits of the ratio, for the keys and the drag alike.
     """
@@ -47,7 +47,7 @@ class SplitState(Model):
 
     def __post_init__(self) -> None:
         if not 0 <= self.minimum <= self.maximum <= 1:
-            raise ValueError(f"SplitState: 0 <= minimum <= maximum <= 1 (got {self.minimum} and {self.maximum})")
+            raise ValueError(f"SplitPaneState: 0 <= minimum <= maximum <= 1 (got {self.minimum} and {self.maximum})")
         object.__setattr__(self, "ratio", self._inside(self.ratio))
 
     def _inside(self, ratio: float) -> float:
@@ -57,7 +57,7 @@ class SplitState(Model):
     def hints(self) -> tuple[tuple[str, str], ...]:
         return (("ctrl+↑/↓", "resize"),) if self.vertical else (("ctrl+←/→", "resize"),)
 
-    def resize(self, delta: float) -> SplitState:
+    def resize(self, delta: float) -> SplitPaneState:
         return self.set(ratio=self._inside(self.ratio + delta))
 
     def _keys(self) -> dict[str, float]:
@@ -72,7 +72,7 @@ class SplitState(Model):
             return True
         return self.dragging and isinstance(msg, (Click, MouseMove, Release))
 
-    def handle(self, msg: Any, tag: Hashable = None) -> SplitState:
+    def handle(self, msg: Any, tag: Hashable = None) -> SplitPaneState:
         """`tag`: as in `handles`."""
         match msg:
             case Key(name=name) if name in self._keys():
@@ -97,7 +97,7 @@ class SplitPane(Widget):
         SplitPane(menu, page, ratio=0.2, minimum=0.15, maximum=0.4)     # how far the divider goes
 
     `minimum` and `maximum` limit the first pane's share of the area (0.1 and 0.9 when left out); with a
-    `SplitState` of your own, the limits are the state's.
+    `SplitPaneState` of your own, the limits are the state's.
 
     The divider is the click target `(tag, "divider")` (the tag: the `id` if given, else the widget); while
     dragging, the whole area becomes `(tag, "drag", ratio)` targets.
@@ -106,12 +106,12 @@ class SplitPane(Widget):
     __slots__ = ("dragging", "first", "limits", "ratio", "second", "vertical")
     own_targets = True
 
-    def __init__(self, first: Child, second: Child, state: SplitState | None = None, *, ratio: float = 0.5,
+    def __init__(self, first: Child, second: Child, state: SplitPaneState | None = None, *, ratio: float = 0.5,
                  vertical: bool = False, minimum: float = MIN_RATIO, maximum: float = MAX_RATIO,
                  key: Hashable | None = None, style: StyleLike = "$border", **layout) -> None:
         if not 0 <= ratio <= 1:
             raise ValueError(f"SplitPane: ratio must be between 0 and 1 (got {ratio})")
-        own = state if state is not None else SplitState(ratio, vertical, minimum=minimum, maximum=maximum)
+        own = state if state is not None else SplitPaneState(ratio, vertical, minimum=minimum, maximum=maximum)
         # not focusable: the focus goes to the widgets inside; keys reach it while the focus is inside
         super().__init__(style, state=own, key=key, focusable=False, **layout)
         self.first, self.second = as_node(first), as_node(second)
@@ -122,7 +122,7 @@ class SplitPane(Widget):
         self.ratio, self.vertical, self.dragging = self.state.ratio, self.state.vertical, self.state.dragging
 
     def adopt(self, state: Any) -> None:
-        if isinstance(state, SplitState) and state.vertical == self.vertical:
+        if isinstance(state, SplitPaneState) and state.vertical == self.vertical:
             low, high = self.limits  # the view's limits win over the ones the kept state was made with
             same = (state.minimum, state.maximum) == self.limits
             self.state = state if same else state.set(minimum=low, maximum=high)

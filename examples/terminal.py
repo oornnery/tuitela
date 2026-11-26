@@ -1,7 +1,7 @@
 """Your shell inside a tuitela panel: the title comes from the shell (OSC), ctrl+\\ quits (twice: it asks first),
 f12 switches the theme, the wheel and shift+pgup/pgdn scroll back. Quits when the shell exits."""
 
-from tuitela import App, Footer, Header, Model, Panel
+from tuitela import App, AppKeys, Footer, Header, Model, Panel
 from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState
 
 THEME_KEY = "f12"  # every other key belongs to the shell; programs in it rarely use f12
@@ -29,7 +29,7 @@ def view(m: Shell):
 if __name__ == "__main__":
     model = Shell(term=TerminalState())
     # every key belongs to the shell (ctrl+c and ctrl+z too): ctrl+\ quits, the theme key is f12
-    final = App(model, view, init=model.term.start(), suspend=False, quit_keys=DEFAULT_ESCAPE,
-                confirm_quit=quit_question, theme_key=THEME_KEY).run()
+    final = App(model, view, init=model.term.start(), suspend=False, keys=AppKeys(quit=DEFAULT_ESCAPE, theme=THEME_KEY),
+                confirm_quit=quit_question).run()
     if final.term.exited:
         print(f"shell exited with status {final.term.status}")

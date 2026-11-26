@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from tuitela import App
+from tuitela import App, AppKeys
 from tuitela.demo.page import Page
 from tuitela.testing import Tester
 
@@ -12,7 +12,7 @@ SIZE = (120, 40)
 
 
 def run_page(page: Page, size: tuple[int, int] = SIZE, *, cmds: bool = False) -> Tester:
-    return Tester(App(page.state, page.update, page.view, quit_keys=()), size, cmds=cmds)
+    return Tester(App(page.state, page.update, page.view, keys=AppKeys(quit=())), size, cmds=cmds)
 
 
 @pytest.fixture

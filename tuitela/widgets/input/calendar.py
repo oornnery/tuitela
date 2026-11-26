@@ -1,6 +1,6 @@
-"""Calendar and DateState: a month grid with a marked day.
+"""Calendar and CalendarState: a month grid with a marked day.
 
-    day: DateState = DateState()                 # in the model (today)
+    day: CalendarState = CalendarState()                 # in the model (today)
     Calendar(m.day, on_pick=set_due)             # in the view: set_due(m, date) on enter, space or a click
 """
 
@@ -33,17 +33,17 @@ def add_months(d: date, delta: int) -> date:
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
 
 
-class DateState(Model):
+class CalendarState(Model):
     """Date chosen in a calendar, with navigation by day, week, month and year.
 
-        day: DateState = DateState()                 # in the model (today)
+        day: CalendarState = CalendarState()                 # in the model (today)
         Calendar(m.day, on_pick=set_due)             # arrows, pgup/pgdn, [ ], { }, t; enter picks
     """
 
     value: date = field(default_factory=date.today)
     hints = (("←↑↓→", "day"), ("pgup/pgdn", "month"), ("{ }", "year"), ("enter", "pick"))
 
-    def move(self, *, days: int = 0, months: int = 0, years: int = 0) -> DateState:
+    def move(self, *, days: int = 0, months: int = 0, years: int = 0) -> CalendarState:
         try:
             value = self.value + timedelta(days=days) if days else self.value
             return self.set(value=add_months(value, months + years * MONTHS_IN_YEAR))
@@ -53,13 +53,13 @@ class DateState(Model):
     def handles(self, key) -> bool:
         return getattr(key, "name", None) in _DATE_KEYS or getattr(key, "name", None) == "t"
 
-    def handle(self, key) -> DateState:
+    def handle(self, key) -> CalendarState:
         name = getattr(key, "name", None)
         if name == "t":
             return self.set(value=date.today())
         return self.move(**_DATE_KEYS[name]) if name in _DATE_KEYS else self
 
-    def click(self, target) -> DateState:
+    def click(self, target) -> CalendarState:
         """Applies the target clicked in the Calendar: a day (int) or one of the title arrows."""
         if isinstance(target, int):
             return self.set(value=self.value.replace(day=target))
@@ -78,10 +78,10 @@ CALENDAR_WIDTH = 4 * DAYS_IN_WEEK
 class Calendar(Widget):
     """Month as a grid. The chosen day is highlighted and today is underlined.
 
-        Calendar(m.day, on_pick=set_due)            # DateState: keys, clickable « ‹ › » arrows; set_due(m, date)
+        Calendar(m.day, on_pick=set_due)            # CalendarState: keys, clickable « ‹ › » arrows; set_due(m, date)
         Calendar(2026, 11, selected=23)             # fixed month, drawn only
 
-    Over a `DateState` the App routes the keys (arrows by day/week, pgup/pgdn by month, { } by year, t today)
+    Over a `CalendarState` the App routes the keys (arrows by day/week, pgup/pgdn by month, { } by year, t today)
     and clicks: a click on a day marks it and calls `on_pick(model, date)`, as enter and space do.
     With `id`, the targets are (id, day) and (id, "prev"), (id, "next"), (id, "prev-year"), (id, "next-year").
     """
@@ -89,16 +89,16 @@ class Calendar(Widget):
     __slots__ = ("month", "nav", "selected", "today", "year")
     default_focus = True  # drawn without an App (in a dialog), the marked day is lit
 
-    def __init__(self, year: int | DateState, month: int | None = None, *, selected: int | None = None,
+    def __init__(self, year: int | CalendarState, month: int | None = None, *, selected: int | None = None,
                  today: date | None = None, nav: bool | None = None, on_pick: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
-        state = year if isinstance(year, DateState) else None
+        state = year if isinstance(year, CalendarState) else None
         super().__init__(state=state, key=key, value=value, on={"pick": on_pick}, **layout)
         if state is not None:
             year, month, selected = state.value.year, state.value.month, state.value.day
             nav = True if nav is None else nav
-        if month is None or isinstance(year, DateState):
-            raise ValueError("Calendar: pass a DateState or (year, month)")
+        if month is None or isinstance(year, CalendarState):
+            raise ValueError("Calendar: pass a CalendarState or (year, month)")
         self.year, self.month, self.selected = year, month, selected
         self.today = today or date.today()
         self.nav = bool(nav)

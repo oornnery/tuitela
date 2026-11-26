@@ -16,7 +16,7 @@ from chat.ui.state import Chat, Entry, Prefs
 from chat.ui.update import update
 from chat.ui.view import view
 
-from tuitela import App
+from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 
@@ -43,7 +43,8 @@ def conversation(tag: str, n: int = 30) -> tuple[Entry, ...]:
 
 def open_chat(**kw) -> Tester:
     chat = Chat(prefs=Prefs(intro=False), **kw)
-    return Tester(App(chat, update, view, quit_keys=("ctrl+c",), confirm_quit=commands.exit_question), (100, 32))
+    app = App(chat, update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
+    return Tester(app, (100, 32))
 
 
 def test_typing_builds_no_message_again(built):

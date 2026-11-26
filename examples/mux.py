@@ -14,7 +14,7 @@ from __future__ import annotations
 from functools import partial
 from typing import Any, Union
 
-from tuitela import App, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, fx
+from tuitela import App, AppKeys, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, fx
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
@@ -304,5 +304,5 @@ def view(m: Mux):
 if __name__ == "__main__":
     first, start = new_tab(Mux())
     # every key belongs to the shells: no quit or theme key (ctrl+b then d quits)
-    App(first, update, view, init=start, suspend=False, quit_keys=(), confirm_quit=quit_question,
-        theme_key=None).run()
+    App(first, update, view, init=start, suspend=False, keys=AppKeys(quit=(), theme=None),
+        confirm_quit=quit_question).run()

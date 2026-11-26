@@ -208,7 +208,7 @@ Tools: what the app gives you around the widgets: capture, recording, the frame 
 ![Tools](images/pages/app-tools.gif)
 
 ```python
-App(m, update, view, screenshot_key="f12", record_key="f11", select=True).run()
+App(m, update, view, keys=AppKeys(screenshot="f12", record="f11"), select=True).run()
 App(m, update, view).run(autopilot=script, headless=True)   # async def script(pilot)
 await pilot.press("a"); await pilot.click("save"); await pilot.wait_for("saved")
 pilot.screenshot("shot.svg")           save_frame(buffer, "shot.ans")
@@ -217,7 +217,7 @@ look.set(border="rounded")             Header("app", clock=True)
 App(m, update, view, meter=True)       FrameMeter(seconds=2)   # ms a frame, fps, kB/s
 ```
 
-Names in the sample: `App`, `FrameMeter`, `Header`, `run_inline`, `save_frame`.
+Names in the sample: `App`, `AppKeys`, `FrameMeter`, `Header`, `run_inline`, `save_frame`.
 
 The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tools.py).
 
@@ -228,13 +228,13 @@ Themes: the palettes that ship with the library and the picker with preview.
 ![Themes](images/pages/app-themes.gif)
 
 ```python
-App(model, update, view, theme="nord", theme_key="ctrl+t")
+App(model, update, view, theme="nord", keys=AppKeys(theme="ctrl+t"))
 return m, fx.pick_theme(on_pick=chosen)  # previews while moving; chosen(m, name)
 Theme("mine", bg="#101010", primary="#ff8800", ...)
 look.colors        # "truecolor", "256", "16" or "none"; look.set(colors="256")
 ```
 
-Names in the sample: `App`, `Theme`.
+Names in the sample: `App`, `AppKeys`, `Theme`.
 
 The whole page: [tuitela/demo/pages/app/themes.py](../tuitela/demo/pages/app/themes.py).
 

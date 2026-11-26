@@ -10,12 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `editor
 from editor.commands import start
 from editor.keys import update
 from editor.view import view
-from tuitela import App
+from tuitela import App, AppKeys
 
 
 def main() -> None:
     model, init = start(Path.cwd(), sys.argv[1] if len(sys.argv) > 1 else None)
-    App(model, update, view, init=init, quit_keys=()).run()  # ctrl+q and ctrl+c are its own (unsaved files)
+    App(model, update, view, init=init, keys=AppKeys(quit=())).run()  # ctrl+q and ctrl+c are its own (unsaved files)
 
 
 if __name__ == "__main__":

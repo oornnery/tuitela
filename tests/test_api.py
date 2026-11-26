@@ -4,6 +4,7 @@ import pytest
 
 from tuitela import (
     App,
+    AppKeys,
     BarChart,
     Box,
     Checkbox,
@@ -267,8 +268,9 @@ def _demo(page: str | None = None):
     from tuitela import demo
 
     section = next(i for i, p in enumerate(demo.PAGES) if p.name == page) if page else 0
-    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_keys=(), confirm_quit=demo.app.quit_question),
-               (112, 36))
+    app = App(demo.Demo().go(section), demo.update, demo.view, keys=AppKeys(quit=()),
+              confirm_quit=demo.app.quit_question)
+    t = Tester(app, (112, 36))
     if page:
         t.press(demo.app.FOCUS_KEY)
     return demo, t
@@ -510,7 +512,7 @@ def test_header_footer_and_theme_key():
     update = Update()
     update.key("q", help="quit")(fx.quit)
     assert render_to_string(Footer(update.bindings(), "info"), 20, 1) == "q quit          info"
-    t = Tester(App(0, update, lambda m: Text("x"), theme_key="ctrl+t"), (80, 20))
+    t = Tester(App(0, update, lambda m: Text("x"), keys=AppKeys(theme="ctrl+t")), (80, 20))
     t.press("ctrl+t", "down", "enter")
     assert look.theme.name == "catppuccin-mocha" and t.dialog is None
 
@@ -600,10 +602,10 @@ def test_default_border_is_configurable():
 
 
 def test_autocomplete_floats_filters_and_accepts():
-    from tuitela import Autocomplete, Suggest
+    from tuitela import Autocomplete, AutocompleteState
 
     items = [("Accept", "media"), ("Accept-Charset", "charsets"), ("Authorization", "credentials")]
-    s = Suggest()
+    s = AutocompleteState()
     for k in "Acc":
         s = s.handle(Key(k), items)
     assert [m[0] for m in s.matches(items)] == ["Accept", "Accept-Charset"]
@@ -614,7 +616,7 @@ def test_autocomplete_floats_filters_and_accepts():
     s = s.handle(Key("down"), items).handle(Key("enter"), items)
     assert s.value == "Accept-Charset" and not s.showing(items)
     assert s.handle(Key("x"), items).open  # typing reopens it
-    fuzzy = Suggest(fuzzy=True).handle(Key("t"), ["Python", "Rust"]).handle(Key("n"), ["Python", "Rust"])
+    fuzzy = AutocompleteState(fuzzy=True).handle(Key("t"), ["Python", "Rust"]).handle(Key("n"), ["Python", "Rust"])
     assert [m[0] for m in fuzzy.matches(["Python", "Rust"])] == ["Python"]
     above = render(Col(Text("a"), Text("b"), Text("c"), Autocomplete(s.handle(Key("-"), items).set(
         field=s.field.set(value="Acc", cursor=3), open=True), items)), 40, 4)

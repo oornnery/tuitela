@@ -10,7 +10,7 @@ from tuitela.graphics.sequence import Sequence, SequenceView, sequence_layout
 from tuitela.render.node import Text, render, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.file import pick_file
-from tuitela.widgets.input.autocomplete import Autocomplete, Suggest
+from tuitela.widgets.input.autocomplete import Autocomplete, AutocompleteState
 
 # ---------------------------------------------------------------- save dialog
 
@@ -69,7 +69,7 @@ ITEMS = tuple(f"item{i:02}" for i in range(20))
 
 
 class M(Model):
-    field: Suggest = Suggest()
+    field: AutocompleteState = AutocompleteState()
 
 
 def autocomplete(max_rows: int) -> Tester:
@@ -97,7 +97,7 @@ def test_click_picks_the_row_shown_when_the_list_is_scrolled():
 
 
 def test_row_targets_carry_the_index_in_all_the_rows():
-    s = Suggest(field=Suggest().field.set(value="item", cursor=4), index=9)
+    s = AutocompleteState(field=AutocompleteState().field.set(value="item", cursor=4), index=9)
     widget = Autocomplete(s, ITEMS, max_rows=4, id="ac")
     buf = render(widget, 30, 10)
     assert sorted(t[1] for t, _ in buf.regions if isinstance(t, tuple)) == [6, 7, 8, 9]

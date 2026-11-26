@@ -14,7 +14,7 @@ from .... import (
     Panel,
     Row,
     SplitPane,
-    SplitState,
+    SplitPaneState,
     Text,
     Tooltip,
     Update,
@@ -34,7 +34,7 @@ TIP = "opens the context menu (m or click)"
 
 class State(Model):
     bar: MenuState = MenuState(items=BAR, horizontal=True)
-    split: SplitState = SplitState(ratio=0.4)
+    split: SplitPaneState = SplitPaneState(ratio=0.4)
     pointer: tuple[int, int] = MENU_AT
     picked: str = "—"
 

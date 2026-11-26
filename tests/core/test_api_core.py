@@ -9,7 +9,7 @@ from tuitela.core.update import UNHANDLED, Update
 from tuitela.core.worker import work
 from tuitela.render.node import Text
 from tuitela.testing import Tester
-from tuitela.widgets.input.autocomplete import Suggest
+from tuitela.widgets.input.autocomplete import AutocompleteState
 from tuitela.widgets.input.tags import TagsState
 
 # ---------------------------------------------------------------- sub-models
@@ -95,9 +95,9 @@ def test_a_job_with_on_error_gets_the_error_instead():
 
 
 def test_paste_reaches_widget_states_without_crashing():
-    """Pasting into Tags and Suggest adds the text."""
+    """Pasting into Tags and AutocompleteState adds the text."""
     paste = Paste("abc")
     assert TagsState().handles(paste) and TagsState().handle(paste).field.value == "abc"
     items = ["abcd", "abce"]
-    opened = Suggest().handle(Key("a"), items)
+    opened = AutocompleteState().handle(Key("a"), items)
     assert opened.handles(paste, items) and opened.handle(paste, items).value == "aabc"

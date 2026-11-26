@@ -842,8 +842,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **App and model**
 
-- `App`: runs a model, an update and a view; `run()` returns the final model. `run_inline`: a small app below
-  the prompt.
+- `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
+  theme picker, screenshot, recording). `run_inline`: a small app below the prompt.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
@@ -865,7 +865,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `Row`, `Col`, `Stack`: side by side or stacked. `Wrap`: breaks onto new lines. `Grid`, `Span`: cells.
 - `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `Center`, `Spacer`: placement.
-- `Box`, `Panel`, `Rule`: borders, titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitState`: two panes.
+- `Box`, `Panel`, `Rule`: borders, titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitPaneState`: two panes.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: drawing on top.
 - `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
 
@@ -873,7 +873,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
 - `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
-- `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
+- `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation.
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: editable key-value rows.
 - `ModalEditor`, `ModalEditorState`, `EditorCommand`: a Vim-like editor.

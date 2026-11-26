@@ -4,7 +4,7 @@ description of the marked one in a box."""
 
 from __future__ import annotations
 
-from .... import Autocomplete, Col, Field, FormField, Model, Suggest, Text, Update, fuzzy_filter
+from .... import Autocomplete, AutocompleteState, Col, Field, FormField, Model, Text, Update, fuzzy_filter
 from ...page import Page
 
 HEADERS = (
@@ -22,8 +22,8 @@ COMMAND_ROWS = 3  # rows of the command dropdown: the others scroll
 
 
 class State(Model):
-    header: Suggest = Suggest()
-    lang: Suggest = Suggest(fuzzy=True)
+    header: AutocompleteState = AutocompleteState()
+    lang: AutocompleteState = AutocompleteState(fuzzy=True)
     picked: str = ""
     draft: Field = Field()  # a plain Field: the page decides the rows and which one is marked
     menu: int = 0
@@ -82,7 +82,7 @@ def view(s: State):
 
 
 PAGE = Page("Autocomplete", "Input", "suggestions in a floating dropdown, by prefix or fuzzy search", view, '''
-field: Suggest = Suggest()                     # fuzzy=True: fuzzy search
+field: AutocompleteState = AutocompleteState()  # fuzzy=True: fuzzy search
 Autocomplete(m.field, ITEMS, placeholder="…", on_pick=picked)   # picked(m, text)
 # ITEMS: str or (text, description); a click outside closes the dropdown
 rows = fuzzy_filter(m.draft.value, COMMANDS)        # letters in order, best first

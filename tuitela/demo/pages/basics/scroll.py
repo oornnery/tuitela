@@ -4,7 +4,7 @@ pointer."""
 
 from __future__ import annotations
 
-from .... import Col, List, Model, Panel, Row, Slider, SplitPane, SplitState, Switch, Text, Tooltip, Viewport
+from .... import Col, List, Model, Panel, Row, Slider, SplitPane, SplitPaneState, Switch, Text, Tooltip, Viewport
 from ...page import Page
 
 LINES = 30
@@ -20,7 +20,7 @@ TOP = ("one", "two", "three", "four")
 class State(Model):
     offset: float = 0  # rows scrolled: a Slider works on a float
     x: float = 0
-    split: SplitState = SplitState(0.5, vertical=True)
+    split: SplitPaneState = SplitPaneState(0.5, vertical=True)
     tip: bool = True
 
 
@@ -81,6 +81,6 @@ Viewport(child)                    # scrolls by itself: the wheel, pgup/pgdn, ho
 Viewport(child, m.offset)          # the position lives in the model
 Viewport(child, m.offset, anchor="bottom", scrollbar=False)   # 0 shows the end: a log
 Viewport(table, x=m.x)             # sideways: the child keeps its own width
-SplitPane(top, bottom, m.split, vertical=True)     # SplitState(0.5, vertical=True)
+SplitPane(top, bottom, m.split, vertical=True)  # SplitPaneState(0.5, vertical=True)
 Tooltip(child, "saved", show=m.saved)              # shown by a value, not the pointer
 ''', State())

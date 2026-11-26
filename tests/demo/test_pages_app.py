@@ -1,6 +1,6 @@
 """The App pages of the gallery that run on their own, without the shell around them."""
 
-from tuitela import App, look
+from tuitela import App, AppKeys, look
 from tuitela.demo.pages.app import layers, tools
 from tuitela.demo.pages.basics import frame
 from tuitela.testing import Tester
@@ -45,9 +45,9 @@ def test_layers_theme_picker_marks_a_theme_and_enter_applies_it(open_page):
 
 def test_tools_shows_the_frame_meter_of_an_app_that_keeps_one():
     page = tools.PAGE
-    off = Tester(App(page.state, page.update, page.view, quit_keys=()), (120, 30))
+    off = Tester(App(page.state, page.update, page.view, keys=AppKeys(quit=())), (120, 30))
     assert "meter off" in off.screen()
-    on = Tester(App(page.state, page.update, page.view, quit_keys=(), meter=True), (120, 30))
+    on = Tester(App(page.state, page.update, page.view, keys=AppKeys(quit=()), meter=True), (120, 30))
     on.press("tab")
     assert "meter off" not in on.screen() and " ms" in on.screen() and "fps" in on.screen()
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from datetime import date
 
-from .... import Calendar, DateState, Diff, LineChart, Model, Panel, Row, Text, Update
+from .... import Calendar, CalendarState, Diff, LineChart, Model, Panel, Row, Text, Update
 from ...page import Page
 from .charts import STEP
 
@@ -16,7 +16,7 @@ POINTS = 60
 
 class State(Model):
     t: int = 0  # samples so far: the chart is a function of it
-    day: DateState = DateState()
+    day: CalendarState = CalendarState()
     picked: str = "—"
 
 
@@ -48,6 +48,6 @@ def sample(s: State) -> State:
 
 PAGE = Page("Widgets+", "Visual", "LineChart (braille), Calendar and Diff", view, '''
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
-Calendar(m.day, on_pick=set_due)   # DateState: arrows, pgup/pgdn, { }, t
+Calendar(m.day, on_pick=set_due)   # CalendarState: arrows, pgup/pgdn, { }, t
 Diff(before, after)
 ''', State(), update)

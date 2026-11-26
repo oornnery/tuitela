@@ -14,7 +14,7 @@ from chat.ui.state import Chat
 from chat.ui.update import update
 from chat.ui.view import view
 
-from tuitela import App
+from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 
@@ -26,7 +26,7 @@ def no_disk_writes(tmp_path, monkeypatch):
 
 
 def chat_at(size: tuple[int, int]) -> Tester:
-    return Tester(App(Chat(), update, view, quit_keys=("ctrl+c",), confirm_quit=commands.exit_question), size)
+    return Tester(App(Chat(), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question), size)
 
 
 def test_side_panel_shows_only_when_the_terminal_is_wide_enough():

@@ -53,7 +53,7 @@ def next_border(s: State):
 
 
 PAGE = Page("Tools", "App", "capture, recording, automation, inline mode and the default border", view, '''
-App(m, update, view, screenshot_key="f12", record_key="f11", select=True).run()
+App(m, update, view, keys=AppKeys(screenshot="f12", record="f11"), select=True).run()
 App(m, update, view).run(autopilot=script, headless=True)   # async def script(pilot)
 await pilot.press("a"); await pilot.click("save"); await pilot.wait_for("saved")
 pilot.screenshot("shot.svg")           save_frame(buffer, "shot.ans")

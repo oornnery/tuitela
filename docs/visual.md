@@ -206,7 +206,7 @@ Widgets+: braille LineChart, clickable Calendar and Diff.
 
 ```python
 LineChart([cpu, mem], colors=("$primary", "$secondary"))
-Calendar(m.day, on_pick=set_due)   # DateState: arrows, pgup/pgdn, { }, t
+Calendar(m.day, on_pick=set_due)   # CalendarState: arrows, pgup/pgdn, { }, t
 Diff(before, after)
 ```
 

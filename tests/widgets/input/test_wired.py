@@ -6,8 +6,8 @@ from datetime import date
 from tuitela import App, Click, Col, Field, Footer, Input, Model, Scroll, Update
 from tuitela.testing import Tester
 from tuitela.widgets.data.list import List, ListState
-from tuitela.widgets.input.autocomplete import Autocomplete, Suggest
-from tuitela.widgets.input.calendar import Calendar, DateState
+from tuitela.widgets.input.autocomplete import Autocomplete, AutocompleteState
+from tuitela.widgets.input.calendar import Calendar, CalendarState
 from tuitela.widgets.input.choice import RadioGroup
 from tuitela.widgets.input.keyvalue import KeyValueEditor, KeyValueState
 from tuitela.widgets.input.tags import Tags, TagsState
@@ -20,11 +20,11 @@ LANGS = ("python", "rust", "go")
 class Shop(Model):
     note: Field = Field()
     tags: TagsState = TagsState(tags=("py",))
-    city: Suggest = Suggest()
+    city: AutocompleteState = AutocompleteState()
     size: str = "medium"
     langs: ListState = ListState(LANGS)
     headers: KeyValueState = KeyValueState()
-    day: DateState = DateState(date(2024, 1, 31))
+    day: CalendarState = CalendarState(date(2024, 1, 31))
     log: tuple = ()
 
 

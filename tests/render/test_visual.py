@@ -20,7 +20,7 @@ from tuitela.testing import Tester
 from tuitela.widget import Copies
 from tuitela.widgets.data.markdown import Markdown
 from tuitela.widgets.dialogs.theme import ThemePicker
-from tuitela.widgets.input.calendar import Calendar, DateState
+from tuitela.widgets.input.calendar import Calendar, CalendarState
 from tuitela.widgets.input.select import Dropdown
 
 BG = "#646464"  # 100, 100, 100
@@ -221,7 +221,7 @@ def test_markdown_link_url_with_parentheses_leaves_no_stray_text():
 
 
 def test_date_state_navigates_days_months_years_and_clicks():
-    start = DateState(date(2024, 1, 31))
+    start = CalendarState(date(2024, 1, 31))
     assert start.handle(Key("right")).value == date(2024, 2, 1)
     assert start.handle(Key("up")).value == date(2024, 1, 24)
     assert start.handle(Key("pgdn")).value == date(2024, 2, 29)  # day clamped to the end of the month
@@ -229,11 +229,11 @@ def test_date_state_navigates_days_months_years_and_clicks():
     assert start.handle(Key("ctrl+pgup")).value == date(2023, 1, 31)
     assert start.click(5).value == date(2024, 1, 5) and start.click("prev-year").value == date(2023, 1, 31)
     assert start.click("next").value == date(2024, 2, 29) and start.click("nothing") == start
-    assert not start.handles(Key("x")) and start.handles(Key("t")) and DateState().value == date.today()
+    assert not start.handles(Key("x")) and start.handles(Key("t")) and CalendarState().value == date.today()
 
 
 def test_calendar_with_state_has_clickable_arrows():
-    buf = render(Calendar(DateState(date(2026, 11, 23)), id="cal"), 28, 8)
+    buf = render(Calendar(CalendarState(date(2026, 11, 23)), id="cal"), 28, 8)
     assert buf.lines()[0] == "« ‹    november 2026     › »"
     assert buf.target_at(0, 0) == ("cal", "prev-year") and buf.target_at(27, 0) == ("cal", "next-year")
     assert buf.target_at(2, 0) == ("cal", "prev") and ("cal", 23) in [t for t, _ in buf.regions]

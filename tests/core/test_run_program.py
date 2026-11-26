@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from tuitela import App, Col, Footer, Model, Text, Update
+from tuitela import App, AppKeys, Col, Footer, Model, Text, Update
 from tuitela.core.effects import run
 from tuitela.core.terminal import NOT_FOUND, HeadlessTerminal, _Base
 from tuitela.testing import Tester
@@ -96,4 +96,4 @@ def test_argv_must_be_a_list():
 def test_the_footer_shows_the_theme_key():
     screen = Tester(App(Doc(), doc_update(), doc_view), (60, 3)).screen()
     assert "theme" in screen and "edit" in screen
-    assert "theme" not in Tester(App(Doc(), doc_update(), doc_view, theme_key=None), (60, 3)).screen()
+    assert "theme" not in Tester(App(Doc(), doc_update(), doc_view, keys=AppKeys(theme=None)), (60, 3)).screen()

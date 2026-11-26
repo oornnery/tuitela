@@ -3,7 +3,7 @@
 from tuitela import App, Key, Text, Update, fx
 from tuitela.testing import Tester
 from tuitela.widgets.data.finder import FinderState, rank
-from tuitela.widgets.input.autocomplete import Suggest
+from tuitela.widgets.input.autocomplete import AutocompleteState
 
 COMMANDS = ("profile", "open file", "file: open recent", "toggle fullscreen")
 
@@ -33,7 +33,7 @@ def test_notes_are_not_searched_and_two_items_stay_text_and_value():
 def test_autocomplete_ranks_with_the_finder_matcher():
     lowered = [c.lower() for c in COMMANDS]
     best = [COMMANDS[i] for i in rank("fle", COMMANDS, lowered, range(len(COMMANDS)))]
-    typed = Suggest(fuzzy=True)
+    typed = AutocompleteState(fuzzy=True)
     for ch in "fle":
         typed = typed.handle(Key(ch), COMMANDS)
     assert [m[0] for m in typed.matches(COMMANDS)] == best

@@ -13,13 +13,13 @@ from ...core.state import Model
 from ...layout.overlay import Modal
 from ...render.node import Text
 from ..frame.footer import Help
-from ..input.calendar import Calendar, DateState
+from ..input.calendar import Calendar, CalendarState
 
 DATE_DIALOG_WIDTH = 46
 
 
 class DatePick(Model):
-    day: DateState
+    day: CalendarState
 
 
 def _view(d: DatePick) -> Modal:
@@ -43,4 +43,4 @@ def pick_date(initial: date | None = None, *, on_pick: Callable | None = None,
     `on_cancel(model)`."""
     if initial is not None and not isinstance(initial, date):
         raise ValueError(f"pick_date: initial must be a date (got {initial!r})")
-    return dialog(DatePick(DateState(initial or date.today())), _view, on_pick=on_pick, on_cancel=on_cancel)
+    return dialog(DatePick(CalendarState(initial or date.today())), _view, on_pick=on_pick, on_cancel=on_cancel)
