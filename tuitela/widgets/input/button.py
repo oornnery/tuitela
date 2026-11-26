@@ -34,7 +34,7 @@ class Button(Widget):
     brackets, so two buttons never look selected at once. A click, enter or space calls `on_click`.
 
     `solid=True` is the other look: always a block of the variant color (`$border` for "default"), with no
-    brackets; the focused one is lighter, bold and underlined. Left out, `set_solid` decides.
+    brackets; the focused one is lighter and bold. Left out, `set_solid` decides.
 
     `link="https://..."` is a third look: the label underlined in `$primary`, with no brackets, as an OSC 8 link
     the terminal opens itself. With `on_click` it takes the focus (filled while focused) and enter or a click
@@ -66,8 +66,9 @@ class Button(Widget):
     def _render(self, buf: Buffer, rect: Rect) -> None:
         line = Rect(rect.x, rect.y, rect.w, 1)
         if self.link:
-            look = Style(fg="$bg", bg="$primary", bold=True) if self.focused else Style(fg="$primary")
-            buf.put(rect.x, rect.y, self.label, (self.style | look | Style(underline=True, link=self.link)).cell, line)
+            # a link is underlined at rest; under the focus the filled block says it (an underline would touch the text)
+            look = Style(fg="$bg", bg="$primary", bold=True) if self.focused else Style(fg="$primary", underline=True)
+            buf.put(rect.x, rect.y, self.label, (self.style | look | Style(link=self.link)).cell, line)
             return
         x = rect.x + max(0, (rect.w - str_width(self.label)) // 2)
         if self.solid or self.focused:
@@ -87,12 +88,12 @@ class Button(Widget):
         return Style(fg="$bg", bg="$primary" if self.variant == "default" else f"${self.variant}", bold=True)
 
     def _solid(self) -> Style:
-        """A solid button: the variant's color at rest, lighter (with bold and an underline) under the focus."""
+        """A solid button: the variant's color at rest, lighter and bold under the focus."""
         plain = self.variant == "default"
         color, text = ("$border", "$fg") if plain else (f"${self.variant}", "$bg")
         if not self.focused:
             return Style(fg=text, bg=color)
-        return Style(fg=text, bg=blend(color, "$fg", LIT), bold=True, underline=True)
+        return Style(fg=text, bg=blend(color, "$fg", LIT), bold=True)
 
 
 class Clickable(Widget):

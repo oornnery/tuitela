@@ -9,11 +9,11 @@ from tuitela.widgets.data.tabs import Tabs
 LABELS = ("One", "Two", "Three")
 
 
-def test_the_line_look_is_the_default_and_unchanged():
+def test_the_line_look_is_the_default_with_its_lines_low_in_the_cell():
     assert render_to_string(Tabs(LABELS, 1), 24, 2) == render_to_string(Tabs(LABELS, 1, look="line"), 24, 2)
     assert render_to_string(Tabs(LABELS, 1), 24, 2) == (
         " One   Two   Three\n"
-        "──────━━━━━─────────────"
+        "▁▁▁▁▁▁▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▁▁▁"
     )
 
 

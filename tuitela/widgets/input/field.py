@@ -20,7 +20,7 @@ from ...render.buffer import Buffer
 from ...render.geometry import first_shown
 from ...render.node import UNSET, Rect, Widget
 from ...render.options import InputLook
-from ...render.style import REVERSE, Style, StyleLike, as_style
+from ...render.style import LOW_LINE, REVERSE, Style, StyleLike, as_style
 from ...render.syntax import highlight_line
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
@@ -202,7 +202,7 @@ class Input(_FieldWidget):
             Box(border=True, border_style=color, title=self.label, style=self.style).render(buf, rect)
             return rect.inset(*BOX_INSET)
         if self.look == "underline" and rect.h > 1:
-            buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | color).cell, rect)
+            buf.put(rect.x, rect.y + 1, LOW_LINE * rect.w, (self.style | color).cell, rect)
         return rect
 
     def _render(self, buf: Buffer, rect: Rect) -> None:

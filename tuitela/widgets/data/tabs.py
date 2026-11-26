@@ -19,7 +19,7 @@ from ...render.buffer import Buffer
 from ...render.geometry import Rect
 from ...render.node import UNSET, Child, Node, Widget, as_node
 from ...render.options import TabsLook
-from ...render.style import BORDERS, Style, StyleLike, default_border, is_solid
+from ...render.style import BORDERS, LOW_BAR, LOW_LINE, Style, StyleLike, default_border, is_solid
 from ...render.text import str_width
 
 CLOSE_KEYS = ("delete", "ctrl+w")
@@ -180,7 +180,7 @@ class Tabs(Widget):
 
     def _looks(self) -> tuple:
         lit = Style(fg="$bg", bg="$primary") if self.solid or self.look == "pill" else Style(fg="$primary")
-        on = (self.style | lit | Style(bold=True, underline=self.focused and self.wired())).cell
+        on = (self.style | lit | Style(bold=True)).cell  # the focus shows on the bar under the tab, not as an underline
         off = (self.style | Style(fg="$muted")).cell
         return on, off
 
@@ -194,7 +194,8 @@ class Tabs(Widget):
         on, off = self._looks()
         y = rect.y + (1 if self.look == "box" else 0)  # the box's top border is above the labels
         if self.look != "pill" and y + 1 < rect.y + rect.h:
-            buf.put(rect.x, y + 1, BORDERS[default_border()][4] * rect.w, self._border(), rect)
+            line = LOW_LINE if self.look == "line" else BORDERS[default_border()][4]
+            buf.put(rect.x, y + 1, line * rect.w, self._border(), rect)
         x = rect.x + self._inset()
         tag = self._target()
         dragged, target = drop_index(self.drag, self.id)
@@ -253,8 +254,9 @@ class Tabs(Widget):
         start, end = span
         lit = (self.style | Style(fg="$primary", bold=True)).cell
         if self.look == "line":
-            if y + 1 < rect.y + rect.h:
-                buf.put(start, y + 1, "━" * (end - start), lit, rect)
+            if y + 1 < rect.y + rect.h:  # a thicker bar under the active tab, lit while the tabs have the focus
+                bar = lit if self.focused and self.wired() else (self.style | Style(fg="$muted", bold=True)).cell
+                buf.put(start, y + 1, LOW_BAR * (end - start), bar, rect)
         elif self.look == "pill":
             ends = (self.style | Style(fg="$primary")).cell
             buf.put(start - 1, y, PILL_LEFT, ends, rect)

@@ -110,6 +110,9 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- The line under the tabs and under an `Input(look="underline")` sits low in its cell (`▁`, and `▂` under the
+  active tab), away from the text; the active tab's bar is lit while the tabs have the focus. A focused solid
+  `Button`, a focused link and the active tab no longer use the terminal's underline, which touched the text.
 - Options given as text are typed as `Literal`s (`variant`, `border`, `align`, `justify`, `kind`, `level`,
   `mode`, `protocol`, `shape`...), so an editor completes them and a type checker catches a wrong one. The values
   checked at run time come from the same types (`tuitela/render/options.py`).

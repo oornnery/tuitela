@@ -34,7 +34,7 @@ def test_box_draws_its_own_border_with_the_label_as_title():
 def test_underline_draws_a_line_under_the_field_lit_by_the_focus():
     field = Input("name", look="underline")
     assert field.measure(10) == (10, 2)
-    assert render_to_string(field.pin(False), 8, 2).splitlines() == ["name", "────────"]
+    assert render_to_string(field.pin(False), 8, 2).splitlines() == ["name", "▁▁▁▁▁▁▁▁"]
     assert render(Input("", look="underline").pin(False), 8, 2).styles[8][0] == fg("$border")
     assert render(Input("", look="underline").pin(True), 8, 2).styles[8][0] == fg("$primary")
 

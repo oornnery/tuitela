@@ -31,13 +31,13 @@ def test_a_solid_default_button_rests_on_the_border_color():
     assert colors(buf, 0, 0, width) == {Style(fg="$fg", bg="$border").cell}
 
 
-def test_the_focused_solid_button_is_lighter_bold_and_underlined():
+def test_the_focused_solid_button_is_lighter_and_bold_with_no_underline_touching_the_text():
     rest = render(Row(Button("Save", variant="error", solid=True).pin(False)), 20, 1).styles[2]
     focused = render(Row(Button("Save", variant="error", solid=True).pin(True)), 20, 1).styles[2]
     lit = blend("$error", "$fg", 0.5)
-    assert focused != rest and focused == Style(fg="$bg", bg=lit, bold=True, underline=True).cell
+    assert focused != rest and focused == Style(fg="$bg", bg=lit, bold=True).cell
     default = render(Row(Button("Save", solid=True).pin(True)), 20, 1).styles[2]
-    assert default == Style(fg="$fg", bg=blend("$border", "$fg", 0.5), bold=True, underline=True).cell
+    assert default == Style(fg="$fg", bg=blend("$border", "$fg", 0.5), bold=True).cell
 
 
 def test_a_solid_button_fills_the_width_it_is_given():
