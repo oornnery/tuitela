@@ -7,7 +7,7 @@ import pytest
 from tuitela import Align, Button, Canvas, Image, Paginator, Row, Text, Viewport, fx
 from tuitela.graphics import canvas, graph, image, qrcode
 from tuitela.layout import box
-from tuitela.render import node, options, style
+from tuitela.render import anim, node, options, style
 from tuitela.widgets.data import log, table
 from tuitela.widgets.input import form
 
@@ -27,6 +27,7 @@ from tuitela.widgets.input import form
     (options.Direction, graph.DIRECTIONS),
     (options.FieldKind, form.KINDS),
     (options.LogLevel, tuple(log.LEVELS)),
+    (options.Ease, tuple(anim.EASES)),
 ])
 def test_a_literal_lists_exactly_what_the_code_accepts(literal, values):
     assert set(get_args(literal)) == set(values)

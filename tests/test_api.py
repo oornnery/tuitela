@@ -235,7 +235,7 @@ def test_model_and_helpers():
         m.n = 3  # type: ignore[misc]  # ty: ignore[invalid-assignment]
     t = (1, 2, 3)
     assert set_at(t, 1, 9) == (1, 9, 3) and remove_at(t, 0) == (2, 3)
-    assert move(t, 0, 5) == ((2, 3, 1), 2)
+    assert move(t, 0, by=5) == ((2, 3, 1), 2)
     assert clamp(5, 0, -1) == 0
 
 
@@ -326,7 +326,7 @@ def test_demo_timers_follow_the_page():
 
 
 def test_custom_component_builds_once_per_instance():
-    from tuitela import Component
+    from tuitela.widget import Component
 
     calls = []
 
@@ -536,15 +536,26 @@ def test_choose_dialog():
 
 
 def test_tween_easing_blend_gradient_pulse():
-    from tuitela import Tween, blend, bounce, ease_out, gradient, pulse
+    from tuitela import Tween, blend, gradient, pulse
 
-    t = Tween(0, 100, start=10, frames=20, ease=ease_out)
+    t = Tween(0, 100, start=10, frames=20, ease="out")
     assert t.value(10) == 0 and t.value(30) == 100 and t.value(20) > 50 and t.done(30)
     assert t.retarget(0, 20).begin == t.value(20)
     assert blend("#000000", "#ffffff", 0.5) == "#808080"
     assert blend("$bg", "$fg", 0) == "#1a1b26"  # tokens become the theme color
     assert gradient(("#000000", "#ffffff"), 3) == ["#000000", "#808080", "#ffffff"]
-    assert pulse(0) == 0 and round(pulse(15, 30), 6) == 1 and bounce(1) == 1
+    assert pulse(0) == 0 and round(pulse(15, 30), 6) == 1 and Tween(0, 1, frames=1, ease="bounce").value(1) == 1
+
+
+
+def test_tween_takes_an_ease_by_name_or_a_function():
+    from tuitela import Tween
+
+    assert Tween(0, 10, frames=10, ease="linear").value(5) == 5
+    assert Tween(0, 10, frames=10, ease="in").value(5) < 5 < Tween(0, 10, frames=10, ease="out").value(5)
+    assert Tween(0, 10, frames=10, ease=round).value(4) == 0  # any function from 0..1 to 0..1
+    with pytest.raises(ValueError, match="unknown ease 'ease_out'"):
+        Tween(ease="ease_out")  # ty: ignore[invalid-argument-type]
 
 
 def test_visual_widgets():
@@ -618,7 +629,8 @@ def test_select_dropdown_floats_without_pushing_layout():
 
 
 def test_slider_tags_breadcrumbs():
-    from tuitela import Breadcrumbs, Slider, Tags, TagsState, slide
+    from tuitela import Breadcrumbs, Slider, Tags, TagsState
+    from tuitela.widget import slide
 
     assert render_to_string(Slider(0.7, minimum=0, maximum=1), 20, 1).endswith(" 0.7")
     assert slide(50, Key("right"), step=5) == 55 and slide(98, Key("right"), step=5) == 100

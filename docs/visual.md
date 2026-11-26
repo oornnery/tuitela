@@ -121,13 +121,13 @@ Animations: Tween with easing, pulse, blend, typed text and BigText in a gradien
 ![Animations](images/pages/visual-animations.gif)
 
 ```python
-tween = Tween(0, 1, frames=40, ease=ease_out).started()    # in update
+tween = Tween(0, 1, frames=40, ease="out").started()       # in update
 tween.at(buf)          # in a widget: the value now; asks for the next frame by itself
 blend("$primary", "$secondary", pulse(frame_now(buf, 30), 40))   # breathing color
 Reveal("typed text")       Timer(m.clock, big=True, colors=("$primary", "$secondary"))
 ```
 
-Names in the sample: `blend`, `frame_now`, `pulse`, `Reveal`, `Timer`, `Tween`.
+Names in the sample: `blend`, `pulse`, `Reveal`, `Timer`, `Tween`.
 
 The whole page: [tuitela/demo/pages/visual/animations.py](../tuitela/demo/pages/visual/animations.py).
 

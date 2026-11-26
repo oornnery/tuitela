@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from .... import Col, Component, Panel, Progress, Row, Sparkline, Text
+from .... import Col, Panel, Progress, Row, Sparkline, Text
+from ....widget import Component
 from ...page import Page
 
 

@@ -2,28 +2,28 @@
 
 from __future__ import annotations
 
-import importlib
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from .loader import loader
 
 # `render` is both a function and the name of a subpackage: bind the function now, or the first import of
 # the subpackage would put the module in its place
 from .render.node import render
 
 if TYPE_CHECKING:  # type checkers and editors see every name; at run time each loads on first use
-    from . import fx
+    from . import fx, widget
     from .core.app import App, Quit, Resize, run_inline
-    from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
+    from .core.drag import Drag, drag_ghost, dropped_paths, move_between
     from .core.effects import Toast
-    from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
+    from .core.keys import Click, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
     from .core.pilot import Pilot
-    from .core.selection import area_text
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
     from .graphics.canvas import Canvas
     from .graphics.diagram import Diagram
     from .graphics.graph import Graph, GraphEdge, GraphNode
     from .graphics.graphview import GraphView
-    from .graphics.image import Bitmap, Image, Pixels, decode_png, decode_ppm
+    from .graphics.image import Bitmap, Image, Pixels
     from .graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
     from .graphics.plot import Plot
     from .graphics.qrcode import QRCode
@@ -38,13 +38,11 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.scope import Scope
     from .layout.stack import Align, Center, Spacer, Wrap
     from .layout.viewport import Viewport
-    from .render.anim import Tween, blend, bounce, ease_in, ease_in_out, ease_out, frame_now, gradient, linear, pulse
-    from .render.buffer import Buffer
+    from .render.anim import Tween, blend, gradient, pulse
     from .render.export import save_frame
-    from .render.geometry import Rect
     from .render.look import SetLook, look
     from .render.markup import markup
-    from .render.node import Col, Component, Node, Row, Stack, Text, Widget, each, lazy, render, render_to_string
+    from .render.node import Col, Row, Stack, Text, each, lazy, render, render_to_string
     from .render.style import Style
     from .render.syntax import Code
     from .render.theme import THEMES, Theme
@@ -65,7 +63,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.effects.logo import Logo
     from .widgets.effects.reveal import Reveal
     from .widgets.feedback.bigtext import BigText, Shimmer
-    from .widgets.feedback.charts import BarChart, BrailleCanvas, LineChart, Sparkline
+    from .widgets.feedback.charts import BarChart, LineChart, Sparkline
     from .widgets.feedback.diff import Diff
     from .widgets.feedback.gauge import Gauge
     from .widgets.feedback.heatmap import Heatmap
@@ -88,7 +86,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.input.keyvalue import KeyValueEditor, KeyValueRow, KeyValueState
     from .widgets.input.mask import unmask
     from .widgets.input.select import Select, SelectState
-    from .widgets.input.slider import Slider, slide
+    from .widgets.input.slider import Slider
     from .widgets.input.tags import Tags, TagsState
     from .widgets.input.toggle import Checkbox, Switch
     from .widgets.terminal import Terminal, TerminalState
@@ -97,6 +95,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
     "fx": "fx",  # a module: `fx.toast(...)`
+    "widget": "widget",  # a module: `from tuitela.widget import Node`
     "look": "render.look",
     "SetLook": "render.look",
     "FrameMeter": "widgets.feedback.meter",
@@ -114,9 +113,7 @@ _SOURCES = {
     "Timer": "widgets.feedback.timers",
     "List": "widgets.data.list",
     "ListState": "widgets.data.list",
-    "Widget": "render.node",
     "Change": "widgets.dialogs.settings",
-    "frame_now": "render.anim",
     "App": "core.app",
     "Quit": "core.app",
     "Resize": "core.app",
@@ -125,9 +122,7 @@ _SOURCES = {
     "drag_ghost": "core.drag",
     "dropped_paths": "core.drag",
     "move_between": "core.drag",
-    "reorder": "core.drag",
     "Click": "core.keys",
-    "Copies": "core.keys",
     "FocusIn": "core.keys",
     "FocusOut": "core.keys",
     "Key": "core.keys",
@@ -136,7 +131,6 @@ _SOURCES = {
     "Release": "core.keys",
     "Scroll": "core.keys",
     "Pilot": "core.pilot",
-    "area_text": "core.selection",
     "approach": "core.state",
     "clamp": "core.state",
     "Field": "core.state",
@@ -153,8 +147,6 @@ _SOURCES = {
     "GraphNode": "graphics.graph",
     "GraphView": "graphics.graphview",
     "Bitmap": "graphics.image",
-    "decode_png": "graphics.image",
-    "decode_ppm": "graphics.image",
     "Image": "graphics.image",
     "Pixels": "graphics.image",
     "NodeBox": "graphics.nodes",
@@ -190,20 +182,11 @@ _SOURCES = {
     "Wrap": "layout.stack",
     "Viewport": "layout.viewport",
     "blend": "render.anim",
-    "bounce": "render.anim",
-    "ease_in": "render.anim",
-    "ease_in_out": "render.anim",
-    "ease_out": "render.anim",
     "gradient": "render.anim",
-    "linear": "render.anim",
     "pulse": "render.anim",
     "Tween": "render.anim",
-    "Buffer": "render.buffer",
     "save_frame": "render.export",
-    "Rect": "render.geometry",
     "markup": "render.markup",
-    "Component": "render.node",
-    "Node": "render.node",
     "render": "render.node",
     "render_to_string": "render.node",
     "Text": "render.node",
@@ -222,7 +205,6 @@ _SOURCES = {
     "RadioGroup": "widgets.input.choice",
     "Stepper": "widgets.feedback.stepper",
     "Breadcrumbs": "widgets.frame.breadcrumbs",
-    "slide": "widgets.input.slider",
     "Slider": "widgets.input.slider",
     "Tags": "widgets.input.tags",
     "TagsState": "widgets.input.tags",
@@ -271,7 +253,6 @@ _SOURCES = {
     "Gauge": "widgets.feedback.gauge",
     "Heatmap": "widgets.feedback.heatmap",
     "BigText": "widgets.feedback.bigtext",
-    "BrailleCanvas": "widgets.feedback.charts",
     "Calendar": "widgets.input.calendar",
     "DateState": "widgets.input.calendar",
     "Diff": "widgets.feedback.diff",
@@ -290,9 +271,7 @@ __all__ = [
     "BigText",
     "Bitmap",
     "Box",
-    "BrailleCanvas",
     "Breadcrumbs",
-    "Buffer",
     "Button",
     "Calendar",
     "Canvas",
@@ -306,8 +285,6 @@ __all__ = [
     "Col",
     "Collapsible",
     "CollapsibleState",
-    "Component",
-    "Copies",
     "DateState",
     "Diagram",
     "Diff",
@@ -358,7 +335,6 @@ __all__ = [
     "ModalEditorState",
     "Model",
     "MouseMove",
-    "Node",
     "NodeBox",
     "NodeEditor",
     "NodeEditorState",
@@ -373,7 +349,6 @@ __all__ = [
     "Quit",
     "RadioGroup",
     "Rain",
-    "Rect",
     "Release",
     "Resize",
     "Reveal",
@@ -423,26 +398,17 @@ __all__ = [
     "Tween",
     "Update",
     "Viewport",
-    "Widget",
     "Wire",
     "Wrap",
     "approach",
-    "area_text",
     "ast_tree",
     "blend",
-    "bounce",
     "clamp",
-    "decode_png",
-    "decode_ppm",
     "drag_ghost",
     "dropped_paths",
     "each",
-    "ease_in",
-    "ease_in_out",
-    "ease_out",
     "file_roots",
     "format_duration",
-    "frame_now",
     "fuzzy_filter",
     "fuzzy_match",
     "fx",
@@ -450,7 +416,6 @@ __all__ = [
     "insert_at",
     "json_tree",
     "lazy",
-    "linear",
     "look",
     "markup",
     "move",
@@ -459,23 +424,15 @@ __all__ = [
     "remove_at",
     "render",
     "render_to_string",
-    "reorder",
     "run_inline",
     "save_frame",
     "set_at",
-    "slide",
     "unmask",
+    "widget",
 ]
 
 
-def __getattr__(name: str) -> Any:
-    module = _SOURCES.get(name)
-    if module is None:
-        raise AttributeError(f"module 'tuitela' has no attribute {name!r}")
-    found = importlib.import_module(f"tuitela.{module}")
-    value = found if module == name else getattr(found, name)  # `fx` is a module of its own
-    globals()[name] = value  # next time it is a plain attribute
-    return value
+__getattr__ = loader(__name__, _SOURCES)  # `fx` and `widget` map to themselves: modules of their own
 
 
 def __dir__() -> list[str]:

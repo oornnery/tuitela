@@ -25,3 +25,4 @@ QRLevel = Literal["L", "M", "Q", "H"]
 NodeShape = Literal["box", "round", "diamond", "circle"]  # GraphNode
 EdgeKind = Literal["arrow", "line", "dotted", "thick"]  # GraphEdge
 Direction = Literal["down", "right", "up", "left"]  # Graph
+Ease = Literal["linear", "in", "out", "in_out", "bounce"]  # Tween

@@ -14,8 +14,9 @@ Dialogs: `alert`, `confirm`, `choose`, `prompt`, `find`, `menu`, `settings`, `pi
 
 from __future__ import annotations
 
-import importlib
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from .loader import loader
 
 if TYPE_CHECKING:  # re-exports: pyproject.toml lets F401 pass in this file
     from .core.effects import copy, focus, focus_back, look, pop, push, run, send, toast
@@ -58,13 +59,7 @@ _SOURCES = {
 }
 
 
-def __getattr__(name: str) -> Any:
-    module = _SOURCES.get(name)
-    if module is None:
-        raise AttributeError(f"module 'tuitela.fx' has no attribute {name!r}")
-    value = getattr(importlib.import_module(f"tuitela.{module}"), name)
-    globals()[name] = value  # next time it is a plain attribute
-    return value
+__getattr__ = loader(__name__, _SOURCES)
 
 
 def __dir__() -> list[str]:

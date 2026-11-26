@@ -23,7 +23,6 @@ from .. import (
     Input,
     Key,
     Model,
-    Node,
     Panel,
     Resize,
     Row,
@@ -39,6 +38,7 @@ from .. import (
 )
 from ..layout.scope import Scope
 from ..render.node import Rect, Widget, as_node
+from ..widget import Node
 from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
 

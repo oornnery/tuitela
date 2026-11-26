@@ -14,7 +14,8 @@ import struct
 from pathlib import Path
 
 from explorer.files import human, inside, is_folder, listing
-from tuitela import Code, Col, Image, Markdown, Node, Text, decode_png, decode_ppm
+from tuitela import Code, Col, Image, Markdown, Text
+from tuitela.widget import Node, decode_png, decode_ppm
 
 MAX_PREVIEW = 40_000  # bytes of text shown
 HEX_BYTES = 4096  # bytes shown in the hex dump

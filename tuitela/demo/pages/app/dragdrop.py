@@ -24,8 +24,8 @@ from .... import (
     clamp,
     drag_ghost,
     dropped_paths,
+    move,
     move_between,
-    reorder,
 )
 from ...page import Page
 
@@ -123,13 +123,13 @@ def drag_tabs(s: State, msg):
         return s.set(tab_drag=drag)
     (_, src), target = drag.dropped
     dst = target[1] if isinstance(target, tuple) else len(s.tabs) - 1
-    return s.set(tab_drag=drag, tabs=reorder(s.tabs, src, dst), tab=dst)
+    return s.set(tab_drag=drag, tabs=move(s.tabs, src, to=dst)[0], tab=dst)
 
 
 @update.key("shift+left", "shift+right", help="move day")
 def move_tab(s: State, key) -> State:
     dst = clamp(s.tab + (1 if key.name == "shift+right" else -1), 0, len(s.tabs) - 1)
-    return s.set(tabs=reorder(s.tabs, s.tab, dst), tab=dst)
+    return s.set(tabs=move(s.tabs, s.tab, to=dst)[0], tab=dst)
 
 
 @update.on(Paste)

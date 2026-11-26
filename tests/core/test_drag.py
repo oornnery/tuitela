@@ -6,7 +6,7 @@ from functools import partial
 import pytest
 
 from tuitela.core.app import App
-from tuitela.core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
+from tuitela.core.drag import Drag, drag_ghost, dropped_paths, move, move_between
 from tuitela.core.keys import Click, KeyParser, MouseMove, Paste, Release, Scroll
 from tuitela.core.state import Model
 from tuitela.core.update import Update
@@ -36,12 +36,19 @@ def test_parser_ignores_wheel_release_and_garbage():
 # ---------------------------------------------------------------- pure helpers
 
 
-def test_reorder_moves_item_to_target_position():
-    assert reorder(("a", "b", "c", "d"), 0, 2) == ("b", "c", "a", "d")
-    assert reorder(("a", "b", "c", "d"), 3, 1) == ("a", "d", "b", "c")
-    assert reorder(("a", "b"), 1, 1) == ("a", "b")
-    with pytest.raises(ValueError):
-        reorder(("a",), 0, 5)
+def test_move_to_puts_the_item_where_it_was_dropped():
+    assert move(("a", "b", "c", "d"), 0, to=2) == (("b", "c", "a", "d"), 2)
+    assert move(("a", "b", "c", "d"), 3, to=1) == (("a", "d", "b", "c"), 1)
+    assert move(("a", "b"), 1, to=1) == (("a", "b"), 1)
+    with pytest.raises(ValueError, match="out of a list"):
+        move(("a",), 0, to=5)
+
+
+def test_move_takes_by_or_to_but_not_both():
+    assert move(("a", "b", "c"), 0, by=1) == (("b", "a", "c"), 1)
+    for wrong in ({}, {"by": 1, "to": 2}):
+        with pytest.raises(TypeError, match="by= or to="):
+            move(("a", "b"), 0, **wrong)
 
 
 def test_move_between_lists_and_to_the_end_of_an_empty_list():
@@ -164,7 +171,7 @@ def test_tab_reorder_through_app():
         if drag.dropped is None:
             return m.set(drag=drag)
         (_, i), (_, j) = drag.dropped
-        return m.set(drag=drag, labels=reorder(m.labels, i, j))
+        return m.set(drag=drag, labels=move(m.labels, i, to=j)[0])
 
     t = Tester(App(Tabbed(), update, lambda m: Tabs(m.labels, drag=m.drag, id="tabs")), size=(30, 3))
     x0, y = point(t, ("tabs", 0))

@@ -19,8 +19,9 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, Change, Copies, Field, Key, look
+from tuitela import App, Change, Field, Key, look
 from tuitela.testing import Tester
+from tuitela.widget import Copies
 
 
 @pytest.fixture(autouse=True)

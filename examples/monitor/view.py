@@ -25,7 +25,6 @@ from tuitela import (
     Header,
     Input,
     LineChart,
-    Node,
     Panel,
     Progress,
     Row,
@@ -34,6 +33,7 @@ from tuitela import (
     Text,
     Wrap,
 )
+from tuitela.widget import Node
 
 KB = 1024
 WIDE, MEDIUM = 100, 80  # columns: six panels three a row; four panels two a row; CPU and memory alone

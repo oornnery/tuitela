@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from tuitela import App, Click, Code, Copies, MouseMove, Update, look
+from tuitela import App, Click, Code, MouseMove, Update, look
 from tuitela.core.keys import Key
 from tuitela.layout.box import Panel
 from tuitela.layout.overlay import Layers, Modal
@@ -17,6 +17,7 @@ from tuitela.render.style import BOLD, DIM, Style, cell_link, cell_style, color_
 from tuitela.render.syntax import highlight_line
 from tuitela.render.theme import THEMES
 from tuitela.testing import Tester
+from tuitela.widget import Copies
 from tuitela.widgets.data.markdown import Markdown
 from tuitela.widgets.dialogs.theme import ThemePicker
 from tuitela.widgets.input.calendar import Calendar, DateState

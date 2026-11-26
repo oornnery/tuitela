@@ -128,7 +128,7 @@ Viewport(lines, m.scroll, selectable=True)          # selectable text that scrol
 area_text(app._last, rect)                          # plain text of a whole area
 ```
 
-Names in the sample: `App`, `area_text`, `Panel`, `Viewport`.
+Names in the sample: `App`, `Panel`, `Viewport`.
 
 The whole page: [tuitela/demo/pages/app/selection.py](../tuitela/demo/pages/app/selection.py).
 

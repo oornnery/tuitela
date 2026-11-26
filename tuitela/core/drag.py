@@ -115,13 +115,6 @@ def _check_index(items: tuple, i: int, what: str, *, end: bool = False) -> None:
         raise ValueError(f"{what}: index {i!r} out of a list of {len(items)} items")
 
 
-def reorder(items: tuple, source_index: int, target_index: int) -> tuple:
-    """Take the item at `source_index` and put it at `target_index` (where it was dropped)."""
-    _check_index(items, source_index, "reorder: source")
-    _check_index(items, target_index, "reorder: target")
-    return move(tuple(items), source_index, target_index - source_index)[0]
-
-
 def move_between(lists: Mapping[Any, tuple], source: tuple, target: Any) -> dict:
     """Move the item `source = (list, index)` to `target = (list, index)` or to the end of `target = list`.
     Return a new dict with the changed lists (the original does not change).
@@ -136,7 +129,7 @@ def move_between(lists: Mapping[Any, tuple], source: tuple, target: Any) -> dict
     _check_index(lists[src], i, "move_between: source")
     if src == dst:
         last = len(lists[src]) - 1
-        return {**lists, src: reorder(lists[src], i, last if j is None else j)}
+        return {**lists, src: move(lists[src], i, to=last if j is None else j)[0]}
     dest = tuple(lists[dst])
     j = len(dest) if j is None else j
     _check_index(dest, j, "move_between: target", end=True)

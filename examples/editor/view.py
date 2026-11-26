@@ -3,11 +3,11 @@ results, an info line and the footer."""
 
 from __future__ import annotations
 
-from tuitela import Align, Help, Layers, List, Node, Panel, Row, Spacer, Tabs, Text, Tree
+from tuitela import Align, Help, Layers, List, Panel, Row, Spacer, Tabs, Text, Tree
 from tuitela.core.state import Lines
-from tuitela.render.buffer import Buffer as Screen
-from tuitela.render.node import Rect
 from tuitela.render.style import Style
+from tuitela.widget import Buffer as Screen
+from tuitela.widget import Node, Rect
 from tuitela.widgets.editor.view import ModalEditor
 
 from .commands import COMMANDS, close_buffer, jump, picked, run, switch_to

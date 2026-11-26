@@ -74,9 +74,22 @@ def insert_at(items: tuple[T, ...], i: int, value: T) -> tuple[T, ...]:
     return items[:i] + (value,) + items[i:]
 
 
-def move(items: tuple[T, ...], i: int, delta: int) -> tuple[tuple[T, ...], int]:
-    """Move item i by `delta` positions. Return (items, new index)."""
-    j = clamp(i + delta, 0, len(items) - 1)
+def move(items: tuple[T, ...], i: int, *, by: int | None = None, to: int | None = None) -> tuple[tuple[T, ...], int]:
+    """Move item i `by` positions (stopping at the ends) or `to` a position (where it was dropped). Return (items,
+    new index).
+
+        items, i = move(items, i, by=-1)        # one up
+        rows, i = move(rows, i, to=dst)         # to where it was dropped
+    """
+    if (by is None) == (to is None):
+        raise TypeError("move: give by= or to=")
+    if to is None:
+        j = clamp(i + (by or 0), 0, len(items) - 1)
+    else:
+        for what, k in (("item", i), ("to", to)):
+            if not 0 <= k < len(items):
+                raise ValueError(f"move: {what} {k!r} out of a list of {len(items)} items")
+        j = to
     if i == j:
         return items, i
     item = items[i]
