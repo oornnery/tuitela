@@ -341,7 +341,7 @@ def test_image_reads_path_and_reports_errors(tmp_path):
 
 def test_image_validates_protocol():
     with pytest.raises(ValueError, match="protocol"):
-        Image(b"", protocol="sixel")  # ty: ignore[invalid-argument-type]
+        Image(b"", protocol="png")  # ty: ignore[invalid-argument-type]
 
 
 def test_kitty_escape_chunks_base64_payload():
