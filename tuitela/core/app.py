@@ -36,6 +36,7 @@ from ..render.record import Recorder
 from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
 from ..widgets.feedback.toast import PLACES
+from .accessible import Linear, wanted
 from .commands import Commands
 from .dev import Dev
 from .draw import Drawing, _Stale
@@ -148,6 +149,8 @@ class App(Commands, Dev, Drawing):
     (off). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also applies to
     `fx.quit` and `raise Quit`. `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left",
     "top" or "bottom"); `toast_bar=True` gives each one a line that runs down with the time it has left.
+    `accessible=True` (or TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the
+    full-screen frame.
     """
 
     Quit = Quit
@@ -178,6 +181,7 @@ class App(Commands, Dev, Drawing):
         meter: bool = False,
         toasts: ToastPlace = "bottom-right",
         toast_bar: bool = False,
+        accessible: bool | None = None,
     ) -> None:
         self.model = model
         self._set_update(update, view)
@@ -198,6 +202,8 @@ class App(Commands, Dev, Drawing):
         self.background, self.hot_reload, self.alt_screen = background, hot_reload, alt_screen
         self.record = record  # the path of an asciicast of the whole session (`keys.record` records a part)
         self.frame_time = 1 / fps
+        if wanted(accessible):  # plain lines for screen readers (`accessible.py`): no alternate screen, no mouse
+            self._linear, self.alt_screen, self.mouse = Linear(), False, False
 
     def _set_update(self, update: Callable[..., Any] | dict[str, Callable], view: Callable | None) -> None:
         """`App(model, update, view)`, with `update` also as a dict of shortcuts, or `App(model, view)`."""

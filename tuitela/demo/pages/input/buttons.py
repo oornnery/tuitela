@@ -1,6 +1,6 @@
 """Buttons: the five variants, plain (brackets; only the focused one is filled) and solid (always a block of
-color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, and a
-Clickable (any node as a click target)."""
+color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, a
+Clickable (any node as a click target) and a link (a Button with `link=`: focusable, opened by the terminal)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ VARIANTS: tuple[Variant, ...] = ("default", "primary", "success", "warning", "er
 FRUITS = ("apple", "banana", "grape")
 WIDE = 16  # columns of the button with a fixed width
 NAME_WIDTH = 10
+DOCS = "https://pypi.org/project/tuitela/"
 
 
 class State(Model):
@@ -76,13 +77,14 @@ def fruit_rows(s: State):
 
 
 def toggles(s: State):
-    with Panel(title="Checkbox, Switch and Clickable", grow=1):
+    with Panel(title="Checkbox, Switch, Clickable and a link", grow=1):
         with Row(gap=3):
             yield Checkbox(s.agree, "I accept the terms", on_change=set_agree, key="agree")
             yield Checkbox(s.agree, "solid=True", on_change=set_agree, solid=True, key="agree-solid")
         yield Switch(s.notify, "notifications", on_change=set_notify, key="notify")
         yield Clickable(Text("✋ a Clickable: any node, never focused", style="$secondary"), on_click=waved,
                         tip="click it: the focus stays where it was", key="hand")
+        yield Button("tuitela on PyPI (a link)", link=DOCS, on_click=pressed, value="the link", key="link")
 
 
 def view(s: State):
@@ -99,7 +101,7 @@ def view(s: State):
                    style="$muted")
 
 
-PAGE = Page("Buttons", "Input", "Button variants, sizes and value=; Checkbox, Switch and Clickable", view, '''
+PAGE = Page("Buttons", "Input", "Button variants, sizes, value= and links; Checkbox, Switch, Clickable", view, '''
 Button("Save", variant="primary", on_click=save)    # save(m): click, enter or space
 Button("Save", variant="primary", solid=True)       # a block of color, no brackets
 Button("Delete", variant="error", on_click=remove, value=i)     # remove(m, i)
@@ -107,4 +109,5 @@ Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="ital
 Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box
 Switch(m.sound, "sound", on_change=set_sound)        # plain values: a callback each
 Clickable(Text("✕"), on_click=clear, tip="clear")     # any node as a click target
+Button("docs", link="https://tuitela.dev", on_click=opened)  # a link, focusable
 ''', State(), update)

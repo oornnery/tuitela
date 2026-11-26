@@ -10,7 +10,7 @@ from tuitela.layout import box
 from tuitela.render import anim, node, options, style, syntax
 from tuitela.widgets.data import bullets, cells, log, table, tabs, tree
 from tuitela.widgets.feedback import progress, spinner, toast
-from tuitela.widgets.input import form
+from tuitela.widgets.input import field, form
 
 
 @pytest.mark.parametrize(("literal", "values"), [
@@ -39,6 +39,9 @@ from tuitela.widgets.input import form
     (options.BulletMarker, bullets.MARKERS),
     (options.TabsLook, tabs.LOOKS),
     (options.ToastPlace, tuple(toast.PLACES)),
+    (options.InputLook, field.LOOKS),
+    (options.ToastKind, tuple(box.KIND_COLORS)),
+    (options.Variant, node.BADGE_VARIANTS),
 ])
 def test_a_literal_lists_exactly_what_the_code_accepts(literal, values):
     assert set(get_args(literal)) == set(values)

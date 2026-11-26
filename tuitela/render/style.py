@@ -35,6 +35,11 @@ _NAMED = {
     "bright_magenta": 13, "bright_cyan": 14, "bright_white": 15,
 }
 
+# lines under text (tabs, an underlined Input): block glyphs low in the cell, so they keep away from the text above
+# (a box-drawing line sits in the middle of its cell)
+LOW_LINE = "▁"  # thin, at the bottom
+LOW_BAR = "▂"  # thicker: its top edge at three quarters of the cell
+
 # (top-left, top-right, bottom-left, bottom-right, horizontal, vertical)
 BORDERS: dict[Border, tuple[str, str, str, str, str, str]] = {
     "rounded": ("╭", "╮", "╰", "╯", "─", "│"),

@@ -12,13 +12,15 @@ from collections.abc import Callable, Hashable
 from functools import lru_cache
 from itertools import accumulate, groupby
 from operator import itemgetter
-from typing import Any
+from typing import Any, get_args
 
 from ...core.state import Field, Lines, lines_of
+from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.geometry import first_shown
 from ...render.node import UNSET, Rect, Widget
-from ...render.style import REVERSE, Style, StyleLike
+from ...render.options import InputLook
+from ...render.style import LOW_LINE, REVERSE, Style, StyleLike, as_style
 from ...render.syntax import highlight_line
 from ...render.text import char_width, str_width
 from ..common import SELECTED_TEXT
@@ -30,6 +32,10 @@ MEASURED_WRAP = 1 << 16  # longer texts measure one row per line when wrapping (
 
 
 CURSOR_SHAPE = "bar"  # the terminal cursor drawn over the focused field
+LOOKS = get_args(InputLook)
+LOOK_ROWS = {"plain": 1, "box": 3, "underline": 2, "filled": 1}  # rows an Input takes in each look
+BOX_INSET = (1, 2, 1, 2)  # the border and a space on each side
+FILLED = Style(bg="$surface")
 Callback = Callable[..., Any] | None
 
 
@@ -154,16 +160,28 @@ class Input(_FieldWidget):
     `mask="(00) 00000-0000"`: `0` a digit, `a` a letter, `*` anything; the other characters are typed for you
     and skipped by the cursor, paste keeps what fits. The field holds the formatted text; `unmask(text, mask)`
     (from `tuitela.widgets.input.mask`) gives the typed characters alone.
+
+    `look` draws the field in another way: "plain" (the default: the text alone), "box" (its own border, with
+    `label` as the title), "underline" (a line under the text) or "filled" (a `$surface` block). The border and
+    the line are `$primary` while the field has the focus.
+
+        Input(m.cmd, look="box", label="Shell")     Input(m.name, look="underline")
     """
 
-    __slots__ = ("mask", "password", "prefix", "suffix")
+    __slots__ = ("label", "look", "mask", "password", "prefix", "suffix")
 
     def __init__(self, field: str | Field, *, placeholder: str = "",
                  password: bool = False, prefix: str = "", suffix: str = "", mask: str | None = None,
+                 look: InputLook = "plain", label: str = "",
                  on_submit: Callback = None, on_cancel: Callback = None, on_change: Callback = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
+        if look not in LOOKS:
+            raise ValueError(f"Input: unknown look {look!r} (options: {', '.join(LOOKS)})")
         on = {"submit": on_submit, "cancel": on_cancel, "change": on_change}
-        super().__init__(field, placeholder, on, value, key, style, layout)
+        super().__init__(field, placeholder, on, value, key, FILLED | as_style(style) if look == "filled" else style,
+                         layout)
+        self.look = look
+        self.label = label
         self.password = password
         self.prefix = prefix
         self.suffix = suffix
@@ -175,9 +193,22 @@ class Input(_FieldWidget):
         return state.handle(msg) if self.mask is None else mask_edit(state, msg, self.mask)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max_w, 1
+        return max_w, LOOK_ROWS[self.look]
+
+    def _frame(self, buf: Buffer, rect: Rect) -> Rect:
+        """Draws the border or the line of the look; the rect left for the text."""
+        color = Style(fg="$primary" if self.focused else "$border")
+        if self.look == "box":
+            Box(border=True, border_style=color, title=self.label, style=self.style).render(buf, rect)
+            return rect.inset(*BOX_INSET)
+        if self.look == "underline" and rect.h > 1:
+            buf.put(rect.x, rect.y + 1, LOW_LINE * rect.w, (self.style | color).cell, rect)
+        return rect
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
+        rect = self._frame(buf, rect)
+        if rect.w <= 0 or rect.h <= 0:
+            return
         if self.style.bg is not None:  # the field background covers the whole line, not just behind the letters
             buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         muted = (self.style | Style(fg="$muted")).cell

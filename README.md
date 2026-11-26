@@ -844,7 +844,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
   theme picker, `?` help panel with every active key, `ctrl+p` command palette, screenshot, recording).
-  `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left. `run_inline`: a
+  `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left.
+  `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines a screen reader can follow. `run_inline`: a
   small app below the prompt.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
@@ -867,16 +868,19 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `Row`, `Col`, `Stack`: side by side or stacked. `Wrap`: breaks onto new lines. `Grid`, `Span`: cells.
 - `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `Center`, `Spacer`: placement.
-- `Box`, `Panel`, `Rule`: borders, titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitPaneState`: two panes.
+- `Box`, `Panel` (`kind="warning"`: a callout in the kind's color), `Rule` (`border="dashed"`...): borders,
+  titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitPaneState`: two panes.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: drawing on top.
 - `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
 
 **Input**
 
-- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
-- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
+- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` or `"filled"` with a `label=`;
+  `unmask`), `TextArea`.
+- `Button` (`link="https://..."`: a focusable link), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
-- `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation.
+- `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation; `kind="multi"` (a tuple of
+  options) and `page=` (a form in steps, with Back and Next).
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: editable key-value rows.
 - `ModalEditor`, `ModalEditorState`, `EditorCommand`: a Vim-like editor.
 
@@ -887,7 +891,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
 - `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`); `Finder`, `FinderState`,
-  `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code` (`marks=` in the gutter).
+  `fuzzy_match`; `Log`, `LogState`, `LogHandler` and `Logged` (the `logging` module into a
+  `Log`); `Markdown` (`toc=True`: its headings beside it); `Code` (`marks=` in the gutter).
 - `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).
 
 **Feedback**
@@ -907,7 +912,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Graphics**
 
-- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`; `QRCode`.
+- `Canvas`, `Plot`; `Image` (`protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`, `Pixels`;
+  `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
@@ -917,10 +923,11 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Drawing and styles**
 
-- `Text`, `markup`: styled text. `each`, `lazy`: cached subtrees. `render`, `render_to_string`, `save_frame`.
+- `Text` (`badge="success"`: a chip), `markup`: styled text. `each`, `lazy`: cached subtrees. `render`,
+  `render_to_string`, `save_frame`.
 - `Style`; `Theme`, `THEMES`.
 - `look`: the theme, the default border, the solid look and the color mode (`look.set(...)`, `look.theme`...).
-- `Tween`, `pulse`, `blend`, `gradient`.
+- `Tween`, `Spring` (a value that follows its target), `pulse`, `blend`, `gradient`.
 - `Pilot`: drives a running App (see [Testing](#testing)).
 
 **Your own widgets**, in `tuitela.widget` (`from tuitela.widget import Node, Widget`)

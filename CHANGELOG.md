@@ -6,6 +6,16 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `FormItem(kind="multi")` (a tuple of the chosen options, `minimum=`/`maximum=`) and `FormItem(page=)`: a form
+  in steps, each page checked before Next, with a `Stepper` on top.
+- `Input(look="box" | "underline" | "filled", label=)`, `Button(link=)` (a focusable OSC 8 link, only http, https
+  and mailto), `Rule(border=)`, `Panel(kind="info" | "success" | "warning" | "error")` and `Text(badge=)`.
+- `Spring`: a value that follows its target with spring physics, on the App's clock.
+- `LogHandler` and `Logged`: records of the `logging` module, also from threads, as messages for a `Log`.
+- `Image(protocol="sixel" | "iterm2")`, and "auto" detects them.
+- `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines of what changed, the focus and each toast,
+  for screen readers.
+- `Markdown(toc=True)`: the headings beside the document; enter on one scrolls to it.
 - `Table`: `cursor="cell"` or `"column"` (the arrows move a cell or a column; `on_pick` gets `(row, column)` or
   the column), sideways scrolling, `fixed_columns=` and `fixed_rows=`, a `footer=` row, `widths=` per column and
   `grid=` ("none", "header" as before, "lines", "full", "rounded").
@@ -100,6 +110,9 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- The line under the tabs and under an `Input(look="underline")` sits low in its cell (`▁`, and `▂` under the
+  active tab), away from the text; the active tab's bar is lit while the tabs have the focus. A focused solid
+  `Button`, a focused link and the active tab no longer use the terminal's underline, which touched the text.
 - Options given as text are typed as `Literal`s (`variant`, `border`, `align`, `justify`, `kind`, `level`,
   `mode`, `protocol`, `shape`...), so an editor completes them and a type checker catches a wrong one. The values
   checked at run time come from the same types (`tuitela/render/options.py`).

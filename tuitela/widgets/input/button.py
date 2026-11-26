@@ -2,6 +2,7 @@
 
     Button("Remove", on_click=remove, value=i)                                 # remove(m, i)
     Button("Save", on_click=save, variant="primary", solid=True)               # a block of color, no brackets
+    Button("docs", link="https://tuitela.dev", on_click=opened)                 # a focusable link
     Clickable(Text("≡"), on_click=toggle_raw, value=i, tip="view raw")         # toggle_raw(m, i)
 """
 
@@ -15,10 +16,11 @@ from ...render.anim import blend
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Child, Rect, Widget, as_node
 from ...render.options import Variant
-from ...render.style import Style, StyleLike, is_solid
+from ...render.style import Style, StyleLike, is_solid, safe_link
 from ...render.text import str_width
 from .field import Callback
 
+BRACKETS = 4  # columns of "[ " and " ]" around the label
 LIT = 0.5  # share of `$fg` mixed into the focused solid button's color: it stands out from the ones at rest
 
 
@@ -32,18 +34,25 @@ class Button(Widget):
     brackets, so two buttons never look selected at once. A click, enter or space calls `on_click`.
 
     `solid=True` is the other look: always a block of the variant color (`$border` for "default"), with no
-    brackets; the focused one is lighter, bold and underlined. Left out, `set_solid` decides.
+    brackets; the focused one is lighter and bold. Left out, `set_solid` decides.
+
+    `link="https://..."` is a third look: the label underlined in `$primary`, with no brackets, as an OSC 8 link
+    the terminal opens itself. With `on_click` it takes the focus (filled while focused) and enter or a click
+    calls it; without, it is only the link. Only http, https and mailto links are accepted (`safe_link`).
     """
 
-    __slots__ = ("label", "solid", "variant")
+    __slots__ = ("label", "link", "solid", "variant")
 
     def __init__(self, label: str, *, on_click: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 variant: Variant = "default", solid: bool | None = None, style: StyleLike = None,
-                 **layout) -> None:
+                 variant: Variant = "default", solid: bool | None = None, link: str | None = None,
+                 style: StyleLike = None, **layout) -> None:
         super().__init__(style, key=key, value=value, on={"click": on_click}, **layout)
         self.label = label
         self.variant = variant
         self.solid = is_solid(solid)
+        self.link = safe_link(link) if link is not None else None
+        if link is not None and self.link is None:
+            raise ValueError(f"Button: invalid link {link!r} (use http://, https:// or mailto:)")
 
     def handles(self, msg: Any) -> bool:
         return "click" in self.on and (isinstance(msg, Click) or (isinstance(msg, Key) and msg.name in PICK_KEYS))
@@ -52,10 +61,15 @@ class Button(Widget):
         return None, (("click", None),)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return str_width(self.label) + 4, 1
+        return str_width(self.label) + (0 if self.link else BRACKETS), 1
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         line = Rect(rect.x, rect.y, rect.w, 1)
+        if self.link:
+            # a link is underlined at rest; under the focus the filled block says it (an underline would touch the text)
+            look = Style(fg="$bg", bg="$primary", bold=True) if self.focused else Style(fg="$primary", underline=True)
+            buf.put(rect.x, rect.y, self.label, (self.style | look | Style(link=self.link)).cell, line)
+            return
         x = rect.x + max(0, (rect.w - str_width(self.label)) // 2)
         if self.solid or self.focused:
             st = self.style | (self._solid() if self.solid else self._focused())
@@ -74,12 +88,12 @@ class Button(Widget):
         return Style(fg="$bg", bg="$primary" if self.variant == "default" else f"${self.variant}", bold=True)
 
     def _solid(self) -> Style:
-        """A solid button: the variant's color at rest, lighter (with bold and an underline) under the focus."""
+        """A solid button: the variant's color at rest, lighter and bold under the focus."""
         plain = self.variant == "default"
         color, text = ("$border", "$fg") if plain else (f"${self.variant}", "$bg")
         if not self.focused:
             return Style(fg=text, bg=color)
-        return Style(fg=text, bg=blend(color, "$fg", LIT), bold=True, underline=True)
+        return Style(fg=text, bg=blend(color, "$fg", LIT), bold=True)
 
 
 class Clickable(Widget):

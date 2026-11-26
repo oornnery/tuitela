@@ -19,9 +19,9 @@ ToastKind = Literal["info", "success", "warning", "error"]
 ToastPlace = Literal["bottom-right", "top-right", "top-left", "bottom-left", "top", "bottom"]  # App(toasts=)
 LogLevel = Literal["debug", "info", "success", "warning", "error"]
 PaginatorKind = Literal["dots", "numbers"]
-FieldKind = Literal["text", "textarea", "check", "switch", "choice", "number"]  # FormItem
+FieldKind = Literal["text", "textarea", "check", "switch", "choice", "number", "multi"]  # FormItem
 CanvasMode = Literal["braille", "block", "char"]
-ImageProtocol = Literal["auto", "blocks", "kitty"]
+ImageProtocol = Literal["auto", "blocks", "kitty", "sixel", "iterm2"]
 QRLevel = Literal["L", "M", "Q", "H"]
 NodeShape = Literal["box", "round", "diamond", "circle"]  # GraphNode
 EdgeKind = Literal["arrow", "line", "dotted", "thick"]  # GraphEdge
@@ -36,3 +36,4 @@ SpinnerKind = Literal["dots", "line", "arc", "circle", "bounce", "grow", "pulse"
 CodeMark = Literal["error", "warning", "added", "removed"]  # the marks in the gutter of Code
 BulletMarker = Literal["•", "1.", "a.", "i."]  # Bullets
 TabsLook = Literal["line", "box", "pill"]  # Tabs
+InputLook = Literal["plain", "box", "underline", "filled"]  # Input

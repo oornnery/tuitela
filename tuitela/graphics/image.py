@@ -7,9 +7,10 @@ Accepted PNG: 8 bits, color types 0 (gray), 2 (RGB), 3 (palette, with tRNS), 4 (
 6 (RGBA), not interlaced, all five filters. Anything else (16 bits, 1/2/4 bits, Adam7, bad CRC,
 more than MAX_PIXELS pixels, chunks past the end) raises ValueError with the reason.
 
-Kitty graphics protocol: `Image(protocol="kitty")` reserves the cells and registers the picture in
-`buf.overlays`; the App writes it after the frame, only when it changes. `protocol="auto"` uses it on
-terminals that announce it (kitty, WezTerm, Ghostty) and half-block elsewhere.
+Pixel protocols: `Image(protocol="kitty")` (or "sixel", "iterm2") reserves the cells and registers the picture
+in `buf.overlays`; the App writes it after the frame, only when it changes. `protocol="auto"` picks the one the
+terminal announces (kitty: kitty, WezTerm, Ghostty; iTerm2: iTerm2, mintty; sixel: foot, mlterm, contour) and
+half-block elsewhere. The payloads are built from the decoded pixels only (`pixels.py`).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from ..render.options import ImageProtocol
 from ..render.style import CellStyle, Color, cell_style, check_color, color_mode, hex_rgb
 from ..render.theme import current_theme
 from .canvas import half_block
+from .pixels import iterm2_escape, sixel_escape
 
 MAX_PIXELS = 4096 * 4096  # protection against decompression bombs
 MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -51,6 +53,11 @@ KITTY_CHUNK = 4096
 KITTY_CELL_PIXELS = (10, 20)  # pixels sent per cell at most: enough detail, a bounded payload
 KITTY_TERMS = ("xterm-kitty", "xterm-ghostty")
 KITTY_PROGRAMS = ("WezTerm", "ghostty")
+ITERM2_PROGRAMS = ("iTerm.app", "mintty")
+SIXEL_TERMS = ("foot", "foot-extra", "mlterm", "contour")
+# shortcut: sixel is not scaled by the terminal, so its size assumes this cell size in pixels; ask the terminal
+# (CSI 16 t) when images come out too big or too small
+SIXEL_CELL_PIXELS = (8, 16)
 PROTOCOLS = get_args(ImageProtocol)
 RESIZE_METHODS = ("nearest", "box")
 BOX_SAMPLES = 2  # "box" averages at most this many source pixels a side per output pixel (bounds the work)
@@ -446,12 +453,24 @@ def kitty_supported() -> bool:
     return "KITTY_WINDOW_ID" in env or env.get("TERM") in KITTY_TERMS or env.get("TERM_PROGRAM") in KITTY_PROGRAMS
 
 
+def image_protocol(protocol: ImageProtocol) -> ImageProtocol:
+    """The protocol an `Image` draws with: "auto" becomes the best one the terminal announces (kitty, then
+    iTerm2, then sixel), else "blocks"."""
+    if protocol != "auto":
+        return protocol
+    if kitty_supported():
+        return "kitty"
+    if os.environ.get("TERM_PROGRAM") in ITERM2_PROGRAMS:
+        return "iterm2"
+    return "sixel" if os.environ.get("TERM") in SIXEL_TERMS else "blocks"
+
+
 class Image(Node):
     """PNG/PPM image fitting the space without distortion: in half-block (two pixels per cell) or, with
-    `protocol="kitty"` ("auto": when the terminal supports it), in real pixels.
+    `protocol="kitty"`, "sixel" or "iterm2" ("auto": the one the terminal supports), in real pixels.
 
         Image("photo.png")                    # also accepts bytes or a Bitmap
-        Image("photo.png", protocol="auto")   # pixels on kitty, WezTerm and Ghostty
+        Image("photo.png", protocol="auto")   # pixels on kitty, WezTerm, Ghostty, iTerm2, foot...
     """
 
     __slots__ = ("protocol", "source")
@@ -477,20 +496,26 @@ class Image(Node):
         if isinstance(bmp, str):
             self._error(bmp).render(buf, rect)
             return
-        if self.protocol == "kitty" or (self.protocol == "auto" and kitty_supported()):
-            self._render_kitty(buf, rect, bmp)
+        protocol = image_protocol(self.protocol)
+        if protocol != "blocks":
+            self._render_pixels(buf, rect, bmp, protocol)
             return
         cells = _image_cells(bmp, rect.w, rect.h, current_theme().bg, color_mode())
         for r, line in enumerate(cells):
             for c, (ch, cs) in enumerate(line):
                 buf.put(rect.x + c, rect.y + r, ch, cs, rect)
 
-
-    def _render_kitty(self, buf: Buffer, rect: Rect, bmp: Bitmap) -> None:
+    def _render_pixels(self, buf: Buffer, rect: Rect, bmp: Bitmap, protocol: ImageProtocol) -> None:
         w, h = fit_size(bmp.width, bmp.height, rect.w, rect.h * HALVES)
         cols, rows = w, min(rect.h, (h + 1) // HALVES)
         buf.fill(Rect(rect.x, rect.y, cols, rows), " ", cell_style(None, None, 0))  # the picture covers these
-        buf.overlays.append((rect.x, rect.y, kitty_bitmap_escape(bmp, cols, rows)))
+        if protocol == "kitty":
+            payload = kitty_bitmap_escape(bmp, cols, rows)
+        elif protocol == "iterm2":
+            payload = iterm2_bitmap_escape(bmp, cols, rows)
+        else:
+            payload = sixel_bitmap_escape(bmp, cols, rows, current_theme().bg)
+        buf.overlays.append((rect.x, rect.y, payload))
 
 
 def _kitty_apc(data: bytes, keys: str) -> str:
@@ -516,6 +541,25 @@ def kitty_bitmap_escape(bmp: Bitmap, cols: int, rows: int) -> str:
     small = bmp.resize(w, h, method="box" if w < bmp.width else "nearest")
     keys = f"a=T,f=32,o=z,s={w},v={h},c={cols},r={rows},C=1,q=2"
     return _kitty_apc(zlib.compress(small.data), keys)
+
+
+@lru_cache(maxsize=16)
+def iterm2_bitmap_escape(bmp: Bitmap, cols: int, rows: int) -> str:
+    """iTerm2 sequence that shows `bmp` in cols x rows cells, downscaled to at most KITTY_CELL_PIXELS per cell."""
+    px_w, px_h = KITTY_CELL_PIXELS
+    w, h = fit_size(bmp.width, bmp.height, cols * px_w, rows * px_h)
+    return iterm2_escape(bmp.resize(w, h, method="box" if w < bmp.width else "nearest"), cols, rows)
+
+
+@lru_cache(maxsize=16)
+def sixel_bitmap_escape(bmp: Bitmap, cols: int, rows: int, bg: str) -> str:
+    """Sixel sequence of `bmp` scaled (up or down) to fill cols x rows cells of SIXEL_CELL_PIXELS, keeping its
+    aspect; transparent pixels blend with `bg`."""
+    px_w, px_h = SIXEL_CELL_PIXELS
+    scale = min(cols * px_w / bmp.width, rows * px_h / bmp.height)
+    w, h = max(1, math.floor(bmp.width * scale)), max(1, math.floor(bmp.height * scale))
+    small = bmp.resize(w, h, method="box" if w < bmp.width else "nearest")
+    return sixel_escape(small, hex_rgb(bg))
 
 
 def kitty_escape(png_bytes: bytes, cols: int, rows: int) -> str:
