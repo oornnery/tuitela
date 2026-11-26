@@ -21,7 +21,6 @@ from tuitela.demo.pages.visual import (
     widgets,
 )
 
-
 COUNTDOWN_PANEL_ROWS = 2  # the title and the time; the gauge below is tall
 
 
