@@ -35,6 +35,7 @@ from ..render.options import Border, ToastKind
 from ..render.record import Recorder
 from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
+from .accessible import Linear, wanted
 from .dev import Dev
 from .draw import Drawing, _Stale
 from .effects import (
@@ -143,7 +144,8 @@ class App(Router, Dev, Drawing):
 
     `keys=AppKeys(...)` sets the App's own keys: quit (`q` and `ctrl+c` unless a widget or a shortcut takes them),
     the theme picker (`ctrl+t`), a screenshot and a recording (off). `confirm_quit=fn(model)` returns a question to
-    ask first, or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
+    ask first, or None to quit at once; it also applies to `fx.quit` and `raise Quit`. `accessible=True` (or
+    TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the full-screen frame.
     """
 
     Quit = Quit
@@ -172,6 +174,7 @@ class App(Router, Dev, Drawing):
         focus_events: bool = False,
         kitty_keys: bool = True,
         meter: bool = False,
+        accessible: bool | None = None,
     ) -> None:
         self.model = model
         self._set_update(update, view)
@@ -190,6 +193,8 @@ class App(Router, Dev, Drawing):
         self.background, self.hot_reload, self.alt_screen = background, hot_reload, alt_screen
         self.record = record  # the path of an asciicast of the whole session (`keys.record` records a part)
         self.frame_time = 1 / fps
+        if wanted(accessible):  # plain lines for screen readers (`accessible.py`): no alternate screen, no mouse
+            self._linear, self.alt_screen, self.mouse = Linear(), False, False
 
     def _set_update(self, update: Callable[..., Any] | dict[str, Callable], view: Callable | None) -> None:
         """`App(model, update, view)`, with `update` also as a dict of shortcuts, or `App(model, view)`."""

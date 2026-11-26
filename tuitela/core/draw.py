@@ -22,6 +22,7 @@ from ..render.record import Recorder
 from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, default_solid, themed
 from ..render.theme import current_theme
 from ..widgets.feedback.toast import Toasts
+from .accessible import Linear
 from .effects import Call, Toast
 from .keys import Key
 from .routing import Behind
@@ -133,6 +134,7 @@ class Drawing:
         self._typed = 0.0  # clock of the last key, paste or click: a drawn cursor blinks from it
         self._blink: asyncio.TimerHandle | None = None  # next half-blink of a drawn cursor
         self._overlays: tuple = ()  # raw payloads written after the last frame (kitty images)
+        self._linear: Linear | None = None  # accessible mode: plain lines instead of the frame
         self._rows = 0  # inline: rows the area takes on screen
         self._row = 0  # inline: row of the area the terminal cursor is on
         # TUITELA_PROFILE=1 (a summary on exit) or meter=True (a `FrameMeter` on screen): per-frame times
@@ -161,7 +163,7 @@ class Drawing:
         node = as_node(self.view(self.model))
         if self._screens:
             node = Layers(*self._behind(), node)
-        if self._toasts:
+        if self._toasts and self._linear is None:  # accessible mode says each toast once instead
             node = Layers(node, Align(Toasts(self._toasts), "right", "bottom", margin=2))
         if self.inline:
             rows = _height_of(node, size[0]) if self.inline is True else self.inline
@@ -196,14 +198,10 @@ class Drawing:
 
     def _draw(self, term, prev: Buffer | None, size: tuple[int, int]) -> Buffer:
         buf = self.frame(size)
-        full = prev is None or (prev.w, prev.h) != (buf.w, buf.h)
-        # inline, the frame's rows are relative to the prompt: a scroll region would land elsewhere
-        out = diff(prev, buf) if self.inline else scroll_diff(prev, buf)
-        out += self._after_frame(buf, full, bool(out))
-        if out and self._recorder is not None:  # with the cursor: a real terminal draws no cursor cell
-            self._recorder.write(out)
-        if self.inline:
-            out = self._inline(out, buf.h, full)
+        if self._linear is not None:
+            out = self._linear.frame(prev, buf, self._focus, self._toasts)
+        else:
+            out = self._output(prev, buf)
         meter = self._meter
         if meter is not None:
             meter.lap("diff")
@@ -220,13 +218,27 @@ class Drawing:
         self._release_waiting()
         return buf
 
+    def _output(self, prev: Buffer | None, buf: Buffer) -> str:
+        """What to write for the full-screen (or inline) frame `buf`, drawn after `prev`."""
+        full = prev is None or (prev.w, prev.h) != (buf.w, buf.h)
+        # inline, the frame's rows are relative to the prompt: a scroll region would land elsewhere
+        out = diff(prev, buf) if self.inline else scroll_diff(prev, buf)
+        out += self._after_frame(buf, full, bool(out))
+        if out and self._recorder is not None:  # with the cursor: a real terminal draws no cursor cell
+            self._recorder.write(out)
+        if self.inline:
+            out = self._inline(out, buf.h, full)
+        return out
+
     def _after_frame(self, buf: Buffer, full: bool, moved: bool) -> str:
         """Overlays (sent again only when they change or after a full redraw) and the terminal cursor."""
         out = []
         overlays = tuple(buf.overlays)
         if overlays != self._overlays or (full and overlays):
             if overlays or self._overlays:
-                out.append(KITTY_CLEAR)  # shortcut: overlays are only kitty images today; clear them all
+                # shortcut: only kitty images can be deleted; sixel and iTerm2 pixels go when cells are written over
+                # them, so a blank cell that stays blank keeps them until a full redraw. Track their cells if it shows
+                out.append(KITTY_CLEAR)
             out += [f"\x1b[{y + 1};{x + 1}H{payload}" for x, y, payload in overlays]
             self._overlays = overlays
         cursor = buf.cursor
