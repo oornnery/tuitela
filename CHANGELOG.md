@@ -6,6 +6,9 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- GIF images: `decode_gif` (in `tuitela.widget`) and `Image("a.gif")` (the first frame). The gallery's Files page
+  and the explorer example show PNG, GIF and PPM files as pictures; SVG as text.
+- `Image(protocol="auto")` picks sixel in Windows Terminal (`WT_SESSION`; version 1.22 or later).
 - A `Viewport`'s scrollbars follow the mouse: a click jumps there and a drag scrolls. `Viewport(sideways=True)`
   scrolls sideways by itself; `Scroll(sideways=True)` comes from shift+wheel or a wheel tilted left and right,
   and a `Table` too wide for its area scrolls its columns with it.

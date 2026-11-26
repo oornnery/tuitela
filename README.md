@@ -913,7 +913,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Graphics**
 
-- `Canvas`, `Plot`; `Image` (`protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`, `Pixels`;
+- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM; `protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`,
+  `Pixels`;
   `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
@@ -934,7 +935,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Your own widgets**, in `tuitela.widget` (`from tuitela.widget import Node, Widget`)
 
 - `Node`, `Widget`, `Component`: the bases. `Buffer`, `Rect`: what `_render` gets. `frame_now`: animation.
-- `BrailleCanvas`, `Copies` (a click target that copies), `slide`, `area_text`, `decode_png`, `decode_ppm`.
+- `BrailleCanvas`, `Copies` (a click target that copies), `slide`, `area_text`, `decode_png`, `decode_gif`,
+  `decode_ppm`.
 
 ## Examples
 
