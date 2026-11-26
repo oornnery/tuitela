@@ -58,6 +58,7 @@ class Toast(Effect):
     seconds: float = 3.0
     id: int = 0
     subtitle: str | None = None  # on the bottom border of its box
+    shown: float = 0.0  # the App's clock when it was shown: where the bar of `App(toast_bar=True)` starts
 
 
 @dataclass(frozen=True)

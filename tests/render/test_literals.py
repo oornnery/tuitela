@@ -8,8 +8,8 @@ from tuitela import Align, Button, Canvas, Image, Paginator, Row, Text, Viewport
 from tuitela.graphics import canvas, graph, image, qrcode
 from tuitela.layout import box
 from tuitela.render import anim, node, options, style, syntax
-from tuitela.widgets.data import bullets, cells, log, table, tree
-from tuitela.widgets.feedback import progress, spinner
+from tuitela.widgets.data import bullets, cells, log, table, tabs, tree
+from tuitela.widgets.feedback import progress, spinner, toast
 from tuitela.widgets.input import form
 
 
@@ -37,6 +37,8 @@ from tuitela.widgets.input import form
     (options.SpinnerKind, tuple(spinner.SPINNERS)),
     (options.CodeMark, tuple(syntax.MARKS)),
     (options.BulletMarker, bullets.MARKERS),
+    (options.TabsLook, tabs.LOOKS),
+    (options.ToastPlace, tuple(toast.PLACES)),
 ])
 def test_a_literal_lists_exactly_what_the_code_accepts(literal, values):
     assert set(get_args(literal)) == set(values)

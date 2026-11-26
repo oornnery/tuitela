@@ -31,10 +31,12 @@ from ..render.buffer import Buffer
 from ..render.look import SetLook, look
 from ..render.meter import profiling
 from ..render.node import Child
-from ..render.options import Border, ToastKind
+from ..render.options import Border, ToastKind, ToastPlace
 from ..render.record import Recorder
 from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
+from ..widgets.feedback.toast import PLACES
+from .commands import Commands
 from .dev import Dev
 from .draw import Drawing, _Stale
 from .effects import (
@@ -51,7 +53,7 @@ from .effects import (
 )
 from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
 from .pilot import Pilot, Stop, Sync
-from .routing import AppKeys, Quit, Router, quit
+from .routing import AppKeys, Quit, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
 from .terminal import HeadlessTerminal, open_terminal
 from .update import Timer, Update
@@ -137,13 +139,15 @@ def _summed_wheel(msgs: list[Any]) -> list[Any]:
     return out
 
 
-class App(Router, Dev, Drawing):
+class App(Commands, Dev, Drawing):
     """`App(model, update, view)`; `update` is an `Update`, a function `(model, msg)`, or a dict of shortcuts
     `{"+": inc}` (the footer label comes from each docstring). `App(model, view)`: no update.
 
     `keys=AppKeys(...)` sets the App's own keys: quit (`q` and `ctrl+c` unless a widget or a shortcut takes them),
-    the theme picker (`ctrl+t`), a screenshot and a recording (off). `confirm_quit=fn(model)` returns a question to
-    ask first, or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
+    the theme picker (`ctrl+t`), the help panel (`?`), the command palette (`ctrl+p`), a screenshot and a recording
+    (off). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also applies to
+    `fx.quit` and `raise Quit`. `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left",
+    "top" or "bottom"); `toast_bar=True` gives each one a line that runs down with the time it has left.
     """
 
     Quit = Quit
@@ -172,11 +176,15 @@ class App(Router, Dev, Drawing):
         focus_events: bool = False,
         kitty_keys: bool = True,
         meter: bool = False,
+        toasts: ToastPlace = "bottom-right",
+        toast_bar: bool = False,
     ) -> None:
         self.model = model
         self._set_update(update, view)
         self.keys, self.confirm_quit = keys, confirm_quit
         self._init_router()
+        self._init_commands()
+        self._set_toasts(toasts, toast_bar)
         self._init_drawing(meter)
         self._init_state()
         self.init = init
@@ -200,6 +208,11 @@ class App(Router, Dev, Drawing):
         else:
             self.update = Update.from_keys(update) if isinstance(update, dict) else update
             self.view = view
+
+    def _set_toasts(self, place: ToastPlace, bar: bool) -> None:
+        if place not in PLACES:
+            raise ValueError(f"toasts: use one of {', '.join(PLACES)} (got {place!r})")
+        self.toast_place, self.toast_bar = place, bar
 
     def _set_inline(self, inline: bool | int, mouse: bool | None) -> None:
         """`inline`: drawn below the prompt, in the scrollback, as tall as the view (True) or that many rows; it
@@ -311,7 +324,7 @@ class App(Router, Dev, Drawing):
             case Toast():
                 self._toast_seq += 1
                 tid = self._toast_seq
-                self._toasts = self._toasts + (replace(eff, id=tid),)
+                self._toasts = self._toasts + (replace(eff, id=tid, shown=time.monotonic()),)
                 if not self._sync:
                     asyncio.get_running_loop().call_later(eff.seconds, self._queue.put_nowait, _ToastGone(tid))
             case FocusOn(path=path):

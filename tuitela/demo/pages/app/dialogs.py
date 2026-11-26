@@ -1,4 +1,5 @@
-"""Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast, all with callbacks."""
+"""Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast (placed with `App(toasts=)`,
+with the time left with `toast_bar=True`), all with callbacks."""
 
 from __future__ import annotations
 
@@ -113,4 +114,5 @@ return m, fx.choose("Go on?", ["Save", "Discard"], on_pick=went)  # went(m, opti
 return m, fx.prompt("Name?", text=m.name, on_submit=rename)  # rename(m, text)
 return m, fx.find(files, preview=show, on_pick=open_file)  # boxed=True: two boxes
 return m, fx.toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")  # boxed
+App(m, update, view, toasts="top-right", toast_bar=True)   # where they go; time left
 ''', State(), update)

@@ -1,7 +1,12 @@
 """Toasts: each one a box with a border in the color of its kind, its title on the top border and its subtitle
 on the bottom one."""
 
+import time
+
+import pytest
+
 from tuitela import App, Model, Style, Text, Toast, Toasts, Update, fx, render, render_to_string
+from tuitela.core.app import Resize
 from tuitela.testing import Tester
 
 
@@ -55,3 +60,50 @@ def test_the_app_draws_its_toasts_as_boxes_in_the_corner():
     top = next(i for i, line in enumerate(screen) if "─ Count ─" in line)
     assert "│ now 1" in screen[top + 1] and "ctrl+z undoes ─┘" in screen[top + 2]
     assert screen[top].rstrip().endswith("┐") and len(screen[top].rstrip()) == 50 - 2  # two columns from the edge
+
+
+def place_of(t: Tester) -> tuple[int, int]:
+    """(row, column) of the toast's top left corner on screen."""
+    screen = t.screen().splitlines()
+    row = next(i for i, line in enumerate(screen) if "─ Count ─" in line)
+    return row, len(screen[row]) - len(screen[row].lstrip())
+
+
+@pytest.mark.parametrize(("place", "row", "column"), [
+    ("bottom-right", 3, 8), ("top-right", 2, 8), ("top-left", 2, 2), ("bottom-left", 3, 2), ("top", 2, 5),
+    ("bottom", 3, 5),
+])
+def test_the_app_places_its_toasts_where_it_is_told(place, row, column):
+    app = App(Counter(), Update.from_keys({"+": bump}), counter_view, toasts=place)
+    t = Tester(app, (50, 8)).press("+")
+    assert place_of(t) == (row, column)
+
+
+def test_an_unknown_toast_place_is_refused():
+    with pytest.raises(ValueError, match="toasts"):
+        App(Counter(), counter_view, toasts="middle")  # ty: ignore[invalid-argument-type]
+
+
+def test_a_toast_shows_no_bar_by_default():
+    t = Tester(App(Counter(), Update.from_keys({"+": bump}), counter_view), (50, 8)).press("+")
+    assert "━" not in t.screen()
+
+
+def test_the_toast_bar_shrinks_as_the_time_runs_out(monkeypatch):
+    clock = [1000.0]
+
+    def now() -> float:
+        return clock[0]
+
+    monkeypatch.setattr(time, "monotonic", now)
+    app = App(Counter(), Update.from_keys({"+": bump}), counter_view, toast_bar=True)
+    t = Tester(app, (50, 8)).press("+")
+    full = t.screen().count("━")
+    clock[0] += 1.5  # half of the 3 seconds
+    t.send(Resize(50, 8))
+    assert full == 36 and t.screen().count("━") == full // 2
+
+
+def test_a_toast_bar_drawn_without_an_app_is_full():
+    text = render_to_string(Toasts([Toast("hi")], width=12, bar=True), 12, 4)
+    assert text.splitlines()[2] == "│ ━━━━━━━━ │"

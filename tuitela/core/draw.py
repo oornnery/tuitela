@@ -18,10 +18,11 @@ from ..layout.stack import Align
 from ..render.buffer import Buffer, diff, scroll_diff
 from ..render.meter import Meter, profiling
 from ..render.node import Node, as_node, render
+from ..render.options import ToastPlace
 from ..render.record import Recorder
 from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, default_solid, themed
 from ..render.theme import current_theme
-from ..widgets.feedback.toast import Toasts
+from ..widgets.feedback.toast import PLACES, Toasts
 from .effects import Call, Toast
 from .keys import Key
 from .routing import Behind
@@ -33,6 +34,7 @@ class _Stale:
     """The frame on screen went out of date by itself (a clock ticked): draw again."""
 
 
+TOAST_MARGIN = 2  # columns and rows between the toasts and the edges of the screen
 CLOCK_SLACK = 0.005  # seconds: a timer can fire a little early; the clock must show the new second
 CURSOR_SHAPES = {"block": 1, "underline": 3, "bar": 5}  # DECSCUSR, blinking: the terminal blinks it
 CURSOR_BLINK = 0.5  # seconds a drawn cursor stays on, then off (headless); a key shows it again
@@ -99,6 +101,9 @@ class Drawing:
     background: bool
     inline: bool | int
     suspend: bool
+    toast_place: ToastPlace
+    toast_bar: bool
+    _help: bool
     _queue: asyncio.Queue
     _screens: list
     _toasts: tuple[Toast, ...]
@@ -120,6 +125,9 @@ class Drawing:
         raise NotImplementedError
 
     def _settle_focus(self, buf: Buffer) -> bool:
+        raise NotImplementedError
+
+    def _keys_layer(self) -> Node | None:
         raise NotImplementedError
 
     def _init_drawing(self, meter: bool) -> None:
@@ -161,8 +169,13 @@ class Drawing:
         node = as_node(self.view(self.model))
         if self._screens:
             node = Layers(*self._behind(), node)
+        keys = self._keys_layer()
+        if keys is not None:
+            node = Layers(node, keys)
         if self._toasts:
-            node = Layers(node, Align(Toasts(self._toasts), "right", "bottom", margin=2))
+            align, valign = PLACES[self.toast_place]
+            toasts = Toasts(self._toasts, bar=self.toast_bar)
+            node = Layers(node, Align(toasts, align, valign, margin=TOAST_MARGIN))
         if self.inline:
             rows = _height_of(node, size[0]) if self.inline is True else self.inline
             size = (size[0], max(1, min(rows, size[1])))
@@ -186,7 +199,7 @@ class Drawing:
         when the last frame read it (a `Tooltip`): over a view that does not, a mouse move draws nothing."""
         return (self.model, self._toasts, self._selection, self._tip, self.view, current_theme(),
                 default_border(), default_solid(), color_mode(), self._focus, self._views, len(self._screens),
-                self._pointer if self._pointer_read else None)
+                self._help, self._pointer if self._pointer_read else None)
 
     def _release_waiting(self) -> None:
         for done in self._waiting:  # the pilot was waiting for this frame
