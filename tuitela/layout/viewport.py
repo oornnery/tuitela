@@ -228,14 +228,8 @@ class Viewport(Container, Widget):
         else:
             offset, tmp = self._render_auto(buf, view, full, offset, limit)
             buf.blit(tmp, view.x - x, view.y, 0, view.h, clip)
-        if self.scrollbar and ch > view.h:
-            self._draw_scrollbar(buf, view, offset, ch)
-            if self.auto:
-                self._bar_targets(buf, view, rect, limit)
-        if self.scrollbar and sideways:
-            self._draw_hbar(buf, Rect(view.x, view.y + view.h, cw, 1), x, width)
-            if self.auto:
-                self._hbar_targets(buf, Rect(view.x, view.y + view.h, cw, 1), rect, width - cw)
+        if self.scrollbar:
+            self._bars(buf, rect, view, (offset, limit, ch), (x, width))
 
     def _window(self, buf: Buffer, full: Rect, offset: int, height: int) -> Buffer:
         """The child drawn into a buffer the size of the window: the whole child is laid out (its widgets take
@@ -324,6 +318,21 @@ class Viewport(Container, Widget):
         for i in range(rect.h):
             on = top <= i < top + thumb
             buf.put(x, rect.y + i, "┃" if on else "│", bar if on else track, Rect(x, rect.y, 1, rect.h))
+
+    def _bars(self, buf: Buffer, rect: Rect, view: Rect, rows: tuple[int, int, int], cols: tuple[int, int]) -> None:
+        """The scrollbars that are needed, and in a Viewport that scrolls by itself their click and drag targets.
+        `rows`: (offset, limit, content height); `cols`: (x, content width)."""
+        offset, limit, ch = rows
+        x, width = cols
+        if ch > view.h:
+            self._draw_scrollbar(buf, view, offset, ch)
+            if self.auto:
+                self._bar_targets(buf, view, rect, limit)
+        if width > view.w:
+            bar = Rect(view.x, view.y + view.h, view.w, 1)
+            self._draw_hbar(buf, bar, x, width)
+            if self.auto:
+                self._hbar_targets(buf, bar, rect, width - view.w)
 
     def _keep_x(self, buf: Buffer, x: int) -> None:
         ctx, state = buf.ctx, self.state
