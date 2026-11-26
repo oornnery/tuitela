@@ -23,7 +23,18 @@ from typing import Any
 
 from ..render.look import SetLook
 from ..render.node import UNSET, key_path
-from ..render.options import Border, ColorMode, ToastKind
+from ..render.options import (
+    Border,
+    ColorMode,
+    InputLook,
+    PaginatorKind,
+    ProgressLook,
+    SpinnerKind,
+    TableGrid,
+    TabsLook,
+    ToastKind,
+    TreeGuides,
+)
 from ..render.theme import Theme
 from .wiring import call
 
@@ -153,13 +164,18 @@ def send(msg: Any) -> Send:
 
 
 def look(*, theme: str | Theme | None = None, border: Border | None = None, solid: bool | None = None,
-         colors: ColorMode | None = None) -> Send:
+         colors: ColorMode | None = None, tabs: TabsLook | None = None,
+         input: InputLook | None = None,  # noqa: A002  # the name of the widget, like `look.input`
+         progress: ProgressLook | None = None, spinner: SpinnerKind | None = None, grid: TableGrid | None = None,
+         guides: TreeGuides | None = None, paginator: PaginatorKind | None = None) -> Send:
     """Change the look from an update: the App applies it, draws the whole screen again and passes the `SetLook`
-    message on to `update`. Outside an update, `look.set(...)` does the same at once.
+    message on to `update`. Outside an update, `look.set(...)` does the same at once. The widget defaults (`tabs`,
+    `input`, `progress`, `spinner`, `grid`, `guides`, `paginator`) apply to every widget left without its own.
 
         return m, fx.look(theme="nord", border="rounded")
+        return m, fx.look(tabs="pill", input="box")
     """
-    return Send(SetLook(theme, border, solid, colors))
+    return Send(SetLook(theme, border, solid, colors, tabs, input, progress, spinner, grid, guides, paginator))
 
 
 def copy(text: str) -> Copy:
