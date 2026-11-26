@@ -212,3 +212,13 @@ def test_the_window_helpers():
     assert cells.row_window(9, 10, 1, 4, follow=True) == (1, 7, 6)
     assert cells.row_window(2, 10, 1, 4, follow=False) == (1, 3, 6)
     assert cells.row_window(0, 10, 0, 4, follow=True) == (0, 0, 6)
+
+
+def test_a_striped_row_stops_at_the_right_edge_of_a_full_grid():
+    from tuitela.render.node import render
+
+    width = 30
+    buf = render(Table((("a", 1), ("b", 2), ("c", 3)), columns=("n", "v"), zebra=True, grid="full"), width, 9)
+    row = next(i for i, line in enumerate(buf.lines()) if line.startswith("│ b"))
+    inside, past = buf.styles[row * width + 2], buf.styles[row * width + width - 2]
+    assert inside[1] is not None and past[1] is None  # striped inside the grid, the table's background past it

@@ -666,8 +666,8 @@ class Table(Widget):
         base = self.style.cell
         line = Rect(rect.x, y, rect.w, 1)
         cs = self._row_style(idx, dragged, target, base)
-        if cs is not base:
-            buf.fill(line, " ", cs)
+        if cs is not base:  # inside a full grid the stripe stops at its right edge, not at the widget's
+            buf.fill(line if not placed.stops else Rect(rect.x, y, placed.stops[-1] + 1 - rect.x, 1), " ", cs)
         if idx == target and idx != dragged:
             buf.put(line.x, y, DROP_MARKER, cs, line)
         tag = self._tag()
