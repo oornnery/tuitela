@@ -3,12 +3,27 @@
     log: LogState = LogState(max_lines=500)                 # in the model
     m.set(log=m.log.write("connected", level="success"))   # anywhere in update: a new state
     Log(m.log, timestamps=True, grow=1)                     # in the view
+
+The `logging` module writes into it through a `LogHandler`: each record reaches the App as a `Logged` message,
+also from worker threads.
+
+    handler = LogHandler()
+    logging.getLogger().addHandler(handler)
+
+    @update.on(Logged)
+    def logged(m, msg):
+        return m.set(log=m.log.write(msg.text, msg.level))
+
+    App(Model(), update, view, init=handler.listen)         # the App listens while it runs
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
-from collections.abc import Collection, Hashable
+from collections import deque
+from collections.abc import AsyncIterator, Collection, Hashable
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +41,11 @@ TIME_FORMAT = "%H:%M:%S "
 MAX_LINES = 1000
 HINT = Style(fg="$bg", bg="$primary", bold=True)
 FILTER_CACHE = 8  # (lines, levels) whose filtered lines are kept
+MAX_PENDING = 1000  # records a LogHandler keeps while no App listens (the oldest go first)
+# the lowest `logging` level of each Log level, highest first: a record takes the first one it reaches
+LOGGING_LEVELS: tuple[tuple[int, LogLevel], ...] = (
+    (logging.ERROR, "error"), (logging.WARNING, "warning"), (logging.INFO, "info"),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,3 +187,71 @@ def _filtered(lines: tuple[LogLine, ...], levels: frozenset) -> tuple[LogLine, .
         del _FILTERED[next(iter(_FILTERED))]
     _FILTERED[key] = (lines, shown)
     return shown
+
+
+def level_of(levelno: int) -> LogLevel:
+    """The Log level of a `logging` level: ERROR and CRITICAL are "error", below INFO "debug"."""
+    return next((level for floor, level in LOGGING_LEVELS if levelno >= floor), "debug")
+
+
+@dataclass(frozen=True, slots=True)
+class Logged:
+    """Message: a `logging` record, formatted (`text`), with its Log level and the logger's name."""
+
+    text: str
+    level: LogLevel = "info"
+    logger: str = "root"
+
+
+class LogHandler(logging.Handler):
+    """A `logging.Handler` that sends each record into the App as a `Logged` message. Records may come from
+    any thread; the ones written before the App listens wait (the last MAX_PENDING) and arrive first.
+
+        handler = LogHandler()
+        logging.getLogger().addHandler(handler)
+        App(model, update, view, init=handler.listen)
+    """
+
+    def __init__(self, level: int = logging.NOTSET) -> None:
+        super().__init__(level)
+        self._pending: deque[Logged] = deque(maxlen=MAX_PENDING)
+        self._sink: tuple[asyncio.AbstractEventLoop, asyncio.Queue] | None = None
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = Logged(self.format(record), level_of(record.levelno), record.name)
+        except Exception:  # noqa: BLE001  # the logging contract: a bad record is reported, never raised
+            self.handleError(record)
+            return
+        sink = self._sink  # `handle` holds the lock: `listen` cannot swap it meanwhile
+        if sink is None:
+            self._pending.append(msg)
+            return
+        loop, queue = sink
+        try:
+            loop.call_soon_threadsafe(queue.put_nowait, msg)  # asyncio queues are not thread-safe
+        except RuntimeError:  # the App's loop is closed: the record has nowhere to go
+            self._pending.append(msg)
+
+    async def listen(self) -> AsyncIterator[Logged]:
+        """The App's `init` cmd (an async generator): yields every record as a `Logged` message while the App
+        runs."""
+        queue: asyncio.Queue[Logged] = asyncio.Queue()
+        self._swap((asyncio.get_running_loop(), queue))
+        try:
+            while True:
+                yield await queue.get()
+        finally:
+            self._swap(None)
+
+    def _swap(self, sink: tuple[asyncio.AbstractEventLoop, asyncio.Queue] | None) -> None:
+        """Set where records go; a new listener's queue first gets the records that waited."""
+        self.acquire()
+        try:
+            self._sink = sink
+            if sink is not None:
+                for msg in self._pending:
+                    sink[1].put_nowait(msg)  # on the loop's own thread: no other thread touches the new queue yet
+                self._pending.clear()
+        finally:
+            self.release()
