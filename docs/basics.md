@@ -80,7 +80,8 @@ The whole page: [tuitela/demo/pages/basics/align.py](../tuitela/demo/pages/basic
 ## Boxes
 
 Boxes: the title and the subtitle of a Box in their own style, the borders of a Panel, its highlight pinned on or
-off, and a panel as wide as its text beside one that fills the row with a color.
+off, a panel as wide as its text beside one that fills the row with a color, callouts (a Panel by kind) and
+badges (a Text by variant).
 
 ![Boxes](images/pages/basics-boxes.gif)
 
@@ -90,9 +91,11 @@ Panel(child, title="Files", subtitle="9 of 459", subtitle_style="$primary")
 Panel(child, border="double")      Panel(child, border=False)   # rounded, heavy, asci
 Panel(child, focused=True)         # pinned; left out, the App's focus decides
 Row(Panel(a), Panel(b, style="on $surface", grow=1))    # fits its text; fills the row
+Panel(child, title="Warning", kind="warning")   # a callout: info, success, error
+Text("new", badge="success")     # a chip: default, primary, warning, error
 ```
 
-Names in the sample: `Box`, `Panel`, `Row`.
+Names in the sample: `Box`, `Panel`, `Row`, `Text`.
 
 The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basics/boxes.py).
 
@@ -119,7 +122,8 @@ The whole page: [tuitela/demo/pages/basics/looks.py](../tuitela/demo/pages/basic
 
 ## Frame
 
-Frame: Header, Footer and Help (the lines around an app), Rule in its variations, Dock (edges around a body),
+Frame: Header, Footer and Help (the lines around an app), Rule in its variations (the line of a border or any
+character), Dock (edges around a body),
 Spacer and Clock.
 
 ![Frame](images/pages/basics-frame.gif)
@@ -129,7 +133,7 @@ Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)   # clock="%H:
 Footer()                      # the app's shortcuts and the focused widget's keys
 Footer([("ctrl+s", "save")], "main", "v1.2", gap=4)    # what goes at the right
 Help(pairs, wrap=False)       # the same line of keys, anywhere; cut, not wrapped
-Rule()     Rule("part", align="center")     Rule("double", char="═", style="$primary")
+Rule()   Rule("part", align="center")   Rule(border="heavy")   Rule(char="═")
 Dock(body, top=bar, bottom=Footer(), left=menu)   # the edges keep their size
 Row(Text("left"), Spacer(), Clock())     # a Spacer takes the free columns
 ```

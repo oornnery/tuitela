@@ -39,7 +39,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.scope import Scope
     from .layout.stack import Align, Center, Spacer, Wrap
     from .layout.viewport import Viewport
-    from .render.anim import Tween, blend, gradient, pulse
+    from .render.anim import Spring, Tween, blend, gradient, pulse
     from .render.export import save_frame
     from .render.look import SetLook, look
     from .render.markup import markup
@@ -52,7 +52,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.data.finder import Finder, FinderState, fuzzy_filter, fuzzy_match
     from .widgets.data.json import json_tree
     from .widgets.data.list import List, ListGroup, ListState
-    from .widgets.data.log import Log, LogState
+    from .widgets.data.log import Log, Logged, LogHandler, LogState
     from .widgets.data.markdown import Markdown
     from .widgets.data.pretty import Pretty, Traceback
     from .widgets.data.table import Table, TableState
@@ -97,6 +97,9 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # name -> module that defines it. `import tuitela` loads nothing heavy; `from tuitela import App` loads only
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
+    "Spring": "render.anim",
+    "LogHandler": "widgets.data.log",
+    "Logged": "widgets.data.log",
     "ListGroup": "widgets.data.list",
     "Bullets": "widgets.data.bullets",
     "Pretty": "widgets.data.pretty",
@@ -337,7 +340,9 @@ __all__ = [
     "ListGroup",
     "ListState",
     "Log",
+    "LogHandler",
     "LogState",
+    "Logged",
     "Logo",
     "Markdown",
     "Menu",
@@ -385,6 +390,7 @@ __all__ = [
     "Spinner",
     "SplitPane",
     "SplitPaneState",
+    "Spring",
     "Stack",
     "Stepper",
     "Style",

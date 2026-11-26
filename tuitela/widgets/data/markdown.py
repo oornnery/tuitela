@@ -2,16 +2,24 @@
 
 Inline: **bold**, *italic* or _italic_, `code`, ~~strikethrough~~ and [text](url).
 http, https and mailto links become clickable links (OSC 8); other schemes stay as plain text.
+
+`Markdown(text, toc=True)` draws the headings as a list beside the document, which scrolls by itself: ↑/↓ pick a
+heading, enter (or a click) scrolls the document to it; pgup/pgdn, home/end and the wheel scroll the document.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Hashable
 from functools import lru_cache
+from typing import Any
 
+from ...core.keys import WHEEL_LINES, Click, Scroll
+from ...core.state import Model, clamp
 from ...layout.box import Box, Rule
+from ...layout.viewport import END, PAGE, Viewport
 from ...render.buffer import Buffer
-from ...render.node import Col, Component, Node, Rect, Row, Text
+from ...render.node import Col, Component, Node, Rect, Row, Stack, Text, Widget
 from ...render.options import Side
 from ...render.style import Style, StyleLike, as_style, safe_link
 from ...render.syntax import Code
@@ -33,10 +41,21 @@ MIN_COLUMN = 6  # minimum column width when the table does not fit
 WIDE = 10_000  # "unlimited" width to measure text without wrapping
 MARKDOWN_CACHE = 1024  # documents whose built tree is kept (a chat has one per answer)
 BLOCK_CACHE = 4096  # top-level blocks (text between blank lines) whose nodes are kept
+TOC_WIDTH = 24  # columns of the table of contents at most
+TOC_SHARE = 3  # and at most a third of the width
+TOC_GAP = 2  # the separator and a space between the contents and the document
+TOC_INDENT = 2  # columns per heading level
+TOC_STEPS = {"up": -1, "k": -1, "down": 1, "j": 1}
+TOC_SCROLLS = {"pgup": -PAGE, "pgdn": PAGE, "home": -END, "end": END}
 
 
 def inline(source: str, style: StyleLike = None) -> Text:
     """Text with the markdown inline styles applied."""
+    return Text(*_parts(source), style=style)
+
+
+def _parts(source: str) -> list:
+    """The spans of `source` with the markdown inline styles."""
     parts: list = []
     pos = 0
     for m in _INLINE.finditer(source):
@@ -51,7 +70,17 @@ def inline(source: str, style: StyleLike = None) -> Text:
         parts.append((body, span_style | Style(link=url) if url else span_style))
         pos = m.end()
     parts.append(source[pos:])
-    return Text(*parts, style=style)
+    return parts
+
+
+class _Heading(Text):
+    """A heading's title: a Text that a table of contents finds among the document's nodes."""
+
+    __slots__ = ("level",)
+
+    def __init__(self, level: int, source: str) -> None:
+        super().__init__(*_parts(source), style=_HEADING_STYLES.get(level, "bold"))
+        self.level = level
 
 
 def _cells(line: str) -> list[str]:
@@ -220,7 +249,7 @@ def _table(lines: list[str], i: int) -> Block:
 
 
 def _heading(level: int, text: str) -> list[Node]:
-    title = inline(text, style=_HEADING_STYLES.get(level, "bold"))
+    title = _Heading(level, text)
     return [title, Rule(style="$primary", char="━")] if level == 1 else [title]
 
 
@@ -305,18 +334,125 @@ def _build(source: str, copy: bool = False) -> Node:
 
 class Markdown(Component):
     """Renders markdown. For long texts, put it inside a Viewport (it draws only the blocks in its window).
-    `copy=True` gives every code block a copy button (a click copies the code; no handler needed)."""
+    `copy=True` gives every code block a copy button (a click copies the code; no handler needed). `toc=True`
+    shows the headings beside the document, which then scrolls by itself (no Viewport around it).
 
-    __slots__ = ("copy", "source")
+        Markdown(text, toc=True, grow=1)     # ↑/↓ and enter (or a click) go to a heading
+    """
+
+    __slots__ = ("copy", "source", "toc")
 
     @property
     def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return self.tree().inert
 
-    def __init__(self, source: str, *, copy: bool = False, **layout) -> None:
+    def __init__(self, source: str, *, copy: bool = False, toc: bool = False, **layout) -> None:
         super().__init__(**layout)
         self.source = source
         self.copy = copy
+        self.toc = toc
 
     def build(self) -> Node:
-        return _build(self.source, self.copy)
+        doc = _build(self.source, self.copy)
+        return Contents(doc) if self.toc and isinstance(doc, Stack) else doc
+
+
+# ---------------------------------------------------------------- table of contents
+
+
+class ContentsState(Model):
+    """What the App keeps for a `Markdown(toc=True)`: the heading picked (`index`), how far the document is
+    scrolled (`offset`) and a heading to scroll to when it is drawn next (`goto`: its line depends on the width)."""
+
+    index: int = 0
+    offset: int = 0
+    goto: int | None = None
+
+    hints = (("↑/↓", "heading"), ("enter", "go"), ("pgup/pgdn", "scroll"))
+
+    def handles(self, msg: Any) -> bool:
+        name = getattr(msg, "name", None)
+        return isinstance(msg, Scroll) or name in TOC_STEPS or name in TOC_SCROLLS or name == "enter"
+
+    def handle(self, msg: Any) -> ContentsState:
+        if isinstance(msg, Scroll):
+            return self.set(offset=max(0, self.offset + msg.delta * WHEEL_LINES))
+        name = getattr(msg, "name", "")
+        if name == "enter":
+            return self.set(goto=self.index)
+        if name in TOC_SCROLLS:
+            return self.set(offset=clamp(self.offset + TOC_SCROLLS[name], 0, END))
+        return self.set(index=max(0, self.index + TOC_STEPS.get(name, 0)))
+
+
+@lru_cache(maxsize=MARKDOWN_CACHE)
+def _headings(doc: Stack) -> tuple[tuple[int, int, str], ...]:
+    """(position among the document's nodes, level, title) of each heading."""
+    return tuple((i, c.level, c.plain) for i, c in enumerate(doc.children) if isinstance(c, _Heading))
+
+
+class Contents(Widget):
+    """The document of a `Markdown(toc=True)` with its headings in a list on the left."""
+
+    __slots__ = ("doc", "headings")
+    own_targets = True
+
+    def __init__(self, doc: Stack, *, key: Hashable | None = None, **layout) -> None:
+        super().__init__(None, state=ContentsState(), key=key, **layout)
+        self.doc = doc
+        self.headings = _headings(doc)
+
+    def handles(self, msg: Any) -> bool:
+        if isinstance(msg, Click):
+            return self._clicked_row(msg.target) is not None
+        return self.state.handles(msg)
+
+    def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
+        row = self._clicked_row(msg.target) if isinstance(msg, Click) else None
+        state = self.state.set(index=row, goto=row) if row is not None else self.state.handle(msg)
+        return state.set(index=min(state.index, max(0, len(self.headings) - 1))), ()
+
+    def _toc_width(self, width: int) -> int:
+        widest = max((TOC_INDENT * (level - 1) + len(title) for _, level, title in self.headings), default=0)
+        return min(TOC_WIDTH, width // TOC_SHARE, widest + 2) if self.headings else 0
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        side = self._toc_width(max_w)
+        return max_w, max(len(self.headings), self.doc.measure(max_w - side - TOC_GAP)[1])
+
+    def _line(self, heading: int, width: int) -> int:
+        """The document's line where a heading is, at `width`."""
+        at = self.headings[min(heading, len(self.headings) - 1)][0]
+        return sum(c.measure(width)[1] for c in self.doc.children[:at]) + self.doc.gap * at
+
+    def _render(self, buf: Buffer, rect: Rect) -> None:
+        side = self._toc_width(rect.w)
+        if side:
+            self._render_list(buf, Rect(rect.x, rect.y, side, rect.h))
+            for y in range(rect.y, rect.y + rect.h):
+                buf.put(rect.x + side, y, "│", as_style("$border").cell, rect)
+        x = rect.x + side + (TOC_GAP if side else 0)
+        page = Rect(x, rect.y, rect.w - (x - rect.x), rect.h)
+        Viewport(self.doc, self._offset(buf, page)).render(buf, page)
+
+    def _offset(self, buf: Buffer, page: Rect) -> int:
+        """The document's scroll: a heading picked is resolved to its line, and the offset kept within the end."""
+        state = self.state
+        width = page.w - 1  # the Viewport's scrollbar
+        offset = self._line(state.goto, width) if state.goto is not None and self.headings else state.offset
+        offset = min(offset, max(0, self.doc.measure(width)[1] - page.h))
+        if buf.ctx is not None and (offset, None) != (state.offset, state.goto):
+            buf.ctx.keep(self.focus_key, state.set(offset=offset, goto=None))
+        return offset
+
+    def _render_list(self, buf: Buffer, rect: Rect) -> None:
+        index = self.state.index
+        first = max(0, index - rect.h + 1)
+        tag = self._tag()
+        for row, (_, level, title) in enumerate(self.headings[first : first + rect.h]):
+            i = first + row
+            line = Rect(rect.x, rect.y + row, rect.w, 1)
+            picked = "$bg on $primary" if self.focused else "bold $primary"
+            look = picked if i == index else ("$fg" if level == 1 else "$muted")
+            Text(" " + " " * (TOC_INDENT * (level - 1)) + title, style=look, wrap=False).render(buf, line)
+            buf.regions.append(((tag, i), line))

@@ -24,8 +24,8 @@ The whole page: [tuitela/demo/pages/input/form.py](../tuitela/demo/pages/input/f
 ## Buttons
 
 Buttons: the five variants, plain (brackets; only the focused one is filled) and solid (always a block of
-color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, and a
-Clickable (any node as a click target).
+color), sizes and styles, one handler for many buttons with `value=`, Checkbox (plain and solid) and Switch, a
+Clickable (any node as a click target) and a link (a Button with `link=`: focusable, opened by the terminal).
 
 ![Buttons](images/pages/input-buttons.gif)
 
@@ -37,6 +37,7 @@ Button("Wide", width=16)   Button("Fills", grow=1)   Button("Quiet", style="ital
 Checkbox(m.agree, "I accept", on_change=set_agree)     # solid=True: a filled box
 Switch(m.sound, "sound", on_change=set_sound)        # plain values: a callback each
 Clickable(Text("✕"), on_click=clear, tip="clear")     # any node as a click target
+Button("docs", link="https://tuitela.dev", on_click=opened)  # a link, focusable
 ```
 
 Names in the sample: `Button`, `Checkbox`, `Clickable`, `Switch`, `Text`.
@@ -45,14 +46,17 @@ The whole page: [tuitela/demo/pages/input/buttons.py](../tuitela/demo/pages/inpu
 
 ## Forms extra
 
-Forms extra: a declarative Form with validation and submit; the syntax tree next to the code it reads.
+Forms extra: a declarative Form in two steps (Next checks each one) with validation, a multi-select field
+and submit; the syntax tree next to the code it reads.
 
 ![Forms extra](images/pages/input-forms-extra.gif)
 
 ```python
-form = FormState((FormItem("email", "E-mail", required=True, validate=check),
-                  FormItem("terms", "I accept", "check", required=True)))
-Form(m.form, on_submit=send)              # send(m, values) on a valid submit
+form = FormState((
+    FormItem("email", "E-mail", required=True, validate=check, page="Account"),
+    FormItem("extras", "Extras", "multi", options=EXTRAS, maximum=2, page="Plan"),
+    FormItem("terms", "I accept", "check", required=True, page="Plan")))
+Form(m.form, on_submit=send)    # Back and Next per page; send(m, values) at the end
 Tree(ast_tree(source), on_pick=show_lines)     # node.data: (first, last) line
 ```
 
@@ -62,7 +66,8 @@ The whole page: [tuitela/demo/pages/input/declarative.py](../tuitela/demo/pages/
 
 ## Fields
 
-Fields: variations of Input and TextArea, a masked Input and a code editor with highlighting.
+Fields: variations of Input and TextArea, a masked Input, a code editor with highlighting and the looks of an
+Input (its own box with a label, a line under it, a filled block).
 
 ![Fields](images/pages/input-fields.gif)
 
@@ -71,6 +76,7 @@ Input(m.text, placeholder="type something…")    Input(m.password, password=Tru
 Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
 TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
 TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
+Input(m.cmd, look="box", label="Shell")    # also look="underline" and look="filled"
 ```
 
 Names in the sample: `Input`, `TextArea`, `unmask`.

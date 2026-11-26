@@ -105,4 +105,5 @@ PAGE = Page("Graphics", "Visual", "Canvas, Plot, QRCode, Pixels and Image", view
 Canvas(40, 10).circle(40, 20, 12, "$muted").line(0, 0, 79, 39, "$primary")
 Plot().line(xs, ys, label="sin").scatter(xs, zs)   Plot().bars(values, names)
 QRCode(m.text.value)    Pixels("#.#", {"#": "$error", ".": None})   Image(bmp)
+Image("photo.png", protocol="auto")    # kitty, iTerm2 or sixel pixels, else blocks
 ''', State(), update)

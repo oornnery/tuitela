@@ -216,7 +216,7 @@ Where each name of the public API is shown:
 | `Task` | [Timers](visual.md#timers) |
 | `Terminal` | [Terminal](app.md#terminal) |
 | `TerminalState` | [Terminal](app.md#terminal) |
-| `Text` | [Text](basics.md#text) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Layers](app.md#layers) |
+| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Layers](app.md#layers) |
 | `TextArea` | [Fields](input.md#fields) · [Editing](input.md#editing) · [Input extras](input.md#input-extras) |
 | `Theme` | [Themes](app.md#themes) |
 | `ThemePicker` | [Layers](app.md#layers) |

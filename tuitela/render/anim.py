@@ -4,11 +4,13 @@
     t.at(buf)                                                    # in a widget: 0 -> 100 in 30 frames
     blend("$primary", "$secondary", 0.5)                          # color halfway between
     gradient(("$primary", "$success"), 10)                        # 10 colors
+    s = Spring(0).to(100)                                         # in update: follows 100 with spring physics
+    s.at(buf)                                                     # in a widget: the value now
 
 Widgets drive themselves: `frame_now(buf, fps)` reads the App's clock while drawing and asks for the next frame,
 `elapsed(buf, key)` gives the seconds since an animation first showed, and a Tween started with `t.started()` in
 `update` is read with `t.at(buf)` in a widget (no frame counter in the model). `t.value(frame)` gives the value at
-any frame you count yourself.
+any frame you count yourself. A `Spring` is read the same way; `s.step(dt)` advances it by hand.
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ from .style import Color, hex_rgb
 from .theme import current_theme
 
 TWEEN_FPS = 30  # frames per second of a Tween read with `at(buf)`
+SPRING_FPS = 60  # frames per second a moving Spring read with `at(buf)` asks for
+SPRING_REST = 0.005  # a Spring this close to its target, and this slow, has stopped
 _SHOWN = "anim"  # view state key prefix of an animation: (start, last frame it was drawn in, reported)
 
 
@@ -160,6 +164,82 @@ class Tween(Model):
         if not self.done(frame):
             again(buf, 1 / fps)
         return self.value(frame)
+
+
+def _spring(x0: float, v0: float, omega: float, zeta: float, t: float) -> tuple[float, float]:
+    """Displacement and velocity after `t` seconds of a unit-mass spring (closed form: any `t` in one step)."""
+    if zeta < 1:  # underdamped: oscillates around the target while it settles
+        wd = omega * math.sqrt(1 - zeta * zeta)
+        a, e = zeta * omega, math.exp(-zeta * omega * t)
+        b = (v0 + a * x0) / wd
+        c, s = math.cos(wd * t), math.sin(wd * t)
+        x = e * (x0 * c + b * s)
+        return x, e * wd * (b * c - x0 * s) - a * x
+    if zeta == 1:  # critically damped: the fastest that never overshoots
+        e, b = math.exp(-omega * t), v0 + omega * x0
+        x = e * (x0 + b * t)
+        return x, e * b - omega * x
+    root = omega * math.sqrt(zeta * zeta - 1)  # overdamped: slower, never overshoots
+    r1, r2 = -zeta * omega + root, -zeta * omega - root
+    c2 = (v0 - r1 * x0) / (r2 - r1)
+    c1 = x0 - c2
+    e1, e2 = math.exp(r1 * t), math.exp(r2 * t)
+    return c1 * e1 + c2 * e2, c1 * r1 * e1 + c2 * r2 * e2
+
+
+class Spring(Model):
+    """A value that follows `target` with spring physics (unit mass): `stiffness` pulls it, `damping` slows it
+    (below 2*sqrt(stiffness) it overshoots and bounces). `value` and `velocity` are what it had at `start`
+    (seconds on the App's clock); a new target keeps the velocity, so an interrupted motion stays smooth.
+
+        m.set(x=m.x.to(40))        # in update: from where it is now toward 40
+        m.x.at(buf)                # in a widget: the value on the App's clock, asking for frames until it rests
+        m.x.step(1 / 60)           # by hand: the spring 1/60 s later
+    """
+
+    value: float = 0.0
+    target: float = 0.0
+    velocity: float = 0.0
+    stiffness: float = 170.0
+    damping: float = 26.0
+    start: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.stiffness <= 0 or self.damping < 0:
+            raise ValueError(f"Spring: stiffness must be > 0 and damping >= 0 (got {self.stiffness}, {self.damping})")
+
+    @property
+    def done(self) -> bool:
+        """At rest on its target."""
+        return abs(self.value - self.target) < SPRING_REST and abs(self.velocity) < SPRING_REST
+
+    def _after(self, seconds: float) -> tuple[float, float]:
+        omega = math.sqrt(self.stiffness)
+        x, v = _spring(self.value - self.target, self.velocity, omega, self.damping / (2 * omega), max(0.0, seconds))
+        return self.target + x, v
+
+    def step(self, dt: float) -> Spring:
+        """The spring `dt` seconds later."""
+        value, velocity = self._after(dt)
+        return self.set(value=value, velocity=velocity, start=self.start + dt)
+
+    def to(self, target: float, now: float | None = None) -> Spring:
+        """Follow `target` from where the spring is `now` (default: the App's clock, in `update`)."""
+        now = time.monotonic() if now is None else now
+        moved = self.step(now - self.start) if self.start else self
+        return moved.set(target=target, start=now)
+
+    def at(self, buf: Any) -> float:
+        """The value on the App's clock while drawing; asks for the next frame until it rests. Without an App:
+        the target."""
+        now = clock(buf)
+        if now is None:
+            return self.target
+        value, velocity = self._after(now - self.start)
+        if abs(value - self.target) < SPRING_REST and abs(velocity) < SPRING_REST:
+            return self.target
+        again(buf, 1 / SPRING_FPS)
+        return value
 
 
 def _hex(c: Color) -> str | None:
