@@ -268,8 +268,9 @@ class Buffer:
             styles[k] = st
         return end
 
-    def fill(self, rect: Rect, ch: str, cs: CellStyle) -> None:
-        x0, y0, x1, y1 = self._clip(rect)
+    def fill(self, rect: Rect, ch: str, cs: CellStyle, clip: Rect | None = None) -> None:
+        """Fill `rect` with `ch`; with `clip`, only the part inside it (a node's own area, like `put`)."""
+        x0, y0, x1, y1 = self._clip(rect if clip is None else rect.intersect(clip))
         if x0 >= x1 or y0 >= y1:
             return
         if not ch.isprintable():

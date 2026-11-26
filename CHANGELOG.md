@@ -145,6 +145,10 @@ change in any minor version.
   container).
 
 ### Fixed
+- A sequence diagram's note, and a graph's labels and boxes, no longer paint over what is around them when
+  their area cuts the drawing (`Buffer.fill` takes a `clip`, like `put`).
+- Sixel and iTerm2 pictures that go away (another file previewed, the page changed) no longer stay on screen:
+  the next frame writes every cell again over them.
 - Drags keep up with the pointer: mouse moves read together are drawn once (the App built a frame for each,
   so a drag fell further behind with every read). Node editor boxes also move when dragged by their body, and
   a box dragged past the edge stays where its title can be grabbed again.

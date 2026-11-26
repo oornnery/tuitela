@@ -441,7 +441,7 @@ class SequenceView(Pickable):
     def _note(self, buf: Buffer, clip: Rect, c: int, y: int, text: str) -> None:
         w = str_width(text) + 2 * (NOTE_PAD + 1)
         area = Rect(clip.x + c - w // 2, clip.y + y + 1, w, NOTE_ROWS - 1)
-        buf.fill(area, " ", NOTE_STYLE.cell)
+        buf.fill(area, " ", NOTE_STYLE.cell, clip)
         _frame(buf, area, BORDERS["square"], (NOTE_STYLE | LIFELINE_STYLE).cell, clip)
         buf.put(area.x + NOTE_PAD + 1, area.y + 1, text, NOTE_STYLE.cell, clip)
 
@@ -450,7 +450,7 @@ class SequenceView(Pickable):
             look = self._look(name)
             name_cell, border = (Style(bold=True) | look).cell, (BORDER_STYLE | look).cell
             area = Rect(clip.x + c - w // 2, clip.y, w, HEAD_ROWS)
-            buf.fill(area.inset(1, 1, 1, 1), " ", Style().cell)
+            buf.fill(area.inset(1, 1, 1, 1), " ", Style().cell, clip)
             _frame(buf, area, BORDERS["rounded"], border, clip)
             buf.put(area.x + PARTICIPANT_PAD + 1, area.y + 1, name, name_cell, clip)
             if lay.height > HEAD_ROWS:

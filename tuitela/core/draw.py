@@ -43,6 +43,7 @@ CURSOR_BLINK = 0.5  # seconds a drawn cursor stays on, then off (headless); a ke
 BLINK_SLACK = 0.01  # the blink timer fires this late, so the frame lands past the change
 SHOW_CURSOR, HIDE_CURSOR, RESET_CURSOR_SHAPE = "\x1b[?25h", "\x1b[?25l", "\x1b[0 q"
 KITTY_CLEAR = "\x1b_Ga=d,q=2\x1b\\"  # deletes every kitty image placement
+KITTY_APC = "\x1b_G"  # how a kitty image payload starts
 SUSPEND_KEY = "ctrl+z"
 _CUP = re.compile(r"\x1b\[(\d+);(\d+)H")
 
@@ -212,6 +213,8 @@ class Drawing:
 
     def _draw(self, term, prev: Buffer | None, size: tuple[int, int]) -> Buffer:
         buf = self.frame(size)
+        if self._pixels_left(buf):
+            prev = None  # sixel and iTerm2 pixels cannot be deleted: writing every cell again covers them
         if self._linear is not None:
             out = self._linear.frame(prev, buf, self._focus, self._toasts)
         else:
@@ -244,15 +247,18 @@ class Drawing:
             out = self._inline(out, buf.h, full)
         return out
 
+    def _pixels_left(self, buf: Buffer) -> bool:
+        """True when the last frame drew sixel or iTerm2 pixels that this one does not draw the same way."""
+        old = self._overlays
+        return bool(old) and tuple(buf.overlays) != old and any(not p.startswith(KITTY_APC) for _, _, p in old)
+
     def _after_frame(self, buf: Buffer, full: bool, moved: bool) -> str:
         """Overlays (sent again only when they change or after a full redraw) and the terminal cursor."""
         out = []
         overlays = tuple(buf.overlays)
         if overlays != self._overlays or (full and overlays):
             if overlays or self._overlays:
-                # shortcut: only kitty images can be deleted; sixel and iTerm2 pixels go when cells are written over
-                # them, so a blank cell that stays blank keeps them until a full redraw. Track their cells if it shows
-                out.append(KITTY_CLEAR)
+                out.append(KITTY_CLEAR)  # kitty images are deleted; sixel and iTerm2 ones are covered (_pixels_left)
             out += [f"\x1b[{y + 1};{x + 1}H{payload}" for x, y, payload in overlays]
             self._overlays = overlays
         cursor = buf.cursor

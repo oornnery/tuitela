@@ -244,7 +244,7 @@ class GraphView(Pickable):
             buf.put(clip.x + b[0] - dx, clip.y + b[1] - dy, ARROWS[d], style, clip)
         if route.label is not None:
             area = Rect(clip.x + route.label.x, clip.y + route.label.y, route.label.w, route.label.h)
-            buf.fill(area, " ", Style().cell)
+            buf.fill(area, " ", Style().cell, clip)
             label_cell = (LABEL_STYLE | route.edge.style).cell
             _centered(buf, area, route.edge.label.split("\n"), label_cell, clip)
 
@@ -255,7 +255,7 @@ class GraphView(Pickable):
         text = (as_style(node.style) | look).cell
         x, y, w, h = clip.x + box.x, clip.y + box.y, box.w, box.h
         area = Rect(x, y, w, h)
-        buf.fill(Rect(x + 1, y + 1, w - 2, h - 2), " ", Style().cell)
+        buf.fill(Rect(x + 1, y + 1, w - 2, h - 2), " ", Style().cell, clip)
         buf.put(x, y, tl + hz * (w - 2) + tr, border, clip)
         buf.put(x, y + h - 1, bl + hz * (w - 2) + br, border, clip)
         for yy in range(y + 1, y + h - 1):
