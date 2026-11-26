@@ -10,7 +10,7 @@ from ..core.keys import PICK_KEYS, Click
 from ..core.state import Model
 from ..render.buffer import Buffer, mix_sgr
 from ..render.node import UNSET, Child, Col, Container, Node, Rect, Text, Widget, as_node
-from ..render.options import Border, Side
+from ..render.options import Border, Side, ToastKind
 from ..render.style import BORDERS, DIM, CellStyle, Style, StyleLike, as_style, default_border, hex_rgb
 from ..render.text import str_width, truncate
 from ..render.theme import current_theme
@@ -21,6 +21,8 @@ FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
 
 SIDES = get_args(Side)  # where a Rule puts its title
+KIND_COLORS: dict[ToastKind, str] = {"info": "$primary", "success": "$success", "warning": "$warning",
+                                     "error": "$error"}  # a Panel's kind, as the toasts color theirs
 LABEL_ROOM = 6  # columns a title leaves to the border: a corner, a line and a space on each side
 
 
@@ -195,6 +197,10 @@ class Panel(Box):
 
     `focused=True/False` pins the highlight (it is decided by the App's focus when left out).
     `dim=True` blends the text color with `$bg` (40%), like `blend(color, "$bg", 0.4)`.
+    `kind="info"`, "success", "warning" or "error" makes it a callout: the border and the title in the kind's
+    color (as the toasts), kept while the focus is inside.
+
+        Panel(Text("disk almost full"), title="Warning", kind="warning")
     """
 
     __slots__ = ("auto", "dim")
@@ -207,12 +213,16 @@ class Panel(Box):
         dim: bool = False,
         border: Border | bool = True,
         padding=(0, 1),
+        kind: ToastKind | None = None,
         style: StyleLike = None,
         **kwargs,
     ) -> None:
-        self.auto = focused is None and "border_style" not in kwargs
-        kwargs.setdefault("border_style", "$primary" if focused else "$border")
-        kwargs.setdefault("title_style", "bold $primary" if focused else "bold $fg")
+        if kind is not None and kind not in KIND_COLORS:
+            raise ValueError(f"Panel: unknown kind {kind!r} (options: {', '.join(KIND_COLORS)})")
+        color = KIND_COLORS[kind] if kind is not None else "$primary" if focused else None
+        self.auto = focused is None and kind is None and "border_style" not in kwargs
+        kwargs.setdefault("border_style", color or "$border")
+        kwargs.setdefault("title_style", f"bold {color or '$fg'}")
         super().__init__(*children, style=style, border=border, padding=padding, title=title, **kwargs)
         self.dim = dim
 
@@ -322,18 +332,25 @@ class Collapsible(Widget):
 
 
 class Rule(Node):
-    """Horizontal line, with an optional title: at the left, or where `align` says ("center", "right")."""
+    """Horizontal line, with an optional title: at the left, or where `align` says ("center", "right").
+
+        Rule("part", align="center")
+        Rule(border="heavy")      # the line of a border: "square" (the default), "heavy", "double", "dashed"...
+        Rule(char="~")            # any character
+    """
 
     inert = True
     __slots__ = ("align", "char", "title")
 
-    def __init__(self, title: str | None = None, *, style: StyleLike = "$border", char: str = "─",
-                 align: Side = "left", **layout) -> None:
+    def __init__(self, title: str | None = None, *, style: StyleLike = "$border", border: Border = "square",
+                 char: str | None = None, align: Side = "left", **layout) -> None:
         super().__init__(style, **layout)
         if align not in SIDES:
             raise ValueError(f"Rule: align must be one of {', '.join(SIDES)} (got {align!r})")
+        if border not in BORDERS:
+            raise ValueError(f"Rule: unknown border {border!r} (options: {', '.join(BORDERS)})")
         self.title = title
-        self.char = char
+        self.char = char if char is not None else BORDERS[border][4]
         self.align = align
 
     def _measure(self, max_w: int) -> tuple[int, int]:

@@ -9,7 +9,7 @@ from tuitela.graphics import canvas, graph, image, qrcode
 from tuitela.layout import box
 from tuitela.render import anim, node, options, style
 from tuitela.widgets.data import log, table
-from tuitela.widgets.input import form
+from tuitela.widgets.input import field, form
 
 
 @pytest.mark.parametrize(("literal", "values"), [
@@ -28,6 +28,9 @@ from tuitela.widgets.input import form
     (options.FieldKind, form.KINDS),
     (options.LogLevel, tuple(log.LEVELS)),
     (options.Ease, tuple(anim.EASES)),
+    (options.InputLook, field.LOOKS),
+    (options.ToastKind, tuple(box.KIND_COLORS)),
+    (options.Variant, node.BADGE_VARIANTS),
 ])
 def test_a_literal_lists_exactly_what_the_code_accepts(literal, values):
     assert set(get_args(literal)) == set(values)

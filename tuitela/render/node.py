@@ -17,7 +17,7 @@ from typing import Any, TypeVar, Union, get_args
 
 from .buffer import Buffer, CellStyle
 from .geometry import Rect
-from .options import Cross, Justify, Side
+from .options import Cross, Justify, Side, Variant
 from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
@@ -359,6 +359,10 @@ class Text(Node):
         Text("hello")
         Text(("tuitela", "bold $primary"), " · tasks", style="$muted")
         Text("x", Text("y", style="italic"))     # Text inside Text becomes a span
+        Text("new", badge="success")             # a chip: " new " on the variant's color
+
+    `badge` is a `Button` variant: "default" (on `$border`), "primary", "success", "warning" or "error". Only the
+    label and a space on each side take the color, however wide the text is laid out.
     """
 
     inert = True
@@ -370,8 +374,12 @@ class Text(Node):
         style: StyleLike = None,
         align: Side = "left",
         wrap: bool = True,
+        badge: Variant | None = None,
         **layout,
     ) -> None:
+        if badge is not None:
+            look = _badge(badge)
+            parts = ((" ", look), Text(*parts, style=look), (" ", look))
         if layout:
             super().__init__(style, **layout)
         else:  # no layout keywords, the common case: no dict to build and unpack
@@ -458,6 +466,16 @@ def _text_layout(s: str, w: int, wrap: bool) -> tuple[tuple[tuple[int, int, bool
             base += len(line) + 1
         lines = tuple(out)
     return lines, max((str_width(s[a:b]) + ell for a, b, ell in lines), default=0)
+
+
+BADGE_VARIANTS = get_args(Variant)
+
+
+def _badge(variant: str) -> str:
+    """The style of a badge of this variant: the colors of a solid `Button`."""
+    if variant not in BADGE_VARIANTS:
+        raise ValueError(f"unknown badge: {variant!r} (options: {', '.join(BADGE_VARIANTS)})")
+    return "bold $fg on $border" if variant == "default" else f"bold $bg on ${variant}"
 
 
 def _spans(parts: Sequence[Part]):
