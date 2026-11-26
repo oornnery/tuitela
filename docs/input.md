@@ -53,7 +53,7 @@ Forms extra: a declarative Form with validation and submit; the syntax tree next
 form = FormState((FormItem("email", "E-mail", required=True, validate=check),
                   FormItem("terms", "I accept", "check", required=True)))
 Form(m.form, on_submit=send)              # send(m, values) on a valid submit
-Tree(ast_tree(source), on_select=show_lines)     # node.data: (first, last) line
+Tree(ast_tree(source), on_pick=show_lines)     # node.data: (first, last) line
 ```
 
 Names in the sample: `ast_tree`, `Form`, `FormItem`, `FormState`, `Tree`.

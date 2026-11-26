@@ -28,11 +28,11 @@ def save_cell(m: Sheet, edit) -> Sheet:
 
 
 def plain_view(m: Sheet):
-    return Table(ROWS, columns=COLUMNS, on_select=picked, id="t")
+    return Table(ROWS, columns=COLUMNS, on_pick=picked, id="t")
 
 
 def state_view(m: Sheet):
-    return Table(m.rows, on_select=picked, on_sort=sorted_by, id="t")
+    return Table(m.rows, on_pick=picked, on_sort=sorted_by, id="t")
 
 
 def editable_view(m: Sheet):

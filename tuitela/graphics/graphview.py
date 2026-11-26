@@ -110,7 +110,7 @@ class Lines:
 
 
 class NodePick(Model):
-    """The node the keys are on in a drawing with `on_select` (kept by the App, not in the model).
+    """The node the keys are on in a drawing with `on_pick` (kept by the App, not in the model).
     ←/→ (or ↑/↓) move it, enter or space select it."""
 
     ids: tuple[str, ...] = ()
@@ -131,7 +131,7 @@ class NodePick(Model):
         if not self.ids:
             return self
         if name in PICK_KEYS:
-            return self, (("select", self.current),)
+            return self, (("pick", self.current),)
         return self.set(index=(self.index + PICK_STEPS.get(name, 0)) % len(self.ids))
 
     def on(self, ids: tuple[str, ...]) -> NodePick:
@@ -144,15 +144,15 @@ class NodePick(Model):
 
 
 class Pickable(Widget):
-    """Base of the drawings whose nodes can be picked: with `on_select`, a click on a node (or enter on the
-    node the keys are on) calls `on_select(model, node_id)`. Without it, a plain drawing (no focus)."""
+    """Base of the drawings whose nodes can be picked: with `on_pick`, a click on a node (or enter on the
+    node the keys are on) calls `on_pick(model, node_id)`. Without it, a plain drawing (no focus)."""
 
     __slots__ = ("selected",)
     own_targets = True
 
-    def __init__(self, ids: tuple[str, ...], *, selected: str | None, on_select: Callable | None, value: Any,
+    def __init__(self, ids: tuple[str, ...], *, selected: str | None, on_pick: Callable | None, value: Any,
                  key: Hashable | None, **layout) -> None:
-        super().__init__(state=NodePick(ids), key=key, value=value, on={"select": on_select}, **layout)
+        super().__init__(state=NodePick(ids), key=key, value=value, on={"pick": on_pick}, **layout)
         self.selected = selected
 
     def wired(self) -> bool:
@@ -170,7 +170,7 @@ class Pickable(Widget):
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         if isinstance(msg, Click):
             node = msg.target[1]
-            return self.state.set(index=self.state.ids.index(node)), (("select", node),)
+            return self.state.set(index=self.state.ids.index(node)), (("pick", node),)
         return super().react(msg)
 
     def _target(self, buf: Buffer, node_id: str, area: Rect) -> None:
@@ -192,20 +192,20 @@ class Pickable(Widget):
 class GraphView(Pickable):
     """Drawing of a `Graph`: boxes, orthogonal edges with junctions, arrows and labels.
 
-        GraphView(graph, selected=m.node, on_select=show)        # show(m, node_id)
+        GraphView(graph, selected=m.node, on_pick=show)        # show(m, node_id)
 
-    `selected` is highlighted with `$primary`. With `on_select` a click on a node, or ←/→ and enter while it
-    has the focus, calls `on_select(model, node_id)`. With `id`, each node is a click target `(id, node_id)`.
+    `selected` is highlighted with `$primary`. With `on_pick` a click on a node, or ←/→ and enter while it
+    has the focus, calls `on_pick(model, node_id)`. With `id`, each node is a click target `(id, node_id)`.
     It does not scroll on its own: for graphs larger than the screen, use `Viewport`.
     """
 
     __slots__ = ("graph",)
 
-    def __init__(self, graph: Graph, *, selected: str | None = None, on_select: Callable | None = None,
+    def __init__(self, graph: Graph, *, selected: str | None = None, on_pick: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, id: Hashable | None = None, **layout) -> None:
         if not isinstance(graph, Graph):
             raise TypeError(f"GraphView: expected a Graph, got {type(graph).__name__}")
-        super().__init__(tuple(n.id for n in graph.nodes), selected=selected, on_select=on_select, value=value,
+        super().__init__(tuple(n.id for n in graph.nodes), selected=selected, on_pick=on_pick, value=value,
                          key=key, id=id, **layout)
         self.graph = graph
 

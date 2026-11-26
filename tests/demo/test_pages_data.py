@@ -34,7 +34,7 @@ def test_lists_wheel_moves_the_mark_with_no_code(open_page):
 def test_table_sorts_selects_edits_and_searches(open_page):
     t = open_page(table.PAGE)
     t.press("down", " ")
-    assert t.model.note == "on_select: Go (2009)"  # sorted by language: Elixir, Go...
+    assert t.model.note == "on_pick: Go (2009)"  # sorted by language: Elixir, Go...
     t.press("right", "enter", "ctrl+a").type("1999").press("enter")
     assert ("Go", "1999", "imperative", "static") in t.model.langs and "on_edit" in t.model.note
     t.press("s")

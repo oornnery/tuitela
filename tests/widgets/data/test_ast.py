@@ -66,7 +66,7 @@ def show(m: Screen, node) -> Screen:
 
 def view(m: Screen):
     lines = set(range(m.span[0], m.span[1] + 1)) if m.span else set()
-    return Row(Tree(ast_tree(SOURCE), on_select=show, on_toggle=show, id="ast", grow=1),
+    return Row(Tree(ast_tree(SOURCE), on_pick=show, on_toggle=show, id="ast", grow=1),
                Code(SOURCE, highlight_lines=lines, grow=1))
 
 

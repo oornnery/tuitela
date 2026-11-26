@@ -1,9 +1,9 @@
 """Tree, TreeState, TreeNode and `flatten_tree`: an expandable tree, also over the file system.
 
-    Tree(roots, on_select=show, on_toggle=opened)          # plain roots: the App keeps the mark and what is open
+    Tree(roots, on_pick=show, on_toggle=opened)          # plain roots: the App keeps the mark and what is open
     tree: TreeState = TreeState(roots, expanded={"src"})   # in the model, when the app needs them
-    Tree(m.tree, on_select=show, on_move=marked)           # ↑/↓, ←/→ close/open, enter, clicks, wheel
-    Tree(file_roots("."), on_select=open_node)             # the file system: folders load when they open
+    Tree(m.tree, on_pick=show, on_move=marked)           # ↑/↓, ←/→ close/open, enter, clicks, wheel
+    Tree(file_roots("."), on_pick=open_node)             # the file system: folders load when they open
     Tree(json_tree(data)) / Tree(ast_tree(source))         # a JSON value, Python source
 """
 
@@ -143,7 +143,7 @@ class TreeState(Model):
 
     Keys (routed by the App to the focused `Tree`): ↑/↓ (k/j), pgup/pgdn, home/end move; → (l) opens or goes to the
     first child, ← (h) closes or goes to the parent; enter or space opens/closes a folder ("toggle", node) and
-    reports ("select", node) on a leaf. Children of a node with `load` are loaded once, when it opens.
+    reports ("pick", node) on a leaf. Children of a node with `load` are loaded once, when it opens.
     """
 
     roots: tuple = ()
@@ -227,13 +227,13 @@ class TreeState(Model):
         return self if step is None else self.to(step)
 
     def pick(self) -> tuple[TreeState, Events]:
-        """enter on the marked node: a folder opens or closes ("toggle"), a leaf is chosen ("select")."""
+        """enter on the marked node: a folder opens or closes ("toggle"), a leaf is chosen ("pick")."""
         node = self.current
         if node is None:
             return self, ()
         if node.expandable:
             return self.toggle(), (("toggle", node),)
-        return self, (("select", node),)
+        return self, (("pick", node),)
 
 
 # ---------------------------------------------------------------- widget
@@ -242,13 +242,13 @@ class TreeState(Model):
 class Tree(Widget):
     """Tree with expandable/collapsible nodes.
 
-        Tree(roots, on_select=show, on_toggle=opened)      # plain roots: the App keeps the mark and the open nodes
-        Tree(m.tree, on_select=show, on_move=marked)       # m.tree: a TreeState
-        Tree(file_roots("."), on_select=open_node)         # node.data: the Path
+        Tree(roots, on_pick=show, on_toggle=opened)      # plain roots: the App keeps the mark and the open nodes
+        Tree(m.tree, on_pick=show, on_move=marked)       # m.tree: a TreeState
+        Tree(file_roots("."), on_pick=open_node)         # node.data: the Path
         Tree(json_tree(data)) / Tree(ast_tree(source))     # node.key: "$.users[0]"; node.data: the line span
 
     enter, space or a click on the marked row opens/closes a folder (`on_toggle(model, node)`) or chooses a leaf
-    (`on_select(model, node)`); a click on another row marks it. The wheel moves the mark. Each time the mark
+    (`on_pick(model, node)`); a click on another row marks it. The wheel moves the mark. Each time the mark
     moves to another row (keys, wheel, click) `on_move(model, node)` is called. With no rows it shows `empty`.
     Plain roots in a layout that does not give the tree its height (no `grow`, no `height`) need an `id` or
     `key`, so the App finds what is open before it measures the tree.
@@ -257,14 +257,14 @@ class Tree(Widget):
     __slots__ = ("_view", "empty")
     own_targets = True
 
-    def __init__(self, roots: TreeState | Sequence[TreeNode], *, on_select: Callable | None = None,
+    def __init__(self, roots: TreeState | Sequence[TreeNode], *, on_pick: Callable | None = None,
                  on_toggle: Callable | None = None, on_move: Callable | None = None, empty: str | Node = "",
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
         state = roots if isinstance(roots, TreeState) else TreeState(tuple(roots))
         if not isinstance(roots, TreeState) and key is None:
             key = layout.get("id")  # kept by the App: with an id it is found before it is measured
         super().__init__(style, state=state, key=key, value=value,
-                         on={"select": on_select, "toggle": on_toggle, "move": on_move}, **layout)
+                         on={"pick": on_pick, "toggle": on_toggle, "move": on_move}, **layout)
         self.empty = empty
         self._view: Rows | None = None
 

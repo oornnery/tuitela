@@ -26,7 +26,7 @@ def view(m: Choose):
         yield markup(f"[bold]?[/] {m.question} [$primary]{m.chosen}[/]")
         return
     yield markup(f"[bold $primary]?[/] {m.question}")
-    yield List(m.options, on_select=pick)
+    yield List(m.options, on_pick=pick)
     yield Footer()
 
 

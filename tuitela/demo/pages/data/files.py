@@ -44,14 +44,14 @@ def view(s: State):
         path.name if path is not None else "preview")
     with Row(gap=1, grow=1):
         with Panel(title=ROOT.name, width="35%"):
-            yield Tree(s.tree, on_select=picked)
+            yield Tree(s.tree, on_pick=picked)
         with Panel(title=title, grow=1):
             yield Viewport(preview(path), focusable=True, key=title)
 
 
 PAGE = Page("Files", "Data", "Lazy Tree of the real folder and a preview with Code/Markdown", view, '''
 tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they open
-Tree(m.tree, on_select=open_file)       # → ← open and close, enter on a file picks it
+Tree(m.tree, on_pick=open_file)       # → ← open and close, enter on a file picks it
 m.tree.current.data                     # the marked Path
 Viewport(Code(text, language="python", line_numbers=True))   # scrolls by itself
 ''', State())

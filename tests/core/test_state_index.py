@@ -60,9 +60,9 @@ def noop(m):
 
 
 def lists_view(m: Extra):
-    extra = [Table((("x", 1),), columns=("name", "n"), on_select=noop)] if m.extra else []
-    return Col(*extra, Table((("r1", 1), ("r2", 2)), columns=("name", "n"), on_select=noop),
-               List(("a", "b", "c", "d"), on_select=noop))
+    extra = [Table((("x", 1),), columns=("name", "n"), on_pick=noop)] if m.extra else []
+    return Col(*extra, Table((("r1", 1), ("r2", 2)), columns=("name", "n"), on_pick=noop),
+               List(("a", "b", "c", "d"), on_pick=noop))
 
 
 def test_a_widget_of_another_type_drawn_earlier_leaves_the_kept_state_and_the_focus_in_place():

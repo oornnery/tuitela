@@ -98,7 +98,7 @@ def body(m: Editor):
     with Row(grow=1):
         if m.tree is not None:
             with Panel(title=m.root.name, width=TREE_WIDTH, padding=0):
-                yield Tree(m.tree, on_select=picked)
+                yield Tree(m.tree, on_pick=picked)
         yield editor
         yield Overview(editor)
 
@@ -120,5 +120,5 @@ def screen(m: Editor):
     if m.results:
         title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
         with Panel(title=title, height=RESULTS_ROWS, padding=0):
-            yield List(m.hits, render=hit_row, on_select=jump)
+            yield List(m.hits, render=hit_row, on_pick=jump)
 

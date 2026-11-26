@@ -67,7 +67,7 @@ Diagram("""
 flow right
   A[Start] --> B{Decision}
   B -->|yes| C(Process)
-""", selected=m.node, on_select=mark)     # mark(m, "B"): a click or ←/→ and enter
+""", selected=m.node, on_pick=mark)     # mark(m, "B"): a click or ←/→ and enter
 GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")))  # in code
 SequenceView(Sequence(("Client", "API")).message("Client", "API", "GET"))
 ```

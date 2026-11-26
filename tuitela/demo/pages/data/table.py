@@ -26,7 +26,7 @@ class State(Model):
 
 
 def selected(s: State, row: tuple[str, ...]) -> State:
-    return s.set(note=f"on_select: {row[0]} ({row[1]})")
+    return s.set(note=f"on_pick: {row[0]} ({row[1]})")
 
 
 def sorted_by(s: State, sort: tuple[int, bool]) -> State:
@@ -44,7 +44,7 @@ def edited(s: State, cell: tuple[int, int, str]) -> State:
 def view(s: State):
     with Col(gap=1, grow=1):
         with Panel(title=f"{len(s.table)} of {len(s.langs)} languages", grow=1):
-            yield Table(s.table, editable=True, zebra=True, align=ALIGN, on_select=selected, on_sort=sorted_by,
+            yield Table(s.table, editable=True, zebra=True, align=ALIGN, on_pick=selected, on_sort=sorted_by,
                         on_edit=edited)
         yield Text(s.note, style="$muted")
 
@@ -66,7 +66,7 @@ def sort_next(s: State) -> State:
 
 PAGE = Page("Table", "Data", "TableState: stripes, sorting, selection, cell editing and search", view, '''
 rows: TableState = TableState(("name", "year"), ROWS)      # in the model
-Table(m.rows, editable=True, zebra=True, on_select=show, on_sort=sorted_by,
+Table(m.rows, editable=True, zebra=True, on_pick=show, on_sort=sorted_by,
       on_edit=save_cell)        # save_cell(m, (row, column, text))
 m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ''', State(), update, searchable=True)

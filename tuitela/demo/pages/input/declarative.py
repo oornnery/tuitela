@@ -56,7 +56,7 @@ def view(s: State):
             yield Text(f"sent: {s.sent}" if s.sent else "fill in and press enter on the button", style="$muted")
         with Col(grow=1):
             with Panel(title="Tree(ast_tree(source))", grow=1):
-                yield Tree(ast_tree(SAMPLE), on_select=show_lines)
+                yield Tree(ast_tree(SAMPLE), on_pick=show_lines)
             with Panel(title="code"):
                 yield Code(SAMPLE, highlight_lines=lines)
             yield Text("↑/↓ move · enter marks the lines · →/← open and close", style="$muted")
@@ -66,5 +66,5 @@ PAGE = Page("Forms extra", "Input", "Declarative Form with validation; a syntax 
 form = FormState((FormItem("email", "E-mail", required=True, validate=check),
                   FormItem("terms", "I accept", "check", required=True)))
 Form(m.form, on_submit=send)              # send(m, values) on a valid submit
-Tree(ast_tree(source), on_select=show_lines)     # node.data: (first, last) line
+Tree(ast_tree(source), on_pick=show_lines)     # node.data: (first, last) line
 ''', State())

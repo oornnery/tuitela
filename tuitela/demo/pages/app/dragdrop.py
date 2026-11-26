@@ -58,13 +58,13 @@ def other(name: str) -> str:
 
 
 def move_card(s: State, name: str) -> State:
-    """enter on a card (`on_select`, with the list name as `value`) moves it to the other list."""
+    """enter on a card (`on_pick`, with the list name as `value`) moves it to the other list."""
     return s.with_lists(move_between(s.lists(), (name, getattr(s, name).index), other(name)))
 
 
 def column(s: State, name: str) -> Panel:
     cards = getattr(s, name)
-    body = List(cards, on_select=move_card, value=name, drag=s.cards, id=name, empty="drop here")
+    body = List(cards, on_pick=move_card, value=name, drag=s.cards, id=name, empty="drop here")
     return Panel(Box(body, id=name, height=LIST_ROWS), title=f"{name} ({len(cards)})", grow=1)
 
 

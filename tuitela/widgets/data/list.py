@@ -1,8 +1,8 @@
-"""`List` and `ListState`: a list with a marked item, wired to the App (keys, clicks, wheel, `on_select`).
+"""`List` and `ListState`: a list with a marked item, wired to the App (keys, clicks, wheel, `on_pick`).
 
 todos: ListState = ListState((Todo("a"), Todo("b")))                    # in the model
-List(m.todos, render=item, on_select=toggle, empty="nothing to do")     # in the view: toggle(m, todo)
-List(("a", "b", "c"), on_select=picked)                                 # plain items: the App keeps the index
+List(m.todos, render=item, on_pick=toggle, empty="nothing to do")     # in the view: toggle(m, todo)
+List(("a", "b", "c"), on_pick=picked)                                 # plain items: the App keeps the index
 List(m.langs, multi=True, on_change=chosen)                             # checkboxes: chosen(m, items)
 
 `Rows` draws the rows (the marked one, the scroll) for `List` and the widgets and dialogs that list items.
@@ -34,7 +34,7 @@ class ListState(Model):
         m.langs.chosen_items                                     # the checked items, in order
 
     Keys (routed by the App to the focused `List`): ↑/↓ (k/j), pgup/pgdn, home/end; enter or space reports
-    ("select", item). The index and the chosen items stay on the same items when the items change.
+    ("pick", item). The index and the chosen items stay on the same items when the items change.
     """
 
     items: tuple = ()
@@ -111,7 +111,7 @@ class ListState(Model):
 
     def handle(self, msg: Any) -> ListState | tuple[ListState, tuple[tuple[str, Any], ...]]:
         if getattr(msg, "name", None) in PICK_KEYS:
-            return (self, (("select", self.current),)) if self.items else self
+            return (self, (("pick", self.current),)) if self.items else self
         step = row_step(msg, self.index, len(self.items))
         return self if step is None else self.to(step)
 
@@ -124,11 +124,11 @@ MULTI_HINTS = (("↑/↓", "move"), ("space", "check"), ("a", "all"), ("n", "non
 class List(Widget):
     """A list with a marked item; scrolls to keep it visible.
 
-        List(m.todos, render=item, on_select=toggle, empty="nothing to do")    # m.todos: ListState
-        List(("a", "b", "c"), on_select=picked)                                # the App keeps the index
+        List(m.todos, render=item, on_pick=toggle, empty="nothing to do")    # m.todos: ListState
+        List(("a", "b", "c"), on_pick=picked)                                # the App keeps the index
         List(m.langs, multi=True, on_change=chosen)                            # chosen(m, checked items)
 
-    enter, space or a click on the marked item calls `on_select(model, item)` (a click on another item marks
+    enter, space or a click on the marked item calls `on_pick(model, item)` (a click on another item marks
     it first). `render(item)` returns a str or Text. The wheel moves the mark.
 
     `multi=True` draws a checkbox on each item: space or a click checks or unchecks it, `a` checks all, `n`
@@ -141,12 +141,12 @@ class List(Widget):
     __slots__ = ("drag", "empty", "marker", "multi", "render_item", "selected_style")
 
     def __init__(self, items: ListState | Sequence[Any], *, render: ItemRender | None = None,
-                 on_select: Callable | None = None, on_change: Callable | None = None, multi: bool = False,
+                 on_pick: Callable | None = None, on_change: Callable | None = None, multi: bool = False,
                  empty: str | Node = "", value: Any = UNSET, key: Hashable | None = None, marker: str = "›",
                  selected_style: StyleLike = SELECTED, style: StyleLike = None, drag: Drag | None = None,
                  **layout) -> None:
         state = items if isinstance(items, ListState) else ListState(tuple(items))
-        super().__init__(style, state=state, key=key, value=value, on={"select": on_select, "change": on_change},
+        super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick, "change": on_change},
                          **layout)
         self.render_item = render
         self.multi = multi
@@ -172,7 +172,7 @@ class List(Widget):
         name = getattr(msg, "name", None)
         if self.multi and name in CHECK_KEYS:
             return True
-        if name in PICK_KEYS and "select" not in self.on:
+        if name in PICK_KEYS and "pick" not in self.on:
             return False
         return self.state.handles(msg)
 
@@ -185,7 +185,7 @@ class List(Widget):
                 return self._checked(state.to(i).toggle(i))
             if i != state.index:
                 return state.to(i), ()
-            return state, (("select", state.current),)
+            return state, (("pick", state.current),)
         if self.multi and name in CHECK_KEYS:
             everything = frozenset(range(len(state.items)))
             new = state.toggle() if name == " " else state.set(chosen=everything if name == "a" else frozenset())

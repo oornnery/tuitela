@@ -1,4 +1,4 @@
-"""`json_tree`: JSON data as tree nodes, for `Tree(json_tree(data), on_select=show)`."""
+"""`json_tree`: JSON data as tree nodes, for `Tree(json_tree(data), on_pick=show)`."""
 
 from __future__ import annotations
 

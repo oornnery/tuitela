@@ -1,4 +1,4 @@
-"""Diagram, GraphView and SequenceView: `on_select` by click or by keys, with no id and no update."""
+"""Diagram, GraphView and SequenceView: `on_pick` by click or by keys, with no id and no update."""
 
 from tuitela import App, Col, Model
 from tuitela.core.keys import Click
@@ -30,7 +30,7 @@ def show(m: Picked, node: str) -> Picked:
 
 
 def view(m: Picked):
-    return Col(Diagram(m.source, selected=m.node, on_select=show))
+    return Col(Diagram(m.source, selected=m.node, on_pick=show))
 
 
 def spot(t: Tester, node: str):
@@ -38,7 +38,7 @@ def spot(t: Tester, node: str):
     return rect.x + 1, rect.y + 1
 
 
-def test_a_click_on_a_node_calls_on_select():
+def test_a_click_on_a_node_calls_on_pick():
     t = Tester(App(Picked(), view), (60, 12))
     t.send(Click(*spot(t, "B")))
     assert t.model.node == "B"
@@ -46,7 +46,7 @@ def test_a_click_on_a_node_calls_on_select():
 
 def test_keys_move_the_mark_and_enter_selects():
     t = Tester(App(Picked(), view), (60, 12))
-    assert t.focus is not None  # the diagram is focusable once it has on_select
+    assert t.focus is not None  # the diagram is focusable once it has on_pick
     t.press("right", "right", "enter")
     assert t.model.node == "C"
     t.press("left", " ")
@@ -61,9 +61,9 @@ def test_sequence_participants_are_picked_the_same_way():
     assert t.model.node == "Client"
 
 
-def test_without_on_select_the_drawing_takes_no_part_in_focus():
+def test_without_on_pick_the_drawing_takes_no_part_in_focus():
     graph = Graph().add(GraphNode("a"))
-    assert not GraphView(graph).wired() and GraphView(graph, on_select=show).wired()
+    assert not GraphView(graph).wired() and GraphView(graph, on_pick=show).wired()
     assert not SequenceView(Sequence().message("A", "B", "hi")).wired()
     assert GraphView(graph, id="g").state == NodePick(("a",))
 
