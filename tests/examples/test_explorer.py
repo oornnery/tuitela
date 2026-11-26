@@ -278,3 +278,11 @@ def test_e_opens_the_marked_file_in_the_editor(t, monkeypatch):
     assert cmd.argv == ("nano", "-w", str(t.model.path))
     t.press("e")  # headless: nothing runs, the explorer goes on
     assert t.running
+
+
+def test_an_svg_is_drawn_as_a_picture(tmp_path):
+    from tuitela import Image
+
+    (tmp_path / "dot.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><circle cx="2" '
+                                      'cy="2" r="2" fill="red"/></svg>')
+    assert isinstance(preview.preview(tmp_path, tmp_path / "dot.svg"), Image)

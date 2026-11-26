@@ -6,6 +6,11 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- SVG with no dependency: `Image("x.svg")` draws a screen captured by tuitela back as its cells, and any other
+  SVG as a picture (rect, circle, ellipse, line, polyline, polygon, path with curves and arcs, solid fill and
+  stroke, opacity, groups, transforms; no gradients, filters, masks, CSS or font text). `decode_svg` in
+  `tuitela.widget`. A file over 2 MB or with a DTD is refused. The Files page and the explorer show them (`s`
+  shows the source on the Files page).
 - GIF images: `decode_gif` (in `tuitela.widget`) and `Image("a.gif")` (the first frame). The gallery's Files page
   and the explorer example show PNG, GIF and PPM files as pictures; SVG as text.
 - `Image(protocol="auto")` picks sixel in Windows Terminal (`WT_SESSION`; version 1.22 or later).

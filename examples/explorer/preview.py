@@ -23,7 +23,8 @@ MAX_PREVIEW = 40_000  # bytes of text shown
 HEX_BYTES = 4096  # bytes shown in the hex dump
 HEX_ROW = 16
 PRINTABLE = range(0x20, 0x7F)
-DRAWN = (".png", ".gif", ".ppm", ".pnm")
+DRAWN = (".png", ".gif", ".ppm", ".pnm", ".svg")
+VECTOR = ".svg"  # drawn by Image itself: a tuitela capture as its cells, any other as a picture
 SNIFF = 32  # bytes read to tell a binary or an image header
 PNG_HEAD = b"\x89PNG\r\n\x1a\n"
 PNG_SIZE = slice(16, 24)  # width and height in the IHDR chunk
@@ -156,6 +157,13 @@ def picture(data: bytes, size: int) -> Node:
     return Image(small, protocol="auto")
 
 
+def vector(data: bytes, size: int) -> Node:
+    """An SVG: Image reads it (and refuses one too large or with a DTD, shown as its message)."""
+    if size > MAX_IMAGE_BYTES:
+        return message(f"image too large to preview here ({human(size)})")
+    return Image(data, protocol="auto")
+
+
 def read_limit(path: Path, draw: bool) -> int:
     suffix = path.suffix.lower()
     if suffix in DRAWN:
@@ -178,7 +186,9 @@ def preview(root: Path, path: Path, hidden: bool = False, *, draw: bool = True) 
         return message("not a regular file (a pipe, socket or device): not read")
     if path.suffix.lower() not in DRAWN:
         return content(path, *head)
-    return picture(*head) if draw else message("image: drawn when it is marked in the tree")
+    if not draw:
+        return message("image: drawn when it is marked in the tree")
+    return vector(*head) if path.suffix.lower() == VECTOR else picture(*head)
 
 
 def content(path: Path, data: bytes, size: int) -> Node:

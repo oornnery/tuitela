@@ -1,11 +1,14 @@
-"""Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image."""
+"""Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image. An SVG is a
+picture (a tuitela capture comes back as its own cells); `s` shows its source instead."""
 
 from __future__ import annotations
 
 import struct
 from pathlib import Path
 
-from .... import Code, Image, Markdown, Model, Panel, Row, Text, Tree, TreeNode, TreeState, Viewport, file_roots
+from .... import Code, Image, Markdown, Model, Panel, Row, Text, Tree, TreeNode, TreeState, Update, Viewport, file_roots
+from ....graphics.image import load_screen
+from ....graphics.svg.read import is_svg
 from ...page import Page
 
 ROOT = Path.cwd()
@@ -17,12 +20,21 @@ PNG_SIZE, GIF_SIZE = slice(16, 24), slice(6, 10)  # width and height in the PNG'
 PPM_SUFFIXES = (".ppm", ".pnm")
 PPM_BYTES_PER_PIXEL = 3  # P6; the text form (P3) is larger, so its pixel count is overestimated
 PREVIEW_PIXELS = 1024 * 512  # larger images are not decoded here: pure Python takes up to half a second for this
-SVG_NOTE = "SVG: vector image, shown as text"  # no rasterizer without a dependency
+SVG_SUFFIX = ".svg"
 
 
 class State(Model):
     tree: TreeState = TreeState(file_roots(ROOT))  # each folder lists its entries the first time it opens
     opened: str = ""
+    source: bool = False  # an SVG's text instead of its picture (s)
+
+
+update = Update()
+
+
+@update.key("s", help="svg: picture / source")
+def toggle_source(s: State) -> State:
+    return s.set(source=not s.source)
 
 
 def picked(s: State, node: TreeNode) -> State:
@@ -52,7 +64,16 @@ def picture(path: Path, head: bytes, size: int):
     return Image(str(path), protocol="auto")
 
 
-def preview(path: Path | None):
+def svg_preview(path: Path, data: bytes, source: bool):
+    """An SVG: a tuitela capture as its cells (it scrolls), any other as a picture, or its text with `s`."""
+    if source:
+        return Code(data.decode("utf-8", errors="replace"), line_numbers=True)
+    if load_screen(str(path)) is not None:
+        return Viewport(Image(str(path)), sideways=True, focusable=True, key=str(path))
+    return Image(str(path), protocol="auto")
+
+
+def preview(path: Path | None, source: bool = False):
     if path is None:
         return Text("")
     try:
@@ -63,6 +84,8 @@ def preview(path: Path | None):
         size = path.stat().st_size
     except OSError as e:
         return Text(f"could not read it: {e}", style="$error")
+    if path.suffix.lower() == SVG_SUFFIX and is_svg(data):
+        return svg_preview(path, data, source)
     if is_image(path, data):
         return picture(path, data, size)
     if b"\0" in data:
@@ -74,20 +97,20 @@ def preview(path: Path | None):
 def title(s: State, path: Path | None) -> str:
     if path is None:
         return "preview"
-    parts = [path.name] + ([SVG_NOTE] if path.suffix.lower() == ".svg" else [])
+    parts = [path.name] + (["s: picture or source"] if path.suffix.lower() == SVG_SUFFIX else [])
     return " · ".join(parts + ([f"enter opened {s.opened}"] if s.opened else []))
 
 
 def view(s: State):
     node = s.tree.current
     path = node.data if node is not None else None
-    body, name = preview(path), title(s, path)
+    body, name = preview(path, s.source), title(s, path)
     with Row(gap=1, grow=1):
         with Panel(title=ROOT.name, width="35%"):
             yield Tree(s.tree, on_pick=picked)
         with Panel(title=name, grow=1):
             # an image fits the panel as it is: a scrolled picture could not carry real pixels
-            yield body if isinstance(body, Image) else Viewport(body, focusable=True, key=name)
+            yield body if isinstance(body, (Image, Viewport)) else Viewport(body, focusable=True, key=name)
 
 
 PAGE = Page("Files", "Data", "Lazy Tree of the real folder and a preview with Code, Markdown or Image", view, '''
@@ -95,5 +118,5 @@ tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they op
 Tree(m.tree, on_pick=open_file)       # → ← open and close, enter on a file picks it
 m.tree.current.data                     # the marked Path
 Viewport(Code(text, language="python", line_numbers=True))   # scrolls by itself
-Image(str(path), protocol="auto")       # PNG, GIF, PPM: real pixels or half blocks
-''', State())
+Image(str(path), protocol="auto")    # PNG, GIF, PPM, SVG: pixels or half blocks
+''', State(), update)

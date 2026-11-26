@@ -63,7 +63,8 @@ The whole page: [tuitela/demo/pages/data/tabs.py](../tuitela/demo/pages/data/tab
 
 ## Files
 
-Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image.
+Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image. An SVG is a
+picture (a tuitela capture comes back as its own cells); `s` shows its source instead.
 
 ![Files](images/pages/data-files.gif)
 
@@ -72,7 +73,7 @@ tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they op
 Tree(m.tree, on_pick=open_file)       # → ← open and close, enter on a file picks it
 m.tree.current.data                     # the marked Path
 Viewport(Code(text, language="python", line_numbers=True))   # scrolls by itself
-Image(str(path), protocol="auto")       # PNG, GIF, PPM: real pixels or half blocks
+Image(str(path), protocol="auto")    # PNG, GIF, PPM, SVG: pixels or half blocks
 ```
 
 Names in the sample: `Code`, `file_roots`, `Image`, `Tree`, `TreeState`, `Viewport`.
