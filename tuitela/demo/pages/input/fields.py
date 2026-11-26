@@ -1,10 +1,12 @@
-"""Fields: variations of Input and TextArea, a masked Input and a code editor with highlighting."""
+"""Fields: variations of Input and TextArea, a masked Input, a code editor with highlighting and the looks of an
+Input (its own box with a label, a line under it, a filled block)."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from .... import Field, Input, Model, Panel, Row, Text, TextArea, fx
+from ....render.options import InputLook
 from ....widgets.input.mask import unmask
 from ...page import Page
 
@@ -30,12 +32,14 @@ KINDS: tuple[tuple[str, bool, dict[str, Any], str], ...] = (
 )
 EDITOR = len(KINDS) - 1
 PHONE = "(00) 00000-0000"  # 0 a digit; the rest is typed for you
+LOOKS: tuple[InputLook, ...] = ("box", "underline", "filled")  # "plain", the default, is above
 
 
 class State(Model):
     fields: tuple[Field, ...] = tuple(Field(v, 0 if i == EDITOR else -1, multiline=multi)
                                       for i, (_, multi, _, v) in enumerate(KINDS))
     phone: Field = Field()  # masked: it holds the formatted text; `unmask` gives the digits
+    looks: tuple[Field, ...] = tuple(Field() for _ in LOOKS)
 
 
 def leave(s: State, i: int):
@@ -63,6 +67,9 @@ def view(s: State):
         yield panel(2, grow=1, height=5)
         yield panel(3, grow=1, height=5)
     yield panel(EDITOR, grow=1)
+    with Row(gap=1):
+        for i, look in enumerate(LOOKS):
+            yield Input(s.looks[i], look=look, label="Shell", placeholder=f'look="{look}"', grow=1)
 
 
 PAGE = Page("Fields", "Input", "variations of Input and TextArea, a masked input and a code editor", view, '''
@@ -70,4 +77,5 @@ Input(m.text, placeholder="type something…")    Input(m.password, password=Tru
 Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
 TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
 TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
+Input(m.cmd, look="box", label="Shell")    # also look="underline" and look="filled"
 ''', State())

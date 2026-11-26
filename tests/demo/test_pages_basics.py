@@ -130,3 +130,14 @@ def test_alignment_page_shows_align_justify_and_the_height_limits(open_page):
     limited = next(i for i, line in enumerate(lines) if "max_height=6" in line)
     top = next(i for i, line in enumerate(lines) if "─ grow=1 ─" in line)
     assert limited - top + 1 == align.COLUMN_ROWS  # stopped at its max_height, not stretched to the row
+
+
+def test_boxes_show_a_callout_per_kind_and_a_badge_per_variant(open_page):
+    screen = open_page(boxes.PAGE).screen()
+    assert all(f"─ {kind.capitalize()} ─" in screen for kind in boxes.KINDS)
+    assert "badge=variant):  default   primary   success   warning   error" in screen
+
+
+def test_frame_rules_draw_the_lines_of_the_borders(open_page):
+    screen = open_page(frame.PAGE).screen()
+    assert "━━ heavy ━━" in screen and "╌╌ dashed ╌╌" in screen and "══ char ══" in screen
