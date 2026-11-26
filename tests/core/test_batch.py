@@ -1,6 +1,6 @@
 """Messages read together (one terminal read): `Tester.batch` goes through the App's own batch handling."""
 
-from tuitela import App, Col, Field, Input, Key, Model, Text, Update, fx
+from tuitela import App, AppKeys, Col, Field, Input, Key, Model, Text, Update, fx
 from tuitela.core.app import _Tick
 from tuitela.render import node
 from tuitela.testing import Tester
@@ -61,7 +61,7 @@ def lines_view(m: Lines):
 
 
 def test_inline_keys_read_together_reach_the_input_after_the_view_grew():
-    t = Tester(App(Lines(), {}, lines_view, inline=True, quit_keys=()), (40, 20))
+    t = Tester(App(Lines(), {}, lines_view, inline=True, keys=AppKeys(quit=())), (40, 20))
     t.batch(*(Key(k) for k in [*"ab", "enter", *"cd", "enter", *"ef"]))
     assert t.model.lines == ("ab", "cd") and t.model.draft.value == "ef"
 
@@ -70,7 +70,7 @@ def test_a_burst_of_keys_into_one_input_builds_one_frame(monkeypatch):
     built = []
     original = node.render
     monkeypatch.setattr("tuitela.core.draw.render", lambda *a, **k: built.append(1) or original(*a, **k))
-    t = Tester(App(Lines(), {}, lines_view, quit_keys=()), (40, 5))
+    t = Tester(App(Lines(), {}, lines_view, keys=AppKeys(quit=())), (40, 5))
     built.clear()
     t.batch(*(Key(k) for k in "hello"))
     assert t.model.draft.value == "hello" and "hello" in t.screen()
@@ -78,7 +78,7 @@ def test_a_burst_of_keys_into_one_input_builds_one_frame(monkeypatch):
 
 
 def test_a_key_after_a_submit_in_a_burst_still_rebuilds_first():
-    t = Tester(App(Lines(), {}, lines_view, quit_keys=()), (40, 6))
+    t = Tester(App(Lines(), {}, lines_view, keys=AppKeys(quit=())), (40, 6))
     t.batch(*(Key(k) for k in [*"ab", "enter", *"cd"]))
     assert t.model.lines == ("ab",) and t.model.draft.value == "cd"
 

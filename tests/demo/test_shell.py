@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Click, Key, MouseMove, Release, demo
+from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo
 from tuitela.testing import Tester
 
 SIZE = (120, 36)
@@ -13,7 +13,7 @@ def section_of(name: str) -> int:
 
 
 def gallery(name: str = "Text") -> Tester:
-    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_keys=(),
+    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, keys=AppKeys(quit=()),
               confirm_quit=demo.app.quit_question)
     return Tester(app, SIZE)
 

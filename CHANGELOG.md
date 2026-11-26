@@ -58,6 +58,10 @@ change in any minor version.
   demo uses them: its menu no longer takes the room of the page.
 
 ### Changed (breaking)
+- Every widget state is named `<Widget>State`: `AutocompleteState` (was `Suggest`), `CalendarState` (was
+  `DateState`) and `SplitPaneState` (was `SplitState`).
+- The App's own keys are one argument: `App(..., keys=AppKeys(quit=("q", "ctrl+c"), theme="ctrl+t",
+  screenshot=None, record=None))` replaces `quit_keys`, `theme_key`, `screenshot_key` and `record_key`.
 - What you need to write a widget is in `tuitela.widget`: `Node`, `Widget`, `Component`, `Buffer`, `Rect`,
   `frame_now`, and the pieces `BrailleCanvas`, `Copies`, `slide`, `area_text`, `decode_png` and `decode_ppm`.
   These names are no longer at the top of `tuitela`.

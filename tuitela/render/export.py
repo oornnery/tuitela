@@ -3,7 +3,7 @@
     from tuitela.export import to_svg
     open("tuitela.svg", "w").write(to_svg(app.frame((100, 30))))
 
-`App(screenshot_key="f12")` saves an SVG of the current frame when the key is pressed.
+`App(keys=AppKeys(screenshot="f12"))` saves an SVG of the current frame when the key is pressed.
 """
 
 from __future__ import annotations

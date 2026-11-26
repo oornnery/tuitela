@@ -100,8 +100,10 @@ Where each name of the public API is shown:
 |---|---|
 | `Align` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) |
 | `App` | [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
+| `AppKeys` | [Tools](app.md#tools) · [Themes](app.md#themes) |
 | `ast_tree` | [Forms extra](input.md#forms-extra) |
 | `Autocomplete` | [Autocomplete](input.md#autocomplete) |
+| `AutocompleteState` | [Autocomplete](input.md#autocomplete) |
 | `BarChart` | [Charts](visual.md#charts) |
 | `BigText` | [BigText](visual.md#bigtext) |
 | `blend` | [Animations](visual.md#animations) |
@@ -203,7 +205,6 @@ Where each name of the public API is shown:
 | `Stack` | [Alignment](basics.md#alignment) |
 | `Stepper` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Style` | [Text](basics.md#text) |
-| `Suggest` | [Autocomplete](input.md#autocomplete) |
 | `Switch` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Table` | [Layout extras](basics.md#layout-extras) · [Table](data.md#table) · [Data extras](data.md#data-extras) |
 | `TableState` | [Table](data.md#table) |

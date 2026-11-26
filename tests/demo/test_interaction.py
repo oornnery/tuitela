@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tuitela import Autocomplete, Click, Key, KeyValueEditor, KeyValueState, SelectState, Suggest, demo
+from tuitela import Autocomplete, AutocompleteState, Click, Key, KeyValueEditor, KeyValueState, SelectState, demo
 
 
 @pytest.mark.parametrize("name", [p.name for p in demo.PAGES])
@@ -18,11 +18,11 @@ def test_code_sample_fits_the_code_box(name: str):
 
 def test_suggest_click_on_a_row_picks_and_anywhere_else_closes():
     items = ("Accept", "Accept-Charset", "Accept-Encoding")
-    typed = Autocomplete(Suggest().handle(Key("A"), items), items, id="h")
+    typed = Autocomplete(AutocompleteState().handle(Key("A"), items), items, id="h")
     assert typed.handles(Click(0, 0, target=None))
     assert not typed.react(Click(0, 0, target="elsewhere"))[0].open
     assert typed.react(Click(0, 0, target=("h", 1)))[0].value == "Accept-Charset"
-    assert not Autocomplete(Suggest(), items, id="h").handles(Click(0, 0, target="elsewhere"))  # nothing open
+    assert not Autocomplete(AutocompleteState(), items, id="h").handles(Click(0, 0, target="elsewhere"))  # nothing open
 
 
 def test_select_state_tab_closes_the_open_dropdown():

@@ -4,7 +4,7 @@ from editor import commands
 from editor.keys import update
 from editor.view import THUMB, view
 
-from tuitela import App
+from tuitela import App, AppKeys
 from tuitela.testing import Tester
 
 LONG = "word " * 60  # 300 columns: several rows at 100
@@ -13,7 +13,7 @@ LONG = "word " * 60  # 300 columns: several rows at 100
 def editor(tmp_path) -> Tester:
     (tmp_path / "long.txt").write_text("\n".join([LONG] * 40))
     model, init = commands.start(tmp_path, "long.txt")
-    return Tester(App(model, update, view, init=init, quit_keys=()), (100, 30), cmds=True)
+    return Tester(App(model, update, view, init=init, keys=AppKeys(quit=())), (100, 30), cmds=True)
 
 
 def thumb_rows(t: Tester) -> int:

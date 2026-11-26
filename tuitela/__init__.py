@@ -17,6 +17,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .core.effects import Toast
     from .core.keys import Click, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
     from .core.pilot import Pilot
+    from .core.routing import AppKeys
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
     from .graphics.canvas import Canvas
@@ -34,7 +35,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.grid import Grid, Span
     from .layout.menu import Menu, MenuItem, MenuState
     from .layout.overlay import Layers, Modal
-    from .layout.panes import SplitPane, SplitState, Tooltip
+    from .layout.panes import SplitPane, SplitPaneState, Tooltip
     from .layout.scope import Scope
     from .layout.stack import Align, Center, Spacer, Wrap
     from .layout.viewport import Viewport
@@ -77,9 +78,9 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.frame.breadcrumbs import Breadcrumbs
     from .widgets.frame.footer import Footer, Help
     from .widgets.frame.header import Clock, Header
-    from .widgets.input.autocomplete import Autocomplete, Suggest
+    from .widgets.input.autocomplete import Autocomplete, AutocompleteState
     from .widgets.input.button import Button, Clickable
-    from .widgets.input.calendar import Calendar, DateState
+    from .widgets.input.calendar import Calendar, CalendarState
     from .widgets.input.choice import RadioGroup
     from .widgets.input.field import Input, TextArea
     from .widgets.input.form import Form, FormField, FormItem, FormState
@@ -115,6 +116,7 @@ _SOURCES = {
     "ListState": "widgets.data.list",
     "Change": "widgets.dialogs.settings",
     "App": "core.app",
+    "AppKeys": "core.routing",
     "Quit": "core.app",
     "Resize": "core.app",
     "run_inline": "core.app",
@@ -167,7 +169,7 @@ _SOURCES = {
     "Layers": "layout.overlay",
     "Modal": "layout.overlay",
     "SplitPane": "layout.panes",
-    "SplitState": "layout.panes",
+    "SplitPaneState": "layout.panes",
     "Tooltip": "layout.panes",
     "Align": "layout.stack",
     "Center": "layout.stack",
@@ -246,7 +248,7 @@ _SOURCES = {
     "ThemePicker": "widgets.dialogs.theme",
     "Setting": "widgets.dialogs.settings",
     "Autocomplete": "widgets.input.autocomplete",
-    "Suggest": "widgets.input.autocomplete",
+    "AutocompleteState": "widgets.input.autocomplete",
     "Terminal": "widgets.terminal",
     "TerminalState": "widgets.terminal",
     "format_duration": "widgets.feedback.timers",
@@ -254,7 +256,7 @@ _SOURCES = {
     "Heatmap": "widgets.feedback.heatmap",
     "BigText": "widgets.feedback.bigtext",
     "Calendar": "widgets.input.calendar",
-    "DateState": "widgets.input.calendar",
+    "CalendarState": "widgets.input.calendar",
     "Diff": "widgets.feedback.diff",
     "json_tree": "widgets.data.json",
     "LineChart": "widgets.feedback.charts",
@@ -266,7 +268,9 @@ __all__ = [
     "THEMES",
     "Align",
     "App",
+    "AppKeys",
     "Autocomplete",
+    "AutocompleteState",
     "BarChart",
     "BigText",
     "Bitmap",
@@ -274,6 +278,7 @@ __all__ = [
     "Breadcrumbs",
     "Button",
     "Calendar",
+    "CalendarState",
     "Canvas",
     "Center",
     "Change",
@@ -285,7 +290,6 @@ __all__ = [
     "Col",
     "Collapsible",
     "CollapsibleState",
-    "DateState",
     "Diagram",
     "Diff",
     "Dock",
@@ -370,11 +374,10 @@ __all__ = [
     "Sparkline",
     "Spinner",
     "SplitPane",
-    "SplitState",
+    "SplitPaneState",
     "Stack",
     "Stepper",
     "Style",
-    "Suggest",
     "Switch",
     "Table",
     "TableState",

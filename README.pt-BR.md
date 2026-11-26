@@ -91,7 +91,7 @@ if __name__ == "__main__":
 A view produz os nós de cima para baixo com `yield`, e `with` põe o que é produzido no bloco dentro de um contêiner
 (aqui uma coluna, num painel, no centro). `+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter,
 espaço ou um clique aperta o botão. `Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da
-função. `q` sai, `ctrl+t` abre o seletor de temas e `fx.run()` devolve o modelo final.
+função. `q` sai, `ctrl+t` abre o seletor de temas e `run()` devolve o modelo final.
 
 ## Como funciona
 
@@ -774,7 +774,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `fx.send(msg)` dirigem o app;
+- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
   `batch(*msgs)` aplica mensagens lidas juntas, como numa leitura só do terminal.
 - `t.model`, `t.dialog` (o modelo do diálogo aberto), `t.screen()`, `t.focus` e `t.toasts` leem o estado.
 - `t.tick()` dispara uma vez cada timer `@update.every` ativo; os timers não rodam sozinhos.
@@ -846,8 +846,8 @@ código.
 
 **App e modelo**
 
-- `App`: roda um modelo, um update e uma view; `fx.run()` devolve o modelo final. `run_inline`: um app pequeno logo
-  abaixo do prompt.
+- `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
+  seletor de temas, captura de tela, gravação). `run_inline`: um app pequeno logo abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
@@ -872,7 +872,7 @@ código.
 - `Row`, `Col`, `Stack`: lado a lado ou empilhado. `Wrap`: quebra em linhas novas. `Grid`, `Span`: células.
 - `Dock`: bordas em volta de um corpo. `Fit`: o filho certo para a largura. `Align`, `Center`, `Spacer`:
   posicionamento.
-- `Box`, `Panel`, `Rule`: bordas, títulos, padding. `Viewport`: rolagem. `SplitPane`, `SplitState`: dois painéis.
+- `Box`, `Panel`, `Rule`: bordas, títulos, padding. `Viewport`: rolagem. `SplitPane`, `SplitPaneState`: dois painéis.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: desenhar por cima.
 - `Menu`, `MenuItem`, `MenuState`: barra de menu ou lista com submenus. `Scope`: uma view sobre um submodelo.
 
@@ -880,7 +880,7 @@ código.
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
 - `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
-- `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
+- `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação.
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: linhas chave-valor editáveis.
 - `ModalEditor`, `ModalEditorState`, `EditorCommand`: um editor no estilo do Vim.

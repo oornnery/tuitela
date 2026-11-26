@@ -19,7 +19,7 @@ from chat.ui.commands import exit_question
 from chat.ui.state import Chat, Prefs
 from chat.ui.update import update
 from chat.ui.view import view
-from tuitela import App
+from tuitela import App, AppKeys
 
 
 def main() -> None:
@@ -27,7 +27,7 @@ def main() -> None:
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
                  prefs=prefs, intro=True)
-    App(model, update, view, init=fetch_models, quit_keys=("ctrl+c",), confirm_quit=exit_question, hover=True,
+    App(model, update, view, init=fetch_models, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True,
         select=True, border="square").run()
 
 

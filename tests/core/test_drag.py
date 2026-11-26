@@ -12,7 +12,7 @@ from tuitela.core.state import Model
 from tuitela.core.update import Update
 from tuitela.layout.box import Box
 from tuitela.layout.overlay import Layers
-from tuitela.layout.panes import SplitPane, SplitState
+from tuitela.layout.panes import SplitPane, SplitPaneState
 from tuitela.render.node import Row, Text, render
 from tuitela.render.style import DIM
 from tuitela.testing import Tester
@@ -191,7 +191,7 @@ def test_drag_ghost_follows_pointer_and_hides_when_idle():
 
 
 def test_split_pane_drag_ends_on_release():
-    s = SplitState().handle(Click(10, 1, target=("split", "divider")), "split")
+    s = SplitPaneState().handle(Click(10, 1, target=("split", "divider")), "split")
     buf = render(SplitPane(Text("a"), Text("b"), s, id="split"), 21, 3)
     s = s.handle(MouseMove(15, 1, "left", target=buf.target_at(15, 1)), "split")
     assert s.dragging and s.handles(Release(16, 1), "split")

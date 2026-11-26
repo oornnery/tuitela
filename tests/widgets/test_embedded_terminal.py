@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tuitela import AppKeys
 from tuitela.core.app import App
 from tuitela.core.effects import Call
 from tuitela.core.keys import Click, Key, Paste, Scroll
@@ -541,9 +542,9 @@ def load(name: str):
 @posix_widget
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
-    t = Tester(App(ex.Shell(term=TerminalState(id="shell")), ex.view, quit_keys=DEFAULT_ESCAPE,
-                   confirm_quit=ex.quit_question, theme_key=ex.THEME_KEY),
-               (80, 14))
+    app = App(ex.Shell(term=TerminalState(id="shell")), ex.view, keys=AppKeys(quit=DEFAULT_ESCAPE, theme=ex.THEME_KEY),
+              confirm_quit=ex.quit_question)
+    t = Tester(app, (80, 14))
     session = t.model.term.session
     session.screen.feed(b"\x1b]2;vim notes.txt\x07")
     t.send(output(session))
@@ -565,7 +566,7 @@ def exit_of(t: Tester, id: int) -> None:
 def test_mux_splits_moves_zooms_tabs_and_closes():
     mux = load("mux")
     first, _ = mux.new_tab(mux.Mux())
-    t = Tester(App(first, mux.update, mux.view, quit_keys=(), confirm_quit=mux.quit_question), (100, 30))
+    t = Tester(App(first, mux.update, mux.view, keys=AppKeys(quit=()), confirm_quit=mux.quit_question), (100, 30))
     assert t.focus == ("terms", 0)
     t.press("ctrl+b")
     assert t.model.prefix and "PREFIX" in t.screen() and t.focus is None  # the next key goes to the mux

@@ -19,7 +19,7 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, Change, Field, Key, look
+from tuitela import App, AppKeys, Change, Field, Key, look
 from tuitela.testing import Tester
 from tuitela.widget import Copies
 
@@ -35,7 +35,8 @@ def no_disk_writes(tmp_path, monkeypatch):
 
 
 def make_tester(**kw):
-    return Tester(App(Chat(**kw), update, view, quit_keys=("ctrl+c",), confirm_quit=commands.exit_question), (100, 32))
+    app = App(Chat(**kw), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
+    return Tester(app, (100, 32))
 
 
 def typed(*keys: str, **kw) -> Chat:

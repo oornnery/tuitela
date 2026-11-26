@@ -8,8 +8,8 @@ from datetime import date
 
 from .... import (
     Calendar,
+    CalendarState,
     Col,
-    DateState,
     Field,
     ModalEditor,
     ModalEditorState,
@@ -36,7 +36,7 @@ SELECT_WIDTH = 30
 
 
 class State(Model):
-    day: DateState = DateState(DUE)
+    day: CalendarState = CalendarState(DUE)
     notes: Field = Field(NOTES, cursor=0, multiline=True)
     tags: TagsState = TagsState(tags=("python", "tui"))
     mode: SelectState = SelectState(options=("auto", "manual", "off"))
@@ -82,7 +82,7 @@ def view(s: State):
 PAGE = Page("Input extras", "Input", "a fixed Calendar, a wrapping TextArea, on_change of Tags and Select, a bare "
             "ModalEditor", view, '''
 Calendar(2026, 1, selected=15, today=date(2026, 1, 8))    # a fixed month, drawn only
-Calendar(m.day, nav=False)               # a DateState, without the « ‹ › » arrows
+Calendar(m.day, nav=False)               # a CalendarState, without the « ‹ › » arrows
 TextArea(m.notes, wrap=True, on_change=changed)          # changed(m, text)
 Tags(m.tags, placeholder="add a label…", on_change=tagged)       # tagged(m, tags)
 Select(m.mode, on_change=mode_changed)                   # mode_changed(m, option)

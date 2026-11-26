@@ -5,7 +5,7 @@ from editor import commands
 from editor.keys import update
 from editor.view import view
 
-from tuitela import App, Click
+from tuitela import App, AppKeys, Click
 from tuitela.testing import Tester
 
 
@@ -15,7 +15,7 @@ def editor(tmp_path):
     (tmp_path / "notes.txt").write_text("notes\nmore notes\n")
     (tmp_path / "blob.bin").write_bytes(b"\0\1\2")
     model, init = commands.start(tmp_path)
-    t = Tester(App(model, update, view, init=init, quit_keys=()), (100, 30), cmds=True)
+    t = Tester(App(model, update, view, init=init, keys=AppKeys(quit=())), (100, 30), cmds=True)
     return t, tmp_path
 
 

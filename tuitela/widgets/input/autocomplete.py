@@ -1,6 +1,6 @@
 """Autocomplete: a text field with suggestions in a floating dropdown.
 
-    city: Suggest = Suggest()                                    # in the model
+    city: AutocompleteState = AutocompleteState()                                    # in the model
     Autocomplete(m.city, CITIES, on_pick=go_to)                  # in the view: go_to(m, text)
 
 `CITIES` are strings or (text, description) pairs. ↑/↓ chooses, tab/enter accepts, esc closes; a click on a row
@@ -32,7 +32,7 @@ def _pair(item) -> tuple[str, str]:
     return (item, "") if isinstance(item, str) else (item[0], item[1])
 
 
-class Suggest(Model):
+class AutocompleteState(Model):
     """Autocomplete state: the text, the highlighted item and whether the dropdown may show (it shows while
     `open` and something matches). Clicks on the rows are handled by the `Autocomplete` that draws it."""
 
@@ -74,7 +74,7 @@ class Suggest(Model):
             return True
         return self.field.handles(key)
 
-    def handle(self, key, items: Sequence) -> Suggest:
+    def handle(self, key, items: Sequence) -> AutocompleteState:
         found = self.showing(items)
         if found:
             match getattr(key, "name", None):
@@ -90,7 +90,7 @@ class Suggest(Model):
         changed = field.value != self.field.value
         return self.set(field=field, index=0 if changed else self.index, open=True if changed else self.open)
 
-    def pick(self, items: Sequence, index: int) -> Suggest:
+    def pick(self, items: Sequence, index: int) -> AutocompleteState:
         """Accepts dropdown item `index` (for clicks)."""
         found = self.matches(items)
         return self.set(field=Field(found[index][0]), index=0, open=False) if index < len(found) else self
@@ -183,7 +183,7 @@ class Commands(Node):
 class Autocomplete(Widget):
     """Text field with suggestions. The dropdown floats over what is below (or above, if it does not fit).
 
-        Autocomplete(m.city, CITIES, on_pick=go_to)        # a Suggest: matching, keys and clicks are handled
+        Autocomplete(m.city, CITIES, on_pick=go_to)        # an AutocompleteState: matching, keys and clicks are handled
 
     Accepting a suggestion (tab, enter or a click on a row) calls `on_pick(model, text)`; each edit calls
     `on_change(model, text)`; enter with no suggestion shown calls `on_submit(model, text)`.
@@ -208,7 +208,7 @@ class Autocomplete(Widget):
                  "suggestions")
     default_focus = True  # drawn without an App, the field shows its cursor and the dropdown
 
-    def __init__(self, state: Suggest | Field, items: Sequence = (), *, suggestions: Sequence | None = None,
+    def __init__(self, state: AutocompleteState | Field, items: Sequence = (), *, suggestions: Sequence | None = None,
                  index: int = 0, query: str | None = None, placeholder: str = "", on_pick: Callable | None = None,
                  on_change: Callable | None = None, on_submit: Callable | None = None, value: Any = UNSET,
                  key: Hashable | None = None, max_rows: int = MAX_ROWS,
@@ -230,22 +230,22 @@ class Autocomplete(Widget):
 
     def _submits(self, msg: Any) -> bool:
         state = self.state
-        shown = isinstance(state, Suggest) and bool(state.showing(self.items))
+        shown = isinstance(state, AutocompleteState) and bool(state.showing(self.items))
         return getattr(msg, "name", None) == "enter" and "submit" in self.on and not shown
 
     def handles(self, msg: Any) -> bool:
         state = self.state
         if self._submits(msg):
             return True
-        if isinstance(msg, Click):  # with a Suggest, a row picks and a click anywhere else closes the dropdown
-            return isinstance(state, Suggest) and bool(state.showing(self.items))
-        return state.handles(msg, self.items) if isinstance(state, Suggest) else state.handles(msg)
+        if isinstance(msg, Click):  # with an AutocompleteState, a row picks and a click elsewhere closes the dropdown
+            return isinstance(state, AutocompleteState) and bool(state.showing(self.items))
+        return state.handles(msg, self.items) if isinstance(state, AutocompleteState) else state.handles(msg)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         state = self.state
         if self._submits(msg):
             return state, (("submit", state.value),)
-        if not isinstance(state, Suggest):
+        if not isinstance(state, AutocompleteState):
             new = state.handle(msg)
             return new, ((("change", new.value),) if new.value != state.value else ())
         shown = bool(state.showing(self.items))
@@ -269,7 +269,9 @@ class Autocomplete(Widget):
         if self.suggestions is not None:
             return [_pair(i) for i in self.suggestions], self.index, query
         state = self.state
-        return (state.showing(self.items), state.index, query) if isinstance(state, Suggest) else ([], 0, query)
+        if not isinstance(state, AutocompleteState):
+            return [], 0, query
+        return state.showing(self.items), state.index, query
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         field = self.state if isinstance(self.state, Field) else self.state.field

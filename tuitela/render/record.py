@@ -1,7 +1,7 @@
 """Record a session as an asciicast v2 file (play with `asciinema play`, convert to GIF with `agg`).
 
     App(model, update, view, record="demo.cast").run()      # the whole session
-    App(model, update, view, record_key="f11").run()        # f11 starts and stops a recording
+    App(model, update, view, keys=AppKeys(record="f11")).run()  # f11 starts and stops a recording
 """
 
 from __future__ import annotations

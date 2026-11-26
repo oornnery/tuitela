@@ -151,7 +151,7 @@ Viewport(child)                    # scrolls by itself: the wheel, pgup/pgdn, ho
 Viewport(child, m.offset)          # the position lives in the model
 Viewport(child, m.offset, anchor="bottom", scrollbar=False)   # 0 shows the end: a log
 Viewport(table, x=m.x)             # sideways: the child keeps its own width
-SplitPane(top, bottom, m.split, vertical=True)     # SplitState(0.5, vertical=True)
+SplitPane(top, bottom, m.split, vertical=True)  # SplitPaneState(0.5, vertical=True)
 Tooltip(child, "saved", show=m.saved)              # shown by a value, not the pointer
 ```
 

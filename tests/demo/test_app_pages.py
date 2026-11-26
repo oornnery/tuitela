@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tuitela import App, Click, Key, MouseMove, Paste, Release, demo
+from tuitela import App, AppKeys, Click, Key, MouseMove, Paste, Release, demo
 from tuitela.demo.pages.app import loading, workers
 from tuitela.testing import Tester
 
@@ -16,7 +16,7 @@ def section_of(name: str) -> int:
 
 
 def open_page(name: str, *, cmds: bool = False) -> Tester:
-    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, quit_keys=())
+    app = App(demo.Demo().go(section_of(name)), demo.update, demo.view, keys=AppKeys(quit=()))
     return Tester(app, SIZE, cmds=cmds).press(demo.app.FOCUS_KEY)
 
 
@@ -226,7 +226,8 @@ def test_workers_keep_running_while_another_page_is_open():
                 return
         raise AssertionError("the job never reported back")
 
-    final = App(demo.Demo(), demo.update, demo.view, quit_keys=()).run(autopilot=script, headless=True, size=SIZE)
+    app = App(demo.Demo(), demo.update, demo.view, keys=AppKeys(quit=()))
+    final = app.run(autopilot=script, headless=True, size=SIZE)
     assert final.section == 0 and "primes below" in dict(final.states[section_of("Workers")].status)["primes"]
 
 

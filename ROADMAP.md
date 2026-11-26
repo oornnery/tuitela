@@ -22,7 +22,7 @@ similar widget already exists, extend it with an option instead of creating anot
   focused widget gets keys before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on
   the widget (`on_submit`, `on_click`, `on_pick`, `on_change`...) with `value=` for per-item actions:
   no lambdas needed. `focusable=False` on any widget, `Clickable(node, on_click=, tip=)` for any node.
-- **App defaults:** `ctrl+t` themes, `quit_keys=("q", "ctrl+c")` when no widget or shortcut takes them,
+- **App defaults:** `ctrl+t` themes, `q` and `ctrl+c` quit (`keys=AppKeys(...)`) when no widget or shortcut takes them,
   `confirm_quit=fn(model)` asks before quitting, `Resize` before the first frame, `Footer()` with no arguments shows
   the active shortcuts and the focused widget's keys.
 - **Widgets:** all classes, in folders (`input`, `data`, `feedback`, `frame`, `dialogs`, `effects`, `editor`).

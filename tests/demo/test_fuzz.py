@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from tuitela import App, Click, Key, MouseMove, Paste, Release, Scroll, demo
+from tuitela import App, AppKeys, Click, Key, MouseMove, Paste, Release, Scroll, demo
 from tuitela.testing import Tester
 
 SIZE = (120, 36)
@@ -34,7 +34,7 @@ def random_message(rng: random.Random, regions: list, keys: tuple[str, ...]):
 @pytest.mark.parametrize("section", range(len(demo.PAGES)), ids=[p.name for p in demo.PAGES])
 def test_page_in_the_shell_survives_random_input(section: int):
     rng = random.Random(section)
-    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_keys=()), SIZE)
+    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, keys=AppKeys(quit=())), SIZE)
     t.press(demo.app.FOCUS_KEY).tick()
     for step in range(STEPS):
         if t.dialog is not None and rng.random() < 0.3:

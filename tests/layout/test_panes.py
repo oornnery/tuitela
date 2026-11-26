@@ -13,7 +13,7 @@ from tuitela import (
     render,
     render_to_string,
 )
-from tuitela.layout.panes import SplitPane, SplitState, Tooltip
+from tuitela.layout.panes import SplitPane, SplitPaneState, Tooltip
 from tuitela.testing import Tester
 
 
@@ -45,13 +45,13 @@ def test_split_pane_rejects_invalid_ratio():
 
 
 def test_split_state_keyboard_and_drag():
-    s = SplitState()
+    s = SplitPaneState()
     assert s.handle(Key("ctrl+right")).ratio > s.ratio
     assert s.handle(Key("ctrl+up")).ratio == s.ratio  # only ←/→ when side by side
     for _ in range(20):
         s = s.handle(Key("ctrl+left"))
     assert s.ratio == pytest.approx(0.1)  # lower limit
-    s = SplitState().handle(Click(10, 1, target=("split", "divider")), "split")
+    s = SplitPaneState().handle(Click(10, 1, target=("split", "divider")), "split")
     assert s.dragging
     buf = render(SplitPane(Text("a"), Text("b"), s, id="split"), 21, 3)
     s = s.handle(MouseMove(15, 1, "left", target=buf.target_at(15, 1)), "split")
@@ -60,7 +60,7 @@ def test_split_state_keyboard_and_drag():
 
 
 def test_split_state_stays_inside_its_own_limits():
-    s = SplitState(0.3, minimum=0.2, maximum=0.4)
+    s = SplitPaneState(0.3, minimum=0.2, maximum=0.4)
     for _ in range(10):
         s = s.handle(Key("ctrl+right"))
     assert s.ratio == pytest.approx(0.4)  # the keys stop at the maximum
@@ -69,14 +69,14 @@ def test_split_state_stays_inside_its_own_limits():
     assert s.ratio == pytest.approx(0.2)
     dragging = s.handle(Click(4, 1, target=("split", "divider")), "split")
     assert dragging.handle(MouseMove(18, 1, "left", target=("split", "drag", 0.9)), "split").ratio == pytest.approx(0.4)
-    assert SplitState(0.9, maximum=0.5).ratio == pytest.approx(0.5)  # a ratio outside the limits is brought in
+    assert SplitPaneState(0.9, maximum=0.5).ratio == pytest.approx(0.5)  # a ratio outside the limits is brought in
 
 
 def test_split_state_rejects_limits_that_leave_no_room():
     with pytest.raises(ValueError):
-        SplitState(minimum=0.6, maximum=0.4)
+        SplitPaneState(minimum=0.6, maximum=0.4)
     with pytest.raises(ValueError):
-        SplitState(maximum=1.5)
+        SplitPaneState(maximum=1.5)
 
 
 def test_split_pane_keeps_its_limits_while_the_app_holds_the_ratio():

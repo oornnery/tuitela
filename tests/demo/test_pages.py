@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Help, demo, render
+from tuitela import App, AppKeys, Help, demo, render
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
@@ -11,7 +11,7 @@ SIZE = (112, 36)
 
 def open_page(name: str) -> Tester:
     section = next(i for i, p in enumerate(demo.PAGES) if p.name == name)
-    return Tester(App(demo.Demo().go(section), demo.update, demo.view, quit_keys=()), SIZE).press("f6")
+    return Tester(App(demo.Demo().go(section), demo.update, demo.view, keys=AppKeys(quit=())), SIZE).press("f6")
 
 
 def test_each_key_of_a_footer_hint_is_its_own_button():
