@@ -149,6 +149,7 @@ change in any minor version.
 ### Fixed
 - Frames exported as SVG join the cells of one background into one rect and draw rects without antialiasing, so
   no thin seams show between cells once the SVG is drawn.
+- In a `Table` with a full or rounded grid, a striped or marked row stops at the grid's right edge.
 - A sequence diagram's note, and a graph's labels and boxes, no longer paint over what is around them when
   their area cuts the drawing (`Buffer.fill` takes a `clip`, like `put`).
 - Sixel and iTerm2 pictures that go away (another file previewed, the page changed) no longer stay on screen:
