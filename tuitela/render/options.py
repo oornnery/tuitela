@@ -16,6 +16,7 @@ Border = Literal["rounded", "square", "double", "heavy", "ascii", "dashed", "dot
 ColorMode = Literal["truecolor", "256", "16", "none"]
 Anchor = Literal["top", "bottom"]  # Viewport
 ToastKind = Literal["info", "success", "warning", "error"]
+ToastPlace = Literal["bottom-right", "top-right", "top-left", "bottom-left", "top", "bottom"]  # App(toasts=)
 LogLevel = Literal["debug", "info", "success", "warning", "error"]
 PaginatorKind = Literal["dots", "numbers"]
 FieldKind = Literal["text", "textarea", "check", "switch", "choice", "number"]  # FormItem

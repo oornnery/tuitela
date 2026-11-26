@@ -9,6 +9,7 @@ from tuitela.graphics import canvas, graph, image, qrcode
 from tuitela.layout import box
 from tuitela.render import anim, node, options, style
 from tuitela.widgets.data import log, table, tabs
+from tuitela.widgets.feedback import toast
 from tuitela.widgets.input import form
 
 
@@ -29,6 +30,7 @@ from tuitela.widgets.input import form
     (options.LogLevel, tuple(log.LEVELS)),
     (options.Ease, tuple(anim.EASES)),
     (options.TabsLook, tabs.LOOKS),
+    (options.ToastPlace, tuple(toast.PLACES)),
 ])
 def test_a_literal_lists_exactly_what_the_code_accepts(literal, values):
     assert set(get_args(literal)) == set(values)

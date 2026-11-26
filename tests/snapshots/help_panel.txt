@@ -1,0 +1,16 @@
+count 0                                                  ┌─ Keys ─────────────┐
+› a                                                      │ Shortcuts          │
+  b                                                      │ +  add one         │
+                                                         │ r  reset           │
+                                                         │                    │
+                                                         │ List               │
+                                                         │ ↑/↓    move        │
+                                                         │ enter  select      │
+                                                         │                    │
+                                                         │ App                │
+                                                         │ ctrl+p    commands │
+                                                         │ ?         help     │
+                                                         │ ctrl+t    theme    │
+                                                         │ q/ctrl+c  quit     │
+                                                         └────────────────────┘
++ add one · r reset · ctrl+t theme · ↑/↓ move · enter select · q quit · ? help

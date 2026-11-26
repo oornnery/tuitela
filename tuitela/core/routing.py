@@ -86,15 +86,24 @@ def quit(*_: Any) -> Any:
 class AppKeys:
     """The App's own keys: `quit` (taken only when neither the focused widget nor an active shortcut takes them;
     `()`: none), `theme` opens the theme picker, `screenshot` saves an SVG of the screen and `record` starts and
-    stops an asciicast. None turns one off.
+    stops an asciicast. `help` shows and hides a panel with every active shortcut and the focused widget's keys;
+    `palette` opens them in a fuzzy finder, where picking one runs it as if pressed. Both are taken only when
+    nothing in the app takes the key (a widget, a shortcut, a handler of the `Update`), and never from an update
+    written as a plain function. None turns one off.
 
-        App(model, update, view, keys=AppKeys(quit=("ctrl+q",), screenshot="f12"))
+        App(model, update, view, keys=AppKeys(quit=("ctrl+q",), screenshot="f12", palette=None))
     """
 
     quit: tuple[str, ...] = ("q", "ctrl+c")
     theme: str | None = "ctrl+t"
     screenshot: str | None = None
     record: str | None = None
+    help: str | None = "?"
+    palette: str | None = "ctrl+p"
+
+    def commands(self) -> tuple[str, ...]:
+        """The keys the App takes only when the app's update leaves them alone: help and palette."""
+        return tuple(k for k in (self.help, self.palette) if k)
 
 
 def _quit_confirmed(model: Any) -> Any:
@@ -189,7 +198,7 @@ class Router:
     def _press(self, key: Key) -> bool:
         """A shortcut clicked on screen (the footer): an app shortcut goes to update even while a text field has
         the focus; the focused widget's own keys (its hints) go to the widget."""
-        if key.name in self.keys.quit or self._shortcut(self.model, key):
+        if key.name in self.keys.quit or key.name in self.keys.commands() or self._shortcut(self.model, key):
             return self._run(self._update, self.model, key)
         routed = self._route(key)
         return routed if routed is not None else self._run(self._update, self.model, key)
@@ -474,18 +483,29 @@ class Router:
     # ------------------------------------------------------------ footer
 
     def _hints(self, ctx: RenderContext) -> list[tuple[str, str]]:
-        """What `Footer()` shows: the active shortcuts, the focused widget's keys and the default quit key."""
+        """What `Footer()` shows: the active shortcuts, the focused widget's keys, the help and quit keys."""
         bindings = getattr(self.update, "bindings", None)
-        pairs = list(bindings(self.model)) if callable(bindings) else []
-        own = callable(bindings)  # the app has shortcuts of its own: the App's keys join them
-        if self.keys.theme and own:  # the App's own theme key, after the app's shortcuts
-            _add_hint(pairs, self.keys.theme, "theme")
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
             entry = self._focused()
             node = self._fresh(entry) if entry is not None else None
-        pairs += list(node.hints) if node is not None else []
-        quit_key = self.keys.quit[0] if self.keys.quit and not self._modal else None
-        if quit_key and own and not (node is not None and node.handles(Key(quit_key))):
-            _add_hint(pairs, quit_key, "quit")
+        widget = list(node.hints) if node is not None else []
+        if not callable(bindings):  # no shortcuts of its own: the App's keys do not join
+            return widget
+        pairs = list(bindings(self.model))
+        if self.keys.theme:  # the App's own theme key, after the app's shortcuts
+            _add_hint(pairs, self.keys.theme, "theme")
+        pairs += widget
+        for key, what in self._last_hints():
+            if not (node is not None and node.handles(Key(key))):
+                _add_hint(pairs, key, what)
         return pairs
+
+    def _last_hints(self) -> list[tuple[str, str]]:
+        """The quit and help keys, after the focused widget's (none in a dialog); help unless a shortcut has it."""
+        if self._modal:
+            return []
+        out = [(self.keys.quit[0], "quit")] if self.keys.quit else []
+        if self.keys.help and not self._shortcut(self.model, Key(self.keys.help)):
+            out.append((self.keys.help, "help"))
+        return out
