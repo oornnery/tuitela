@@ -5,9 +5,10 @@ Clickable (any node as a click target)."""
 from __future__ import annotations
 
 from .... import Button, Checkbox, Clickable, Col, Model, Panel, Row, Switch, Text, Update, remove_at
+from ....render.options import Variant
 from ...page import Page
 
-VARIANTS = ("default", "primary", "success", "warning", "error")
+VARIANTS: tuple[Variant, ...] = ("default", "primary", "success", "warning", "error")
 FRUITS = ("apple", "banana", "grape")
 WIDE = 16  # columns of the button with a fixed width
 NAME_WIDTH = 10

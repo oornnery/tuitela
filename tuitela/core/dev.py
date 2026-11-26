@@ -13,6 +13,7 @@ from typing import Any
 
 from ..render.buffer import Buffer, diff
 from ..render.export import to_svg
+from ..render.options import ToastKind
 from ..render.record import Recorder
 
 RELOAD_POLL = 0.5  # seconds between two checks of the app's file
@@ -33,7 +34,7 @@ class Dev:
     _size: tuple[int, int]
     _recorder: Recorder | None
 
-    def notify(self, message: str, kind: str = "info", title: str | None = None) -> None:
+    def notify(self, message: str, kind: ToastKind = "info", title: str | None = None) -> None:
         raise NotImplementedError
 
     def _wake(self) -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 
 from .... import Bitmap, Canvas, Col, Heatmap, Image, LineChart, Panel, Plot, Row, Text
+from ....render.options import CanvasMode
 from ...page import Page
 
 WEEKS = 16  # columns of the heatmaps
@@ -16,6 +17,7 @@ CANVAS_COLS, CANVAS_ROWS = 18, 3
 LEVELS = 5  # values 0 to 4 in the heatmap
 PICTURE = 6  # pixels on each side of the picture: three rows of half blocks
 CHANNEL = 255
+CANVAS_MODES: tuple[CanvasMode, ...] = ("braille", "block", "char")
 XLIM, YLIM = (2.0, 6.0), (-0.5, 1.2)
 
 
@@ -39,7 +41,7 @@ def plot(title: str, **options) -> Plot:
     return Plot(title, height=PLOT_ROWS, grow=1, **options).line(xs, [math.sin(x) for x in xs], label="sin")
 
 
-def shapes(mode: str) -> Canvas:
+def shapes(mode: CanvasMode) -> Canvas:
     """The same drawing in each mode: a filled square, a circle and a line."""
     w, h = Canvas(CANVAS_COLS, CANVAS_ROWS, mode=mode).resolution
     side = h
@@ -69,7 +71,7 @@ def view(_state):
             with Panel(title="Plot", subtitle="xlim=, ylim=, legend=False", grow=1):
                 yield plot("a part of it", xlim=XLIM, ylim=YLIM, legend=False)
         with Row(gap=1):
-            for mode in ("braille", "block", "char"):
+            for mode in CANVAS_MODES:
                 with Panel(title=f'mode="{mode}"', grow=1):
                     yield shapes(mode)
             with Panel(title="Image", subtitle='protocol="auto"'), Row():

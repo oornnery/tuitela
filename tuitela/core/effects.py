@@ -22,6 +22,7 @@ from functools import partial
 from typing import Any
 
 from ..render.node import UNSET, key_path
+from ..render.options import ToastKind
 from .wiring import call
 
 
@@ -50,7 +51,7 @@ class Toast(Effect):
     """A short message in a corner (`toast(...)`); the App gives each shown one its `id`."""
 
     message: str
-    kind: str = "info"  # info, success, warning, error
+    kind: ToastKind = "info"
     title: str | None = None
     seconds: float = 3.0
     id: int = 0
@@ -153,7 +154,7 @@ def copy(text: str) -> Copy:
     return Copy(text)
 
 
-def toast(message: str, kind: str = "info", title: str | None = None, seconds: float = 3.0, *,
+def toast(message: str, kind: ToastKind = "info", title: str | None = None, seconds: float = 3.0, *,
           subtitle: str | None = None) -> Toast:
     """A short message in a box at the corner, for `seconds`: `kind` ("info", "success", "warning" or "error")
     colors its border, `title` goes on the top border and `subtitle` on the bottom one.

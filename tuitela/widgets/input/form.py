@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, get_args
 
 from ...core.keys import Click, Key, Paste
 from ...core.state import Field, Model, set_at
@@ -31,6 +31,7 @@ from ...layout.stack import Spacer
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
 from ...render.node import UNSET, Col, Component, Node, Row, Text, Widget, key_path
+from ...render.options import FieldKind
 from ...render.text import str_width
 from .button import Button
 from .choice import RadioGroup
@@ -38,7 +39,7 @@ from .field import Input, TextArea
 from .slider import Slider, slide
 from .toggle import Checkbox, Switch
 
-KINDS = ("text", "textarea", "check", "switch", "choice", "number")
+KINDS = get_args(FieldKind)
 TEXT_KINDS = ("text", "textarea")
 TOGGLE_KINDS = ("check", "switch")
 TEXTAREA_ROWS = 3
@@ -62,7 +63,7 @@ class FormItem:
 
     name: str
     label: str
-    kind: str = "text"
+    kind: FieldKind = "text"
     required: bool = False
     validate: Callable[[Any], str | None] | None = field(default=None, compare=False)
     placeholder: str = ""

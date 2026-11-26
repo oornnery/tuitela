@@ -15,15 +15,16 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from typing import Union
+from typing import Union, get_args
 
 from ..render.geometry import Rect
+from ..render.options import Direction, EdgeKind, NodeShape
 from ..render.style import StyleLike, as_style
 from ..render.text import str_width
 
-SHAPES = ("box", "round", "diamond", "circle")
-EDGE_KINDS = ("arrow", "line", "dotted", "thick")
-DIRECTIONS = ("down", "right", "up", "left")
+SHAPES = get_args(NodeShape)
+EDGE_KINDS = get_args(EdgeKind)
+DIRECTIONS = get_args(Direction)
 
 BOX_PAD = 1  # space between the border and the node text
 LABEL_PAD = 1  # space on each side of an edge label
@@ -56,7 +57,7 @@ class GraphNode:
 
     id: str
     label: str = ""
-    shape: str = "box"
+    shape: NodeShape = "box"
     style: StyleLike = None
 
     def __post_init__(self) -> None:
@@ -84,7 +85,7 @@ class GraphEdge:
     source: str
     target: str
     label: str = ""
-    kind: str = "arrow"
+    kind: EdgeKind = "arrow"
     style: StyleLike = None
 
     def __post_init__(self) -> None:
@@ -107,7 +108,7 @@ class Graph:
 
     nodes: tuple[GraphNode, ...] = ()
     edges: tuple[GraphEdge, ...] = ()
-    direction: str = "down"
+    direction: Direction = "down"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "nodes", tuple(self.nodes))

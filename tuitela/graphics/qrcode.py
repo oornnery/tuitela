@@ -12,15 +12,17 @@ from __future__ import annotations
 
 import itertools
 from functools import lru_cache
+from typing import get_args
 
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node
+from ..render.options import QRLevel
 from ..render.style import Style, StyleLike, as_style
 
 # ---------------------------------------------------------------- standard tables
 
-LEVELS = ("L", "M", "Q", "H")
+LEVELS = get_args(QRLevel)
 LEVEL_FORMAT_BITS = {"L": 0b01, "M": 0b00, "Q": 0b11, "H": 0b10}
 MAX_VERSION = 10
 
@@ -336,7 +338,7 @@ def penalty(m: tuple[tuple[bool, ...], ...]) -> int:
 
 
 @lru_cache(maxsize=64)
-def qr_matrix(text: str, *, level: str = "M", mask: int | None = None) -> tuple[tuple[bool, ...], ...]:
+def qr_matrix(text: str, *, level: QRLevel = "M", mask: int | None = None) -> tuple[tuple[bool, ...], ...]:
     """QR Code matrix (True = dark module), without the quiet zone.
 
     `mask` forces one of the 8 masks; without it the one with the lowest penalty wins.
@@ -371,7 +373,7 @@ class QRCode(Node):
 
     __slots__ = ("level", "quiet_zone", "text")
 
-    def __init__(self, text: str, *, level: str = "M", quiet_zone: int = 2, style: StyleLike = None,
+    def __init__(self, text: str, *, level: QRLevel = "M", quiet_zone: int = 2, style: StyleLike = None,
                  **layout) -> None:
         super().__init__(Style(fg=DARK, bg=LIGHT) | as_style(style), **layout)
         if not isinstance(quiet_zone, int) or quiet_zone < 0:

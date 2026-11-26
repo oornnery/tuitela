@@ -17,6 +17,7 @@ from functools import lru_cache
 from typing import Any, Union
 
 from ..render.node import UNSET, Component, Node, Text
+from ..render.options import Direction, EdgeKind, NodeShape
 from .graph import Graph, GraphEdge, GraphNode
 from .graphview import GraphView
 from .sequence import BLOCK_KINDS, MARKER_KINDS, Sequence, SequenceView
@@ -28,7 +29,7 @@ COMMENTS = ("#", "%%")
 FLOW_HEADERS = ("flow", "graph", "flowchart", "fluxo")
 SEQUENCE_HEADERS = ("sequence", "sequencediagram", "sequencia", "sequência")
 # Portuguese words are kept as aliases
-FLOW_DIRECTIONS = {
+FLOW_DIRECTIONS: dict[str, Direction] = {
     "": "down", "down": "down", "right": "right", "up": "up", "left": "left",
     "baixo": "down", "direita": "right", "cima": "up", "esquerda": "left",
     "td": "down", "tb": "down", "lr": "right", "bt": "up", "rl": "left",
@@ -36,7 +37,9 @@ FLOW_DIRECTIONS = {
 FLOW_UNSUPPORTED = ("subgraph", "end", "style", "classdef", "class", "click", "linkstyle", "direction")
 SEQUENCE_IGNORED = ("autonumber", "activate", "deactivate")  # activation is already automatic
 SEQUENCE_UNSUPPORTED = ("par", "and", "rect", "critical", "break", "box")
-SHAPE_OPENERS = (("((", "))", "circle"), ("(", ")", "round"), ("[", "]", "box"), ("{", "}", "diamond"))
+SHAPE_OPENERS: tuple[tuple[str, str, NodeShape], ...] = (
+    ("((", "))", "circle"), ("(", ")", "round"), ("[", "]", "box"), ("{", "}", "diamond"),
+)
 
 NODE_RE = re.compile(r"\s*(?P<id>\w+)(?P<shape>\(\(.*?\)\)|\(.*?\)|\[.*?\]|\{.*?\})?\s*")
 EDGE_RE = re.compile(r"(?P<op>-\.+->?|={2,}>|={3,}|-{2,}>|-{3,})\s*(?:\|(?P<label>[^|]*)\|)?\s*")
@@ -99,7 +102,7 @@ def _flow_node(text: str, pos: int) -> tuple[GraphNode, bool, int]:
     raise ValueError(f"unknown shape at {shape_text!r}")
 
 
-def _edge_kind(op: str) -> str:
+def _edge_kind(op: str) -> EdgeKind:
     if "." in op:
         return "dotted"
     if "=" in op:
@@ -131,7 +134,7 @@ def _flow_statement(text: str) -> tuple[list[tuple[GraphNode, bool]], list[Graph
     return found, edges
 
 
-def _parse_flow(direction: str, lines: list[tuple[int, str]]) -> Graph:
+def _parse_flow(direction: Direction, lines: list[tuple[int, str]]) -> Graph:
     nodes: dict[str, GraphNode] = {}
     edges: list[GraphEdge] = []
     for n, text in lines:

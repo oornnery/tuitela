@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from .... import Button, Col, FrameMeter, Model, Panel, Row, Text, Update, Wrap, default_border, set_border, toast
+from ....render.options import Border
 from ...page import Page
 
-BORDERS = ("square", "rounded", "double", "heavy")
+BORDERS: tuple[Border, ...] = ("square", "rounded", "double", "heavy")
 METER_SECONDS = 2.0  # the stretch of time the frame meter reads
 ROWS = (
     ("f12", "screenshot", "saves the screen as tuitela-<time>.svg (save_frame also writes .ans and .txt)"),
@@ -18,7 +19,7 @@ ROWS = (
 
 
 class State(Model):
-    border: str = "square"
+    border: Border = "square"
 
 
 def view(s: State):
@@ -41,7 +42,7 @@ def view(s: State):
 update = Update()
 
 
-def use(s: State, name: str):
+def use(s: State, name: Border):
     set_border(name)  # a global of the library, like the theme: every frame after this uses it
     return s.set(border=name), toast(f"default border: {name}", "success")
 

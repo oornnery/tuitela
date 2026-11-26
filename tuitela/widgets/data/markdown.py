@@ -12,6 +12,7 @@ from functools import lru_cache
 from ...layout.box import Box, Rule
 from ...render.buffer import Buffer
 from ...render.node import Col, Component, Node, Rect, Row, Text
+from ...render.options import Side
 from ...render.style import Style, StyleLike, as_style, safe_link
 from ...render.syntax import Code
 
@@ -68,7 +69,7 @@ def _is_table(lines: list[str], i: int) -> bool:
     return "|" in rule and bool(_TABLE_RULE.match(rule))
 
 
-def _align(mark: str) -> str:
+def _align(mark: str) -> Side:
     mark = mark.strip()
     if mark.startswith(":") and mark.endswith(":"):
         return "center"
@@ -81,11 +82,12 @@ class _Table(Node):
     inert = True
     __slots__ = ("_layout", "columns", "rows")
 
-    def __init__(self, header: list[str], aligns: list[str], rows: list[list[str]]) -> None:
+    def __init__(self, header: list[str], aligns: list[Side], rows: list[list[str]]) -> None:
         super().__init__()
         self.columns = len(header)
         padded = [(r + [""] * self.columns)[: self.columns] for r in rows]
-        aligns = (aligns + ["left"] * self.columns)[: self.columns]
+        left: list[Side] = ["left"]
+        aligns = (aligns + left * self.columns)[: self.columns]
         self.rows = [[inline(c, style="bold $primary" if i == 0 else None) for c in r]
                      for i, r in enumerate([header, *padded])]
         for row_cells in self.rows:

@@ -15,15 +15,16 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import NamedTuple, get_args
 
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node
+from ..render.options import CanvasMode
 from ..render.style import Color, Style, StyleLike, as_style, cell_style, check_color
 from ..widgets.feedback.charts import BrailleCanvas, line_points
 
-MODES = ("braille", "block", "char")
+MODES = get_args(CanvasMode)
 DEFAULT_CHAR = "•"
 UPPER, LOWER, FULL = "▀", "▄", "█"
 BRAILLE_BASE = 0x2800
@@ -100,7 +101,7 @@ class Canvas(Node):
 
     __slots__ = ("cols", "mode", "rows", "shapes")
 
-    def __init__(self, width: int, height: int, *, mode: str = "braille", **layout) -> None:
+    def __init__(self, width: int, height: int, *, mode: CanvasMode = "braille", **layout) -> None:
         super().__init__(**layout)
         _check_size(width, height, "Canvas")
         if mode not in MODES:

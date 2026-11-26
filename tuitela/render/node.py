@@ -13,10 +13,11 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from contextvars import ContextVar
 from functools import lru_cache
-from typing import Any, TypeVar, Union
+from typing import Any, TypeVar, Union, get_args
 
 from .buffer import Buffer, CellStyle
 from .geometry import Rect
+from .options import Cross, Justify, Side
 from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
@@ -349,7 +350,7 @@ def split_events(result: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
 
 Span = tuple[str, Style]
 Part = Union[str, tuple[str, StyleLike], "Text"]
-ALIGNS = ("left", "center", "right")
+ALIGNS = get_args(Side)
 
 
 class Text(Node):
@@ -367,7 +368,7 @@ class Text(Node):
         self,
         *parts: Part,
         style: StyleLike = None,
-        align: str = "left",
+        align: Side = "left",
         wrap: bool = True,
         **layout,
     ) -> None:
@@ -556,8 +557,8 @@ def one_node(children: Sequence[Child]) -> Node:
     return as_node(children[0]) if len(children) == 1 else Col(*children)
 
 
-CROSS = ("stretch", "start", "center", "end")
-JUSTIFY = ("start", "center", "end", "between", "around", "evenly")  # where the free room of the main axis goes
+CROSS = get_args(Cross)
+JUSTIFY = get_args(Justify)  # where the free room of the main axis goes
 
 
 class Stack(Container):
@@ -578,8 +579,8 @@ class Stack(Container):
     def inert(self) -> bool:  # type: ignore[override]  # a class attribute in Node, worked out here
         return all(c.inert for c in self.children)
 
-    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: str = "stretch",
-                 justify: str = "start", **layout) -> None:
+    def __init__(self, *children: Child | None, gap: int = 0, style: StyleLike = None, align: Cross = "stretch",
+                 justify: Justify = "start", **layout) -> None:
         if layout:
             super().__init__(style, **layout)
         else:  # the common case: no keyword dict to build and unpack

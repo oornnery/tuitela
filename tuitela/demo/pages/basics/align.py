@@ -5,10 +5,12 @@ are of a width."""
 from __future__ import annotations
 
 from .... import Col, Panel, Row, Stack, Text
+from ....render.options import Cross, Justify
 from ...page import Page
 
-CROSS = ("stretch", "start", "center", "end")  # where a Col puts children narrower than itself
-JUSTIFIED = ("start", "center", "end", "between", "around", "evenly")  # where a Row puts the room left over
+CROSS: tuple[Cross, ...] = ("stretch", "start", "center", "end")  # where a Col puts children narrower than itself
+# where a Row puts the room left over
+JUSTIFIED: tuple[Justify, ...] = ("start", "center", "end", "between", "around", "evenly")
 LABEL_WIDTH = 9
 COLUMN_ROWS = 6  # the height of the columns that show `justify` up and down
 TALL_ROWS = 8  # what the growing panel would take without its max_height

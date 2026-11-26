@@ -12,6 +12,7 @@ from ...core.keys import SIDE_STEPS, Click
 from ...core.state import clamp
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Rect, Text, Widget
+from ...render.options import PaginatorKind
 
 DOT_STEP = 2  # columns from one paginator dot to the next (the dot and a space)
 PAGE_TARGET = 2  # a dot's click target: (tag, page)
@@ -30,7 +31,7 @@ class Paginator(Widget):
     __slots__ = ("kind", "page", "total")
     own_targets = True
 
-    def __init__(self, page: int, total: int, *, kind: str = "dots", on_change: Callable | None = None,
+    def __init__(self, page: int, total: int, *, kind: PaginatorKind = "dots", on_change: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
         super().__init__(key=key, value=value, on={"change": on_change}, **layout)
         self.page, self.total, self.kind = page, total, kind

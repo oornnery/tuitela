@@ -112,7 +112,7 @@ def test_a_rule_puts_its_title_where_align_says():
     assert render_to_string(Rule("part", align="right"), 20, 1) == "──────────── part ──"
     assert render_to_string(Rule("part"), 20, 1) == "── part ────────────"
     with pytest.raises(ValueError):
-        Rule("part", align="middle")
+        Rule("part", align="middle")  # ty: ignore[invalid-argument-type]
 
 
 def test_dashed_and_dotted_borders():

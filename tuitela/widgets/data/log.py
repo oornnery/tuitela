@@ -16,6 +16,7 @@ from ...core.keys import WHEEL_LINES, Click, Scroll
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
 from ...render.node import Rect, Text, Widget
+from ...render.options import LogLevel
 from ...render.style import Style, StyleLike, as_style
 
 LEVELS = {"debug": "$muted", "info": "$fg", "success": "$success", "warning": "$warning", "error": "$error"}
@@ -30,7 +31,7 @@ FILTER_CACHE = 8  # (lines, levels) whose filtered lines are kept
 @dataclass(frozen=True, slots=True)
 class LogLine:
     text: str
-    level: str = "info"
+    level: LogLevel = "info"
     time: float = 0.0  # seconds since the epoch, when it was written
 
 
@@ -54,7 +55,7 @@ class LogState(Model):
     def __len__(self) -> int:
         return len(self.lines)
 
-    def write(self, text: str, level: str = "info") -> LogState:
+    def write(self, text: str, level: LogLevel = "info") -> LogState:
         """Add `text` (one line per "\\n") at the end; the oldest lines go past `max_lines`. While the view is
         scrolled up it stays where it is and the new lines are counted in `unseen`."""
         if level not in LEVELS:

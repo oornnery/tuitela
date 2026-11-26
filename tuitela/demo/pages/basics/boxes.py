@@ -4,10 +4,11 @@ off, and a panel as wide as its text beside one that fills the row with a color.
 from __future__ import annotations
 
 from .... import Box, Button, Col, Field, Input, Model, Panel, Row, Text
+from ....render.options import Border
 from ...page import Page
 
 TITLE_STYLES = ("bold", "bold $primary", "italic $warning")
-BORDER_NAMES = ("rounded", "double", "heavy", "ascii")
+BORDER_NAMES: tuple[Border, ...] = ("rounded", "double", "heavy", "ascii")
 FITS = "as wide as its text"
 
 

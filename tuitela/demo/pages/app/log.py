@@ -4,11 +4,12 @@ the end."""
 from __future__ import annotations
 
 from .... import Log, LogState, Model, Panel, Update
+from ....render.options import LogLevel
 from ...page import Page
 
 EVERY = 0.4
 MAX_LINES = 500
-LEVELS = ("info", "info", "debug", "warning", "error", "success")
+LEVELS: tuple[LogLevel, ...] = ("info", "info", "debug", "warning", "error", "success")
 EVENTS = ("request received", "cache updated", "user signed in", "task finished", "slow connection",
           "new version available", "file saved", "login attempt failed")
 
