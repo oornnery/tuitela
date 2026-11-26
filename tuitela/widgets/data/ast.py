@@ -1,6 +1,6 @@
 """`ast_tree`: the syntax tree of Python source (standard `ast` module) as tree nodes, for `Tree`.
 
-    Tree(ast_tree(m.source), on_select=show_lines)          # in the view; raises SyntaxError on invalid source
+    Tree(ast_tree(m.source), on_pick=show_lines)          # in the view; raises SyntaxError on invalid source
 
     def show_lines(m, node):                                # node.data: (start_line, end_line)
         return m.set(span=node.data)

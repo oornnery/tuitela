@@ -58,6 +58,8 @@ change in any minor version.
   demo uses them: its menu no longer takes the room of the page.
 
 ### Changed (breaking)
+- `on_select` is `on_pick` on `List`, `Table`, `Tree`, `GraphView`, `SequenceView` and `Diagram`, the name the
+  menus, dialogs and `Autocomplete` already used: one name for "an item was chosen".
 - Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`
   replace `row`, `col`, `center`, `spacer`, `wrap`, `layers` and `span`. `Row`, `Col` and `Stack` live in
   `tuitela.render.node`.

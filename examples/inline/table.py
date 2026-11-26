@@ -29,7 +29,7 @@ def view(m: Pick):
         yield markup(f"[bold]?[/] Region [$primary]{m.chosen[0]}[/] [$muted]({m.chosen[1]})[/]")
         return
     yield markup("[bold $primary]?[/] Deploy to which region?")
-    yield Table(m.rows, on_select=pick)
+    yield Table(m.rows, on_pick=pick)
     yield Footer()
 
 

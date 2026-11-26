@@ -348,8 +348,10 @@ App(Todos(), yield_view).run()
 ### Widgets: state, callbacks and `value=`
 
 A widget receives its state from the model: `Input(m.draft)`, `List(m.tasks)`, `Select(m.mode)`. Events go to
-named callbacks on the widget (`on_submit`, `on_click`, `on_change`, `on_select`, `on_pick`...). A callback is
-`(model)` or `(model, value)`, chosen by its arity, and returns the model or `(model, cmd)`.
+named callbacks on the widget, with the same name for the same kind of event everywhere: `on_click` (a button),
+`on_change` (a new value), `on_pick` (an item chosen in a list, table, tree, menu or drawing), `on_submit` (text
+sent), `on_cancel` and `on_close`. A callback is `(model)` or `(model, value)`, chosen by its arity, and returns
+the model or `(model, cmd)`.
 
 ```python
 from tuitela import Button, Checkbox, Col, Input, Panel, Row, Text, toast

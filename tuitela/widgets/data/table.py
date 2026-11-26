@@ -1,8 +1,8 @@
 """Table and TableState: rows under a header, with a marked row, sorting, stripes, drag and cell editing.
 
-    Table(rows, columns=("name", "age"), on_select=show)          # plain rows: the App keeps the mark and the sort
+    Table(rows, columns=("name", "age"), on_pick=show)          # plain rows: the App keeps the mark and the sort
     rows: TableState = TableState(("name", "age"), ROWS)          # in the model, when the app needs the mark
-    Table(m.rows, on_select=show, on_sort=sorted_by)              # ↑/↓, pgup/pgdn, home/end, wheel, header click
+    Table(m.rows, on_pick=show, on_sort=sorted_by)              # ↑/↓, pgup/pgdn, home/end, wheel, header click
     Table(m.rows, editable=True, on_edit=save_cell)               # enter or a click on the marked cell edits it
     Table.from_records([{"name": "ana", "age": 31}])              # dicts or dataclasses; numbers on the right
     Table.from_csv(Path("data.csv"), zebra=True)                  # or the CSV text
@@ -211,7 +211,7 @@ class TableState(Model):
         if self.editing is not None:
             return self._edit_key(msg)
         if getattr(msg, "name", None) in PICK_KEYS:
-            return (self, (("select", self.current),)) if self.rows else self
+            return (self, (("pick", self.current),)) if self.rows else self
         step = row_step(msg, self.index, len(self.rows))
         return self if step is None else self.to(step)
 
@@ -230,11 +230,11 @@ class TableState(Model):
 class Table(Widget):
     """Table with header, marked row, stripes and sort indicator.
 
-        Table(rows, columns=("name", "age"), on_select=show)       # the App keeps the marked row and the sort
-        Table(m.rows, on_select=show, on_sort=sorted_by)            # m.rows: a TableState
+        Table(rows, columns=("name", "age"), on_pick=show)       # the App keeps the marked row and the sort
+        Table(m.rows, on_pick=show, on_sort=sorted_by)            # m.rows: a TableState
         Table(m.rows, editable=True, on_edit=save_cell)             # save_cell(m, (row, column, text))
 
-    enter, space or a click on the marked row calls `on_select(model, row)`; a click on a header sorts by that
+    enter, space or a click on the marked row calls `on_pick(model, row)`; a click on a header sorts by that
     column (again: the other direction) and calls `on_sort(model, (column, descending))`. With `editable=True`,
     ←/→ mark a column and enter (or a click on the marked cell: a double click) opens a field over the cell:
     enter saves and calls `on_edit(model, (row, column, text))` (`row`: the position in the rows given), esc
@@ -251,7 +251,7 @@ class Table(Widget):
         data: TableState | Sequence[Any],
         *,
         columns: Sequence[str] | None = None,
-        on_select: Callable | None = None,
+        on_pick: Callable | None = None,
         on_sort: Callable | None = None,
         on_edit: Callable | None = None,
         editable: bool = False,
@@ -268,7 +268,7 @@ class Table(Widget):
     ) -> None:
         state = data if isinstance(data, TableState) else TableState(tuple(columns or ()), tuple(data))
         super().__init__(style, state=state, key=key, value=value,
-                         on={"select": on_select, "sort": on_sort, "edit": on_edit}, **layout)
+                         on={"pick": on_pick, "sort": on_sort, "edit": on_edit}, **layout)
         if align is not None and (len(align) != len(state.columns) or any(a not in ALIGNS for a in align)):
             raise ValueError(f"Table: align needs one value per column, among {ALIGNS} (got {align!r})")
         self.align = align
@@ -335,7 +335,7 @@ class Table(Widget):
         name = getattr(msg, "name", None)
         if state.editing is None and self.editable and (name in SIDE_STEPS or name == EDIT_KEY):
             return True
-        if state.editing is None and name in PICK_KEYS and "select" not in self.on:
+        if state.editing is None and name in PICK_KEYS and "pick" not in self.on:
             return False
         return state.handles(msg)
 
@@ -375,7 +375,7 @@ class Table(Widget):
         position, column = place
         if self.editable and position == state.index and column in (None, state.column):
             return state.edit(), ()
-        events: Events = (("select", state.current),) if position == state.index and not self.editable else ()
+        events: Events = (("pick", state.current),) if position == state.index and not self.editable else ()
         moved = state.set(index=position, column=state.column if column is None else column,
                           dragging=position if state.draggable else None)
         return moved, events

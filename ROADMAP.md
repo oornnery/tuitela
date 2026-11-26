@@ -20,7 +20,7 @@ similar widget already exists, extend it with an option instead of creating anot
 - **Automatic wiring:** widgets receive their state from the model and the App wires it by identity; the App owns
   the focus (tab order follows the view, a click focuses, `focus("path")`, `focus(None)`, `focus_back()`); the
   focused widget gets keys before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on
-  the widget (`on_submit`, `on_click`, `on_select`, `on_change`, `on_pick`...) with `value=` for per-item actions:
+  the widget (`on_submit`, `on_click`, `on_pick`, `on_change`...) with `value=` for per-item actions:
   no lambdas needed. `focusable=False` on any widget, `Clickable(node, on_click=, tip=)` for any node.
 - **App defaults:** `ctrl+t` themes, `quit_keys=("q", "ctrl+c")` when no widget or shortcut takes them,
   `confirm_quit=fn(model)` asks before quitting, `Resize` before the first frame, `Footer()` with no arguments shows

@@ -324,7 +324,7 @@ def set_volume(m: Two, value: float) -> Two:
 
 
 def test_a_list_selects_with_enter_and_click_and_scrolls_with_the_wheel():
-    t = app(Two(), lambda m: List(m.items, on_select=picked))
+    t = app(Two(), lambda m: List(m.items, on_pick=picked))
     t.press("down", "enter")
     assert t.model.items.index == 1 and t.model.log == (("picked", "y"),)
     t.send(Scroll(1, 0, 1))
@@ -346,7 +346,7 @@ def test_a_list_of_plain_items_keeps_its_index_in_the_app_and_follows_the_item()
     def chosen(m: Names, name: str) -> Names:
         return m.set(log=(*m.log, name))
 
-    t = app(Names(), lambda m: List(m.names, on_select=chosen))
+    t = app(Names(), lambda m: List(m.names, on_pick=chosen))
     t.press("down", "down")
     t.app.model = t.model.set(names=("zed", *t.model.names))  # new data: the mark stays on "caio"
     t.press("enter")

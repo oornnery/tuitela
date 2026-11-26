@@ -101,9 +101,9 @@ def built(s: State):
         yield Code(code, "python", line_numbers=False)
     with Panel(title="GraphView" if name == "Graph()" else "SequenceView", grow=1):
         if name == "Graph()":
-            yield GraphView(GRAPH, selected=s.selected, on_select=mark)
+            yield GraphView(GRAPH, selected=s.selected, on_pick=mark)
         else:
-            yield SequenceView(CALLS, selected=s.selected, on_select=mark)
+            yield SequenceView(CALLS, selected=s.selected, on_pick=mark)
 
 
 def view(s: State):
@@ -114,7 +114,7 @@ def view(s: State):
                 with Panel(title="text", width=EDITOR_WIDTH):
                     yield TextArea(s.source)
                 with Panel(title="drawing", grow=1):
-                    yield Diagram(s.source.value, selected=s.selected, on_select=mark)
+                    yield Diagram(s.source.value, selected=s.selected, on_pick=mark)
             else:
                 yield from built(s)
         yield Text(WRITTEN_HINT if s.written else BUILT_HINT, style="$muted")
@@ -133,7 +133,7 @@ Diagram("""
 flow right
   A[Start] --> B{Decision}
   B -->|yes| C(Process)
-""", selected=m.node, on_select=mark)     # mark(m, "B"): a click or ←/→ and enter
+""", selected=m.node, on_pick=mark)     # mark(m, "B"): a click or ←/→ and enter
 GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")))  # in code
 SequenceView(Sequence(("Client", "API")).message("Client", "API", "GET"))
 ''', State(), update)

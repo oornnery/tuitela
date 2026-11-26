@@ -80,7 +80,7 @@ def _row(item: Setting) -> Text:
 def _view(s: Settings) -> Modal:
     hint = s.items.current.help
     return Modal(
-        List(s.items, render=_row, on_select=_toggled, id=SETTING_TAG),
+        List(s.items, render=_row, on_pick=_toggled, id=SETTING_TAG),
         Text(""),
         Text(hint or " ", style="$muted"),
         Text(""),

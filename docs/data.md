@@ -11,8 +11,8 @@ Lists: List with a custom render and search; a Tree that opens and closes.
 ![Lists](images/pages/data-lists.gif)
 
 ```python
-List(fruits, render=fruit_text, on_select=pick)   # the App keeps mark and scroll
-Tree(roots, on_select=pick_file)    # → ← open and close; enter on a leaf picks it
+List(fruits, render=fruit_text, on_pick=pick)   # the App keeps mark and scroll
+Tree(roots, on_pick=pick_file)    # → ← open and close; enter on a leaf picks it
 def pick(m, fruit): ...       # ↑/↓ j/k home/end pgup/pgdn and the wheel: no code
 ```
 
@@ -28,7 +28,7 @@ Table: a TableState with stripes, the marked row, sorting by column, cell editin
 
 ```python
 rows: TableState = TableState(("name", "year"), ROWS)      # in the model
-Table(m.rows, editable=True, zebra=True, on_select=show, on_sort=sorted_by,
+Table(m.rows, editable=True, zebra=True, on_pick=show, on_sort=sorted_by,
       on_edit=save_cell)        # save_cell(m, (row, column, text))
 m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ```
@@ -60,7 +60,7 @@ Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code/Mar
 
 ```python
 tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they open
-Tree(m.tree, on_select=open_file)       # → ← open and close, enter on a file picks it
+Tree(m.tree, on_pick=open_file)       # → ← open and close, enter on a file picks it
 m.tree.current.data                     # the marked Path
 Viewport(Code(text, language="python", line_numbers=True))   # scrolls by itself
 ```
@@ -95,7 +95,7 @@ JSON: a tree with colored keys and values that opens and closes; and copy to the
 
 ```python
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
-Tree(m.json, on_select=show)         m.json.current.key    # "$.users[0].name"
+Tree(m.json, on_pick=show)         m.json.current.key    # "$.users[0].name"
 return m, copy(text)                 # clipboard (OSC 52)
 Shimmer("loading…")                  # a light that runs over the text
 ```

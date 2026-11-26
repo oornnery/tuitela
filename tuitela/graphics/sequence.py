@@ -345,20 +345,20 @@ def _frame(buf: Buffer, area: Rect, corners: tuple[str, ...], cell: tuple, clip:
 class SequenceView(Pickable):
     """Drawing of a `Sequence`: participants, lifelines, messages, notes and activation bars.
 
-        SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200 OK"), on_select=show)
+        SequenceView(Sequence().message("Client", "API", "GET").reply("API", "Client", "200 OK"), on_pick=show)
 
-    `selected` (a participant) is highlighted with `$primary`. With `on_select` a click on a participant, or
-    ←/→ and enter while it has the focus, calls `on_select(model, name)`. With `id`, each participant is a
+    `selected` (a participant) is highlighted with `$primary`. With `on_pick` a click on a participant, or
+    ←/→ and enter while it has the focus, calls `on_pick(model, name)`. With `id`, each participant is a
     click target `(id, name)`.
     """
 
     __slots__ = ("sequence",)
 
-    def __init__(self, sequence: Sequence, *, selected: str | None = None, on_select: Callable | None = None,
+    def __init__(self, sequence: Sequence, *, selected: str | None = None, on_pick: Callable | None = None,
                  value: Any = UNSET, key: Hashable | None = None, id: Hashable | None = None, **layout) -> None:
         if not isinstance(sequence, Sequence):
             raise TypeError(f"SequenceView: expected a Sequence, got {type(sequence).__name__}")
-        super().__init__(tuple(sequence.participants), selected=selected, on_select=on_select, value=value,
+        super().__init__(tuple(sequence.participants), selected=selected, on_pick=on_pick, value=value,
                          key=key, id=id, **layout)
         self.sequence = sequence
 

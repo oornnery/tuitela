@@ -49,7 +49,7 @@ class State(Model):
 
 def drawer(s: State) -> Align:
     """Drawn while it slides or stays open; at 0 the Align draws nothing."""
-    items = List(s.places, on_select=pick_place)
+    items = List(s.places, on_pick=pick_place)
     menu = Panel(items, title="drawer", style="on $surface", width=DRAWER_WIDTH)
     return Align(menu, "left", "top", slide=s.slide, shadow=True)
 

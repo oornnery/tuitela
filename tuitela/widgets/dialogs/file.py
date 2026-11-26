@@ -256,7 +256,7 @@ def _footer(d: FilePick) -> list[Node]:
 
 def _view(d: FilePick) -> Modal:
     empty = "nothing found" if d.query and not d.save else "empty folder or no permission"
-    rows = List(d.rows, render=_label, on_select=_selected, marker=" ", empty=empty,
+    rows = List(d.rows, render=_label, on_pick=_selected, marker=" ", empty=empty,
                 height=max(1, min(len(d.rows), FILE_ROWS)), id=FILE_TAG)
     title = "Save file" if d.save else "Choose folder" if d.only_dirs else "Open file"
     return Modal(

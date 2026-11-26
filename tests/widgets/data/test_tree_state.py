@@ -36,11 +36,11 @@ def toggled(m: Explorer, node: TreeNode) -> Explorer:
 
 
 def state_view(m: Explorer):
-    return Tree(m.tree, on_select=chosen, on_toggle=toggled, id="tree")
+    return Tree(m.tree, on_pick=chosen, on_toggle=toggled, id="tree")
 
 
 def plain_view(m: Explorer):
-    return Tree(ROOTS, on_select=chosen)
+    return Tree(ROOTS, on_pick=chosen)
 
 
 def make(view, size=(30, 8)) -> Tester:
@@ -91,7 +91,7 @@ def picked_path(m: Explorer, node: TreeNode) -> Explorer:
 
 
 def files_view(m: Explorer):
-    return Tree(file_roots(m.chosen or "."), on_select=picked_path)
+    return Tree(file_roots(m.chosen or "."), on_pick=picked_path)
 
 
 def test_files_tree_lists_folders_first_hides_dot_files_and_picks_paths(tmp_path: Path, monkeypatch):
@@ -114,11 +114,11 @@ def test_a_folder_without_permission_is_empty(tmp_path: Path):
 
 
 def json_view(m: Explorer):
-    return Tree(json_tree({"user": {"name": "ana"}, "tags": [1, 2]}), on_select=chosen)
+    return Tree(json_tree({"user": {"name": "ana"}, "tags": [1, 2]}), on_pick=chosen)
 
 
 def ast_view(m: Explorer):
-    return Tree(ast_tree("x = 1\n"), on_select=chosen)
+    return Tree(ast_tree("x = 1\n"), on_pick=chosen)
 
 
 def test_json_and_ast_trees_navigate_with_no_app_code():
