@@ -6,6 +6,16 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `FormItem(kind="multi")` (a tuple of the chosen options, `minimum=`/`maximum=`) and `FormItem(page=)`: a form
+  in steps, each page checked before Next, with a `Stepper` on top.
+- `Input(look="box" | "underline" | "filled", label=)`, `Button(link=)` (a focusable OSC 8 link, only http, https
+  and mailto), `Rule(border=)`, `Panel(kind="info" | "success" | "warning" | "error")` and `Text(badge=)`.
+- `Spring`: a value that follows its target with spring physics, on the App's clock.
+- `LogHandler` and `Logged`: records of the `logging` module, also from threads, as messages for a `Log`.
+- `Image(protocol="sixel" | "iterm2")`, and "auto" detects them.
+- `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines of what changed, the focus and each toast,
+  for screen readers.
+- `Markdown(toc=True)`: the headings beside the document; enter on one scrolls to it.
 - `Table`: `cursor="cell"` or `"column"` (the arrows move a cell or a column; `on_pick` gets `(row, column)` or
   the column), sideways scrolling, `fixed_columns=` and `fixed_rows=`, a `footer=` row, `widths=` per column and
   `grid=` ("none", "header" as before, "lines", "full", "rounded").

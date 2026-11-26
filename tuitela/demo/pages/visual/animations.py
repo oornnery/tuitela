@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Hashable
 
-from .... import Col, Model, Progress, Row, Text, Timer, TimerState, Tween, Update, blend, pulse
-from ....render.anim import Spring, again, elapsed
+from .... import Col, Model, Progress, Row, Spring, Text, Timer, TimerState, Tween, Update, blend, pulse
+from ....render.anim import again, elapsed
 from ....render.options import Ease
 from ....widget import Buffer, Node, Rect, frame_now
 from ....widgets.effects.reveal import Reveal

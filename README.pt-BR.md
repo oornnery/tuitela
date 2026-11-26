@@ -849,6 +849,7 @@ código.
 - `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
   seletor de temas, painel de ajuda `?` com todas as teclas ativas, paleta de comandos `ctrl+p`, captura de tela,
   gravação). `App(toasts="top-right", toast_bar=True)`: onde os toasts aparecem e uma barra do tempo que falta.
+  `App(accessible=True)` (ou `TUITELA_ACCESSIBLE=1`): linhas simples que um leitor de tela acompanha.
   `run_inline`: um app pequeno logo abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
@@ -874,16 +875,19 @@ código.
 - `Row`, `Col`, `Stack`: lado a lado ou empilhado. `Wrap`: quebra em linhas novas. `Grid`, `Span`: células.
 - `Dock`: bordas em volta de um corpo. `Fit`: o filho certo para a largura. `Align`, `Center`, `Spacer`:
   posicionamento.
-- `Box`, `Panel`, `Rule`: bordas, títulos, padding. `Viewport`: rolagem. `SplitPane`, `SplitPaneState`: dois painéis.
+- `Box`, `Panel` (`kind="warning"`: um aviso na cor do tipo), `Rule` (`border="dashed"`...): bordas, títulos,
+  padding. `Viewport`: rolagem. `SplitPane`, `SplitPaneState`: dois painéis.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: desenhar por cima.
 - `Menu`, `MenuItem`, `MenuState`: barra de menu ou lista com submenus. `Scope`: uma view sobre um submodelo.
 
 **Entrada**
 
-- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
-- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
+- `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
+  `unmask`), `TextArea`.
+- `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
-- `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação.
+- `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
+  tupla de opções) e `page=` (um formulário em etapas, com Voltar e Avançar).
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: linhas chave-valor editáveis.
 - `ModalEditor`, `ModalEditorState`, `EditorCommand`: um editor no estilo do Vim.
 
@@ -894,7 +898,8 @@ código.
   `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
 - `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`); `Finder`, `FinderState`,
-  `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code` (`marks=` na margem).
+  `fuzzy_match`; `Log`, `LogState`, `LogHandler` e `Logged` (o módulo `logging` num `Log`);
+  `Markdown` (`toc=True`: os títulos ao lado); `Code` (`marks=` na margem).
 - `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
 
 **Feedback**
@@ -914,7 +919,8 @@ código.
 
 **Gráficos**
 
-- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`; `QRCode`.
+- `Canvas`, `Plot`; `Image` (`protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`, `Pixels`;
+  `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
@@ -924,11 +930,12 @@ código.
 
 **Desenho e estilos**
 
-- `Text`, `markup`: texto com estilo. `each`, `lazy`: subárvores em cache. `render`, `render_to_string`,
+- `Text` (`badge="success"`: um chip), `markup`: texto com estilo. `each`, `lazy`: subárvores em cache. `render`,
+  `render_to_string`,
   `save_frame`.
 - `Style`; `Theme`, `THEMES`.
 - `look`: o tema, a borda padrão, o visual sólido e o modo de cor (`look.set(...)`, `look.theme`...).
-- `Tween`, `pulse`, `blend`, `gradient`.
+- `Tween`, `Spring` (um valor que segue o alvo), `pulse`, `blend`, `gradient`.
 - `Pilot`: dirige um App rodando (veja [Testes](#testes)).
 
 **Seus próprios widgets**, em `tuitela.widget` (`from tuitela.widget import Node, Widget`)

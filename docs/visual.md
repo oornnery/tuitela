@@ -52,6 +52,7 @@ Graphics: animated Canvas, Plot (line, points and bars), QRCode, Pixels and Imag
 Canvas(40, 10).circle(40, 20, 12, "$muted").line(0, 0, 79, 39, "$primary")
 Plot().line(xs, ys, label="sin").scatter(xs, zs)   Plot().bars(values, names)
 QRCode(m.text.value)    Pixels("#.#", {"#": "$error", ".": None})   Image(bmp)
+Image("photo.png", protocol="auto")    # kitty, iTerm2 or sixel pixels, else blocks
 ```
 
 Names in the sample: `Canvas`, `Image`, `Pixels`, `Plot`, `QRCode`.
@@ -122,13 +123,15 @@ The whole page: [tuitela/demo/pages/visual/timers.py](../tuitela/demo/pages/visu
 
 ## Animations
 
-Animations: Tween with easing, pulse, blend, typed text and BigText in a gradient, all on the App's clock.
+Animations: Tween with easing, a Spring, pulse, blend, typed text and BigText in a gradient, all on the App's
+clock.
 
 ![Animations](images/pages/visual-animations.gif)
 
 ```python
 tween = Tween(0, 1, frames=40, ease="out").started()       # in update
 tween.at(buf)          # in a widget: the value now; asks for the next frame by itself
+spring = m.spring.to(1)    # in update: follows 1 with spring physics; spring.at(buf)
 blend("$primary", "$secondary", pulse(frame_now(buf, 30), 40))   # breathing color
 Reveal("typed text")       Timer(m.clock, big=True, colors=("$primary", "$secondary"))
 ```

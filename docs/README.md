@@ -99,7 +99,7 @@ Where each name of the public API is shown:
 | Name | Pages |
 |---|---|
 | `Align` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) |
-| `App` | [Dialogs](app.md#dialogs) · [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
+| `App` | [Log view](data.md#log-view) · [Dialogs](app.md#dialogs) · [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
 | `AppKeys` | [Tools](app.md#tools) · [Themes](app.md#themes) |
 | `ast_tree` | [Forms extra](input.md#forms-extra) |
 | `Autocomplete` | [Autocomplete](input.md#autocomplete) |
@@ -161,6 +161,7 @@ Where each name of the public API is shown:
 | `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) |
 | `ListGroup` | [Lists](data.md#lists) |
 | `Log` | [Log view](data.md#log-view) · [Live log](app.md#live-log) |
+| `LogHandler` | [Log view](data.md#log-view) |
 | `Logo` | [Effect variants](visual.md#effect-variants) · [Logo](visual.md#logo) |
 | `LogState` | [Log view](data.md#log-view) |
 | `Markdown` | [Markdown](data.md#markdown) |

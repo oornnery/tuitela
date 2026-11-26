@@ -117,8 +117,8 @@ The whole page: [tuitela/demo/pages/data/jsonview.py](../tuitela/demo/pages/data
 
 ## Markdown
 
-Markdown with colored code, inside a scrolling Viewport; and Bullets, a list of plain text with bullets,
-numbers, letters or roman numerals, nested by level.
+Markdown with colored code, inside a scrolling Viewport or with its table of contents beside it; and Bullets, a
+list of plain text with bullets, numbers, letters or roman numerals, nested by level.
 
 ![Markdown](images/pages/data-markdown.gif)
 
@@ -126,6 +126,7 @@ numbers, letters or roman numerals, nested by level.
 Viewport(Markdown(text))    # scrolls by itself: wheel, pgup/pgdn, home/end
 Markdown("see the [docs](https://example.com)")           # clickable link (OSC 8)
 Markdown(text, copy=True)                       # a copy button on every code block
+Markdown(text, toc=True, grow=1)    # headings beside it: ↑/↓ and enter go to one
 Bullets(("install", ("theme", "keys"), "run"), marker="1.")   # or "•", "a.", "i."
 ```
 
@@ -155,8 +156,9 @@ The whole page: [tuitela/demo/pages/data/code.py](../tuitela/demo/pages/data/cod
 
 ## Log view
 
-Log view: a LogState written by a timer; levels filter the view, scrolling up stops following the end. Beside
-it, Traceback draws a caught exception as Python prints it, colored: its frames, their code and the cause.
+Log view: a LogState written by a timer and by the `logging` module (a LogHandler, also from worker threads);
+levels filter the view, scrolling up stops following the end. Beside it, Traceback draws a caught exception as
+Python prints it, colored: its frames, their code and the cause.
 
 ![Log view](images/pages/data-log-view.gif)
 
@@ -166,9 +168,11 @@ m.set(log=m.log.write("disk almost full", level="warning"))
 Log(m.log, timestamps=True, levels={"warning", "error"})   # ↑/↓ scroll, end follows
 @update.every(0.5, when="running")                    # a timer that writes lines
 Traceback(exc)                                        # frames, code lines and cause
+logging.getLogger().addHandler(handler := LogHandler())   # records as Logged
+App(model, update, view, init=handler.listen)   # @update.on(Logged): m.log.write
 ```
 
-Names in the sample: `Log`, `LogState`, `Traceback`.
+Names in the sample: `App`, `Log`, `LogHandler`, `LogState`, `Traceback`.
 
 The whole page: [tuitela/demo/pages/data/logs.py](../tuitela/demo/pages/data/logs.py).
 
