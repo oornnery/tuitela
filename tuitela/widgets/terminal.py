@@ -49,6 +49,7 @@ from ..core.keys import (
     Paste,
     Release,
     Scroll,
+    is_wheel,
 )
 from ..core.pty import DEFAULT_PEN, SUPPORTED, Pen, PtyProcess, TerminalScreen
 from ..core.state import Model, clamp
@@ -321,7 +322,7 @@ class TerminalState(Model):
             return (msg.name in SCROLL_KEYS and not self.screen.alt) or self.running
         if isinstance(msg, Paste):
             return self.running
-        if isinstance(msg, Scroll):
+        if is_wheel(msg):
             return self._inside(msg)
         if isinstance(msg, (Click, Release, MouseMove)):
             return self.running and self.screen.mouse != 0 and self._inside(msg)

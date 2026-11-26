@@ -14,7 +14,7 @@ from collections.abc import Hashable
 from functools import lru_cache
 from typing import Any
 
-from ...core.keys import WHEEL_LINES, Click, Scroll
+from ...core.keys import WHEEL_LINES, Click, Scroll, is_wheel
 from ...core.state import Model, clamp
 from ...layout.box import Box, Rule
 from ...layout.viewport import END, PAGE, Viewport
@@ -372,7 +372,7 @@ class ContentsState(Model):
 
     def handles(self, msg: Any) -> bool:
         name = getattr(msg, "name", None)
-        return isinstance(msg, Scroll) or name in TOC_STEPS or name in TOC_SCROLLS or name == "enter"
+        return is_wheel(msg) or name in TOC_STEPS or name in TOC_SCROLLS or name == "enter"
 
     def handle(self, msg: Any) -> ContentsState:
         if isinstance(msg, Scroll):

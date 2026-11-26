@@ -148,11 +148,12 @@ class KeyValueEditor(Widget):
             return self.focused and self.state.row == i and self.state.col == col
 
         tag = self._tag()
-        check = Text("[✓]" if r.enabled else "[ ]",
-                     style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"), width=CHECK_WIDTH,
-                     id=(tag, i, CHECK))
+        mark = "[✓]" if r.enabled else "[ ]"
+        check = Text(mark, style=SELECTED if here(CHECK) else ("$success" if r.enabled else "$muted"),
+                     width=len(mark), id=(tag, i, CHECK))
+        gap = Text(" " * (CHECK_WIDTH - len(mark)))  # outside the mark, so its highlight does not touch the key
         dim = Style() if r.enabled else Style(fg="$muted")
-        return Row(check, Input(r.key, placeholder="key", style=dim, grow=1, id=(tag, i, KEY)).pin(here(KEY)),
+        return Row(check, gap, Input(r.key, placeholder="key", style=dim, grow=1, id=(tag, i, KEY)).pin(here(KEY)),
                    Text(" │ ", style="$border"),
                    Input(r.value, placeholder="value", style=dim, grow=1, id=(tag, i, VALUE)).pin(here(VALUE)))
 

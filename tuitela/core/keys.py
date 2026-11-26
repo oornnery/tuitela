@@ -16,6 +16,7 @@ SIDE_STEPS = {"left": -1, "h": -1, "right": 1, "l": 1}  # items moved in a row: 
 PICK_KEYS = ("enter", " ")  # pick, press or toggle the focused item
 TAB_KEYS = {"tab": 1, "shift+tab": -1}  # focus steps
 WHEEL_LINES = 3  # lines one wheel notch scrolls
+WHEEL_COLUMNS = 4  # columns one notch of the sideways wheel scrolls
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,18 +74,34 @@ class Release:
 
 @dataclass(frozen=True, slots=True)
 class Scroll:
-    """Mouse wheel: delta -1 scrolls up, +1 down."""
+    """Mouse wheel: delta -1 scrolls up, +1 down. `sideways` (shift + wheel, or a wheel tilted left and right):
+    -1 scrolls left, +1 right."""
 
     x: int
     y: int
     delta: int
     target: Any = None
+    sideways: bool = False
+
+
+def side_name(msg: Any) -> str | None:
+    """The key name of `msg`, with the sideways wheel read as the arrow it stands for ("left" or "right")."""
+    if isinstance(msg, Scroll):
+        return ("right" if msg.delta > 0 else "left") if msg.sideways else None
+    return getattr(msg, "name", None)
+
+
+def is_wheel(msg: Any) -> bool:
+    """The wheel up or down (not sideways)."""
+    return isinstance(msg, Scroll) and not msg.sideways
 
 
 def row_step(msg: Any, index: int, count: int) -> int | None:
     """The marked row after a list key (↑/↓, k/j, pgup/pgdn, home/end) or the wheel, kept among `count` rows;
     None when `msg` moves nothing. Lists, tables, trees, radio groups and dropdowns share it."""
     if isinstance(msg, Scroll):
+        if msg.sideways:  # rows go up and down only
+            return None
         new = index + msg.delta
     else:
         name = getattr(msg, "name", None)
@@ -124,6 +141,7 @@ class FocusOut:
 Event = Union[Key, Click, Release, Scroll, MouseMove, Paste, FocusIn, FocusOut]
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 _BUTTONS = {0: "left", 1: "middle", 2: "right"}
+WHEEL_TILT, WHEEL_SHIFT = 2, 4  # bits of a wheel event: tilted left/right, shift held
 
 
 def _mouse(params: str, pressed: bool) -> Event | None:
@@ -133,8 +151,8 @@ def _mouse(params: str, pressed: bool) -> Event | None:
     except ValueError:
         return None
     x, y = x - 1, y - 1
-    if b & 64:  # wheel: 64 up, 65 down; 66 and 67 are left and right, which nothing scrolls by
-        return Scroll(x, y, 1 if b & 1 else -1) if pressed and not b & 2 else None
+    if b & 64:  # wheel: 64 up, 65 down, 66 left, 67 right; with shift (+4) up and down scroll sideways
+        return Scroll(x, y, 1 if b & 1 else -1, sideways=bool(b & (WHEEL_TILT | WHEEL_SHIFT))) if pressed else None
     button = _BUTTONS.get(b & 3)
     if not pressed:
         return Release(x, y, button)

@@ -24,6 +24,7 @@ from ...render.text import str_width
 
 CLOSE_KEYS = ("delete", "ctrl+w")
 CLOSE = "×"
+CLOSE_GAP = " "  # between a label and its ×, so the mark does not touch a filled tab
 TAB_TARGET, CLOSE_TARGET = 2, 3  # click targets: (tag, index) for a tab, (tag, "close", index) for its ×
 LOOKS = get_args(TabsLook)
 COLUMN_STEPS = {"up": -1, "k": -1, "down": 1, "j": 1}  # vertical tabs
@@ -118,7 +119,7 @@ class Tabs(Widget):
 
     def _tab_width(self, i: int) -> int:
         """Columns of tab `i`: its label with a space on each side, and its × when it has one."""
-        close = len(CLOSE) + 1 if self.closable else 0
+        close = len(CLOSE_GAP + CLOSE) + 1 if self.closable else 0
         return str_width(self.labels[i]) + LABEL_PADDING + close
 
     def _cell(self) -> int:
@@ -232,14 +233,16 @@ class Tabs(Widget):
         """Draw tab `i` at `at` (its label, padded to `width`, its × and where a dragged tab would land) and
         register its click targets; returns the column after it."""
         x, y = at
-        close_w = len(CLOSE) + 1 if self.closable else 0
+        close_w = len(CLOSE_GAP + CLOSE) + 1 if self.closable else 0
         text = f" {self.labels[i]} "
         text += " " * max(0, width - close_w - str_width(text))
         end = buf.put(x, y, text, look, rect)
         close = end
         if self.closable:
             filled = self.look == "pill" and i == self.active
-            close = buf.put(end, y, f"{CLOSE} ", look if filled else (self.style | Style(fg="$muted")).cell, rect)
+            mark = look if filled else (self.style | Style(fg="$muted")).cell
+            gap = buf.put(end, y, CLOSE_GAP, look if filled else self.style.cell, rect)
+            close = buf.put(gap, y, f"{CLOSE} ", mark, rect)
         if i == target:
             buf.put(drop_bar_x(x, close, drop_index(self.drag, self.id)[0], i), y, DROP_BAR, DROP.cell, rect)
         if tag is not None:

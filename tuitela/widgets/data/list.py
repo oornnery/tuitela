@@ -475,7 +475,8 @@ class Rows(Node):
             return
         if self.id is not None:
             buf.regions.append(((self.id, idx), line))
-        t = Text(_as_text(item, self.render_item), style=self.style, wrap=False)
+        # the marked row's text keeps the highlight on its whole width (its own background would cut it short)
+        t = Text(_as_text(item, self.render_item), style=self.style | sel_style if selected else self.style, wrap=False)
         if self.disabled is not None and self.disabled(item):
             t._force = MUTED
         if selected:

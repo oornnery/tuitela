@@ -251,12 +251,13 @@ class Menu(Widget):
                  on_pick: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
         self.sub = None
-        state = items if isinstance(items, MenuState) else None
         names: Sequence[ItemLike]
         if isinstance(items, MenuState):
+            state = items
             names, selected, horizontal, self.sub = items.items, items.index, items.horizontal, items.sub
-        else:
+        else:  # plain items: the App keeps the marked item and the open submenu, as it does for a List
             names = items
+            state = MenuState(items=tuple(names), index=selected, horizontal=horizontal)
         super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick},
                          **layout)
         self.items = tuple(menu_item(i) for i in names)

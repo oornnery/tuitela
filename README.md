@@ -869,7 +869,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Row`, `Col`, `Stack`: side by side or stacked. `Wrap`: breaks onto new lines. `Grid`, `Span`: cells.
 - `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `Center`, `Spacer`: placement.
 - `Box`, `Panel` (`kind="warning"`: a callout in the kind's color), `Rule` (`border="dashed"`...): borders,
-  titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitPaneState`: two panes.
+  titles, padding. `Viewport`: scrolling (the wheel, shift+wheel sideways with `sideways=True`, and its
+  scrollbars dragged with the mouse). `SplitPane`, `SplitPaneState`: two panes.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: drawing on top.
 - `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
 

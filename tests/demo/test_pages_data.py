@@ -158,7 +158,7 @@ def test_data_extras_tree_tells_what_opened_and_where_the_mark_went(open_page):
 def test_data_extras_drawn_only_widgets_and_the_finder_with_its_preview_below(open_page):
     t = open_page(extras.PAGE)
     lines = t.screen().splitlines()
-    assert any("One ×" in line and "Three ×" in line for line in lines)  # Tabs(closable=True)
+    assert any("One  ×" in line and "Three  ×" in line for line in lines)  # Tabs(closable=True)
     assert any("New" in line and "Save" in line and "Close" in line for line in lines)  # Menu(horizontal=True)
     assert "command…" in t.screen()
     query = next(i for i, line in enumerate(lines) if "command…" in line)
@@ -202,3 +202,13 @@ def test_finder_page_switches_to_the_boxed_look_and_back(open_page):
     assert t.model.boxed and first[0].startswith("┌") and first[2].strip("│ ").startswith("───")
     t.type("app").press("enter")
     assert t.model.opened  # typing and enter work the same in the box
+
+
+def test_data_extras_tabs_and_menu_bar_answer_clicks(open_page):
+    t = open_page(extras.PAGE)
+    t.click(("tabs", 2))
+    assert t.model.tab == 2 and t.model.last == "Tabs on_change: Three"
+    t.click(("tabs", "close", 0))
+    assert t.model.tabs == ("Two", "Three") and t.model.last == "Tabs on_close: One"
+    t.click(("bar", 0))
+    assert t.model.last.startswith("Menu on_pick: ")

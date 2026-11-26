@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, NamedTuple, get_args
 
 from ...core.drag import DRAGGED, DROP, DROP_MARKER
-from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release, row_step
+from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release, row_step, side_name
 from ...core.state import Field, Model, clamp
 from ...render.buffer import Buffer, CellStyle
 from ...render.node import UNSET, Node, Rect, Widget, split_events
@@ -392,7 +392,7 @@ class Table(Widget):
             return state.editing is not None or self._place(msg.target) is not None
         if isinstance(msg, (MouseMove, Release)):
             return state.dragging is not None
-        name = getattr(msg, "name", None)
+        name = side_name(msg)  # the sideways wheel scrolls the columns like ←/→
         if state.editing is None:
             if name in SIDE_STEPS:
                 return self._follows() or self._limits[0] > 0
@@ -422,7 +422,7 @@ class Table(Widget):
         if isinstance(msg, (MouseMove, Release)):
             return self._dragging(state, msg), ()
         if state.editing is None:
-            done = self._key(state, getattr(msg, "name", None), msg)
+            done = self._key(state, side_name(msg), msg)
             if done is not None:
                 return done
         return split_events(state.handle(msg))

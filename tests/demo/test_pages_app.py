@@ -69,3 +69,16 @@ def test_layers_key_menu_is_a_titled_box_with_a_shortcut_per_line(open_page):
     assert "Write changes to disk" in lines[top + 2]
     t.press("esc")
     assert "─ Space ─" not in t.screen()
+
+
+def test_esc_closes_each_layer_in_the_gallery_and_the_focus_goes_back():
+    from tuitela import AppKeys, demo
+    from tuitela.testing import Tester
+
+    section = next(i for i, p in enumerate(demo.PAGES) if p.name == "Layers")
+    for key, layer in (("c", "card"), ("k", "keys"), ("w", "window")):
+        t = Tester(App(demo.Demo().go(section), demo.update, demo.view, keys=AppKeys(quit=())), (120, 36))
+        t.press("enter", key)
+        assert t.app.model.states[section].over == layer
+        t.press("esc")
+        assert t.app.model.states[section].over == "" and t.focus == ("states", section, layer)

@@ -17,6 +17,7 @@ from .... import (
     Text,
     Tree,
     TreeNode,
+    remove_at,
 )
 from ....widgets.data.finder import Finder, FinderState
 from ...page import Page
@@ -39,6 +40,21 @@ class State(Model):
     table: TableState = TableState(COLUMNS, FOODS)
     cmds: FinderState = FinderState(COMMANDS)
     last: str = "nothing yet"
+    tabs: tuple[str, ...] = ("One", "Two", "Three")
+    tab: int = 1
+
+
+def switched(s: State, tab: int) -> State:
+    return s.set(tab=tab, last=f"Tabs on_change: {s.tabs[tab]}")
+
+
+def closed(s: State, tab: int) -> State:
+    tabs = remove_at(s.tabs, tab) or ("One", "Two", "Three")  # the last one closed: they come back
+    return s.set(tabs=tabs, tab=min(s.tab, len(tabs) - 1), last=f"Tabs on_close: {s.tabs[tab]}")
+
+
+def acted(s: State, label: str) -> State:
+    return s.set(last=f"Menu on_pick: {label}")
 
 
 def chosen(s: State, items: tuple[str, ...]) -> State:
@@ -71,21 +87,21 @@ def rows(s: State):
             yield Table((), columns=COLUMNS, empty="no rows yet")
 
 
-def trees():
+def trees(s: State):
     with Row(gap=1, height=TREE_ROWS):
         with Panel(title="Tree", subtitle="on_toggle=, on_move=", grow=1):
             yield Tree(FILES, on_toggle=opened, on_move=marked, key="tree")
         with Panel(title="Tree", subtitle="empty=", grow=1):
             yield Tree((), empty="no files", key="none")
-        with Panel(title="drawn only", subtitle="closable=, horizontal=", grow=1):
-            yield Tabs(("One", "Two", "Three"), 1, closable=True)
-            yield Menu(ACTIONS, 1, horizontal=True)
+        with Panel(title="Tabs and a Menu bar", subtitle="closable=, horizontal=", grow=1):
+            yield Tabs(s.tabs, s.tab, closable=True, on_change=switched, on_close=closed, id="tabs")
+            yield Menu(ACTIONS, horizontal=True, on_pick=acted, id="bar")
 
 
 def view(s: State):
     with Col(gap=1):
         yield from rows(s)
-        yield from trees()
+        yield from trees(s)
         with Panel(title="Finder(side=False, placeholder=, title=)", subtitle=f"last event · {s.last}"):
             yield Finder(s.cmds, preview=about, side=False, placeholder="command…", title="about", on_pick=ran,
                          height=FINDER_ROWS)
@@ -97,6 +113,6 @@ List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chose
 Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
 Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
 Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
-Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
+Tabs(m.tabs, m.tab, closable=True, on_close=closed)    Menu(items, horizontal=True)
 Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
 ''', State())

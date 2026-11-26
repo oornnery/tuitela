@@ -876,7 +876,8 @@ código.
 - `Dock`: bordas em volta de um corpo. `Fit`: o filho certo para a largura. `Align`, `Center`, `Spacer`:
   posicionamento.
 - `Box`, `Panel` (`kind="warning"`: um aviso na cor do tipo), `Rule` (`border="dashed"`...): bordas, títulos,
-  padding. `Viewport`: rolagem. `SplitPane`, `SplitPaneState`: dois painéis.
+  padding. `Viewport`: rolagem (a roda, shift+roda de lado com `sideways=True`, e as barras arrastadas com o
+  mouse). `SplitPane`, `SplitPaneState`: dois painéis.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: desenhar por cima.
 - `Menu`, `MenuItem`, `MenuState`: barra de menu ou lista com submenus. `Scope`: uma view sobre um submodelo.
 

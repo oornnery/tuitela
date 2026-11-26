@@ -131,7 +131,9 @@ def _summed_wheel(msgs: list[Any]) -> list[Any]:
     out: list[Any] = []
     for m in msgs:
         last = out[-1] if out else None
-        if isinstance(m, Scroll) and isinstance(last, Scroll) and (m.x, m.y) == (last.x, last.y):
+        same = isinstance(m, Scroll) and isinstance(last, Scroll) and (m.x, m.y, m.sideways) == (last.x, last.y,
+                                                                                    last.sideways)
+        if same:
             out[-1] = replace(last, delta=last.delta + m.delta)
             if not out[-1].delta:  # up and down cancelled out
                 out.pop()

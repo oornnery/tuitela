@@ -204,7 +204,7 @@ List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chose
 Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
 Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
 Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
-Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
+Tabs(m.tabs, m.tab, closable=True, on_close=closed)    Menu(items, horizontal=True)
 Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
 ```
 

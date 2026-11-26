@@ -26,7 +26,7 @@ from functools import lru_cache
 from itertools import pairwise
 from typing import Any
 
-from ..core.keys import WHEEL_LINES, Click, Key, MouseMove, Release, Scroll
+from ..core.keys import WHEEL_LINES, Click, Key, MouseMove, Release, Scroll, is_wheel
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
@@ -444,7 +444,7 @@ class NodeEditorState(Model):
             return self.grab is not None or self._part(msg.target) is not None
         if isinstance(msg, (MouseMove, Release)):
             return self.grab is not None
-        if isinstance(msg, Scroll):
+        if is_wheel(msg):
             return self._part(msg.target) is not None
         return False
 
