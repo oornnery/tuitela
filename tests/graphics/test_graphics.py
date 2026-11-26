@@ -6,6 +6,7 @@ import zlib
 
 import pytest
 
+from tuitela import look
 from tuitela.graphics.canvas import Canvas, half_block
 from tuitela.graphics.image import MAX_PIXELS, Bitmap, Image, Pixels, decode_png, decode_ppm, kitty_escape
 from tuitela.graphics.plot import Plot, nice_step, nice_ticks
@@ -22,7 +23,6 @@ from tuitela.graphics.qrcode import (
 )
 from tuitela.render.node import render, render_to_string
 from tuitela.render.style import Style, cell_style
-from tuitela.render.theme import current_theme
 
 # ---------------------------------------------------------------- canvas
 
@@ -326,7 +326,7 @@ def test_image_keeps_aspect_ratio():
 def test_image_blends_alpha_over_theme_background():
     bmp = Bitmap.from_rows([[(255, 0, 0, 0)], [(255, 0, 0, 0)]])
     buf = render(Image(bmp), 1, 1)
-    assert buf.styles[0][0] == cell_style(current_theme().bg, None, 0)[0]
+    assert buf.styles[0][0] == cell_style(look.theme.bg, None, 0)[0]
 
 
 def test_image_reads_path_and_reports_errors(tmp_path):

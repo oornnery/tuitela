@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Col, Gauge, Heatmap, Model, Panel, Row, Text, Timer, TimerState, Update, Wrap, toast
+from .... import Button, Col, Gauge, Heatmap, Model, Panel, Row, Text, Timer, TimerState, Update, Wrap, fx
 from ...page import Page
 
 COUNTDOWN = 10.0
@@ -34,7 +34,7 @@ def reset(s: State) -> State:
 
 def ring(s: State):
     """on_done: the countdown reached zero (called once per run)."""
-    return s.set(rings=s.rings + 1), toast("time is up", "success", "Countdown")
+    return s.set(rings=s.rings + 1), fx.toast("time is up", "success", "Countdown")
 
 
 def view(s: State):

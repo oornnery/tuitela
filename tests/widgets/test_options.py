@@ -14,8 +14,8 @@ from tuitela import (
     TextArea,
     Toast,
     Update,
+    fx,
     render_to_string,
-    toast,
 )
 from tuitela.testing import Tester
 
@@ -62,7 +62,7 @@ def test_col_and_row_skip_none():
 
 
 def save(m: Form):
-    return m, toast("saved", "success", "Notes")
+    return m, fx.toast("saved", "success", "Notes")
 
 
 def plain(m: Form):
@@ -70,7 +70,7 @@ def plain(m: Form):
 
 
 def test_toast_is_the_record_the_app_shows():
-    assert toast("saved", "success") == Toast("saved", "success")
+    assert fx.toast("saved", "success") == Toast("saved", "success")
     update = Update()
     update.key("s")(save)
     t = Tester(App(Form(), update, plain), (40, 8)).press("s")

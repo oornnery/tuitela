@@ -1,6 +1,6 @@
 """Messages read together (one terminal read): `Tester.batch` goes through the App's own batch handling."""
 
-from tuitela import App, Col, Field, Input, Key, Model, Text, Update, pop, prompt, push
+from tuitela import App, Col, Field, Input, Key, Model, Text, Update, fx
 from tuitela.core.app import _Tick
 from tuitela.render import node
 from tuitela.testing import Tester
@@ -19,13 +19,13 @@ def closed(m: Base, value) -> Base:
 
 
 def close(m: Child):
-    return m, pop("x")
+    return m, fx.pop("x")
 
 
 def opened(m: Base):
     child = Update()
     child.key("esc")(close)
-    return m, push(Child(), lambda m: Text("child"), child, on_close=closed)
+    return m, fx.push(Child(), lambda m: Text("child"), child, on_close=closed)
 
 
 def screens() -> Tester:
@@ -42,7 +42,7 @@ def test_two_escs_read_together_close_one_screen():
 
 def test_two_escs_read_together_close_only_the_top_of_two_screens():
     t = screens().press("o")
-    t.app._effect(push(Child(), lambda m: Text("second"), t.app.update))
+    t.app._effect(fx.push(Child(), lambda m: Text("second"), t.app.update))
     t.batch(Key("esc"), Key("esc"))
     assert t.running and "child" in t.screen() and isinstance(t.model, Child)
 
@@ -105,7 +105,7 @@ def test_a_tick_read_after_its_timer_turned_off_does_not_run():
 
 def test_ctrl_c_closes_any_dialog_then_quits():
     update = Update()
-    update.key("p")(lambda m: (m, prompt("Name?")))
+    update.key("p")(lambda m: (m, fx.prompt("Name?")))
     for opener in ("ctrl+t", "p"):
         t = Tester(App(Base(), update, lambda m: Text("x")), (40, 12)).press(opener)
         assert t.dialog is not None

@@ -3,7 +3,7 @@ widgets inside it work on that part. Two note pads share one view and one handle
 
 from __future__ import annotations
 
-from .... import Button, Col, Field, Input, Model, Panel, Progress, Row, Scope, Switch, Text, Update, clamp, focus
+from .... import Button, Col, Field, Input, Model, Panel, Progress, Row, Scope, Switch, Text, Update, clamp, fx
 from ...page import Page
 
 MAX_VOLUME = 10
@@ -55,7 +55,7 @@ update.mount("player", player)
 
 def send(p: Pad, text: str):
     """Works on a Pad, whichever it is: the Scope around the field says which."""
-    return p.set(sent=(*p.sent, text)[-KEPT:], draft=Field()), focus("draft")
+    return p.set(sent=(*p.sent, text)[-KEPT:], draft=Field()), fx.focus("draft")
 
 
 def controls(p: Player):

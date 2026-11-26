@@ -1,6 +1,6 @@
 """Looks: the widgets that have two. On each row the plain one and, beside it, the same widget with `solid=True`
-(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `set_solid(True)`
-makes the blocks the default of every widget, the buttons of the dialogs included."""
+(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer.
+`look.set(solid=True)` makes the blocks the default of every widget, the buttons of the dialogs included."""
 
 from __future__ import annotations
 
@@ -20,9 +20,8 @@ from .... import (
     Tabs,
     Text,
     Update,
-    confirm,
-    default_solid,
-    set_solid,
+    fx,
+    look,
 )
 from ...page import Page
 
@@ -40,7 +39,7 @@ class State(Model):
     volume: float = 40
     step: int = 1
     tab: int = 0
-    solid: bool = False  # what set_solid was last given: the default look of the page
+    solid: bool = False  # what look.solid was last set to: the default look of the page
 
 
 def set_on(s: State, on: bool) -> State:
@@ -72,13 +71,13 @@ update = Update()
 
 @update.key("s", help="solid by default")
 def toggle_default(s: State) -> State:
-    set_solid(not default_solid())  # a global of the library, like the theme: every frame after this uses it
-    return s.set(solid=default_solid())
+    look.set(solid=not look.solid)  # a global of the library, like the theme: every frame after this uses it
+    return s.set(solid=look.solid)
 
 
 @update.key("a", help="ask")
 def ask(s: State):
-    return s, confirm("The buttons of a dialog follow set_solid too.", title="Confirm")
+    return s, fx.confirm("The buttons of a dialog follow look.solid too.", title="Confirm")
 
 
 def label(text: str) -> Text:
@@ -106,22 +105,22 @@ def view(s: State):
             yield from pair(False, s)
             yield from pair(True, s)
         with Row(gap=2):
-            yield Text(f"set_solid({s.solid}): the look of a widget that does not say", style="$muted")
+            yield Text(f"look.set(solid={s.solid}): the look of a widget that does not say", style="$muted")
             yield Button("Ask", on_click=ask, key="ask")
             yield Switch(s.solid, "solid by default (s)", on_change=set_default, key="default")
 
 
 def set_default(s: State, on: bool) -> State:
-    set_solid(on)
+    look.set(solid=on)
     return s.set(solid=on)
 
 
-PAGE = Page("Looks", "Basics", "the widgets with two looks, plain and solid=True, and set_solid for all of them", view,
+PAGE = Page("Looks", "Basics", "the widgets with two looks, plain and solid=True, and look.solid for all of them", view,
             '''
 Button("Save", solid=True)     Checkbox(m.on, "sound", solid=True)
 Switch(m.on, solid=True)       Slider(m.volume, solid=True)      # ON · █████░░░ 40
 RadioGroup(SIZES, m.size, solid=True)
 Stepper(STEPS, m.step, solid=True)     Tabs(labels, m.tab, solid=True)
 Header("app", "3 tasks", solid=True)   Footer(solid=True)    # bars from edge to edge
-set_solid(True)        # the default of every widget that does not say; dialogs too
+look.set(solid=True)   # the default of every widget that does not say; dialogs too
 ''', State(), update)

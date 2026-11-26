@@ -32,10 +32,8 @@ from tuitela import (
     Timer,
     TimerState,
     Update,
-    focus,
     format_duration,
-    prompt,
-    toast,
+    fx,
 )
 
 TICK = 0.1  # seconds between two checks for a timer that ended
@@ -82,7 +80,7 @@ def synced(m: Timers) -> Timers:
 
 
 def add(m: Timers, name: str, seconds: int):
-    return m.set(timers=m.timers.add(Alarm(name, TimerState(seconds)))), focus("timers")
+    return m.set(timers=m.timers.add(Alarm(name, TimerState(seconds)))), fx.focus("timers")
 
 
 def finish(t: Alarm) -> Alarm:
@@ -99,7 +97,7 @@ def step(m: Timers):
     if not ended:
         return m
     moved = synced(m.set(timers=m.timers.with_items(items), party=TimerState(CELEBRATE).start()))
-    return moved, [toast(f"{name} is done", "success", "Time!") for name in ended]
+    return moved, [fx.toast(f"{name} is done", "success", "Time!") for name in ended]
 
 
 def change(m: Timers, clock: TimerState) -> Timers:
@@ -140,13 +138,13 @@ def switch_face(m: Timers) -> Timers:
 def typed(m: Timers, text: str):
     seconds = parse(text)
     if seconds is None:
-        return m, toast(f"{text!r} is not a duration: use mm:ss", "error")
+        return m, fx.toast(f"{text!r} is not a duration: use mm:ss", "error")
     return add(m, format_duration(seconds), seconds)
 
 
 @update.key("n", help="custom")
 def custom(m: Timers):
-    return m, prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
+    return m, fx.prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
 
 
 def quit_question(m: Timers) -> str | None:

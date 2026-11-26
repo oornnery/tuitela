@@ -34,13 +34,6 @@ class Theme:
         return d
 
 
-@dataclass(frozen=True, slots=True)
-class SetTheme:
-    """Message that changes the theme. The App applies it and also passes it on to `update`."""
-
-    theme: str | Theme
-
-
 THEMES: dict[str, Theme] = {
     t.name: t
     for t in (

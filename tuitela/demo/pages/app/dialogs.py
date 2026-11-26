@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .... import Button, Col, Model, Text, Update, Wrap, alert, choose, confirm, find, markup, prompt, toast
+from .... import Button, Col, Model, Text, Update, Wrap, fx, markup
 from ....render.options import ToastKind
 from ...page import Page
 
@@ -51,39 +51,39 @@ def preview(path: str) -> Text:
 
 
 def open_alert(s: State):
-    return s, alert("This is an alert(): a Modal that closes with any key.", title="Alert", on_close=answered)
+    return s, fx.alert("This is an alert(): a Modal that closes with any key.", title="Alert", on_close=answered)
 
 
 def open_confirm(s: State):
-    return s, confirm("Delete the sample file?", yes="Delete", danger=True, on_yes=yes, on_no=no)
+    return s, fx.confirm("Delete the sample file?", yes="Delete", danger=True, on_yes=yes, on_no=no)
 
 
 def open_choose(s: State):
-    return s, choose("How do you want to go on?", ["Save", "Discard", "Back"], title="Choose", on_pick=answered,
+    return s, fx.choose("How do you want to go on?", ["Save", "Discard", "Back"], title="Choose", on_pick=answered,
                      on_cancel=cancelled)
 
 
 def open_prompt(s: State):
-    return s, prompt("What is your name?", title="Prompt", text=s.name, placeholder="your name", on_submit=named,
+    return s, fx.prompt("What is your name?", title="Prompt", text=s.name, placeholder="your name", on_submit=named,
                      on_cancel=cancelled)
 
 
 def open_commands(s: State):
-    return s, find(FOODS, title="Palette", on_pick=answered, on_cancel=cancelled)
+    return s, fx.find(FOODS, title="Palette", on_pick=answered, on_cancel=cancelled)
 
 
 def open_find(s: State):
-    return s, find(FILES, title="Find a file", preview=preview, on_pick=answered, on_cancel=cancelled)
+    return s, fx.find(FILES, title="Find a file", preview=preview, on_pick=answered, on_cancel=cancelled)
 
 
 def open_boxed(s: State):
-    return s, find(FILES, preview=preview, on_pick=answered, on_cancel=cancelled, boxed=True)
+    return s, fx.find(FILES, preview=preview, on_pick=answered, on_cancel=cancelled, boxed=True)
 
 
 def open_toast(s: State):
     kind = KINDS[s.toasts % len(KINDS)]
     shown = f"{s.toasts + 1} shown"
-    return s.set(toasts=s.toasts + 1), toast(f"a toast of kind {kind}", kind, kind.capitalize(), subtitle=shown)
+    return s.set(toasts=s.toasts + 1), fx.toast(f"a toast of kind {kind}", kind, kind.capitalize(), subtitle=shown)
 
 
 OPEN: dict[str, Callable[..., Any]] = {"a": open_alert, "c": open_confirm, "o": open_choose, "p": open_prompt,
@@ -108,9 +108,9 @@ def view(s: State):
 
 
 PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command list and toast", view, '''
-return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
-return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
-return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
-return m, find(files, preview=show, on_pick=open_file)     # boxed=True: two boxes
-return m, toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")   # in a box
+return m, fx.confirm("Delete?", danger=True, on_yes=delete, on_no=keep)  # delete(m)
+return m, fx.choose("Go on?", ["Save", "Discard"], on_pick=went)  # went(m, option)
+return m, fx.prompt("Name?", text=m.name, on_submit=rename)  # rename(m, text)
+return m, fx.find(files, preview=show, on_pick=open_file)  # boxed=True: two boxes
+return m, fx.toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")  # boxed
 ''', State(), update)

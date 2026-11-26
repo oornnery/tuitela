@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Col, Field, Help, Input, Model, Panel, Row, Text, TextArea, Update, copy, focus, toast
+from .... import Col, Field, Help, Input, Model, Panel, Row, Text, TextArea, Update, fx
 from ...page import Page
 
 SAMPLE = """Monday: buy apples and bananas.
@@ -35,7 +35,7 @@ def view(s: State):
 
 
 def to_search(s: State):
-    return s, focus("query")
+    return s, fx.focus("query")
 
 
 def find_next(s: State) -> State:
@@ -54,13 +54,13 @@ def find_previous(s: State) -> State:
 def copy_selection(s: State):
     text = s.text.copy()
     if not text:
-        return s, toast("nothing selected", "warning")
-    return s.set(copied=text), [copy(text), toast(f"{len(text)} characters copied", "success")]
+        return s, fx.toast("nothing selected", "warning")
+    return s.set(copied=text), [fx.copy(text), fx.toast(f"{len(text)} characters copied", "success")]
 
 
 PAGE = Page("Editing", "Input", "TextArea with undo, selection, search and copy", view, '''
 TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
 Input(m.query, on_submit=find_next)
 m.set(text=m.text.find(m.query.value))       # selects the next match
-return m, [copy(m.text.copy()), toast("copied")]
+return m, [fx.copy(m.text.copy()), fx.toast("copied")]
 ''', State(), update)

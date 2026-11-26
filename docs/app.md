@@ -11,14 +11,14 @@ Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and to
 ![Dialogs](images/pages/app-dialogs.gif)
 
 ```python
-return m, confirm("Delete?", danger=True, on_yes=delete, on_no=keep)    # delete(m)
-return m, choose("Go on?", ["Save", "Discard"], on_pick=went)    # went(m, option)
-return m, prompt("Name?", text=m.name, on_submit=rename)        # rename(m, text)
-return m, find(files, preview=show, on_pick=open_file)     # boxed=True: two boxes
-return m, toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")   # in a box
+return m, fx.confirm("Delete?", danger=True, on_yes=delete, on_no=keep)  # delete(m)
+return m, fx.choose("Go on?", ["Save", "Discard"], on_pick=went)  # went(m, option)
+return m, fx.prompt("Name?", text=m.name, on_submit=rename)  # rename(m, text)
+return m, fx.find(files, preview=show, on_pick=open_file)  # boxed=True: two boxes
+return m, fx.toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")  # boxed
 ```
 
-Names in the sample: `choose`, `confirm`, `find`, `prompt`, `toast`.
+Names in the sample: .
 
 The whole page: [tuitela/demo/pages/app/dialogs.py](../tuitela/demo/pages/app/dialogs.py).
 
@@ -31,11 +31,11 @@ Settings: the `settings` dialog, switches and choices applied live while it is o
 ```python
 items = [Setting("wrap", "Wrap long lines", m.wrap),
          Setting("density", "Density", m.density, options=("compact", "roomy"))]
-return m, settings(items, on_change=changed, on_close=closed)
+return m, fx.settings(items, on_change=changed, on_close=closed)
 def changed(m, change): return m.set(**{change.key: change.value})
 ```
 
-Names in the sample: `Setting`, `settings`, `Wrap`.
+Names in the sample: `Setting`, `Wrap`.
 
 The whole page: [tuitela/demo/pages/app/settings.py](../tuitela/demo/pages/app/settings.py).
 
@@ -47,14 +47,14 @@ Screens: push(model, view, update, on_close=) opens a screen above, pop(value) c
 ![Screens](images/pages/app-screens.gif)
 
 ```python
-return m, push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
-def save(r): return r, pop(r.name.value)       # renamed(m, value) runs below
-def cancel(r): return r, pop(None)             # screens stack: push again from there
-return m, push(Rename(), dialog, on_close=renamed, modal=True)    # esc closes it
+return m, fx.push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
+def save(r): return r, fx.pop(r.name.value)  # renamed(m, value) runs below
+def cancel(r): return r, fx.pop(None)        # screens stack: push again from there
+return m, fx.push(Rename(), dialog, on_close=renamed, modal=True)  # esc closes it
 def dialog(r): return Modal(Input(r.name, on_submit=save), title="Rename")
 ```
 
-Names in the sample: `Field`, `Input`, `Modal`, `pop`, `push`.
+Names in the sample: `Field`, `Input`, `Modal`.
 
 The whole page: [tuitela/demo/pages/app/screens.py](../tuitela/demo/pages/app/screens.py).
 
@@ -90,12 +90,12 @@ in a corner and the ThemePicker as a layer of the page.
 Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
-ThemePicker(m.row, active=current_theme().name)     # what pick_theme() opens
+ThemePicker(m.row, active=look.theme.name)     # what fx.pick_theme() opens
 Align(Panel(Help(pairs, rows=True), title="Space"), "left", "bottom")    # a key menu
 Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes")
 ```
 
-Names in the sample: `Align`, `current_theme`, `Help`, `Layers`, `Modal`, `Panel`, `Text`, `ThemePicker`, `Toast`, `Toasts`.
+Names in the sample: `Align`, `Help`, `Layers`, `Modal`, `Panel`, `Text`, `ThemePicker`, `Toast`, `Toasts`.
 
 The whole page: [tuitela/demo/pages/app/layers.py](../tuitela/demo/pages/app/layers.py).
 
@@ -139,13 +139,13 @@ Async data: work(fn, on_done=, on_error=) runs the fetch in a thread; the state 
 ![Async data](images/pages/app-async-data.gif)
 
 ```python
-return m.set(loading=True), work(fetch, on_done=loaded, on_error=failed)  # a thread
+return m.set(loading=True), fx.work(fetch, on_done=loaded, on_error=failed)  # thread
 def loaded(m, langs): return m.set(loading=False, shown=langs)
 def failed(m, error): return m.set(loading=False, error=error)  # "Type: message"
 Panel(List(m.shown), loading=m.loading)       # no on_error: a toast shows the error
 ```
 
-Names in the sample: `List`, `Panel`, `work`.
+Names in the sample: `List`, `Panel`.
 
 The whole page: [tuitela/demo/pages/app/loading.py](../tuitela/demo/pages/app/loading.py).
 
@@ -172,13 +172,13 @@ Workers: background jobs with progress, errors and cancel. They keep running whi
 ![Workers](images/pages/app-workers.gif)
 
 ```python
-return m, work(download, name="download", on_progress=step,  # each yield
+return m, fx.work(download, name="download", on_progress=step,  # each yield
                on_done=done, on_error=failed, on_cancel=stopped)
 def step(m, value): ...        def failed(m, error): ...    # "Type: message"
-return m, cancel("download")   # on_cancel runs; the same name again replaces the job
+return m, fx.cancel("download")  # on_cancel runs; the same name again replaces it
 ```
 
-Names in the sample: `cancel`, `work`.
+Names in the sample: .
 
 The whole page: [tuitela/demo/pages/app/workers.py](../tuitela/demo/pages/app/workers.py).
 
@@ -213,11 +213,11 @@ App(m, update, view).run(autopilot=script, headless=True)   # async def script(p
 await pilot.press("a"); await pilot.click("save"); await pilot.wait_for("saved")
 pilot.screenshot("shot.svg")           save_frame(buffer, "shot.ans")
 choice = run_inline(Pick(), update, view).chosen    # below the prompt, no full screen
-set_border("rounded")                  Header("app", clock=True)
+look.set(border="rounded")             Header("app", clock=True)
 App(m, update, view, meter=True)       FrameMeter(seconds=2)   # ms a frame, fps, kB/s
 ```
 
-Names in the sample: `App`, `FrameMeter`, `Header`, `run_inline`, `save_frame`, `set_border`.
+Names in the sample: `App`, `FrameMeter`, `Header`, `run_inline`, `save_frame`.
 
 The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tools.py).
 
@@ -229,12 +229,12 @@ Themes: the palettes that ship with the library and the picker with preview.
 
 ```python
 App(model, update, view, theme="nord", theme_key="ctrl+t")
-return m, pick_theme(on_pick=chosen)    # previews while moving; chosen(m, name)
+return m, fx.pick_theme(on_pick=chosen)  # previews while moving; chosen(m, name)
 Theme("mine", bg="#101010", primary="#ff8800", ...)
-color_mode()        # "truecolor", "256", "16" or "none"; set_color_mode("256")
+look.colors        # "truecolor", "256", "16" or "none"; look.set(colors="256")
 ```
 
-Names in the sample: `App`, `color_mode`, `pick_theme`, `Theme`.
+Names in the sample: `App`, `Theme`.
 
 The whole page: [tuitela/demo/pages/app/themes.py](../tuitela/demo/pages/app/themes.py).
 

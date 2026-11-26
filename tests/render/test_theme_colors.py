@@ -3,10 +3,11 @@
 import subprocess
 import sys
 
+from tuitela import look
 from tuitela.core.draw import _lit
 from tuitela.graphics.nodes import SELECTED_STYLE, NodeBox, Wire, wire_cells
-from tuitela.render.style import DEFAULT_PALETTE, Style, cell_style, set_color_mode
-from tuitela.render.theme import THEMES, current_theme, set_theme
+from tuitela.render.style import DEFAULT_PALETTE, Style, cell_style
+from tuitela.render.theme import THEMES
 
 PLAIN = (None, None, 0, None)
 
@@ -23,27 +24,27 @@ def test_the_default_palette_is_the_default_theme():
 
 
 def test_hover_highlight_follows_the_theme():
-    before = current_theme()
+    before = look.theme
     try:
-        set_theme("tokyo-night")
+        look.set(theme="tokyo-night")
         _lit(PLAIN)
-        set_theme("one-dark")
+        look.set(theme="one-dark")
         assert _lit(PLAIN)[0] == cell_style("$primary", None, 0)[0]
-        set_color_mode("256")
+        look.set(colors="256")
         assert _lit(PLAIN)[0] == cell_style("$primary", None, 0)[0]
     finally:
-        set_color_mode("truecolor")
-        set_theme(before)
+        look.set(colors="truecolor")
+        look.set(theme=before)
 
 
 def test_node_wires_follow_the_theme():
     boxes = (NodeBox("a", outputs=("o",)), NodeBox("b", at=(20, 0), inputs=("i",)))
     wire = Wire("a", "o", "b", "i")
-    before = current_theme()
+    before = look.theme
     try:
-        set_theme("tokyo-night")
+        look.set(theme="tokyo-night")
         wire_cells(boxes, (wire,), wire)
-        set_theme("one-dark")
+        look.set(theme="one-dark")
         assert {style for *_, style in wire_cells(boxes, (wire,), wire)} == {SELECTED_STYLE.cell}
     finally:
-        set_theme(before)
+        look.set(theme=before)

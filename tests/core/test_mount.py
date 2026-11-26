@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Col, Field, Footer, Input, Model, Text, Update, confirm, focus, work
+from tuitela import App, Col, Field, Footer, Input, Model, Text, Update, fx
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
@@ -28,7 +28,7 @@ def louder(p: Player) -> Player:
 
 
 def ask_reset(p: Player):
-    return p, confirm("Reset?", on_yes=reset)
+    return p, fx.confirm("Reset?", on_yes=reset)
 
 
 def reset(p: Player) -> Player:
@@ -37,7 +37,7 @@ def reset(p: Player) -> Player:
 
 
 def measure(p: Player):
-    return p, work(volume_of, on_done=measured)
+    return p, fx.work(volume_of, on_done=measured)
 
 
 def volume_of() -> int:
@@ -124,7 +124,7 @@ class Form(Model):
 
 
 def focus_name(f: Inner):
-    return f, focus("name")
+    return f, fx.focus("name")
 
 
 def form_view(m: Form):

@@ -2,22 +2,7 @@
 
 from dataclasses import dataclass
 
-from tuitela import (
-    App,
-    Button,
-    Col,
-    Field,
-    Input,
-    Modal,
-    Model,
-    Text,
-    Update,
-    confirm,
-    current_theme,
-    pop,
-    prompt,
-    push,
-)
+from tuitela import App, Button, Col, Field, Input, Modal, Model, Text, Update, fx, look
 from tuitela.testing import Tester
 
 
@@ -41,7 +26,7 @@ def rename_view(r: Rename):
 
 
 def submitted(r: Rename, text: str):
-    return r, pop(text)
+    return r, fx.pop(text)
 
 
 def cleared(r: Rename):
@@ -53,11 +38,11 @@ def renamed(m: Doc, text: str | None):
 
 
 def ask_name(m: Doc):
-    return m, push(Rename(Field(m.title.value)), rename_view, on_close=renamed, modal=True)
+    return m, fx.push(Rename(Field(m.title.value)), rename_view, on_close=renamed, modal=True)
 
 
 def ask_name_on_the_button(m: Doc):
-    return m, push(Rename(Field(m.title.value)), rename_view, on_close=renamed, modal=True, focus="clear")
+    return m, fx.push(Rename(Field(m.title.value)), rename_view, on_close=renamed, modal=True, focus="clear")
 
 
 def deleted(m: Doc):
@@ -65,7 +50,7 @@ def deleted(m: Doc):
 
 
 def ask_delete(m: Doc):
-    return m, confirm("Delete?", on_yes=deleted)
+    return m, fx.confirm("Delete?", on_yes=deleted)
 
 
 def got_result(m: Doc, msg: Result):
@@ -113,7 +98,7 @@ def test_push_focus_names_the_widget_focused_first():
 
 
 def ask_clear(r: Rename):
-    return r, confirm("Clear the name?", on_yes=cleared)
+    return r, fx.confirm("Clear the name?", on_yes=cleared)
 
 
 def test_dialogs_stack_and_esc_closes_only_the_top_one():
@@ -121,7 +106,7 @@ def test_dialogs_stack_and_esc_closes_only_the_top_one():
     update.key("ctrl+d")(ask_clear)
 
     def rename_with_delete(m: Doc):
-        return m, push(Rename(), rename_view, update, on_close=renamed, modal=True)
+        return m, fx.push(Rename(), rename_view, update, on_close=renamed, modal=True)
 
     main = Update()
     main.key("r")(rename_with_delete)
@@ -136,9 +121,9 @@ def test_dialogs_stack_and_esc_closes_only_the_top_one():
 def test_the_quit_and_theme_keys_wait_while_a_dialog_is_open():
     t = open_doc().press("d", "q")
     assert t.running and "Delete?" in t.screen()
-    theme = current_theme().name
+    theme = look.theme.name
     t.press("ctrl+t")
-    assert current_theme().name == theme and "Theme" not in t.screen()
+    assert look.theme.name == theme and "Theme" not in t.screen()
 
 
 def test_ctrl_c_closes_the_dialog_and_the_next_one_quits():
@@ -157,7 +142,7 @@ def test_a_dialog_answers_the_screen_that_opened_it():
         return Text(f"details {m.log}")
 
     def open_details(m: Doc):
-        return m, push(Doc(), details_view, update)
+        return m, fx.push(Doc(), details_view, update)
 
     update = Update()
     update.key("d")(ask_delete)
@@ -169,7 +154,7 @@ def test_a_dialog_answers_the_screen_that_opened_it():
 
 def test_prompt_is_a_modal_input():
     t = open_doc()
-    t.app.update.key("p")(lambda m: (m, prompt("Name?", text="ana", on_submit=renamed)))
+    t.app.update.key("p")(lambda m: (m, fx.prompt("Name?", text="ana", on_submit=renamed)))
     t.press("p")
     assert t.focus == ("field",)
     t.type("!").press("enter")

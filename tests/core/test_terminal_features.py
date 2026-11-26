@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from tuitela import Col, Model, Text, Update, quit
+from tuitela import Col, Model, Text, Update, fx
 from tuitela.core import terminal
 from tuitela.core.app import App, Quit, run_inline
 from tuitela.core.draw import KITTY_CLEAR
@@ -98,7 +98,7 @@ def lines_update() -> Update:
     update = Update()
     update.key("-")(lambda m: m.set(n=m.n - 1))
     update.key("+")(lambda m: m.set(n=m.n + 1))
-    update.key("q")(quit)
+    update.key("q")(fx.quit)
     return update
 
 

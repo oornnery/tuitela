@@ -9,7 +9,7 @@ a Slider to set the length, a toast at the end of each cycle and a question befo
 
 from __future__ import annotations
 
-from tuitela import App, BigText, Center, Col, Footer, Header, Model, Panel, Progress, Row, Slider, Text, Update, toast
+from tuitela import App, BigText, Center, Col, Footer, Header, Model, Panel, Progress, Row, Slider, Text, Update, fx
 
 MIN_MINUTES, MAX_MINUTES = 1, 60
 PAUSE_MINUTES = 5
@@ -39,9 +39,10 @@ def second(m: Pomodoro):
     if m.left > 1:
         return m.set(left=m.left - 1)
     if m.resting:
-        return m.set(resting=False, left=int(m.minutes * 60), running=False), toast("Break is over", "info", "Pomodoro")
+        return (m.set(resting=False, left=int(m.minutes * 60), running=False),
+                fx.toast("Break is over", "info", "Pomodoro"))
     return (m.set(resting=True, left=PAUSE_MINUTES * 60, done=m.done + 1),
-            toast(f"Cycle {m.done + 1} done: time for a break", "success", "Pomodoro"))
+            fx.toast(f"Cycle {m.done + 1} done: time for a break", "success", "Pomodoro"))
 
 
 @update.key(" ", "enter", help="start/pause")

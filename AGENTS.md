@@ -59,7 +59,8 @@ These are enforced in review. CONTRIBUTING.md has the reasons and examples.
   together with its uses in the package, the examples, the demo, the tests and the READMEs.
 - Comments say why, not what. A shortcut with a known limit gets `# shortcut: <limit>, <when to upgrade>`.
 - `__all__` lives only in `tuitela/__init__.py`. A new public name goes in both the `TYPE_CHECKING` imports and
-  `_SOURCES`.
+  `_SOURCES`. A new effect or dialog goes in `tuitela/fx.py` instead (its `TYPE_CHECKING` imports and `_SOURCES`),
+  so apps reach it as `fx.<name>`. A library-wide setting is a property of `look` (`tuitela/render/look.py`).
 - Prefer an option on an existing widget over a new widget.
 
 ## Protocols

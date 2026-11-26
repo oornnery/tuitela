@@ -91,7 +91,7 @@ if __name__ == "__main__":
 A view produz os nós de cima para baixo com `yield`, e `with` põe o que é produzido no bloco dentro de um contêiner
 (aqui uma coluna, num painel, no centro). `+` e `-` chamam `inc` e `dec`. Tab passa de um botão para o outro; enter,
 espaço ou um clique aperta o botão. `Footer()` lista as teclas, e cada rótulo é a primeira linha da docstring da
-função. `q` sai, `ctrl+t` abre o seletor de temas e `run()` devolve o modelo final.
+função. `q` sai, `ctrl+t` abre o seletor de temas e `fx.run()` devolve o modelo final.
 
 ## Como funciona
 
@@ -186,7 +186,7 @@ Um App recebe um modelo, um update e uma view. O update pode ser um `Update`, um
 os callbacks dos widgets fazem todo o trabalho:
 
 ```python
-from tuitela import App, Col, Footer, Input, Model, Panel, Resize, Text, Update, toast
+from tuitela import App, Col, Footer, Input, Model, Panel, Resize, Text, Update, fx
 
 
 class Note(Model):
@@ -204,7 +204,7 @@ notes = Update()
 
 @notes.key("ctrl+s", help="save", when="dirty")
 def save(m: Note):
-    return m.set(saved=m.text.value), toast("saved", "success")
+    return m.set(saved=m.text.value), fx.toast("saved", "success")
 
 
 @notes.on(Resize)
@@ -355,7 +355,7 @@ callbacks com nome no widget, com o mesmo nome para o mesmo tipo de evento em to
 pelo número de parâmetros, e devolve o modelo ou `(model, cmd)`.
 
 ```python
-from tuitela import Button, Checkbox, Col, Input, Panel, Row, Text, toast
+from tuitela import Button, Checkbox, Col, Input, Panel, Row, Text, fx
 
 
 class Signup(Model):
@@ -371,7 +371,7 @@ def set_agree(m: Signup, agree: bool) -> Signup:
 def add(m: Signup, name: str):
     if not name.strip():
         return m
-    return m.set(saved=(*m.saved, name.strip()), name=Field()), toast("saved", "success")
+    return m.set(saved=(*m.saved, name.strip()), name=Field()), fx.toast("saved", "success")
 
 
 def remove(m: Signup, i: int) -> Signup:
@@ -407,11 +407,11 @@ App(Signup(), signup_view).run()
   para linhas suas.
 - `Help(pairs, rows=True)` lista um atalho por linha: num `Panel` com título, é o menu de uma tecla.
   `Finder(m.files, preview=show, boxed=True)` desenha a lista e a prévia cada uma numa caixa, e
-  `find(..., boxed=True)` abre assim, sem janela em volta.
+  `fx.find(..., boxed=True)` abre assim, sem janela em volta.
 - `solid=True` é um segundo visual, blocos de cor no lugar de colchetes e linhas: um `Button` sempre preenchido
   com a cor da variante (o que tem o foco fica mais claro, em negrito e sublinhado), as marcas de um `Checkbox`,
   de um `RadioGroup` e de um `Stepper`, um `Switch` que diz ON ou OFF, um `Slider` preenchido, a aba ativa de
-  `Tabs`, e `Header` e `Footer` como barras. `set_solid(True)` torna esse o padrão de todo widget que não diz o
+  `Tabs`, e `Header` e `Footer` como barras. `look.set(solid=True)` torna esse o padrão de todo widget que não diz o
   contrário, inclusive dos botões dos diálogos.
 - `List`, `Table` e `Tree` também aceitam uma sequência simples; aí o App guarda a linha marcada. Use
   `ListState`, `TableState` ou `TreeState` quando o modelo precisa do índice.
@@ -420,11 +420,11 @@ App(Signup(), signup_view).run()
 
 O foco mora no App, não no seu modelo. O primeiro widget desenhado começa com ele; tab e shift+tab seguem a
 ordem da view; um clique foca o widget sob o ponteiro; `focusable=False` tira um widget da ordem do tab. No
-código, `focus("path")` foca o widget cujo estado está nesse caminho de campos, e `focus_back()` devolve o foco
+código, `fx.focus("path")` foca o widget cujo estado está nesse caminho de campos, e `fx.focus_back()` devolve o foco
 para onde ele estava:
 
 ```python
-from tuitela import List, focus, focus_back
+from tuitela import List, fx
 
 
 class Search(Model):
@@ -438,11 +438,11 @@ search = Update()
 
 @search.key("/", help="search", unless="searching")
 def start_search(m: Search):
-    return m.set(searching=True), focus("query")
+    return m.set(searching=True), fx.focus("query")
 
 
 def stop_search(m: Search):
-    return m.set(searching=False), focus_back()
+    return m.set(searching=False), fx.focus_back()
 
 
 def search_view(m: Search):
@@ -459,13 +459,15 @@ mais próximo.
 
 ### Diálogos e efeitos
 
-O efeito é devolvido como cmd. Os diálogos chamam seus callbacks com a resposta. Cada um é uma tela modal feita
-de widgets de verdade, então mouse, roda e colar funcionam nele, e os diálogos se empilham.
+O efeito é devolvido como cmd. Todo efeito e diálogo fica num namespace só, `fx`: `from tuitela import fx`,
+e depois `fx.toast(...)`, `fx.confirm(...)`, `fx.work(...)`. Os diálogos chamam seus callbacks com a resposta.
+Cada um é uma tela modal feita de widgets de verdade, então mouse, roda e colar funcionam nele, e os diálogos
+se empilham.
 
 ```python
 from functools import partial
 
-from tuitela import Change, Setting, confirm, find, prompt, remove_at, settings, work
+from tuitela import Change, Setting, fx, remove_at
 
 
 class Doc(Model):
@@ -496,7 +498,7 @@ def count_words(text: str) -> int:
 
 
 def picked(m: Doc, command: str):
-    return m, toast(f"picked {command}")
+    return m, fx.toast(f"picked {command}")
 
 
 doc = Update()
@@ -504,27 +506,27 @@ doc = Update()
 
 @doc.key("r", help="rename")
 def ask_title(m: Doc):
-    return m, prompt("New title?", text=m.title, on_submit=rename)
+    return m, fx.prompt("New title?", text=m.title, on_submit=rename)
 
 
 @doc.key("x", help="delete line")
 def ask_delete(m: Doc):
-    return m, confirm("Delete the first line?", yes="Delete", danger=True, on_yes=partial(delete_line, line=0))
+    return m, fx.confirm("Delete the first line?", yes="Delete", danger=True, on_yes=partial(delete_line, line=0))
 
 
 @doc.key("p", help="commands")
 def commands(m: Doc):
-    return m, find([("Save", "save", "ctrl+s"), ("Export", "export", "")], title="Commands", on_pick=picked)
+    return m, fx.find([("Save", "save", "ctrl+s"), ("Export", "export", "")], title="Commands", on_pick=picked)
 
 
 @doc.key("s", help="settings")
 def options(m: Doc):
-    return m, settings([Setting("wrap", "Wrap lines", m.wrap)], on_change=changed)
+    return m, fx.settings([Setting("wrap", "Wrap lines", m.wrap)], on_change=changed)
 
 
 @doc.key("w", help="count")
 def count(m: Doc):
-    return m, work(partial(count_words, " ".join(m.lines)), on_done=counted, name="count")
+    return m, fx.work(partial(count_words, " ".join(m.lines)), on_done=counted, name="count")
 
 
 def doc_view(m: Doc):
@@ -541,24 +543,24 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 
 | Efeito | Callbacks |
 |---|---|
-| `confirm(question, yes=, no=, danger=)` | `on_yes(m)`, `on_no(m)` |
-| `prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
-| `choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
-| `alert(*body, title=)` | `on_close(m)` |
-| `find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
-| `menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
-| `pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
-| `pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
-| `pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
-| `pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
-| `settings([Setting(...)])` | `on_change(m, change)` a cada mudança, `on_close(m)` |
-| `work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
-| `run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
+| `fx.confirm(question, yes=, no=, danger=)` | `on_yes(m)`, `on_no(m)` |
+| `fx.prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
+| `fx.choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
+| `fx.alert(*body, title=)` | `on_close(m)` |
+| `fx.find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
+| `fx.menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
+| `fx.pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
+| `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
+| `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
+| `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
+| `fx.settings([Setting(...)])` | `on_change(m, change)` a cada mudança, `on_close(m)` |
+| `fx.work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `fx.run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
 
-Outros efeitos: `toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
-título na borda de cima e o subtítulo na de baixo), `copy(text)` (área de transferência via OSC 52),
-`focus(path)`,
-`focus_back()`, `push(...)`, `pop(value)`, `send(msg)` e `cancel(name)` para um job em andamento.
+Outros efeitos: `fx.toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
+título na borda de cima e o subtítulo na de baixo), `fx.copy(text)` (área de transferência via OSC 52),
+`fx.focus(path)`,
+`fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` e `fx.cancel(name)` para um job em andamento.
 
 `work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada
 `yield` chama `on_progress`. Um job novo com o nome de um que está rodando toma o lugar dele. Um job sem
@@ -566,12 +568,12 @@ título na borda de cima e o subtítulo na de baixo), `copy(text)` (área de tra
 
 ### Telas e seus próprios diálogos
 
-`push(model, view, update=None, on_close=fn)` abre uma tela com modelo, view e update próprios. `pop(value)`
+`fx.push(model, view, update=None, on_close=fn)` abre uma tela com modelo, view e update próprios. `fx.pop(value)`
 fecha a tela e chama `on_close(parent_model, value)`. Com `modal=True` a tela é um diálogo: esc, ctrl+c ou um
-clique fora do `Modal` fecham com `pop()`. Os diálogos prontos são escritos assim.
+clique fora do `Modal` fecham com `fx.pop()`. Os diálogos prontos são escritos assim.
 
 ```python
-from tuitela import Modal, pop, push
+from tuitela import Modal, fx
 
 
 class Rename(Model):
@@ -579,7 +581,7 @@ class Rename(Model):
 
 
 def submitted(r: Rename, text: str):
-    return r, pop(text)
+    return r, fx.pop(text)
 
 
 def rename_view(r: Rename):
@@ -592,7 +594,7 @@ def renamed(m: Doc, text: str | None) -> Doc:
 
 @doc.key("f2", help="rename")
 def open_rename(m: Doc):
-    return m, push(Rename(Field(m.title)), rename_view, on_close=renamed, modal=True)
+    return m, fx.push(Rename(Field(m.title)), rename_view, on_close=renamed, modal=True)
 ```
 
 ### Timers
@@ -662,7 +664,7 @@ main.mount("player", player)  # `+` reaches m.player through `player`
 
 
 def send_text(p: Page, text: str):  # works on a Page, not on Main
-    return p.set(sent=(*p.sent, text), draft=Field()), focus("draft")
+    return p.set(sent=(*p.sent, text), draft=Field()), fx.focus("draft")
 
 
 def page_view(p: Page):
@@ -736,8 +738,23 @@ App(Stopwatch(), themed_view, theme="nord").run()
 
 São 13 temas prontos: `tokyo-night` (o padrão), `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `everforest`,
 `gruvbox`, `kanagawa`, `light`, `nord`, `one-dark`, `rose-pine`, `solarized-dark` e `solarized-light`. `ctrl+t`
-abre o seletor de temas com prévia ao vivo; `pick_theme()` faz o mesmo pelo código e `set_theme(name)` troca na
-hora. O modo de cor (truecolor, 256, 16, nenhum) é detectado e o `NO_COLOR` é respeitado.
+abre o seletor de temas com prévia ao vivo; `fx.pick_theme()` faz o mesmo pelo código. O modo de cor (truecolor,
+256, 16, nenhum) é detectado e o `NO_COLOR` é respeitado.
+
+O tema, a borda padrão, o visual sólido e o modo de cor são o visual da biblioteca, guardado num objeto só,
+`look`. `App(theme=, border=)` é um atalho para ele; dentro de um update, `fx.look(...)` muda o visual e redesenha
+a tela inteira.
+
+```python
+from tuitela import fx, look
+
+look.set(theme="nord", border="rounded", solid=True, colors="256")
+print(look.theme.name, look.border, look.solid, look.colors)  # nord rounded True 256
+
+
+def go_dark(m: Stopwatch):
+    return m, fx.look(theme="dracula")
+```
 
 ### Testes
 
@@ -754,7 +771,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
+- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `fx.send(msg)` dirigem o app;
   `batch(*msgs)` aplica mensagens lidas juntas, como numa leitura só do terminal.
 - `t.model`, `t.dialog` (o modelo do diálogo aberto), `t.screen()`, `t.focus` e `t.toasts` leem o estado.
 - `t.tick()` dispara uma vez cada timer `@update.every` ativo; os timers não rodam sozinhos.
@@ -826,24 +843,26 @@ código.
 
 **App e modelo**
 
-- `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `run_inline`: um app pequeno logo
+- `App`: roda um modelo, um update e uma view; `fx.run()` devolve o modelo final. `run_inline`: um app pequeno logo
   abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
-- `Quit`, `quit`: encerram o app (`quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
+- `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
   terminal.
 - Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `Copies`,
-  `SetTheme`.
+  `SetLook`.
 - Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`, `approach`.
 - Arrastar e soltar: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`, `reorder`.
 
-**Efeitos e diálogos**
+**Efeitos e diálogos**, todos em `fx` (`from tuitela import fx`)
 
-- `toast`, `Toast`, `Toasts`; `copy`; `focus`, `focus_back`; `send`; `push`, `pop`; `run`.
-- `work`, `cancel`: jobs em segundo plano.
-- `confirm`, `prompt`, `choose`, `alert`, `find`, `menu`: perguntas e seletores.
-- `pick_file`, `pick_date`, `pick_color`, `pick_theme`, `settings` com `Setting` e `Change`; `ThemePicker`.
+- `fx.toast` (`Toast`, desenhado por `Toasts`); `fx.copy`; `fx.focus`, `fx.focus_back`; `fx.send`; `fx.push`,
+  `fx.pop`; `fx.run`; `fx.look`; `fx.quit`.
+- `fx.work`, `fx.cancel`: jobs em segundo plano.
+- `fx.confirm`, `fx.prompt`, `fx.choose`, `fx.alert`, `fx.find`, `fx.menu`: perguntas e seletores.
+- `fx.pick_file`, `fx.pick_date`, `fx.pick_color`, `fx.pick_theme`, `fx.settings` com `Setting` e `Change`;
+  `ThemePicker`.
 
 **Layout**
 
@@ -898,8 +917,8 @@ código.
 
 - `Node`, `Widget`, `Component`: bases para seus próprios widgets. `Text`, `markup`: texto com estilo.
 - `each`, `lazy`: subárvores em cache. `render`, `render_to_string`, `save_frame`, `area_text`, `Buffer`, `Rect`.
-- `Style`, `color_mode`, `set_color_mode`, `default_border`, `set_border`.
-- `Theme`, `THEMES`, `current_theme`, `set_theme`.
+- `Style`; `Theme`, `THEMES`.
+- `look`: o tema, a borda padrão, o visual sólido e o modo de cor (`look.set(...)`, `look.theme`...).
 - `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `frame_now`.
 - `Pilot`: dirige um App rodando (veja [Testes](#testes)).
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .... import Model, Panel, Shimmer, Text, Tree, TreeState, Update, copy, json_tree, toast
+from .... import Model, Panel, Shimmer, Text, Tree, TreeState, Update, fx, json_tree
 from ...page import Page
 
 DATA = {
@@ -35,12 +35,12 @@ update = Update()
 
 @update.key("c", help="copy")
 def copy_json(s: State):
-    return s, [copy(json.dumps(DATA, ensure_ascii=False, indent=2)), toast("JSON copied", "success")]
+    return s, [fx.copy(json.dumps(DATA, ensure_ascii=False, indent=2)), fx.toast("JSON copied", "success")]
 
 
 PAGE = Page("JSON", "Data", "A JSON tree, copy to the clipboard and Shimmer", view, '''
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
 Tree(m.json, on_pick=show)         m.json.current.key    # "$.users[0].name"
-return m, copy(text)                 # clipboard (OSC 52)
+return m, fx.copy(text)              # clipboard (OSC 52)
 Shimmer("loading…")                  # a light that runs over the text
 ''', State(), update)

@@ -18,8 +18,7 @@ from .... import (
     Text,
     Tooltip,
     Update,
-    focus,
-    menu,
+    fx,
 )
 from ...page import Page
 
@@ -61,12 +60,12 @@ update = Update()
 
 @update.key("b", help="menu bar", when="bar_closed")
 def open_bar(s: State):
-    return s.set(bar=s.bar.expand()), focus("bar")
+    return s.set(bar=s.bar.expand()), fx.focus("bar")
 
 
 @update.key("m", help="menu", when="bar_closed")
 def open_menu(s: State):
-    return s, menu(ACTIONS, on_pick=picked, on_cancel=cancelled, at=s.pointer)
+    return s, fx.menu(ACTIONS, on_pick=picked, on_cancel=cancelled, at=s.pointer)
 
 
 @update.on(MouseMove)
@@ -96,5 +95,5 @@ Menu(m.bar, on_pick=run)          # run(m, label)
 SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
 Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
 Clickable(Text("✕"), on_click=cleared, tip="clear")   # never takes the focus
-return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], on_pick=run, at=(x, y))
+return m, fx.menu(["Open", ("Copy", "ctrl+c"), None, "Quit"], on_pick=run, at=(x, y))
 ''', State(), update)

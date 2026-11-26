@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import Model, Quit, Row, Spinner, Text, Update, markup, run_inline, work
+from tuitela import Model, Quit, Row, Spinner, Text, Update, fx, markup, run_inline
 
 BUILD_SECONDS = 1.5
 
@@ -26,7 +26,7 @@ def failed(m: Build, error: str) -> Build:
 
 
 def start():
-    return work(build, on_done=built, on_error=failed)
+    return fx.work(build, on_done=built, on_error=failed)
 
 
 def view(m: Build):

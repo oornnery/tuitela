@@ -4,7 +4,7 @@ from typing import get_args
 
 import pytest
 
-from tuitela import Align, Button, Canvas, Image, Paginator, Row, Text, Viewport, toast
+from tuitela import Align, Button, Canvas, Image, Paginator, Row, Text, Viewport, fx
 from tuitela.graphics import canvas, graph, image, qrcode
 from tuitela.layout import box
 from tuitela.render import node, options, style
@@ -40,7 +40,7 @@ def test_the_values_of_each_literal_are_accepted_at_run_time():
     for variant in get_args(options.Variant):
         Button("x", variant=variant)
     for kind in get_args(options.ToastKind):
-        assert toast("x", kind).kind == kind
+        assert fx.toast("x", kind).kind == kind
     for kind in get_args(options.PaginatorKind):
         Paginator(0, 3, kind=kind)
     for side in get_args(options.Horizontal):

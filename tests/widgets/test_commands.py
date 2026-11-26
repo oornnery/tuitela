@@ -13,8 +13,8 @@ from tuitela import (
     Spacer,
     Text,
     Update,
-    find,
     fuzzy_filter,
+    fx,
     render_to_string,
 )
 from tuitela.testing import Tester
@@ -134,7 +134,7 @@ def opened(m: Files, path: str) -> Files:
 
 
 def open_finder(m: Files):
-    return m, find(("app.py", "view.py", "README.md"), on_pick=opened, preview=about_file, boxed=True)
+    return m, fx.find(("app.py", "view.py", "README.md"), on_pick=opened, preview=about_file, boxed=True)
 
 
 def about_file(path: str) -> Text:

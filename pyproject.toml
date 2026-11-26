@@ -114,6 +114,9 @@ ignore = [
 # These files adjust sys.path before importing the example package.
 "examples/chat/__main__.py" = ["E402"]
 "tests/examples/test_chat.py" = ["E402"]
+# `fx` re-exports its names for type checkers under TYPE_CHECKING; it has no `__all__` (that lives only in
+# tuitela/__init__.py), so they read as unused.
+"tuitela/fx.py" = ["F401"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["tuitela"]

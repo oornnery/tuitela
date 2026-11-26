@@ -80,7 +80,7 @@ the boxed look: the list in a box with the query over a rule, the preview in the
 files: FinderState = FinderState(paths)     # str or (text, value) items
 Finder(m.files, preview=show, on_pick=open_file)   # open_file(m, value)
 Finder(m.files, preview=show, boxed=True)   # the list in a box, the preview beside
-# typing, arrows, clicks and the wheel need no code   (or: find(paths, on_pick=...))
+# typing, arrows, clicks and the wheel need no code  (or: fx.find(paths, on_pick=...))
 ```
 
 Names in the sample: `Finder`, `FinderState`.
@@ -96,11 +96,11 @@ JSON: a tree with colored keys and values that opens and closes; and copy to the
 ```python
 json: TreeState = TreeState(json_tree(data))   # or plain Tree(json_tree(data))
 Tree(m.json, on_pick=show)         m.json.current.key    # "$.users[0].name"
-return m, copy(text)                 # clipboard (OSC 52)
+return m, fx.copy(text)              # clipboard (OSC 52)
 Shimmer("loading…")                  # a light that runs over the text
 ```
 
-Names in the sample: `copy`, `json_tree`, `Shimmer`, `Tree`, `TreeState`.
+Names in the sample: `json_tree`, `Shimmer`, `Tree`, `TreeState`.
 
 The whole page: [tuitela/demo/pages/data/jsonview.py](../tuitela/demo/pages/data/jsonview.py).
 

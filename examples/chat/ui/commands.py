@@ -7,29 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from tuitela import (
-    THEMES,
-    Change,
-    Col,
-    Field,
-    Key,
-    Row,
-    SetTheme,
-    Setting,
-    Text,
-    Viewport,
-    alert,
-    confirm,
-    find,
-    focus,
-    fuzzy_filter,
-    pick_theme,
-    prompt,
-    quit,
-    send,
-    set_at,
-    settings,
-)
+from tuitela import THEMES, Change, Col, Field, Key, Row, SetLook, Setting, Text, Viewport, fuzzy_filter, fx, set_at
 from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
 from tuitela.widgets.terminal import TerminalState
 
@@ -77,7 +55,7 @@ def _rows(title: str, pairs) -> list:
 
 def help_dialog():
     body = Col(*_rows("Commands", [(f"/{c.name}", c.help) for c in COMMANDS]), Text(""), *_rows("Shortcuts", SHORTCUTS))
-    return alert(Viewport(body, grow=1), title="Help", width=72)  # a short terminal scrolls it with the wheel
+    return fx.alert(Viewport(body, grow=1), title="Help", width=72)  # a short terminal scrolls it with the wheel
 
 
 def edited(m: Chat, text: str):
@@ -97,7 +75,7 @@ def exit_question(m: Chat) -> str:
 def cmd_clear(m: Chat, _arg: str):
     if not m.entries:
         return m
-    return m, confirm("Delete all messages and the history sent to the model?", title="Clear conversation",
+    return m, fx.confirm("Delete all messages and the history sent to the model?", title="Clear conversation",
                       yes="Clear", danger=True, on_yes=do_clear)
 
 
@@ -115,7 +93,7 @@ MAX_TITLE = 60
 def cmd_rename(m: Chat, arg: str = ""):
     """/rename name: name the conversation. Without a name, open a field to type one."""
     if not arg:
-        return m, prompt("Conversation name", title="Rename", text=m.name, on_submit=renamed)
+        return m, fx.prompt("Conversation name", title="Rename", text=m.name, on_submit=renamed)
     return m.set(title=arg.strip()[:MAX_TITLE])
 
 
@@ -147,26 +125,26 @@ def cmd_terminal(m: Chat, _arg: str = ""):
     """/terminal (f3): show or hide a pane with your own shell, in the project folder. The assistant
     cannot see or type in it; its commands still go through the Shell tool and the permission dialog."""
     if m.term_open:
-        return m.set(term_open=False), focus("draft")
+        return m.set(term_open=False), fx.focus("draft")
     if not PTY_SUPPORTED:
         return m.add(Entry("error", "the terminal pane needs Linux or macOS"))
     if m.term is not None and m.term.running:
-        return m.set(term_open=True), focus("term")
+        return m.set(term_open=True), fx.focus("term")
     term = TerminalState(id="chat-terminal", cwd=str(ROOT), escape=(TERMINAL_KEY,))
-    return m.set(term=term, term_open=True), [term.start(), focus("term")]
+    return m.set(term=term, term_open=True), [term.start(), fx.focus("term")]
 
 
 def terminal_closed(m: Chat, status: int | None):
     """The shell ended (exit, ctrl+d): close the pane, say so and give the keys back to the prompt."""
     how = (m.term.error if m.term is not None else "") or f"status {status}"
-    return m.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})")), focus("draft")
+    return m.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})")), fx.focus("draft")
 
 
 def cmd_resume(m: Chat, _arg: str):
     sessions = list_sessions()  # reads only the conversations folder; fast enough for the update
     if not sessions:
         return m.add(Entry("info", "no saved conversations yet"))
-    return m, find([(name, name, title) for name, title in sessions], title="Resume conversation", on_pick=resume)
+    return m, fx.find([(name, name, title) for name, title in sessions], title="Resume conversation", on_pick=resume)
 
 
 def resume(m: Chat, session: str):
@@ -181,10 +159,10 @@ def cmd_model(m: Chat, arg: str) -> Chat:
 
 def cmd_theme(m: Chat, arg: str):
     if not arg:
-        return m, pick_theme()
+        return m, fx.pick_theme()
     if arg not in THEMES:
         return m.add(Entry("error", f"unknown theme: {arg}"))
-    return m, send(SetTheme(arg))
+    return m, fx.send(SetLook(theme=arg))
 
 
 PREFS = (  # (Prefs field, label, help)
@@ -204,7 +182,7 @@ def cmd_settings(m: Chat, _arg: str = ""):
         Setting("mode", "Permissions", m.mode, options=tuple(dict(MODES)), help="when the assistant asks first"),
         Setting("effort", "Thinking", m.effort, options=tuple(dict(EFFORTS)), help="how much the model thinks first"),
     ]
-    return m, settings(items, title="Settings", on_change=setting_changed)
+    return m, fx.settings(items, title="Settings", on_change=setting_changed)
 
 
 def setting_changed(m: Chat, change: Change):
@@ -257,7 +235,7 @@ def cmd_help(m: Chat, _arg: str = ""):
 
 
 def cmd_exit(m: Chat, _arg: str = ""):
-    return m, quit
+    return m, fx.quit
 
 
 def _mark(current: str, value: str) -> str:
@@ -340,7 +318,7 @@ def menu_query(m: Chat) -> str:
 
 def pick_option(m: Chat, cmd: Command):
     """Dialog with the options of a command (/model, /permissions, /thinking): type to filter, enter picks."""
-    return find([(v, v, about) for v, about in cmd.options(m)], title=f"/{cmd.name}", on_pick=cmd.run)
+    return fx.find([(v, v, about) for v, about in cmd.options(m)], title=f"/{cmd.name}", on_pick=cmd.run)
 
 
 def run_command(m: Chat):

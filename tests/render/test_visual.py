@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from tuitela import App, Click, Code, Copies, MouseMove, Update
+from tuitela import App, Click, Code, Copies, MouseMove, Update, look
 from tuitela.core.keys import Key
 from tuitela.layout.box import Panel
 from tuitela.layout.overlay import Layers, Modal
@@ -13,20 +13,9 @@ from tuitela.render.buffer import Buffer, diff
 from tuitela.render.export import to_svg
 from tuitela.render.geometry import Rect
 from tuitela.render.node import Text, render, render_to_string
-from tuitela.render.style import (
-    BOLD,
-    DIM,
-    Style,
-    cell_link,
-    cell_style,
-    color_mode,
-    color_sgr,
-    detect_color_mode,
-    safe_link,
-    set_color_mode,
-)
+from tuitela.render.style import BOLD, DIM, Style, cell_link, cell_style, color_sgr, detect_color_mode, safe_link
 from tuitela.render.syntax import highlight_line
-from tuitela.render.theme import THEMES, set_theme
+from tuitela.render.theme import THEMES
 from tuitela.testing import Tester
 from tuitela.widgets.data.markdown import Markdown
 from tuitela.widgets.dialogs.theme import ThemePicker
@@ -138,29 +127,29 @@ def test_detect_rejects_unknown_override():
     with pytest.raises(ValueError, match="TUITELA_COLOR"):
         detect_color_mode({"TUITELA_COLOR": "lots"}, True)
     with pytest.raises(ValueError, match="color mode"):
-        set_color_mode("lots")  # ty: ignore[invalid-argument-type]
+        look.set(colors="lots")  # ty: ignore[invalid-argument-type]
 
 
 def test_color_downgrade():
-    set_color_mode("256")
-    assert color_mode() == "256"
+    look.set(colors="256")
+    assert look.colors == "256"
     assert color_sgr("#ff0000", True) == "38;5;196"
     assert color_sgr("#808080", False) == "48;5;244"
     assert color_sgr("red", True) == "38;5;1"
-    set_color_mode("16")
+    look.set(colors="16")
     assert color_sgr("#ff0000", True) == "91"
     assert color_sgr("#000000", False) == "40"
     assert color_sgr("blue", True) == "34"
     assert color_sgr(196, True) == "91"
-    set_color_mode("none")
+    look.set(colors="none")
     assert color_sgr("#ff0000", True) is None
     assert "\x1b[0;1m" in diff(None, render(Text("x", style="bold #ff0000"), 1, 1))
-    set_color_mode("truecolor")
+    look.set(colors="truecolor")
     assert color_sgr("#ff0000", True) == "38;2;255;0;0"
 
 
 def test_svg_reads_16_color_codes():
-    set_color_mode("16")
+    look.set(colors="16")
     svg = to_svg(render(Text("x", style="#ff0000"), 1, 1))
     assert 'fill="#ff0000"' in svg
 
@@ -169,14 +158,14 @@ def test_svg_reads_16_color_codes():
 
 
 def test_panel_dim_blends_content_toward_bg():
-    set_theme("nord")
+    look.set(theme="nord")
     on = render(Panel(Text("hi", style="$fg"), dim=True), 8, 3)
     off = render(Panel(Text("hi", style="$fg")), 8, 3)
     cell = 1 * 8 + 2
     assert off.styles[cell][0] == color_sgr("$fg", True)
     assert on.styles[cell][0] == color_sgr(blend("$fg", "$bg", 0.4), True)
     assert on.styles[0] == off.styles[0]  # the border does not change
-    set_theme("tokyo-night")
+    look.set(theme="tokyo-night")
 
 
 # ---------------------------------------------------------------- links

@@ -14,7 +14,7 @@ from __future__ import annotations
 from functools import partial
 from typing import Any, Union
 
-from tuitela import App, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, confirm, focus, pick_theme, quit
+from tuitela import App, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, fx
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
@@ -111,7 +111,7 @@ def quit_question(m: Mux) -> str | None:
 def last_closed(m: Mux):
     """The last shell ended (exit or ctrl+d): do not vanish; offer to quit or to open a fresh shell."""
     empty = m.set(terms=(), tabs=(), focus=(), synced=(), tab=0, zoom=False)
-    return empty, confirm("The last shell ended. Quit the multiplexer?", title="Quit", yes="Quit", no="New shell",
+    return empty, fx.confirm("The last shell ended. Quit the multiplexer?", title="Quit", yes="Quit", no="New shell",
                           on_yes=quit_confirmed, on_no=fresh_shell)
 
 
@@ -173,11 +173,11 @@ def toggle_sync(m: Mux) -> Mux:
 
 
 def ask_quit(m: Mux):
-    return m, quit  # the prefix is off; the App asks `quit_question` first
+    return m, fx.quit  # the prefix is off; the App asks `quit_question` first
 
 
 def open_themes(m: Mux):
-    return m, pick_theme()
+    return m, fx.pick_theme()
 
 
 # the keys after the prefix that need nothing but the model
@@ -193,7 +193,7 @@ def command(m: Mux, key: str):
     """The key after the prefix."""
     m = m.set(prefix=False)
     if not m.tabs:  # every shell is gone and the quit dialog was dismissed some other way
-        return new_tab(m) if key == "c" else (m, quit) if key in ("d", "q") else m
+        return new_tab(m) if key == "c" else (m, fx.quit) if key in ("d", "q") else m
     if key in AFTER_PREFIX:
         return AFTER_PREFIX[key](m)
     if key in DIRECTIONS:
@@ -209,8 +209,8 @@ def aim(m: Mux):
     """The App's focus follows the model: the focused shell gets the keys; nobody while ctrl+b waits for its
     command or while sync is on (the keys then go to `typed`, which sends them to every pane of the tab)."""
     if m.prefix or m.sync or not m.tabs:
-        return focus(None)
-    return focus(f"terms.{next(i for i, t in enumerate(m.terms) if t.id == m.focus[m.tab])}")
+        return fx.focus(None)
+    return fx.focus(f"terms.{next(i for i, t in enumerate(m.terms) if t.id == m.focus[m.tab])}")
 
 
 def settled(result):
@@ -237,7 +237,7 @@ def after_prefix(m: Mux, key: Key):
 
 @update.key(PREFIX, unless="prefix")
 def arm(m: Mux):
-    return m.set(prefix=True), focus(None)
+    return m.set(prefix=True), fx.focus(None)
 
 
 @update.on(Click, target=("pane", int))

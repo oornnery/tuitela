@@ -1,6 +1,6 @@
 """Todo list: add, rename, check, clear the done ones (with confirmation), mouse and themes (ctrl+t)."""
 
-from tuitela import App, Field, Footer, Input, List, ListState, Model, Panel, Text, Update, confirm, focus, toast
+from tuitela import App, Field, Footer, Input, List, ListState, Model, Panel, Text, Update, fx
 
 
 class Todo(Model):
@@ -23,12 +23,12 @@ def save(m: Todos, title: str):
         return m
     if m.editing:
         renamed = m.todos.replace(m.todos.current.set(title=title.strip()))
-        return m.set(todos=renamed, draft=Field(), editing=False), focus("todos")
-    return m.set(todos=m.todos.add(Todo(title.strip())), draft=Field()), toast("task added", "success")
+        return m.set(todos=renamed, draft=Field(), editing=False), fx.focus("todos")
+    return m.set(todos=m.todos.add(Todo(title.strip())), draft=Field()), fx.toast("task added", "success")
 
 
 def cancel(m: Todos):
-    return m.set(draft=Field(), editing=False), focus("todos")
+    return m.set(draft=Field(), editing=False), fx.focus("todos")
 
 
 def toggle(m: Todos, todo: Todo) -> Todos:
@@ -44,12 +44,12 @@ update = Update()  # app shortcuts; the focused widget gets each key first
 
 @update.key("e", help="rename", when="todos")
 def rename(m: Todos):
-    return m.set(draft=Field(m.todos.current.title), editing=True), focus("draft")
+    return m.set(draft=Field(m.todos.current.title), editing=True), fx.focus("draft")
 
 
 @update.key("c", help="clear done", when="done")
 def clear_done(m: Todos):
-    return m, confirm(f"Remove {m.done} done task(s)?", yes="Remove", danger=True, on_yes=remove_done)
+    return m, fx.confirm(f"Remove {m.done} done task(s)?", yes="Remove", danger=True, on_yes=remove_done)
 
 
 def item(t: Todo) -> Text:

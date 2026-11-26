@@ -58,6 +58,15 @@ change in any minor version.
   demo uses them: its menu no longer takes the room of the page.
 
 ### Changed (breaking)
+- Effects and dialogs live in one namespace, `fx`: `from tuitela import fx`, then `fx.toast(...)`,
+  `fx.confirm(...)`, `fx.work(...)`. The 22 names (`push`, `pop`, `focus`, `focus_back`, `send`, `copy`, `toast`,
+  `run`, `work`, `cancel`, `quit`, `alert`, `confirm`, `choose`, `prompt`, `find`, `menu`, `pick_file`, `pick_date`,
+  `pick_color`, `pick_theme`, `settings`) are no longer at the top of `tuitela`.
+- The library-wide look is one object, `look`: `look.set(theme=, border=, solid=, colors=)` and `look.theme`,
+  `look.border`, `look.solid`, `look.colors` replace `set_theme`, `current_theme`, `set_border`,
+  `default_border`, `set_solid`, `default_solid`, `set_color_mode` and `color_mode`. From an update,
+  `fx.look(...)` changes it and draws the whole screen again; the `SetLook` message it sends replaces `SetTheme`.
+  `App.theme` is gone (read `look.theme`); `App(theme=, border=)` stays as a shortcut.
 - `on_select` is `on_pick` on `List`, `Table`, `Tree`, `GraphView`, `SequenceView` and `Diagram`, the name the
   menus, dialogs and `Autocomplete` already used: one name for "an item was chosen".
 - Layout containers are classes with one name each: `Row`, `Col`, `Center`, `Spacer`, `Wrap`, `Layers` and `Span`

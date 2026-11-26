@@ -3,7 +3,7 @@ the boxed look: the list in a box with the query over a rule, the preview in the
 
 from __future__ import annotations
 
-from .... import Code, Col, Model, Text, Update, toast
+from .... import Code, Col, Model, Text, Update, fx
 from ....widgets.data.finder import Finder, FinderState
 from ...page import Page
 
@@ -40,7 +40,7 @@ class State(Model):
 
 
 def opened(s: State, path: str):
-    return s.set(opened=path), toast(path, "success", "Opened")
+    return s.set(opened=path), fx.toast(path, "success", "Opened")
 
 
 def view(s: State):
@@ -71,5 +71,5 @@ PAGE = Page("Finder", "Data", "Fuzzy finder with ranked matches and a preview", 
 files: FinderState = FinderState(paths)     # str or (text, value) items
 Finder(m.files, preview=show, on_pick=open_file)   # open_file(m, value)
 Finder(m.files, preview=show, boxed=True)   # the list in a box, the preview beside
-# typing, arrows, clicks and the wheel need no code   (or: find(paths, on_pick=...))
+# typing, arrows, clicks and the wheel need no code  (or: fx.find(paths, on_pick=...))
 ''', State(), update)

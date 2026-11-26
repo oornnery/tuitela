@@ -110,22 +110,16 @@ Where each name of the public API is shown:
 | `Breadcrumbs` | [Controls](input.md#controls) |
 | `Button` | [Looks](basics.md#looks) · [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
 | `Calendar` | [Input extras](input.md#input-extras) · [Widgets+](visual.md#widgets) |
-| `cancel` | [Workers](app.md#workers) |
 | `Canvas` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
 | `Center` | [Layout extras](basics.md#layout-extras) |
 | `Checkbox` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
-| `choose` | [Dialogs](app.md#dialogs) |
 | `Click` | [Events](app.md#events) |
 | `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
 | `Clock` | [Frame](basics.md#frame) |
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
 | `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) |
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
-| `color_mode` | [Themes](app.md#themes) |
 | `Component` | [Components](basics.md#components) |
-| `confirm` | [Dialogs](app.md#dialogs) |
-| `copy` | [Editing](input.md#editing) · [JSON](data.md#json) |
-| `current_theme` | [Layers](app.md#layers) |
 | `Diagram` | [Diagrams](visual.md#diagrams) |
 | `Diff` | [Code](data.md#code) · [Widgets+](visual.md#widgets) |
 | `Dock` | [Frame](basics.md#frame) |
@@ -134,7 +128,6 @@ Where each name of the public API is shown:
 | `dropped_paths` | [Drag and drop](app.md#drag-and-drop) |
 | `Field` | [Validation](input.md#validation) · [Key-value](input.md#key-value) · [Screens](app.md#screens) |
 | `file_roots` | [Files](data.md#files) |
-| `find` | [Dialogs](app.md#dialogs) |
 | `Finder` | [Finder](data.md#finder) · [Data extras](data.md#data-extras) |
 | `FinderState` | [Finder](data.md#finder) |
 | `Fireworks` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
@@ -172,7 +165,6 @@ Where each name of the public API is shown:
 | `Markdown` | [Markdown](data.md#markdown) |
 | `markup` | [Text](basics.md#text) |
 | `Menu` | [Panes](basics.md#panes) · [Data extras](data.md#data-extras) |
-| `menu` | [Panes](basics.md#panes) |
 | `MenuState` | [Panes](basics.md#panes) |
 | `Modal` | [Screens](app.md#screens) · [Layers](app.md#layers) |
 | `ModalEditor` | [Modal editor](input.md#modal-editor) · [Input extras](input.md#input-extras) |
@@ -185,18 +177,12 @@ Where each name of the public API is shown:
 | `NodeEditorState` | [Node editor](visual.md#node-editor) |
 | `Paginator` | [Tabs](data.md#tabs) |
 | `Panel` | [Layout extras](basics.md#layout-extras) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Components](basics.md#components) · [Effects](visual.md#effects) · [Layers](app.md#layers) · [Selection](app.md#selection) · [Async data](app.md#async-data) · [Loading](app.md#loading) · [Terminal](app.md#terminal) |
-| `pick_color` | [Pickers](input.md#pickers) |
-| `pick_date` | [Pickers](input.md#pickers) |
-| `pick_file` | [Pickers](input.md#pickers) |
-| `pick_theme` | [Themes](app.md#themes) |
 | `Pixels` | [Graphics](visual.md#graphics) |
 | `Plot` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
-| `pop` | [Screens](app.md#screens) |
 | `Progress` | [Charts](visual.md#charts) |
-| `prompt` | [Dialogs](app.md#dialogs) |
 | `pulse` | [Animations](visual.md#animations) |
-| `push` | [Screens](app.md#screens) |
 | `QRCode` | [Graphics](visual.md#graphics) |
+| `Quit` | [Panes](basics.md#panes) |
 | `RadioGroup` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Rain` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
@@ -209,10 +195,7 @@ Where each name of the public API is shown:
 | `Select` | [Form](input.md#form) · [Input extras](input.md#input-extras) |
 | `Sequence` | [Diagrams](visual.md#diagrams) |
 | `SequenceView` | [Diagrams](visual.md#diagrams) |
-| `set_border` | [Tools](app.md#tools) |
-| `set_solid` | [Looks](basics.md#looks) |
 | `Setting` | [Settings](app.md#settings) |
-| `settings` | [Settings](app.md#settings) |
 | `Shimmer` | [JSON](data.md#json) · [Effect variants](visual.md#effect-variants) |
 | `Slider` | [Looks](basics.md#looks) · [Controls](input.md#controls) |
 | `Snow` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
@@ -239,7 +222,6 @@ Where each name of the public API is shown:
 | `Timer` | [Timers](visual.md#timers) · [Animations](visual.md#animations) |
 | `TimerState` | [Timers](visual.md#timers) |
 | `Toast` | [Layers](app.md#layers) |
-| `toast` | [Editing](input.md#editing) · [Dialogs](app.md#dialogs) |
 | `Toasts` | [Layers](app.md#layers) |
 | `Tooltip` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) |
 | `Tree` | [Forms extra](input.md#forms-extra) · [Lists](data.md#lists) · [Files](data.md#files) · [JSON](data.md#json) · [Data extras](data.md#data-extras) |
@@ -250,7 +232,6 @@ Where each name of the public API is shown:
 | `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Selection](app.md#selection) |
 | `Widget` | [Custom widgets](basics.md#custom-widgets) |
 | `Wire` | [Node editor](visual.md#node-editor) |
-| `work` | [Async data](app.md#async-data) · [Workers](app.md#workers) |
 | `Wrap` | [Layout extras](basics.md#layout-extras) · [Settings](app.md#settings) |
 
 <!-- reference: end -->

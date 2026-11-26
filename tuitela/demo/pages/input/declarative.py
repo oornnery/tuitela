@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .... import Code, Col, Model, Panel, Row, Text, Tree, TreeNode, ast_tree, toast
+from .... import Code, Col, Model, Panel, Row, Text, Tree, TreeNode, ast_tree, fx
 from ....widgets.input.form import Form, FormItem, FormState
 from ...page import Page
 
@@ -41,7 +41,7 @@ class State(Model):
 
 def send(s: State, values: dict):
     sent = ", ".join(f"{k}={v}" for k, v in values.items())
-    return s.set(form=s.form.reset(), sent=sent), toast(f"welcome, {values['name']}", "success", "Form")
+    return s.set(form=s.form.reset(), sent=sent), fx.toast(f"welcome, {values['name']}", "success", "Form")
 
 
 def show_lines(s: State, node: TreeNode) -> State:

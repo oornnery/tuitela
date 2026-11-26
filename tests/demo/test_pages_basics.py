@@ -1,6 +1,6 @@
 """The Basics pages of the gallery that run on their own, without the shell around them."""
 
-from tuitela import default_solid, set_solid
+from tuitela import look
 from tuitela.demo.pages.basics import align, boxes, custom, frame, looks, scroll
 
 
@@ -105,13 +105,13 @@ def test_looks_page_switch_sets_the_default_for_the_page_and_its_dialog(open_pag
         t = open_page(looks.PAGE)
         assert "[ Ask ]" in t.screen() or "[" in t.screen()
         t.press("s")
-        assert default_solid() and t.model.solid
+        assert look.solid and t.model.solid
         t.press("a")
         assert t.dialog is not None and "[" not in t.screen().split("Confirm")[1]  # the dialog's buttons too
         t.press("esc", "s")
-        assert not default_solid()
+        assert not look.solid
     finally:
-        set_solid(False)
+        look.set(solid=False)
 
 
 def test_frame_rule_can_have_its_title_in_the_middle(open_page):

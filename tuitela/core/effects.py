@@ -21,8 +21,10 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+from ..render.look import SetLook
 from ..render.node import UNSET, key_path
-from ..render.options import ToastKind
+from ..render.options import Border, ColorMode, ToastKind
+from ..render.theme import Theme
 from .wiring import call
 
 
@@ -147,6 +149,16 @@ def pop(value: Any = None) -> Pop:
 
 def send(msg: Any) -> Send:
     return Send(msg)
+
+
+def look(*, theme: str | Theme | None = None, border: Border | None = None, solid: bool | None = None,
+         colors: ColorMode | None = None) -> Send:
+    """Change the look from an update: the App applies it, draws the whole screen again and passes the `SetLook`
+    message on to `update`. Outside an update, `look.set(...)` does the same at once.
+
+        return m, fx.look(theme="nord", border="rounded")
+    """
+    return Send(SetLook(theme, border, solid, colors))
 
 
 def copy(text: str) -> Copy:

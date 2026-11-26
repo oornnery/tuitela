@@ -7,19 +7,7 @@ from functools import partial
 
 from pydantic_ai import CancellationToken
 
-from tuitela import (
-    Box,
-    Change,
-    Click,
-    Code,
-    Key,
-    Scroll,
-    SetTheme,
-    Text,
-    Update,
-    choose,
-    set_at,
-)
+from tuitela import Box, Change, Click, Code, Key, Scroll, SetLook, Text, Update, fx, set_at
 
 from ..agent.bridge import Ask
 from ..agent.build import resolve_model
@@ -170,7 +158,7 @@ def on_ask(m: Chat, msg: Ask):
         body.append(Text(msg.reason, style="$muted"))
     question = "The assistant wants to:" if msg.kind == "permission" else "The assistant asks:"
     reply = partial(answer, aid=aid)  # the dialog answers this request (the agent waits on its future)
-    dialog = choose(question, msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
+    dialog = fx.choose(question, msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), dialog
 
 
@@ -210,7 +198,7 @@ def session_failed(m: Chat, msg: SessionFailed) -> Chat:
     return m.add(Entry("error", f"could not open the conversation: {msg.error}"))
 
 
-@update.on(SetTheme)
+@update.on(SetLook)
 def theme_changed(m: Chat) -> Chat:
     return m
 

@@ -8,23 +8,7 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from tuitela import (
-    Code,
-    Help,
-    ListState,
-    Text,
-    TreeNode,
-    TreeState,
-    alert,
-    choose,
-    confirm,
-    file_roots,
-    focus,
-    prompt,
-    quit,
-    toast,
-    work,
-)
+from tuitela import Code, Help, ListState, Text, TreeNode, TreeState, file_roots, fx
 from tuitela.core.worker import Work
 from tuitela.widgets.data.finder import find
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
@@ -55,7 +39,7 @@ KEYS = (("i a I A o O", "insert"), ("esc", "back to normal"), ("h j k l w b e ge
 
 
 def editor_focus(m: Editor):
-    return focus(m.focus_path)
+    return fx.focus(m.focus_path)
 
 
 # ---------------------------------------------------------------- opening
@@ -64,7 +48,7 @@ def editor_focus(m: Editor):
 def start(root: Path, name: str | None = None) -> tuple[Editor, list]:
     """The first model and the startup jobs: index the project, focus the editor, open `name` if given."""
     model = Editor(root=root)
-    init: list = [work(partial(scan, root), name="scan", on_done=scanned), editor_focus(model)]
+    init: list = [fx.work(partial(scan, root), name="scan", on_done=scanned), editor_focus(model)]
     if name:
         init.append(reading((root / name).resolve()))
     return model, init
@@ -85,7 +69,7 @@ def open_file(m: Editor, name: str, line: int = 0):
 
 
 def reading(path: Path, line: int = 0) -> Work:
-    return work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line=line),
+    return fx.work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line=line),
                 on_error=partial(failed, action="read"))
 
 
@@ -107,12 +91,12 @@ def go_to(m: Editor, line: int):
 
 
 def ask_line(m: Editor):
-    return m, prompt("Go to line", placeholder=f"1-{m.current.editor.text.count(chr(10)) + 1}", on_submit=typed_line)
+    return m, fx.prompt("Go to line", placeholder=f"1-{m.current.editor.text.count(chr(10)) + 1}", on_submit=typed_line)
 
 
 def typed_line(m: Editor, text: str):
     if not text.strip().isdigit():
-        return m, toast(f"not a line number: {text}", "warning")
+        return m, fx.toast(f"not a line number: {text}", "warning")
     return go_to(m, int(text))
 
 
@@ -127,7 +111,7 @@ def step(m: Editor, delta: int):
 
 def find_file(m: Editor):
     if not m.files:
-        return m, toast("still indexing the project…")
+        return m, fx.toast("still indexing the project…")
     items = [(name, str(m.root / name)) for name in m.files]
     return m, find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}", boxed=True)
 
@@ -139,7 +123,7 @@ def preview(value: str):
 
 
 def show_help(m: Editor):
-    return m, alert(Help(KEYS), title="Keys (Vim-like)", width=76)
+    return m, fx.alert(Help(KEYS), title="Keys (Vim-like)", width=76)
 
 
 # ---------------------------------------------------------------- closing
@@ -149,7 +133,7 @@ def close_buffer(m: Editor, index: int):
     """Close a buffer; one with unsaved changes asks first."""
     if m.buffers[index].editor.dirty:
         name = m.buffers[index].name
-        return m, confirm(f"{name} has unsaved changes. Close it anyway?", title="Close", yes="Close",
+        return m, fx.confirm(f"{name} has unsaved changes. Close it anyway?", title="Close", yes="Close",
                           danger=True, on_yes=partial(drop, index=index))
     return drop(m, index)
 
@@ -170,13 +154,13 @@ def save(m: Editor, target: str, *, force: bool = False):
     buf = m.current
     path = (m.root / target).resolve() if target else buf.path
     if path is None:
-        return m, toast("no file name: use :w <path>", "warning")
+        return m, fx.toast("no file name: use :w <path>", "warning")
     if path != buf.path and path.exists() and not force:
-        return m.set(overwrite=str(path)), confirm(f"Overwrite {path}?", title="File exists", danger=True,
+        return m.set(overwrite=str(path)), fx.confirm(f"Overwrite {path}?", title="File exists", danger=True,
                                                      on_yes=overwrite)
     if path.is_dir():
-        return m, toast(f"{path} is a folder", "error")
-    return m, work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
+        return m, fx.toast(f"{path} is a folder", "error")
+    return m, fx.work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
                    on_error=partial(failed, action="write"))
 
 
@@ -190,8 +174,8 @@ def save_all(m: Editor):
     unnamed = len(m.dirty) - len(named)
     if not named:
         note = "unnamed buffers need :w <path>" if unnamed else "nothing to save"
-        return m.set(quit_after_write=False), toast(note, "warning" if unnamed else "info")
-    return m, work(partial(write_all, named), name="write all", on_done=all_written,
+        return m.set(quit_after_write=False), fx.toast(note, "warning" if unnamed else "info")
+    return m, fx.work(partial(write_all, named), name="write all", on_done=all_written,
                    on_error=partial(failed, action="write"))
 
 
@@ -211,7 +195,7 @@ def written(m: Editor, result: tuple[Path, str]):
     m = mark_written(m, path, text)
     if m.quit_after_write:
         return leave(m.set(quit_after_write=False), False)
-    return m, toast(f"written {m.shown(path)}", "success")
+    return m, fx.toast(f"written {m.shown(path)}", "success")
 
 
 def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
@@ -219,11 +203,11 @@ def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
         m = mark_written(m, path, text)
     if m.quit_after_write:
         return leave(m.set(quit_after_write=False), False)
-    return m, toast(f"{len(results)} file{'s' * (len(results) != 1)} written", "success")
+    return m, fx.toast(f"{len(results)} file{'s' * (len(results) != 1)} written", "success")
 
 
 def failed(m: Editor, error: str, *, action: str):
-    return m.set(quit_after_write=False), toast(error, "error", f"could not {action}")
+    return m.set(quit_after_write=False), fx.toast(error, "error", f"could not {action}")
 
 
 # ---------------------------------------------------------------- quitting
@@ -232,15 +216,15 @@ def failed(m: Editor, error: str, *, action: str):
 def leave(m: Editor, force: bool = False):
     """Quit; with unsaved changes, ask whether to save them first."""
     if not m.dirty or force:
-        quit()
+        fx.quit()
     names = ", ".join(b.name for b in m.dirty)
-    return m, choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
+    return m, fx.choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
                      on_pick=quit_choice)
 
 
 def quit_choice(m: Editor, choice: str):
     if choice == QUIT_ANYWAY:
-        quit()
+        fx.quit()
     if choice == SAVE_AND_QUIT:
         return save_all(m.set(quit_after_write=True))
     return m
@@ -251,21 +235,21 @@ def quit_choice(m: Editor, choice: str):
 
 def ask_search(m: Editor):
     if not m.files:
-        return m, toast("still indexing the project…")
-    return m, prompt("Search the project", text=m.query, placeholder="text to find", on_submit=search)
+        return m, fx.toast("still indexing the project…")
+    return m, fx.prompt("Search the project", text=m.query, placeholder="text to find", on_submit=search)
 
 
 def search(m: Editor, pattern: str):
     if not pattern.strip():
         return m
-    return m.set(query=pattern), work(partial(grep, m.root, m.files, pattern), name="grep", on_done=found)
+    return m.set(query=pattern), fx.work(partial(grep, m.root, m.files, pattern), name="grep", on_done=found)
 
 
 def found(m: Editor, hits: tuple[Hit, ...]):
     if not hits:
-        return m.set(results=False).fitted(), toast(f"no match for {m.query!r}", "warning")
+        return m.set(results=False).fitted(), fx.toast(f"no match for {m.query!r}", "warning")
     m = m.set(hits=ListState(hits), results=True).fitted()
-    return m, focus("hits")
+    return m, fx.focus("hits")
 
 
 def jump(m: Editor, hit: Hit):
@@ -274,7 +258,7 @@ def jump(m: Editor, hit: Hit):
 
 def toggle_results(m: Editor):
     m = m.set(results=not m.results).fitted()
-    return m, focus("hits") if m.results else editor_focus(m)
+    return m, fx.focus("hits") if m.results else editor_focus(m)
 
 
 # ---------------------------------------------------------------- file tree
@@ -284,7 +268,7 @@ def toggle_tree(m: Editor):
     if m.tree is not None:
         m = m.set(tree=None)
         return m, editor_focus(m)
-    return m.set(tree=TreeState(file_roots(m.root))), focus("tree")
+    return m.set(tree=TreeState(file_roots(m.root))), fx.focus("tree")
 
 
 def picked(m: Editor, node: TreeNode):
@@ -310,7 +294,7 @@ def undo_steps(m: Editor) -> list[tuple[str, int]]:
 def show_history(m: Editor):
     steps = undo_steps(m)
     if not steps:
-        return m, toast("nothing to undo")
+        return m, fx.toast("nothing to undo")
     return m, find(steps, on_pick=undo_to, title=f"Undo history of {m.current.name}")
 
 
@@ -348,4 +332,4 @@ def run(m: Editor, cmd: EditorCommand):
             return m.set(relative=not cmd.args.startswith("no"))
         case "set" if cmd.args in ("wrap", "nowrap"):
             return m.set(wrap=cmd.args == "wrap")
-    return m, toast(f"unknown command :{cmd.name}", "warning")
+    return m, fx.toast(f"unknown command :{cmd.name}", "warning")
