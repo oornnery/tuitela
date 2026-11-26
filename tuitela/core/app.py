@@ -125,6 +125,10 @@ _URGENT = (Key, Click, Release, Scroll, MouseMove, Paste, Resize, _Stale, Sync)
 _ROUTED = (Key, Paste, Click, Release, Scroll, MouseMove)  # messages the widgets get
 FLOOD_FPS = 30  # frames a second at most while messages keep arriving that are not input
 FLOOD_MESSAGES = 8  # messages handled while a frame is owed that make a flood (a 60 fps animation sends 1)
+def _same_wheel(a: Scroll, b: Scroll) -> bool:
+    return (a.x, a.y, a.sideways) == (b.x, b.y, b.sideways)
+
+
 def _coalesced(msgs: list[Any]) -> list[Any]:
     """A burst of the mouse read together becomes one message, drawn once instead of building a frame per event
     (which made a drag fall further behind the pointer with every read). Wheel events in a row over the same
@@ -134,9 +138,7 @@ def _coalesced(msgs: list[Any]) -> list[Any]:
     out: list[Any] = []
     for m in msgs:
         last = out[-1] if out else None
-        same = isinstance(m, Scroll) and isinstance(last, Scroll) and (m.x, m.y, m.sideways) == (last.x, last.y,
-                                                                                    last.sideways)
-        if same:
+        if isinstance(m, Scroll) and isinstance(last, Scroll) and _same_wheel(m, last):
             out[-1] = replace(last, delta=last.delta + m.delta)
             if not out[-1].delta:  # up and down cancelled out
                 out.pop()

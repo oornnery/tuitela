@@ -130,6 +130,9 @@ change in any minor version.
   container).
 
 ### Fixed
+- Drags keep up with the pointer: mouse moves read together are drawn once (the App built a frame for each,
+  so a drag fell further behind with every read). Node editor boxes also move when dragged by their body, and
+  a box dragged past the edge stays where its title can be grabbed again.
 - shift+wheel no longer scrolls up and down; lists ignore the sideways wheel.
 - An open `Select` highlights the whole marked row; a `Menu` of plain items answers clicks and keys.
 - Gallery: esc closes the Layers page's card and key panel (the focus stays on the page).
