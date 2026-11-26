@@ -57,7 +57,9 @@ CI (`.github/workflows/ci.yml`) runs ruff, ty, mypy, bandit and complexipy, the 
 - **Square, simple visuals.** The default border is `square`. No decoration for its own sake.
 - **Theme tokens** (`$primary`, `$muted`, `$surface`, `$border`...) instead of hard-coded colors.
 - **`__all__` only in `tuitela/__init__.py`**: it is the public API. Names load on first use through `_SOURCES`;
-  a new public name goes in both the `TYPE_CHECKING` imports and `_SOURCES`.
+  a new public name goes in both the `TYPE_CHECKING` imports and `_SOURCES`. Effects and dialogs live in
+  `tuitela/fx.py` (apps write `fx.toast(...)`), and the library-wide settings in `look`
+  (`tuitela/render/look.py`).
 - **No runtime dependencies.** Standard library only.
 - **No legacy code.** When an API changes, the old one goes away in the same change, with its uses.
 - **Comments say why**, not what. A shortcut with a known limit gets `# shortcut: <limit>, <when to upgrade>`.

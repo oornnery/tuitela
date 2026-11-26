@@ -3,7 +3,7 @@
 import asyncio
 import time
 
-from tuitela import App, Button, Col, Model, Row, Text, Update, cancel, push, work
+from tuitela import App, Button, Col, Model, Row, Text, Update, fx
 from tuitela.layout.scope import Scope
 
 PAUSE = 0.15  # seconds the script waits for a job or a timer
@@ -33,7 +33,7 @@ def run(update: Update, script, model=None) -> Base:
 
 
 def help_screen(m):
-    return m, push(Help(), lambda h: Text("help"))
+    return m, fx.push(Help(), lambda h: Text("help"))
 
 
 def test_a_job_that_ends_while_a_screen_is_open_updates_the_screen_that_started_it():
@@ -44,7 +44,7 @@ def test_a_job_that_ends_while_a_screen_is_open_updates_the_screen_that_started_
         return ("a", "b")
 
     update = Update()
-    update.key("l")(lambda m: (m, work(slow, on_done=got)))
+    update.key("l")(lambda m: (m, fx.work(slow, on_done=got)))
     update.key("h")(help_screen)
     seen = []
 
@@ -79,8 +79,8 @@ def test_a_job_cancelled_before_it_started_calls_on_cancel_and_leaves_no_worker(
         await asyncio.sleep(1)
 
     update = Update()
-    update.key("s")(lambda m: (m.set(busy=True), work(job, on_cancel=lambda m: m.set(busy=False))))
-    update.key("x")(lambda m: (m, cancel()))
+    update.key("s")(lambda m: (m.set(busy=True), fx.work(job, on_cancel=lambda m: m.set(busy=False))))
+    update.key("x")(lambda m: (m, fx.cancel()))
     workers = []
 
     async def script(p):
@@ -97,9 +97,9 @@ def test_cancel_reaches_every_job_of_that_name():
         return "finished"
 
     update = Update()
-    update.key("s")(lambda m: (m, work(job, name="sync", exclusive=False, on_done=logged,
+    update.key("s")(lambda m: (m, fx.work(job, name="sync", exclusive=False, on_done=logged,
                                        on_cancel=lambda m: logged(m, "cancelled"))))
-    update.key("x")(lambda m: (m, cancel("sync")))
+    update.key("x")(lambda m: (m, fx.cancel("sync")))
 
     async def script(p):
         await p.press("s", "s")
@@ -118,8 +118,8 @@ def test_a_newer_job_with_the_same_name_wins_over_an_older_slower_one():
         return fetch
 
     update = Update()
-    update.key("a")(lambda m: (m, work(search("a", PAUSE / 2), on_done=got, name="search")))
-    update.key("b")(lambda m: (m, work(search("ab", 0.01), on_done=got, name="search")))
+    update.key("a")(lambda m: (m, fx.work(search("a", PAUSE / 2), on_done=got, name="search")))
+    update.key("b")(lambda m: (m, fx.work(search("ab", 0.01), on_done=got, name="search")))
 
     async def script(p):
         await p.press("a", "b")
@@ -148,7 +148,7 @@ def pages_app(gate: asyncio.Event) -> App:
         return "done"
 
     def start(p: Page):
-        return p, work(slow, on_done=page_done, name=p.name)
+        return p, fx.work(slow, on_done=page_done, name=p.name)
 
     def edit(p: Page) -> Page:
         return p.set(edits=p.edits + 1)

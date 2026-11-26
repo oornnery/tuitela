@@ -19,7 +19,7 @@ from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserProm
 from pydantic_ai.models.test import TestModel
 from pydantic_ai_harness.ask_user import AskUserRequest, Question, QuestionOption
 
-from tuitela import App, Change, Copies, Field, Key
+from tuitela import App, Change, Copies, Field, Key, look
 from tuitela.testing import Tester
 
 
@@ -163,9 +163,9 @@ def test_help_theme_clear_and_exit_dialogs():
     assert "Help" in t.screen() and "/permissions" in t.screen() and t.model.draft.value == ""
     t.press("esc")
     t.type("/theme").press("enter", "down")
-    assert t.app.theme.name == "catppuccin-mocha"
+    assert look.theme.name == "catppuccin-mocha"
     t.press("esc")
-    assert t.app.theme.name == "tokyo-night"
+    assert look.theme.name == "tokyo-night"
     t.press("ctrl+l", "left", "enter")
     assert t.model.entries == ()
     assert "ctrl+t theme" in t.screen()

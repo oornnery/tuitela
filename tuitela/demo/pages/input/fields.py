@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .... import Field, Input, Model, Panel, Row, Text, TextArea, focus
+from .... import Field, Input, Model, Panel, Row, Text, TextArea, fx
 from ....widgets.input.mask import unmask
 from ...page import Page
 
@@ -40,7 +40,7 @@ class State(Model):
 
 def leave(s: State, i: int):
     """esc leaves a TextArea (there tab indents): the focus goes to the next field."""
-    return s, focus(f"fields.{(i + 1) % len(KINDS)}")
+    return s, fx.focus(f"fields.{(i + 1) % len(KINDS)}")
 
 
 def view(s: State):

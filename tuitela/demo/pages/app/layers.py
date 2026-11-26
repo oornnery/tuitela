@@ -21,8 +21,7 @@ from .... import (
     Toast,
     Toasts,
     Update,
-    current_theme,
-    set_theme,
+    look,
 )
 from ...page import Page
 
@@ -52,7 +51,7 @@ class State(Model):
 
 
 def show(s: State, layer: str) -> State:
-    return s.set(over=layer, theme=NAMES.index(current_theme().name))
+    return s.set(over=layer, theme=NAMES.index(look.theme.name))
 
 
 def close(s: State) -> State:
@@ -77,7 +76,7 @@ def mark(s: State, key: Key) -> State:
 
 @update.key("enter", help="apply", when="picking")
 def apply(s: State) -> State:
-    set_theme(NAMES[s.theme])  # a global of the library: every frame after this uses it
+    look.set(theme=NAMES[s.theme])  # a global of the library: every frame after this uses it
     return close(s)
 
 
@@ -117,7 +116,7 @@ def view(s: State):
             yield Align(Panel(Help(SPACE, rows=True), title="Space", style="on $surface"), "left", "bottom",
                         margin=MARGIN)
         if s.picking:
-            yield ThemePicker(s.theme, active=current_theme().name, title="ThemePicker")
+            yield ThemePicker(s.theme, active=look.theme.name, title="ThemePicker")
 
 
 PAGE = Page("Layers", "App", "Align with a margin and a backdrop, a Modal with no shadow, Toasts and ThemePicker as "
@@ -125,7 +124,7 @@ PAGE = Page("Layers", "App", "Align with a margin and a backdrop, a Modal with n
 Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
-ThemePicker(m.row, active=current_theme().name)     # what pick_theme() opens
+ThemePicker(m.row, active=look.theme.name)     # what fx.pick_theme() opens
 Align(Panel(Help(pairs, rows=True), title="Space"), "left", "bottom")    # a key menu
 Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes")
 ''', State(), update)

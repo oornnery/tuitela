@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Center, Col, Field, Footer, Input, Modal, Model, Panel, Row, Text, Update, markup, pop, push
+from .... import Button, Center, Col, Field, Footer, Input, Modal, Model, Panel, Row, Text, Update, fx, markup
 from ...page import Page
 
 SCREEN_WIDTH = 60
@@ -18,16 +18,16 @@ class Rename(Model):
 
 
 def save(r: Rename, _text: str = ""):
-    return r, pop(r.name.value.strip() or None)
+    return r, fx.pop(r.name.value.strip() or None)
 
 
 def cancel(r: Rename):
-    return r, pop(None)
+    return r, fx.pop(None)
 
 
 def deeper(r: Rename):
     """Screens stack: this one opens another above it; its answer comes back here."""
-    return r, push(Rename(Field(r.name.value), r.level + 1), screen, screen_update, on_close=nested)
+    return r, fx.push(Rename(Field(r.name.value), r.level + 1), screen, screen_update, on_close=nested)
 
 
 def nested(r: Rename, name: str | None) -> Rename:
@@ -76,12 +76,12 @@ update = Update()
 
 @update.key("r", "enter", help="rename")
 def open_screen(s: State):
-    return s, push(Rename(Field(s.name)), screen, screen_update, on_close=renamed)
+    return s, fx.push(Rename(Field(s.name)), screen, screen_update, on_close=renamed)
 
 
 @update.key("d", help="rename in a dialog")
 def open_dialog(s: State):
-    return s, push(Rename(Field(s.name)), dialog, on_close=renamed, modal=True)
+    return s, fx.push(Rename(Field(s.name)), dialog, on_close=renamed, modal=True)
 
 
 def view(s: State):
@@ -95,9 +95,9 @@ def view(s: State):
 
 
 PAGE = Page("Screens", "App", "push a screen or a Modal with its own model; pop(value) answers", view, '''
-return m, push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
-def save(r): return r, pop(r.name.value)       # renamed(m, value) runs below
-def cancel(r): return r, pop(None)             # screens stack: push again from there
-return m, push(Rename(), dialog, on_close=renamed, modal=True)    # esc closes it
+return m, fx.push(Rename(Field(m.name)), rename_view, rename_update, on_close=renamed)
+def save(r): return r, fx.pop(r.name.value)  # renamed(m, value) runs below
+def cancel(r): return r, fx.pop(None)        # screens stack: push again from there
+return m, fx.push(Rename(), dialog, on_close=renamed, modal=True)  # esc closes it
 def dialog(r): return Modal(Input(r.name, on_submit=save), title="Rename")
 ''', State(), update)

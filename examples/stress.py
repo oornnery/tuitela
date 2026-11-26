@@ -39,8 +39,7 @@ from tuitela import (
     Text,
     Update,
     Viewport,
-    cancel,
-    work,
+    fx,
 )
 from tuitela.widgets.feedback.meter import FrameMeter
 
@@ -147,7 +146,7 @@ def got_lines(m: Stress, batch: tuple[int, int]) -> Stress:
 
 
 def start_log(m: Stress):
-    return work(produce(LOG_RATES[m.rate]), on_progress=got_lines, name="log")
+    return fx.work(produce(LOG_RATES[m.rate]), on_progress=got_lines, name="log")
 
 
 # ---------------------------------------------------------------- keys
@@ -159,13 +158,13 @@ def toggle(m: Stress, key: Key):
     new = m.toggled(load)
     if load != "log":
         return new
-    return new, (start_log(new) if "log" in new.on else cancel("log"))
+    return new, (start_log(new) if "log" in new.on else fx.cancel("log"))
 
 
 @update.key("a", help="all on/off")
 def toggle_all(m: Stress):
     if m.on == frozenset(LOADS):
-        return m.set(on=frozenset()), cancel("log")
+        return m.set(on=frozenset()), fx.cancel("log")
     new = m.set(on=frozenset(LOADS))
     return (new, start_log(new)) if "log" not in m.on else new
 

@@ -4,14 +4,12 @@ import random
 
 import pytest
 
-from tuitela import App, Col, Model, Text, Update, confirm, quit, toast
+from tuitela import App, Col, Model, SetLook, Text, Update, fx, look
 from tuitela.core.app import Resize
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
 from tuitela.render.node import TEXT_LAYOUT_CACHE, _text_layout, render_to_string
-from tuitela.render.style import color_mode, default_border, set_border, set_color_mode
 from tuitela.render.text import wrap_ranges
-from tuitela.render.theme import SetTheme, current_theme, set_theme
 
 
 class Counter(Model):
@@ -21,11 +19,11 @@ class Counter(Model):
 def make_app(frames: list[int]) -> App:
     update = Update()
     update.key("+")(lambda m: m.set(count=m.count + 1))
-    update.key("t")(lambda m: (m, toast("hello", seconds=0.05)))
-    update.key("c")(lambda m: (m, confirm("sure?")))
-    update.key("b")(lambda m: set_border("heavy") or m)  # changes the screen without changing the model
-    update.key("m")(lambda m: set_color_mode("16" if color_mode() != "16" else "256") or m)
-    update.key("q")(quit)
+    update.key("t")(lambda m: (m, fx.toast("hello", seconds=0.05)))
+    update.key("c")(lambda m: (m, fx.confirm("sure?")))
+    update.key("b")(lambda m: look.set(border="heavy") or m)  # changes the screen without changing the model
+    update.key("m")(lambda m: look.set(colors="16" if look.colors != "16" else "256") or m)
+    update.key("q")(fx.quit)
 
     def view(m: Counter):
         frames.append(m.count)
@@ -97,11 +95,11 @@ def test_dialog_open_change_and_close_draw():
 
 def test_theme_resize_and_border_changes_draw():
     frames: list[int] = []
-    old_border, old_theme = default_border(), current_theme()
+    old_border, old_theme = look.border, look.theme
 
     async def script(pilot):
         start = len(frames)
-        await pilot.send(SetTheme("nord"))
+        await pilot.send(SetLook(theme="nord"))
         assert len(frames) == start + 1
         await pilot.send(Resize(30, 8))
         assert len(frames) == start + 2
@@ -111,13 +109,13 @@ def test_theme_resize_and_border_changes_draw():
     try:
         run(frames, script)
     finally:
-        set_border(old_border)
-        set_theme(old_theme)
+        look.set(border=old_border)
+        look.set(theme=old_theme)
 
 
 def test_color_mode_change_draws():
     frames: list[int] = []
-    old_mode = color_mode()
+    old_mode = look.colors
 
     async def script(pilot):
         start = len(frames)
@@ -127,7 +125,7 @@ def test_color_mode_change_draws():
     try:
         run(frames, script)
     finally:
-        set_color_mode(old_mode)
+        look.set(colors=old_mode)
 
 
 def test_pilot_sync_resolves_without_a_frame():

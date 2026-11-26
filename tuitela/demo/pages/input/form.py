@@ -17,8 +17,7 @@ from .... import (
     Switch,
     Text,
     TextArea,
-    focus,
-    toast,
+    fx,
 )
 from ...page import Page
 
@@ -44,15 +43,15 @@ def set_agree(s: State, checked: bool) -> State:
 
 def leave_notes(s: State):
     """esc leaves the notes (tab indents there)."""
-    return s, focus("active")
+    return s, fx.focus("active")
 
 
 def save(s: State):
     if not s.name.value.strip():
-        return s, [focus("name"), toast("fill in the name", "error", "Form")]
+        return s, [fx.focus("name"), fx.toast("fill in the name", "error", "Form")]
     if not s.agree:
-        return s, [focus("save"), toast("accept the terms", "warning", "Form")]
-    return s, toast(f"{s.name.value} saved ({s.mode.value})", "success", "Form")
+        return s, [fx.focus("save"), fx.toast("accept the terms", "warning", "Form")]
+    return s, fx.toast(f"{s.name.value} saved ({s.mode.value})", "success", "Form")
 
 
 def line(label: str, widget, height: int = 1):
@@ -75,5 +74,5 @@ PAGE = Page("Form", "Input", "Input, TextArea, Switch, Select, Checkbox and Butt
 Input(m.name, placeholder="your name", on_submit=save)    # save(m, text)
 Switch(m.active, "notifications", on_change=set_active)   # plain values: a callback
 Select(m.mode)        Checkbox(m.agree, "I accept", on_change=set_agree)
-Button("Save", variant="primary", on_click=save)   # return m, toast("saved")
+Button("Save", variant="primary", on_click=save)  # return m, fx.toast("saved")
 ''', State())

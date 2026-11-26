@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from functools import partial
 
-from .... import Button, Col, List, Model, Panel, Row, Spinner, Text, Update, work
+from .... import Button, Col, List, Model, Panel, Row, Spinner, Text, Update, fx
 from ...page import Page
 
 DELAY = 1.5  # seconds the fake fetch takes
@@ -55,7 +55,7 @@ update = Update()
 def start(s: State):
     """The page loads as soon as it opens, and again on r."""
     fresh = s.set(loading=True, error="", started=True, fail_next=False, loads=s.loads + 1)
-    return fresh, work(partial(fetch, s.fail_next), on_done=loaded, on_error=failed, name="languages")
+    return fresh, fx.work(partial(fetch, s.fail_next), on_done=loaded, on_error=failed, name="languages")
 
 
 @update.key("r", help="reload", when="idle")
@@ -95,7 +95,7 @@ def view(s: State):
 
 
 PAGE = Page("Async data", "App", "work(fn, on_done=, on_error=): loading, ready or failed", view, '''
-return m.set(loading=True), work(fetch, on_done=loaded, on_error=failed)  # a thread
+return m.set(loading=True), fx.work(fetch, on_done=loaded, on_error=failed)  # thread
 def loaded(m, langs): return m.set(loading=False, shown=langs)
 def failed(m, error): return m.set(loading=False, error=error)  # "Type: message"
 Panel(List(m.shown), loading=m.loading)       # no on_error: a toast shows the error

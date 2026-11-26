@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import THEMES, Button, Row, Text, Update, color_mode, current_theme, pick_theme
+from .... import THEMES, Button, Row, Text, Update, fx, look
 from ....render.style import TOKENS
 from ...page import Page
 
@@ -10,7 +10,7 @@ NAME_WIDTH = 18
 
 
 def view(_state):
-    active = current_theme().name
+    active = look.theme.name
     with Row():
         yield Text("", width=NAME_WIDTH)
         yield Text("   ".join(t[:3] for t in TOKENS), style="$muted", wrap=False)
@@ -23,7 +23,7 @@ def view(_state):
     with Row():
         yield Button("Pick a theme (enter)", variant="primary", on_click=pick)
         yield Text("  ctrl+t opens the picker on any page", style="$muted")
-    yield Text(f"terminal color mode: {color_mode()} (set_color_mode changes it)", style="$muted")
+    yield Text(f"terminal color mode: {look.colors} (set_color_mode changes it)", style="$muted")
 
 
 update = Update()
@@ -31,12 +31,12 @@ update = Update()
 
 @update.key("enter", " ", help="open the picker")
 def pick(state):
-    return state, pick_theme()
+    return state, fx.pick_theme()
 
 
 PAGE = Page("Themes", "App", "the library themes and the picker with preview", view, '''
 App(model, update, view, theme="nord", theme_key="ctrl+t")
-return m, pick_theme(on_pick=chosen)    # previews while moving; chosen(m, name)
+return m, fx.pick_theme(on_pick=chosen)  # previews while moving; chosen(m, name)
 Theme("mine", bg="#101010", primary="#ff8800", ...)
-color_mode()        # "truecolor", "256", "16" or "none"; set_color_mode("256")
+look.colors        # "truecolor", "256", "16" or "none"; look.set(colors="256")
 ''', update=update)

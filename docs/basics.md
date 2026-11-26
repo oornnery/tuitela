@@ -99,8 +99,8 @@ The whole page: [tuitela/demo/pages/basics/boxes.py](../tuitela/demo/pages/basic
 ## Looks
 
 Looks: the widgets that have two. On each row the plain one and, beside it, the same widget with `solid=True`
-(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `set_solid(True)`
-makes the blocks the default of every widget, the buttons of the dialogs included.
+(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer.
+`look.set(solid=True)` makes the blocks the default of every widget, the buttons of the dialogs included.
 
 ![Looks](images/pages/basics-looks.gif)
 
@@ -110,10 +110,10 @@ Switch(m.on, solid=True)       Slider(m.volume, solid=True)      # ON · ██�
 RadioGroup(SIZES, m.size, solid=True)
 Stepper(STEPS, m.step, solid=True)     Tabs(labels, m.tab, solid=True)
 Header("app", "3 tasks", solid=True)   Footer(solid=True)    # bars from edge to edge
-set_solid(True)        # the default of every widget that does not say; dialogs too
+look.set(solid=True)   # the default of every widget that does not say; dialogs too
 ```
 
-Names in the sample: `Button`, `Checkbox`, `Footer`, `Header`, `RadioGroup`, `set_solid`, `Slider`, `Stepper`, `Switch`, `Tabs`.
+Names in the sample: `Button`, `Checkbox`, `Footer`, `Header`, `RadioGroup`, `Slider`, `Stepper`, `Switch`, `Tabs`.
 
 The whole page: [tuitela/demo/pages/basics/looks.py](../tuitela/demo/pages/basics/looks.py).
 
@@ -229,9 +229,9 @@ Menu(m.bar, on_pick=run)          # run(m, label)
 SplitPane(a, b, m.split)          # drag the divider, or ctrl+←/→
 Tooltip(Button("Actions", on_click=actions), "opens the menu")   # on hover
 Clickable(Text("✕"), on_click=cleared, tip="clear")   # never takes the focus
-return m, menu(["Open", ("Copy", "ctrl+c"), None, "Delete"], on_pick=run, at=(x, y))
+return m, fx.menu(["Open", ("Copy", "ctrl+c"), None, "Quit"], on_pick=run, at=(x, y))
 ```
 
-Names in the sample: `Button`, `Clickable`, `Menu`, `menu`, `MenuState`, `SplitPane`, `Text`, `Tooltip`.
+Names in the sample: `Button`, `Clickable`, `Menu`, `MenuState`, `Quit`, `SplitPane`, `Text`, `Tooltip`.
 
 The whole page: [tuitela/demo/pages/basics/panes.py](../tuitela/demo/pages/basics/panes.py).

@@ -28,7 +28,7 @@ from tuitela import (
     Scroll,
     Select,
     SelectState,
-    SetTheme,
+    SetLook,
     Sparkline,
     Style,
     Switch,
@@ -45,14 +45,14 @@ from tuitela import (
     Update,
     Viewport,
     clamp,
+    fx,
+    look,
     markup,
     move,
-    quit,
     remove_at,
     render,
     render_to_string,
     set_at,
-    set_theme,
 )
 from tuitela.core.keys import KeyParser, MouseMove
 from tuitela.render.style import BOLD, STRIKE
@@ -65,9 +65,9 @@ SNAPSHOTS = Path(__file__).parent / "snapshots"
 
 @pytest.fixture(autouse=True)
 def default_theme():
-    set_theme("tokyo-night")
+    look.set(theme="tokyo-night")
     yield
-    set_theme("tokyo-night")
+    look.set(theme="tokyo-night")
 
 
 # ---------------------------------------------------------------- style and theme
@@ -92,12 +92,12 @@ def test_invalid_styles_fail_fast():
 
 
 def test_theme_tokens_resolve_and_switch():
-    set_theme("nord")
+    look.set(theme="nord")
     assert render(Text("x", style="$primary"), 1, 1).styles[0][0] == "38;2;136;192;208"
-    set_theme("gruvbox")
+    look.set(theme="gruvbox")
     assert render(Text("x", style="$primary"), 1, 1).styles[0][0] == "38;2;131;165;152"
     with pytest.raises(ValueError, match="unknown theme"):
-        set_theme("nope")
+        look.set(theme="nope")
 
 
 # ---------------------------------------------------------------- text
@@ -242,7 +242,7 @@ def test_model_and_helpers():
 def test_press_and_quit():
     keys = Update()
     keys.key("+")(lambda m: m.set(n=m.n + 1))
-    keys.key("q")(quit)
+    keys.key("q")(fx.quit)
     t = Tester(App(Counter(), keys, lambda m: Text(str(m.n))), (10, 1)).press("+", "+", "q", "+")
     assert t.model.n == 2 and not t.running
 
@@ -258,9 +258,9 @@ def test_app_frame_click_target_and_theme():
     app = App(Counter(), lambda m, msg: seen.append(msg) or m, view)
     app._last = app.frame((10, 2))
     app._apply(Click(1, 1))
-    app._apply(SetTheme("nord"))
+    app._apply(SetLook(theme="nord"))
     assert seen[0].target == "ok"
-    assert app.theme.name == "nord"
+    assert look.theme.name == "nord"
 
 
 def _demo(page: str | None = None):
@@ -307,9 +307,9 @@ def test_demo_dialogs_theme_and_quit():
     t.press("o", "2")
     assert t.model.state.reply == "'Discard'"
     t.press("esc", "t", "down")
-    assert t.app.theme.name == "catppuccin-mocha"  # preview
+    assert look.theme.name == "catppuccin-mocha"  # preview
     t.press("esc")
-    assert t.app.theme.name == "tokyo-night"
+    assert look.theme.name == "tokyo-night"
     t.press("q")
     assert "Quit the gallery?" in t.screen()
     t.press("left", "enter")
@@ -364,7 +364,7 @@ def test_code_block_and_textarea_with_language():
 
 
 def _counter_app():
-    from tuitela import Footer, Update, confirm, toast
+    from tuitela import Footer, Update
 
     class C(Model):
         n: int = 0
@@ -373,18 +373,18 @@ def _counter_app():
     update = Update()
 
     def bye(m):
-        quit()
+        fx.quit()
 
     def stayed(m):
         return m.set(log=(*m.log, "cancelled quit"))
 
     @update.key("+", help="add")
     def inc(m):
-        return m.set(n=m.n + 1), toast(f"now {m.n + 1}")
+        return m.set(n=m.n + 1), fx.toast(f"now {m.n + 1}")
 
     @update.key("q", help="quit")
     def ask_quit(m):
-        return m, confirm("Really quit?", yes="Quit", on_yes=bye, on_no=stayed)
+        return m, fx.confirm("Really quit?", yes="Quit", on_yes=bye, on_no=stayed)
 
     @update.on(Click, target=("item", int))
     def clicked(m, msg):
@@ -417,7 +417,7 @@ def test_confirm_dialog_flow_through_the_app():
 
 
 def test_find_as_a_palette_prompt_and_theme_dialogs():
-    from tuitela import Update, find, pick_theme, prompt
+    from tuitela import Update
 
     got = []
 
@@ -427,9 +427,9 @@ def test_find_as_a_palette_prompt_and_theme_dialogs():
 
     update = Update()
     commands = [("open file", "open file", ""), ("save", "save", "ctrl+s"), ("quit", "quit", "")]
-    update.key("p")(lambda m: (m, find(commands, on_pick=answered)))
-    update.key("n")(lambda m: (m, prompt("Name:", on_submit=answered)))
-    update.key("t")(lambda m: (m, pick_theme(on_pick=answered)))
+    update.key("p")(lambda m: (m, fx.find(commands, on_pick=answered)))
+    update.key("n")(lambda m: (m, fx.prompt("Name:", on_submit=answered)))
+    update.key("t")(lambda m: (m, fx.pick_theme(on_pick=answered)))
     t = Tester(App(0, update, lambda m: Text("x")), size=(80, 24))
 
     t.press("p").type("sve").press("enter")
@@ -437,11 +437,11 @@ def test_find_as_a_palette_prompt_and_theme_dialogs():
     t.press("n").type("Ana").press("enter")
     assert got[-1] == "Ana"
     t.press("t", "down", "down")
-    assert t.app.theme.name == "gruvbox"  # preview while navigating
+    assert look.theme.name == "gruvbox"  # preview while navigating
     t.press("esc")
-    assert t.app.theme.name == "tokyo-night"
+    assert look.theme.name == "tokyo-night"
     t.press("t", "down", "enter")
-    assert got[-1] == "catppuccin-mocha" and t.app.theme.name == "catppuccin-mocha"
+    assert got[-1] == "catppuccin-mocha" and look.theme.name == "catppuccin-mocha"
 
 
 def test_update_when_and_mount_and_fallback():
@@ -508,15 +508,15 @@ def test_header_footer_and_theme_key():
 
     assert render_to_string(Header("app", "sub", right="end"), 20, 1) == "app · sub        end"
     update = Update()
-    update.key("q", help="quit")(quit)
+    update.key("q", help="quit")(fx.quit)
     assert render_to_string(Footer(update.bindings(), "info"), 20, 1) == "q quit          info"
     t = Tester(App(0, update, lambda m: Text("x"), theme_key="ctrl+t"), (80, 20))
     t.press("ctrl+t", "down", "enter")
-    assert t.app.theme.name == "catppuccin-mocha" and t.dialog is None
+    assert look.theme.name == "catppuccin-mocha" and t.dialog is None
 
 
 def test_choose_dialog():
-    from tuitela import Update, choose
+    from tuitela import Update
 
     got = []
 
@@ -525,7 +525,7 @@ def test_choose_dialog():
         return m
 
     update = Update()
-    update.key("c")(lambda m: (m, choose("Run?", ["Yes", "Always", "No"], on_pick=chosen, body=["ls"])))
+    update.key("c")(lambda m: (m, fx.choose("Run?", ["Yes", "Always", "No"], on_pick=chosen, body=["ls"])))
     t = Tester(App(0, update, lambda m: Text("x")), (90, 20))
     t.press("c")
     assert "Run?" in t.screen() and "1. Yes" in t.screen() and "3. No" in t.screen()
@@ -569,20 +569,20 @@ def test_visual_widgets():
 
 
 def test_default_border_is_configurable():
-    from tuitela import FormField, default_border, set_border
+    from tuitela import FormField
 
     try:
-        set_border("square")
+        look.set(border="square")
         assert render_to_string(Panel("hi", title="T"), 10, 3).splitlines()[0] == "┌─ T ────┐"
         assert render_to_string(Box("x", border=True), 3, 3).splitlines()[0] == "┌─┐"
         assert "└" in render_to_string(FormField("A", Input("b")), 10, 4)
         assert render_to_string(Box("x", border="double"), 3, 3).startswith("╔")  # explicit wins
         App(0, lambda m, msg: m, lambda m: Text(""), border="heavy")
-        assert default_border() == "heavy"
+        assert look.border == "heavy"
         with pytest.raises(ValueError, match="unknown border"):
-            set_border("nope")  # ty: ignore[invalid-argument-type]
+            look.set(border="nope")  # ty: ignore[invalid-argument-type]
     finally:
-        set_border("rounded")
+        look.set(border="rounded")
 
 
 # ---------------------------------------------------------------- round 4: floating layers, autocomplete, controls
@@ -635,7 +635,7 @@ def test_slider_tags_breadcrumbs():
 
 
 def test_json_tree_shimmer_paste_and_copy():
-    from tuitela import Paste, Shimmer, Tree, Update, copy, json_tree
+    from tuitela import Paste, Shimmer, Tree, Update, json_tree
     from tuitela.core.keys import KeyParser
 
     data = {"users": [{"id": 1}], "ok": True}
@@ -650,7 +650,7 @@ def test_json_tree_shimmer_paste_and_copy():
     assert Field("ab", 1).handle(Paste("X\nY")).value == "aX Yb"
     assert Field("", allowed=r"[0-9]", max_length=3).handle(Paste("1a2b3c4")).value == "123"
     update = Update()
-    update.key("c")(lambda m: (m, copy("text")))
+    update.key("c")(lambda m: (m, fx.copy("text")))
     t = Tester(App(0, update, lambda m: Text("x")))
     t.press("c")
     assert t.app.copied == "text"

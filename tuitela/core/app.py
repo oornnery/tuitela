@@ -28,12 +28,12 @@ from pathlib import Path
 from typing import Any
 
 from ..render.buffer import Buffer
+from ..render.look import SetLook, look
 from ..render.meter import profiling
 from ..render.node import Child
 from ..render.options import Border, ToastKind
 from ..render.record import Recorder
-from ..render.style import set_border
-from ..render.theme import SetTheme, Theme, set_theme
+from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
 from .dev import Dev
 from .draw import Drawing, _Stale
@@ -183,9 +183,7 @@ class App(Router, Dev, Drawing):
         self._init_drawing(meter)
         self._init_state()
         self.init = init
-        self.theme = set_theme(theme)
-        if border is not None:
-            set_border(border)  # default for Panel, Modal, dialogs and Box(border=True)
+        look.set(theme=theme, border=border)  # a shortcut: the look is the library's, not this App's
         self._set_inline(inline, mouse)
         self.hover = hover
         self.suspend = suspend  # ctrl+z stops the app and gives the shell back (POSIX); fg resumes it
@@ -423,8 +421,8 @@ class App(Router, Dev, Drawing):
             self._effect(Copy(msg.target.text))
             self.notify(msg.target.label, "success")
             return True
-        if isinstance(msg, SetTheme):
-            self.theme = set_theme(msg.theme)
+        if isinstance(msg, SetLook):
+            msg.apply()
         self._redraw_before(msg)
         routed = self._route(msg)
         return routed if routed is not None else self._run(self._update, self.model, msg)
@@ -557,7 +555,7 @@ class App(Router, Dev, Drawing):
         for m in _summed_wheel(msgs):
             if isinstance(m, Resize):
                 self._resized(term, m)
-            full = full or isinstance(m, (Resize, SetTheme))
+            full = full or isinstance(m, (Resize, SetLook))
             if self._suspended(term, m):
                 full = True
             elif not self._apply(m):

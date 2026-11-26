@@ -1,6 +1,6 @@
 """Views that yield work wherever a view is called: App, screens, dialogs, Scope, Tester and run_inline."""
 
-from tuitela import App, Button, Field, Input, Modal, Model, Panel, Row, Text, Update, confirm, pop, push, run_inline
+from tuitela import App, Button, Field, Input, Modal, Model, Panel, Row, Text, Update, fx, run_inline
 from tuitela.layout.scope import Scope
 from tuitela.testing import Tester
 
@@ -20,7 +20,7 @@ def clear(m: Todos) -> Todos:
 
 
 def ask_clear(m: Todos):
-    return m, confirm("Clear all?", on_yes=clear)
+    return m, fx.confirm("Clear all?", on_yes=clear)
 
 
 def view(m: Todos):
@@ -59,11 +59,11 @@ def details_view(d: Details):
 
 
 def back(d: Details):
-    return d, pop()
+    return d, fx.pop()
 
 
 def open_details(m: Todos):
-    return m, push(Details(name="milk"), details_view)
+    return m, fx.push(Details(name="milk"), details_view)
 
 
 def shell_view(m: Todos):
@@ -86,7 +86,7 @@ def rename_view(d: Details):
 
 
 def open_rename(m: Todos):
-    return m, push(Details(name="milk"), rename_view, modal=True)
+    return m, fx.push(Details(name="milk"), rename_view, modal=True)
 
 
 def dialog_shell(m: Todos):

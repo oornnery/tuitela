@@ -1,6 +1,6 @@
 """`Scope`: callbacks, cmds and focus of a part of the view work on a sub-model."""
 
-from tuitela import App, Button, Col, Field, Input, Model, Update, confirm, focus, work
+from tuitela import App, Button, Col, Field, Input, Model, Update, fx
 from tuitela.layout.scope import Scope
 from tuitela.testing import Tester
 
@@ -17,11 +17,11 @@ class Shell(Model):
 
 
 def save(p: Page, text: str):
-    return p.set(saved=(*p.saved, text), draft=Field()), focus("draft")
+    return p.set(saved=(*p.saved, text), draft=Field()), fx.focus("draft")
 
 
 def ask(p: Page):
-    return p, confirm("Clear?", on_yes=clear)
+    return p, fx.confirm("Clear?", on_yes=clear)
 
 
 def clear(p: Page) -> Page:
@@ -37,7 +37,7 @@ def fetched(p: Page, data: str) -> Page:
 
 
 def fetch_it(p: Page):
-    return p, work(fetch, on_done=fetched)
+    return p, fx.work(fetch, on_done=fetched)
 
 
 def page_view(p: Page):

@@ -3,13 +3,13 @@ Text and Markdown inside it draw only the rows in the window."""
 
 import pytest
 
+from tuitela import look
 from tuitela.layout.viewport import Viewport
 from tuitela.render import syntax
 from tuitela.render.buffer import Buffer
 from tuitela.render.geometry import Rect
 from tuitela.render.node import Col, Node, RenderContext, Text, render
 from tuitela.render.syntax import Code
-from tuitela.render.theme import current_theme, set_theme
 from tuitela.widgets.data.markdown import Markdown
 
 CODE = "\n".join(f"def f{i}(a):\n    return a * {i}  # note" for i in range(300))
@@ -53,12 +53,12 @@ def test_a_new_width_kept_views_or_theme_measure_it_again():
     assert probe.measured == 2
     draw(Viewport(Col(probe, Text("x")), 1), w=40, views={**views})  # a widget wrote back its kept state
     assert probe.measured == 3
-    before = current_theme()
+    before = look.theme
     try:
-        set_theme("nord" if before.name != "nord" else "dracula")
+        look.set(theme="nord" if before.name != "nord" else "dracula")
         draw(Viewport(Col(probe, Text("x")), 1), w=40, views=views)
     finally:
-        set_theme(before)
+        look.set(theme=before)
     assert probe.measured == 4
 
 

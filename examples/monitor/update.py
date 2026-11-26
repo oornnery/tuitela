@@ -9,7 +9,7 @@ from functools import partial
 
 from monitor.probe import Sample, sample
 from monitor.state import BY_CPU, COLUMNS, CPU, INTERVALS, NAME, TICK, Monitor, filtered, process_rows, with_sample
-from tuitela import Field, Update, confirm, focus, focus_back, toast
+from tuitela import Field, Update, fx
 
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
@@ -34,16 +34,16 @@ def typed(m: Monitor) -> Monitor:
 
 
 def done_filtering(m: Monitor):
-    return m.set(searching=False), focus_back()
+    return m.set(searching=False), fx.focus_back()
 
 
 def clear_filter(m: Monitor):
-    return filtered(m.set(searching=False, query=Field())), focus_back()
+    return filtered(m.set(searching=False, query=Field())), fx.focus_back()
 
 
 @update.key("/", help="filter")
 def start_search(m: Monitor):
-    return m.set(searching=True), focus("query")
+    return m.set(searching=True), fx.focus("query")
 
 
 # ---------------------------------------------------------------- table
@@ -81,7 +81,7 @@ def ask_signal(m: Monitor, *, kill: bool):
     question = (f"Kill {name} (pid {pid})? SIGKILL cannot be caught: unsaved work is lost." if kill
                 else f"End {name} (pid {pid})? It receives SIGTERM.")
     sig, sig_name = (KILL, "SIGKILL") if kill else (signal.SIGTERM, "SIGTERM")
-    return m, confirm(question, title="Kill process" if kill else "End process", yes="Kill" if kill else "End",
+    return m, fx.confirm(question, title="Kill process" if kill else "End process", yes="Kill" if kill else "End",
                       danger=True, on_yes=partial(send_signal, pid=pid, sig=sig, name=sig_name))
 
 
@@ -89,8 +89,8 @@ def send_signal(m: Monitor, *, pid: int, sig: int, name: str):
     try:
         os.kill(pid, sig)
     except OSError as e:
-        return m, toast(f"pid {pid}: {e.strerror or e}", "error", f"Could not send {name}")
-    return m, toast(f"{name} sent to pid {pid}", "success")
+        return m, fx.toast(f"pid {pid}: {e.strerror or e}", "error", f"Could not send {name}")
+    return m, fx.toast(f"{name} sent to pid {pid}", "success")
 
 
 # ---------------------------------------------------------------- timer

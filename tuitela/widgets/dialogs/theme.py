@@ -15,9 +15,10 @@ from ...core.keys import Click, MouseMove
 from ...core.state import Model, clamp
 from ...core.update import Update
 from ...layout.overlay import BACKDROP, Modal
+from ...render.look import SetLook
 from ...render.node import Node, Row, Text
 from ...render.style import TOKENS
-from ...render.theme import THEMES, SetTheme, current_theme
+from ...render.theme import THEMES, current_theme
 from ..frame.footer import Help
 
 VISIBLE = 10  # theme rows shown at once
@@ -63,7 +64,7 @@ class Themes(Model):
 def _preview(t: Themes, index: int) -> Any:
     names = theme_names()
     index = clamp(index, 0, len(names) - 1)
-    return t if index == t.index else (t.set(index=index), Send(SetTheme(names[index])))
+    return t if index == t.index else (t.set(index=index), Send(SetLook(theme=names[index])))
 
 
 def _up(t: Themes) -> Any:
@@ -89,7 +90,7 @@ def _clicked(t: Themes, msg: Click) -> tuple[Themes, list]:
 
 
 def _back(t: Themes) -> tuple[Themes, list]:
-    return t, [Send(SetTheme(t.before)), Pop()]
+    return t, [Send(SetLook(theme=t.before)), Pop()]
 
 
 _UPDATE = Update()

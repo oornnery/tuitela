@@ -2,7 +2,7 @@
 
 import time
 
-from tuitela import Model, Progress, Quit, Row, Update, markup, run_inline, work
+from tuitela import Model, Progress, Quit, Row, Update, fx, markup, run_inline
 
 STEPS = 40
 STEP_SECONDS = 0.03
@@ -30,7 +30,7 @@ def finished(m: Job, result: str) -> Job:
 
 def fetch():
     """The download as a background job (a generator: each `yield` is its progress)."""
-    return work(download, on_progress=progressed, on_done=finished)
+    return fx.work(download, on_progress=progressed, on_done=finished)
 
 
 def view(m: Job):

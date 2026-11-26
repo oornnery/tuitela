@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Change, Col, Model, Panel, Row, Setting, Text, Update, markup, settings
+from .... import Button, Change, Col, Model, Panel, Row, Setting, Text, Update, fx, markup
 from ...page import Page
 
 DENSITIES = ("compact", "normal", "roomy")
@@ -36,7 +36,7 @@ def open_settings(s: State):
     items = [Setting("wrap", "Wrap long lines", s.wrap, help="a switch: space toggles it"),
              Setting("numbers", "Line numbers", s.numbers, help="another switch"),
              Setting("density", "Density", s.density, options=DENSITIES, help="a choice: ←/→ change it")]
-    return s, settings(items, title="Settings", on_change=changed, on_close=closed)
+    return s, fx.settings(items, title="Settings", on_change=changed, on_close=closed)
 
 
 def sample(s: State):
@@ -58,6 +58,6 @@ def view(s: State):
 PAGE = Page("Settings", "App", "the settings dialog: switches and choices applied live", view, '''
 items = [Setting("wrap", "Wrap long lines", m.wrap),
          Setting("density", "Density", m.density, options=("compact", "roomy"))]
-return m, settings(items, on_change=changed, on_close=closed)
+return m, fx.settings(items, on_change=changed, on_close=closed)
 def changed(m, change): return m.set(**{change.key: change.value})
 ''', State(), update)

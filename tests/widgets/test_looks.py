@@ -19,11 +19,10 @@ from tuitela import (
     Switch,
     Text,
     Update,
-    confirm,
-    default_solid,
+    fx,
+    look,
     render,
     render_to_string,
-    set_solid,
 )
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
@@ -32,9 +31,9 @@ from tuitela.widgets.data.finder import Finder, FinderState
 
 @pytest.fixture
 def solid_default():
-    set_solid(True)
+    look.set(solid=True)
     yield
-    set_solid(False)
+    look.set(solid=False)
 
 
 def cells(buf, start: int, end: int, y: int = 0) -> set:
@@ -80,7 +79,7 @@ def test_a_solid_header_and_footer_are_bars_with_the_title_as_a_block():
 
 
 def test_set_solid_is_the_default_for_every_widget_that_has_the_look(solid_default):
-    assert default_solid()
+    assert look.solid
     assert render_to_string(Row(Button("Save").pin(False)), 20, 1) == "  Save"
     assert render_to_string(Switch(True).pin(False), 20, 1) == " ON"
     assert render_to_string(Row(Button("Save", solid=False).pin(False)), 20, 1) == "[ Save ]"  # said per widget
@@ -91,7 +90,7 @@ class Notes(Model):
 
 
 def ask(m: Notes):
-    return m.set(asked=m.asked + 1), confirm("Delete?")
+    return m.set(asked=m.asked + 1), fx.confirm("Delete?")
 
 
 def notes_view(m: Notes):
@@ -102,7 +101,7 @@ def test_set_solid_reaches_the_buttons_of_a_dialog_and_redraws_the_screen(solid_
     t = Tester(App(Notes(), Update.from_keys({"c": ask}), notes_view), (40, 10))
     t.press("c")
     assert "[" not in t.screen() and "Cancel" in t.screen()
-    set_solid(False)
+    look.set(solid=False)
     t.resize(40, 10)
     assert "[" in t.screen() and "]" in t.screen()  # the default changed: a new frame, with brackets
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tuitela import App, Col, Footer, Model, Quit, Text, Update, confirm, quit
+from tuitela import App, Col, Footer, Model, Quit, Text, Update, fx
 from tuitela.testing import Tester
 
 
@@ -41,7 +41,7 @@ def test_a_quit_key_asks_the_models_question_first():
 
 def test_quit_and_raise_quit_ask_first_while_quit_with_a_model_ends_at_once():
     update = Update()
-    update.key("x")(quit)
+    update.key("x")(fx.quit)
     update.key("z")(stop_now)
     t = app(update)
     t.app.model = t.model.set(running=True)
@@ -95,7 +95,7 @@ def test_a_dialog_on_yes_quit_asks_the_model_question_too():
 
 
 def ask_done(m: Clock):
-    return m, confirm("Done?", on_yes=quit)
+    return m, fx.confirm("Done?", on_yes=fx.quit)
 
 
 def test_quit_as_a_cmd_keeps_the_model_then_asks():
@@ -112,4 +112,4 @@ def test_quit_as_a_cmd_keeps_the_model_then_asks():
 
 
 def count_and_quit(m: Clock):
-    return m.set(stopped=m.stopped + 1), quit
+    return m.set(stopped=m.stopped + 1), fx.quit

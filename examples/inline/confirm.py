@@ -1,6 +1,6 @@
 """A yes/no question: y, n, ←/→ and enter, or a click on a button."""
 
-from tuitela import Button, Model, Quit, Row, Text, Update, focus, markup, run_inline
+from tuitela import Button, Model, Quit, Row, Text, Update, fx, markup, run_inline
 
 
 class Confirm(Model):
@@ -23,12 +23,12 @@ def no(m: Confirm) -> Confirm:
 
 @update.key("left")
 def to_yes(m: Confirm):
-    return m, focus("yes")
+    return m, fx.focus("yes")
 
 
 @update.key("right")
 def to_no(m: Confirm):
-    return m, focus("no")
+    return m, fx.focus("no")
 
 
 def view(m: Confirm):

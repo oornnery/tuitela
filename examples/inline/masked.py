@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from tuitela import Field, Input, Model, Quit, Row, Text, Update, focus, markup, run_inline
+from tuitela import Field, Input, Model, Quit, Row, Text, Update, fx, markup, run_inline
 
 DATE_MASK, PHONE_MASK = "00/00/0000", "(000) 000-0000"
 
@@ -22,12 +22,12 @@ def parse_date(text: str) -> date | None:
 
 
 def next_field(m: Contact, _text: str):
-    return m, focus("phone")
+    return m, fx.focus("phone")
 
 
 def submit(m: Contact, _text: str):
     if parse_date(m.born.value) is None:
-        return m.set(error="not a real date (dd/mm/yyyy)"), focus("born")
+        return m.set(error="not a real date (dd/mm/yyyy)"), fx.focus("born")
     if len(m.phone.value) != len(PHONE_MASK):
         return m.set(error="the phone number is incomplete")
     raise Quit(m.set(done=True, error=""))

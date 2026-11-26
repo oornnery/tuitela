@@ -31,18 +31,7 @@ from tuitela import (
     TextArea,
     Update,
     Viewport,
-    alert,
-    choose,
-    confirm,
-    find,
-    focus,
-    focus_back,
-    pick_theme,
-    pop,
-    prompt,
-    push,
-    settings,
-    work,
+    fx,
 )
 from tuitela.core import wiring
 from tuitela.core.keys import Press
@@ -166,13 +155,13 @@ def test_a_click_focuses_the_widget_under_the_pointer():
 
 def test_focus_effect_with_a_dotted_path_none_and_back():
     def jump(m):
-        return m, focus("form.email")
+        return m, fx.focus("form.email")
 
     def out(m):
-        return m, focus(None)
+        return m, fx.focus(None)
 
     def back(m):
-        return m, focus_back()
+        return m, fx.focus_back()
 
     update = Update()
     update.key("f2")(jump)
@@ -283,7 +272,7 @@ def remove_item(m: Two, i: int) -> Two:
 
 
 def saved(m: Two, text: str):
-    return logged(m, "saved", text), focus("second")
+    return logged(m, "saved", text), fx.focus("second")
 
 
 def test_button_callbacks_with_no_argument_and_with_value():
@@ -448,14 +437,14 @@ def opener(effect):
 
 
 @pytest.mark.parametrize(("effect", "keys", "expected"), [
-    (confirm("Sure?", on_yes=yes, on_no=no), ("y",), ("yes",)),
-    (confirm("Sure?", on_yes=yes, on_no=no), ("esc",), ("no",)),
-    (choose("Pick", ["a", "b"], on_pick=got, on_cancel=no), ("2",), ("got", "b")),
-    (prompt("Name?", on_submit=got, on_cancel=no), ("h", "i", "enter"), ("got", "hi")),
-    (prompt("Name?", on_submit=got, on_cancel=no), ("esc",), ("no",)),
-    (find([("open", "open", "o"), ("save", "save", "s")], on_pick=got), ("s", "enter"), ("got", "save")),
-    (alert("Done", on_close=closed), ("x",), ("closed",)),
-    (pick_theme(on_pick=got, on_cancel=no), ("esc",), ("no",)),
+    (fx.confirm("Sure?", on_yes=yes, on_no=no), ("y",), ("yes",)),
+    (fx.confirm("Sure?", on_yes=yes, on_no=no), ("esc",), ("no",)),
+    (fx.choose("Pick", ["a", "b"], on_pick=got, on_cancel=no), ("2",), ("got", "b")),
+    (fx.prompt("Name?", on_submit=got, on_cancel=no), ("h", "i", "enter"), ("got", "hi")),
+    (fx.prompt("Name?", on_submit=got, on_cancel=no), ("esc",), ("no",)),
+    (fx.find([("open", "open", "o"), ("save", "save", "s")], on_pick=got), ("s", "enter"), ("got", "save")),
+    (fx.alert("Done", on_close=closed), ("x",), ("closed",)),
+    (fx.pick_theme(on_pick=got, on_cancel=no), ("esc",), ("no",)),
 ])
 def test_dialog_callbacks(effect, keys, expected):
     t = opener(effect).press("f1", *keys)
@@ -463,7 +452,7 @@ def test_dialog_callbacks(effect, keys, expected):
 
 
 def test_settings_and_pickers_call_back():
-    t = opener(settings([Setting("sound", "Sound", True)], on_change=got, on_close=closed)).press("f1", " ", "esc")
+    t = opener(fx.settings([Setting("sound", "Sound", True)], on_change=got, on_close=closed)).press("f1", " ", "esc")
     assert t.model.log[0][0] == "got" and t.model.log[0][1].key == "sound" and t.model.log[0][1].value is False
     assert t.model.log[-1] == ("closed",)
     t = opener(pick_date(on_pick=got, on_cancel=no)).press("f1", "enter")
@@ -473,7 +462,7 @@ def test_settings_and_pickers_call_back():
 
 
 def test_a_dialog_with_callbacks_ignores_answers_it_has_no_callback_for():
-    t = opener(confirm("Sure?", on_yes=yes)).press("f1", "esc")
+    t = opener(fx.confirm("Sure?", on_yes=yes)).press("f1", "esc")
     assert t.model.log == () and t.dialog is None
 
 
@@ -497,7 +486,7 @@ def broken():
 
 def test_worker_callbacks():
     def start(m):
-        return m, work(counting, on_done=got, on_progress=progress, on_error=failed)
+        return m, fx.work(counting, on_done=got, on_progress=progress, on_error=failed)
 
     update = Update()
     update.key("f1")(start)
@@ -507,7 +496,7 @@ def test_worker_callbacks():
 
 def test_worker_error_callback():
     def start(m):
-        return m, work(broken, on_error=failed)
+        return m, fx.work(broken, on_error=failed)
 
     update = Update()
     update.key("f1")(start)
@@ -520,7 +509,7 @@ def test_worker_cancel_callback_in_a_running_app():
         await asyncio.sleep(10)
 
     def start(m):
-        return m, work(slow, on_cancel=no)
+        return m, fx.work(slow, on_cancel=no)
 
     def stop(m):
         from tuitela.core.worker import cancel
@@ -542,7 +531,7 @@ def test_worker_cancel_callback_in_a_running_app():
 
 def test_work_calls_back_with_the_result():
     def start(m):
-        return m, work(lambda: 42, on_done=got)
+        return m, fx.work(lambda: 42, on_done=got)
 
     update = Update()
     update.key("f1")(start)
@@ -563,11 +552,11 @@ def detail_view(m: Detail):
 
 
 def detail_close(m: Detail):
-    return m, pop(m.note.value)
+    return m, fx.pop(m.note.value)
 
 
 def detail_deeper(m: Detail):
-    return m, push(Detail(depth=m.depth + 1), detail_view, detail_update, on_close=inner_closed)
+    return m, fx.push(Detail(depth=m.depth + 1), detail_view, detail_update, on_close=inner_closed)
 
 
 def inner_closed(m: Detail, value: str) -> Detail:
@@ -580,7 +569,7 @@ detail_update.key("f3")(detail_deeper)
 
 
 def open_detail(m: Two):
-    return m, push(Detail(), detail_view, detail_update, on_close=detail_closed)
+    return m, fx.push(Detail(), detail_view, detail_update, on_close=detail_closed)
 
 
 def detail_closed(m: Two, value: str) -> Two:

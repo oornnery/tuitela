@@ -3,7 +3,7 @@
 from datetime import date
 from pathlib import Path
 
-from tuitela import App, Model, Text, Update, current_theme
+from tuitela import App, Model, Text, Update, look
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.color import pick_color
 from tuitela.widgets.dialogs.date import pick_date
@@ -66,8 +66,8 @@ def test_a_dialog_calls_only_the_callbacks_it_was_given():
 
 def test_the_theme_picker_undoes_its_preview_on_esc():
     t = opener(pick_theme(on_pick=picked))
-    before = current_theme().name
+    before = look.theme.name
     t.press("f1", "down")
-    assert current_theme().name != before
+    assert look.theme.name != before
     t.press("esc")
-    assert current_theme().name == before and t.model.log == () and t.dialog is None
+    assert look.theme.name == before and t.model.log == () and t.dialog is None

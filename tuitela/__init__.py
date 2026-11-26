@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING, Any
 from .render.node import render
 
 if TYPE_CHECKING:  # type checkers and editors see every name; at run time each loads on first use
-    from .core.app import App, Quit, Resize, quit, run_inline
+    from . import fx
+    from .core.app import App, Quit, Resize, run_inline
     from .core.drag import Drag, drag_ghost, dropped_paths, move_between, reorder
-    from .core.effects import Toast, copy, focus, focus_back, pop, push, run, send, toast
+    from .core.effects import Toast
     from .core.keys import Click, Copies, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
     from .core.pilot import Pilot
     from .core.selection import area_text
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
-    from .core.worker import cancel, work
     from .graphics.canvas import Canvas
     from .graphics.diagram import Diagram
     from .graphics.graph import Graph, GraphEdge, GraphNode
@@ -32,7 +32,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.dock import Dock
     from .layout.fit import Fit
     from .layout.grid import Grid, Span
-    from .layout.menu import Menu, MenuItem, MenuState, menu
+    from .layout.menu import Menu, MenuItem, MenuState
     from .layout.overlay import Layers, Modal
     from .layout.panes import SplitPane, SplitState, Tooltip
     from .layout.scope import Scope
@@ -42,21 +42,14 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.buffer import Buffer
     from .render.export import save_frame
     from .render.geometry import Rect
+    from .render.look import SetLook, look
     from .render.markup import markup
     from .render.node import Col, Component, Node, Row, Stack, Text, Widget, each, lazy, render, render_to_string
-    from .render.style import (
-        Style,
-        color_mode,
-        default_border,
-        default_solid,
-        set_border,
-        set_color_mode,
-        set_solid,
-    )
+    from .render.style import Style
     from .render.syntax import Code
-    from .render.theme import THEMES, SetTheme, Theme, current_theme, set_theme
+    from .render.theme import THEMES, Theme
     from .widgets.data.ast import ast_tree
-    from .widgets.data.finder import Finder, FinderState, find, fuzzy_filter, fuzzy_match
+    from .widgets.data.finder import Finder, FinderState, fuzzy_filter, fuzzy_match
     from .widgets.data.json import json_tree
     from .widgets.data.list import List, ListState
     from .widgets.data.log import Log, LogState
@@ -64,12 +57,8 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.data.table import Table, TableState
     from .widgets.data.tabs import Tabs
     from .widgets.data.tree import Tree, TreeNode, TreeState, file_roots
-    from .widgets.dialogs.ask import alert, choose, confirm, prompt
-    from .widgets.dialogs.color import pick_color
-    from .widgets.dialogs.date import pick_date
-    from .widgets.dialogs.file import pick_file
-    from .widgets.dialogs.settings import Change, Setting, settings
-    from .widgets.dialogs.theme import ThemePicker, pick_theme
+    from .widgets.dialogs.settings import Change, Setting
+    from .widgets.dialogs.theme import ThemePicker
     from .widgets.editor.modal import EditorCommand, ModalEditorState
     from .widgets.editor.view import ModalEditor
     from .widgets.effects.ambient import Fireworks, Rain, Snow
@@ -107,7 +96,9 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # name -> module that defines it. `import tuitela` loads nothing heavy; `from tuitela import App` loads only
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
-    "run": "core.effects",
+    "fx": "fx",  # a module: `fx.toast(...)`
+    "look": "render.look",
+    "SetLook": "render.look",
     "FrameMeter": "widgets.feedback.meter",
     "lazy": "render.node",
     "each": "render.node",
@@ -124,15 +115,10 @@ _SOURCES = {
     "List": "widgets.data.list",
     "ListState": "widgets.data.list",
     "Widget": "render.node",
-    "focus": "core.effects",
-    "focus_back": "core.effects",
-    "push": "core.effects",
-    "pop": "core.effects",
     "Change": "widgets.dialogs.settings",
     "frame_now": "render.anim",
     "App": "core.app",
     "Quit": "core.app",
-    "quit": "core.app",
     "Resize": "core.app",
     "run_inline": "core.app",
     "Drag": "core.drag",
@@ -140,14 +126,6 @@ _SOURCES = {
     "dropped_paths": "core.drag",
     "move_between": "core.drag",
     "reorder": "core.drag",
-    "alert": "widgets.dialogs.ask",
-    "choose": "widgets.dialogs.ask",
-    "confirm": "widgets.dialogs.ask",
-    "copy": "core.effects",
-    "pick_theme": "widgets.dialogs.theme",
-    "prompt": "widgets.dialogs.ask",
-    "send": "core.effects",
-    "toast": "core.effects",
     "Click": "core.keys",
     "Copies": "core.keys",
     "FocusIn": "core.keys",
@@ -168,8 +146,6 @@ _SOURCES = {
     "remove_at": "core.state",
     "set_at": "core.state",
     "Update": "core.update",
-    "cancel": "core.worker",
-    "work": "core.worker",
     "Canvas": "graphics.canvas",
     "Diagram": "graphics.diagram",
     "Graph": "graphics.graph",
@@ -194,7 +170,6 @@ _SOURCES = {
     "Panel": "layout.box",
     "Rule": "layout.box",
     "Menu": "layout.menu",
-    "menu": "layout.menu",
     "MenuItem": "layout.menu",
     "MenuState": "layout.menu",
     "Layers": "layout.overlay",
@@ -232,17 +207,8 @@ _SOURCES = {
     "render": "render.node",
     "render_to_string": "render.node",
     "Text": "render.node",
-    "color_mode": "render.style",
-    "default_border": "render.style",
-    "default_solid": "render.style",
-    "set_solid": "render.style",
-    "set_border": "render.style",
-    "set_color_mode": "render.style",
     "Style": "render.style",
     "Code": "render.syntax",
-    "current_theme": "render.theme",
-    "set_theme": "render.theme",
-    "SetTheme": "render.theme",
     "Theme": "render.theme",
     "THEMES": "render.theme",
     "ast_tree": "widgets.data.ast",
@@ -260,10 +226,6 @@ _SOURCES = {
     "Slider": "widgets.input.slider",
     "Tags": "widgets.input.tags",
     "TagsState": "widgets.input.tags",
-    "pick_color": "widgets.dialogs.color",
-    "pick_date": "widgets.dialogs.date",
-    "pick_file": "widgets.dialogs.file",
-    "find": "widgets.data.finder",
     "Finder": "widgets.data.finder",
     "FinderState": "widgets.data.finder",
     "fuzzy_match": "widgets.data.finder",
@@ -301,7 +263,6 @@ _SOURCES = {
     "ModalEditorState": "widgets.editor.modal",
     "ThemePicker": "widgets.dialogs.theme",
     "Setting": "widgets.dialogs.settings",
-    "settings": "widgets.dialogs.settings",
     "Autocomplete": "widgets.input.autocomplete",
     "Suggest": "widgets.input.autocomplete",
     "Terminal": "widgets.terminal",
@@ -424,7 +385,7 @@ __all__ = [
     "SelectState",
     "Sequence",
     "SequenceView",
-    "SetTheme",
+    "SetLook",
     "Setting",
     "Shimmer",
     "Slider",
@@ -465,23 +426,14 @@ __all__ = [
     "Widget",
     "Wire",
     "Wrap",
-    "alert",
     "approach",
     "area_text",
     "ast_tree",
     "blend",
     "bounce",
-    "cancel",
-    "choose",
     "clamp",
-    "color_mode",
-    "confirm",
-    "copy",
-    "current_theme",
     "decode_png",
     "decode_ppm",
-    "default_border",
-    "default_solid",
     "drag_ghost",
     "dropped_paths",
     "each",
@@ -489,49 +441,30 @@ __all__ = [
     "ease_in_out",
     "ease_out",
     "file_roots",
-    "find",
-    "focus",
-    "focus_back",
     "format_duration",
     "frame_now",
     "fuzzy_filter",
     "fuzzy_match",
+    "fx",
     "gradient",
     "insert_at",
     "json_tree",
     "lazy",
     "linear",
+    "look",
     "markup",
-    "menu",
     "move",
     "move_between",
-    "pick_color",
-    "pick_date",
-    "pick_file",
-    "pick_theme",
-    "pop",
-    "prompt",
     "pulse",
-    "push",
-    "quit",
     "remove_at",
     "render",
     "render_to_string",
     "reorder",
-    "run",
     "run_inline",
     "save_frame",
-    "send",
     "set_at",
-    "set_border",
-    "set_color_mode",
-    "set_solid",
-    "set_theme",
-    "settings",
     "slide",
-    "toast",
     "unmask",
-    "work",
 ]
 
 
@@ -539,7 +472,8 @@ def __getattr__(name: str) -> Any:
     module = _SOURCES.get(name)
     if module is None:
         raise AttributeError(f"module 'tuitela' has no attribute {name!r}")
-    value = getattr(importlib.import_module(f"tuitela.{module}"), name)
+    found = importlib.import_module(f"tuitela.{module}")
+    value = found if module == name else getattr(found, name)  # `fx` is a module of its own
     globals()[name] = value  # next time it is a plain attribute
     return value
 

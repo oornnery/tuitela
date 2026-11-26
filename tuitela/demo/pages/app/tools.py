@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .... import Button, Col, FrameMeter, Model, Panel, Row, Text, Update, Wrap, default_border, set_border, toast
+from .... import Button, Col, FrameMeter, Model, Panel, Row, Text, Update, Wrap, fx, look
 from ....render.options import Border
 from ...page import Page
 
@@ -29,7 +29,7 @@ def view(s: State):
                 yield Text((key.ljust(8), "bold $primary"), (name.ljust(12), "bold"), (what, "$muted"))
             yield Row(Text(("meter".ljust(8), "bold $primary"), ("FrameMeter".ljust(12), "bold")),
                       FrameMeter(seconds=METER_SECONDS))
-        with Panel(title=f"set_border({default_border()!r})"):
+        with Panel(title=f"look.set(border={look.border!r})"):
             with Wrap(gap=2, line_gap=1):
                 for name in BORDERS:
                     yield Button(name, variant="primary" if name == s.border else "default", on_click=use, value=name)
@@ -43,8 +43,8 @@ update = Update()
 
 
 def use(s: State, name: Border):
-    set_border(name)  # a global of the library, like the theme: every frame after this uses it
-    return s.set(border=name), toast(f"default border: {name}", "success")
+    look.set(border=name)  # a global of the library, like the theme: every frame after this uses it
+    return s.set(border=name), fx.toast(f"default border: {name}", "success")
 
 
 @update.key("b", help="next border")
@@ -58,6 +58,6 @@ App(m, update, view).run(autopilot=script, headless=True)   # async def script(p
 await pilot.press("a"); await pilot.click("save"); await pilot.wait_for("saved")
 pilot.screenshot("shot.svg")           save_frame(buffer, "shot.ans")
 choice = run_inline(Pick(), update, view).chosen    # below the prompt, no full screen
-set_border("rounded")                  Header("app", clock=True)
+look.set(border="rounded")             Header("app", clock=True)
 App(m, update, view, meter=True)       FrameMeter(seconds=2)   # ms a frame, fps, kB/s
 ''', State(), update)

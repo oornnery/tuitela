@@ -22,7 +22,7 @@ from .... import (
     Wrap,
     clamp,
     ease_out,
-    focus,
+    fx,
     reorder,
 )
 from ....layout.stack import Align
@@ -90,7 +90,7 @@ update = Update()
 def toggle(s: State):
     opening = not s.drawer
     slide = Tween(1.0 - opening, float(opening), frames=SLIDE_FRAMES, ease=ease_out).started()
-    return s.set(drawer=opening, slide=slide), focus("places" if opening else "tasks")
+    return s.set(drawer=opening, slide=slide), fx.focus("places" if opening else "tasks")
 
 
 def pick_place(s: State, _place: str):

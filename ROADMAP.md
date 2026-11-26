@@ -14,11 +14,11 @@ similar widget already exists, extend it with an option instead of creating anot
   or property name, `every(seconds)`, `fallback`); `update.mount(path, sub_update)` runs a sub-model fully (keys,
   footer, timers, callbacks of its cmds), with paths that can be functions of the model; effects and dialogs with
   callbacks (`toast`, `confirm`, `choose`, `prompt`, `alert`, `find`, `menu`, `copy`, `pick_theme`, `pick_file`,
-  `pick_date`, `pick_color`, `settings`, `run`); workers (`work(fn, on_done=, on_error=, on_progress=)`, `cancel`;
-  a job without `on_error` shows its error in a toast); screens (`push(model, view, on_close=)` / `pop(value)`,
+  `pick_date`, `pick_color`, `settings`, `run`); workers (`fx.work(fn, on_done=, on_error=, on_progress=)`, `cancel`;
+  a job without `on_error` shows its error in a toast); screens (`fx.push(model, view, on_close=)` / `fx.pop(value)`,
   `modal=True` for your own dialogs); `Scope(child, path)` to reuse a view on a part of the model.
 - **Automatic wiring:** widgets receive their state from the model and the App wires it by identity; the App owns
-  the focus (tab order follows the view, a click focuses, `focus("path")`, `focus(None)`, `focus_back()`); the
+  the focus (tab order follows the view, a click focuses, `fx.focus("path")`, `fx.focus(None)`, `fx.focus_back()`); the
   focused widget gets keys before the app shortcuts; an open dropdown keeps the keys until it closes. Callbacks on
   the widget (`on_submit`, `on_click`, `on_pick`, `on_change`...) with `value=` for per-item actions:
   no lambdas needed. `focusable=False` on any widget, `Clickable(node, on_click=, tip=)` for any node.
@@ -81,7 +81,7 @@ similar widget already exists, extend it with an option instead of creating anot
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
   fix it). Undo keeps whole copies, so its depth costs memory on big files.
 - One huge line with `wrap=True` is wrapped as a whole on each frame.
-- `focus_back()` remembers one focus for the whole App, not one per screen.
+- `fx.focus_back()` remembers one focus for the whole App, not one per screen.
 - The editor's quit asks with three choices (save all, quit, cancel), so it does not go through `confirm_quit`.
 - The theme and color dialogs read some keys in their update instead of through widgets.
 - `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.

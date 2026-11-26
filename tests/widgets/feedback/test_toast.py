@@ -1,7 +1,7 @@
 """Toasts: each one a box with a border in the color of its kind, its title on the top border and its subtitle
 on the bottom one."""
 
-from tuitela import App, Model, Style, Text, Toast, Toasts, Update, render, render_to_string, toast
+from tuitela import App, Model, Style, Text, Toast, Toasts, Update, fx, render, render_to_string
 from tuitela.testing import Tester
 
 
@@ -23,7 +23,7 @@ def test_the_border_and_the_title_take_the_color_of_the_kind():
 
 
 def test_a_toast_shows_its_subtitle_on_the_bottom_border():
-    note = toast("3 files written", "success", "Saved", subtitle="2 s ago")
+    note = fx.toast("3 files written", "success", "Saved", subtitle="2 s ago")
     lines = render_to_string(Toasts([note], width=24), 24, 3).splitlines()
     assert lines[2] == "└──────────── 2 s ago ─┘"
 
@@ -41,7 +41,7 @@ class Counter(Model):
 
 
 def bump(m: Counter):
-    return m.set(count=m.count + 1), toast(f"now {m.count + 1}", "success", "Count", subtitle="ctrl+z undoes")
+    return m.set(count=m.count + 1), fx.toast(f"now {m.count + 1}", "success", "Count", subtitle="ctrl+z undoes")
 
 
 def counter_view(m: Counter):

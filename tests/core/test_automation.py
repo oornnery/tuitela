@@ -7,7 +7,7 @@ from functools import partial
 
 import pytest
 
-from tuitela import App, Click, Col, Footer, Header, Key, Model, Text, Update, cancel, quit, work
+from tuitela import App, Click, Col, Footer, Header, Key, Model, Text, Update, fx
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
 
@@ -43,7 +43,7 @@ def logged(name: str, kind: str, m: Jobs, value=None) -> Jobs:
 
 def job(fn, name: str):
     """A job whose every callback logs what it was told."""
-    return work(fn, name=name, on_progress=partial(logged, name, "progress"), on_done=partial(logged, name, "done"),
+    return fx.work(fn, name=name, on_progress=partial(logged, name, "progress"), on_done=partial(logged, name, "done"),
                 on_error=partial(logged, name, "failed"), on_cancel=partial(logged, name, "cancelled"))
 
 
@@ -53,9 +53,9 @@ def make_update() -> Update:
     update.key("b")(lambda m: (m, job(boom, "boom")))
     update.key("l")(lambda m: (m, job(slow, "slow")))
     update.key("e")(lambda m: (m, job(endless, "endless")))
-    update.key("x")(lambda m: (m, [cancel("slow"), cancel("endless")]))
+    update.key("x")(lambda m: (m, [fx.cancel("slow"), fx.cancel("endless")]))
     update.key("+")(lambda m: m.set(count=m.count + 1))
-    update.key("q")(quit)
+    update.key("q")(fx.quit)
     return update
 
 

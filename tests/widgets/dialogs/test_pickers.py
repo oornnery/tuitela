@@ -6,13 +6,7 @@ from typing import Any
 
 import pytest
 
-from tuitela import (
-    App,
-    Setting,
-    Text,
-    Update,
-    settings,
-)
+from tuitela import App, Setting, Text, Update, fx
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.color import pick_color
 from tuitela.widgets.dialogs.date import pick_date
@@ -136,7 +130,7 @@ def test_pick_file_save_names_the_file_and_confirms_overwrite(tmp_path: Path):
 
 def test_settings_dialog_changes_live_and_closes():
     items = [Setting("md", "Markdown", True, help="formats"), Setting("mode", "Mode", "auto", options=("read", "auto"))]
-    t, got = run_dialog(settings(items, on_change=changed, on_close=closed))
+    t, got = run_dialog(fx.settings(items, on_change=changed, on_close=closed))
     t.press("o", " ")
     assert "formats" in t.screen() and got == [("change", "md", False)]
     t.press("left")  # already off: nothing changes, nothing is sent

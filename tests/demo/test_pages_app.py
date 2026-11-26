@@ -1,6 +1,6 @@
 """The App pages of the gallery that run on their own, without the shell around them."""
 
-from tuitela import App, current_theme, set_theme
+from tuitela import App, look
 from tuitela.demo.pages.app import layers, tools
 from tuitela.demo.pages.basics import frame
 from tuitela.testing import Tester
@@ -31,16 +31,16 @@ def test_layers_window_is_a_modal_closed_by_its_button(open_page):
 
 
 def test_layers_theme_picker_marks_a_theme_and_enter_applies_it(open_page):
-    before = current_theme().name
+    before = look.theme.name
     try:
         t = open_page(layers.PAGE)
         t.press("t")
         assert "─ ThemePicker ─" in t.screen() and "(current)" in t.screen()
         start = t.model.theme
         t.press("down", "enter")
-        assert t.model.over == "" and current_theme().name == layers.NAMES[start + 1]
+        assert t.model.over == "" and look.theme.name == layers.NAMES[start + 1]
     finally:
-        set_theme(before)
+        look.set(theme=before)
 
 
 def test_tools_shows_the_frame_meter_of_an_app_that_keeps_one():

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from .... import Button, Col, Model, Panel, Progress, Row, Text, Update, Wrap, cancel, work
+from .... import Button, Col, Model, Panel, Progress, Row, Text, Update, Wrap, fx
 from ...page import Page
 
 STEPS = 40
@@ -76,12 +76,12 @@ def start(s: State, job: str):
     """Starting a job that is running replaces it (exclusive, the default)."""
     match job:
         case "download":
-            cmd = work(download, name=job, on_progress=progressed, on_done=downloaded,
+            cmd = fx.work(download, name=job, on_progress=progressed, on_done=downloaded,
                        on_cancel=download_cancelled)
         case "primes":
-            cmd = work(primes, name=job, on_done=counted, on_cancel=primes_cancelled)
+            cmd = fx.work(primes, name=job, on_done=counted, on_cancel=primes_cancelled)
         case _:
-            cmd = work(flaky, name=job, on_progress=progressed, on_error=failed, on_cancel=flaky_cancelled)
+            cmd = fx.work(flaky, name=job, on_progress=progressed, on_error=failed, on_cancel=flaky_cancelled)
     return s.set(progress=0.0 if job != "primes" else s.progress).say(job, "running…"), cmd
 
 
@@ -105,7 +105,7 @@ def start_flaky(s: State):
 
 @update.key("c", help="cancel")
 def cancel_all(s: State):
-    return s, [cancel(job) for job in JOBS]
+    return s, [fx.cancel(job) for job in JOBS]
 
 
 def view(s: State):
@@ -127,8 +127,8 @@ def view(s: State):
 
 
 PAGE = Page("Workers", "App", "background jobs with progress, errors and cancel", view, '''
-return m, work(download, name="download", on_progress=step,  # each yield
+return m, fx.work(download, name="download", on_progress=step,  # each yield
                on_done=done, on_error=failed, on_cancel=stopped)
 def step(m, value): ...        def failed(m, error): ...    # "Type: message"
-return m, cancel("download")   # on_cancel runs; the same name again replaces the job
+return m, fx.cancel("download")  # on_cancel runs; the same name again replaces it
 ''', State(), update)

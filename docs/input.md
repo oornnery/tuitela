@@ -14,7 +14,7 @@ Form: Input, TextArea, Switch, Select, Checkbox and Button; tab walks them in th
 Input(m.name, placeholder="your name", on_submit=save)    # save(m, text)
 Switch(m.active, "notifications", on_change=set_active)   # plain values: a callback
 Select(m.mode)        Checkbox(m.agree, "I accept", on_change=set_agree)
-Button("Save", variant="primary", on_click=save)   # return m, toast("saved")
+Button("Save", variant="primary", on_click=save)  # return m, fx.toast("saved")
 ```
 
 Names in the sample: `Button`, `Checkbox`, `Input`, `Select`, `Switch`.
@@ -87,10 +87,10 @@ Editing: TextArea with undo/redo, selection, search with `Field.find` and copy t
 TextArea(m.text, line_numbers=True)    # undo, selection, words: all in the Field
 Input(m.query, on_submit=find_next)
 m.set(text=m.text.find(m.query.value))       # selects the next match
-return m, [copy(m.text.copy()), toast("copied")]
+return m, [fx.copy(m.text.copy()), fx.toast("copied")]
 ```
 
-Names in the sample: `copy`, `Input`, `TextArea`, `toast`.
+Names in the sample: `Input`, `TextArea`.
 
 The whole page: [tuitela/demo/pages/input/editing.py](../tuitela/demo/pages/input/editing.py).
 
@@ -207,13 +207,13 @@ Pickers: ready-made dialogs to open and save a file and to pick a folder, a date
 ![Pickers](images/pages/input-pickers.gif)
 
 ```python
-return m, pick_file(".", on_pick=opened)          # opened(m, Path); only_dirs=True
-return m, pick_file(".", save=True, name="notes.txt", on_pick=saved)   # asks first
-return m, pick_date(on_pick=dated, on_cancel=cancelled)     # dated(m, date)
-return m, pick_color("#7aa2f7", on_pick=colored)            # colored(m, "#rrggbb")
+return m, fx.pick_file(".", on_pick=opened)       # opened(m, Path); only_dirs=True
+return m, fx.pick_file(".", save=True, name="notes.txt", on_pick=saved)  # asks first
+return m, fx.pick_date(on_pick=dated, on_cancel=cancelled)  # dated(m, date)
+return m, fx.pick_color("#7aa2f7", on_pick=colored)         # colored(m, "#rrggbb")
 ```
 
-Names in the sample: `pick_color`, `pick_date`, `pick_file`.
+Names in the sample: .
 
 The whole page: [tuitela/demo/pages/input/pickers.py](../tuitela/demo/pages/input/pickers.py).
 

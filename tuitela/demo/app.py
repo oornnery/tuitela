@@ -32,15 +32,10 @@ from .. import (
     Text,
     Update,
     Viewport,
-    alert,
     clamp,
-    current_theme,
-    find,
-    focus,
-    focus_back,
+    fx,
+    look,
     markup,
-    pick_theme,
-    quit,
 )
 from ..layout.scope import Scope
 from ..render.node import Rect, Widget, as_node
@@ -102,7 +97,7 @@ menu = Update()  # the gallery's own keys: from the menu, or from the page when 
 
 
 def help_dialog():
-    return alert(
+    return fx.alert(
         markup("[bold]Navigation[/]"),
         Text("  ↑/↓ picks the section, enter opens, esc goes back to the menu", style="$muted"),
         Text("  tab walks through the widgets · clicking the menu or the components works too", style="$muted"),
@@ -126,17 +121,17 @@ def go_to(m: Demo, label: str):
 @menu.key("ctrl+p", help="commands")
 def open_palette(m: Demo):
     items = [(f"go to {p.name}", f"go to {p.name}", f"{p.group} · {p.about}") for p in PAGES]
-    return m, find(items + [(a, a, f"shortcut {k}") for a, k in ACTIONS.items()], title="Commands", on_pick=go_to)
+    return m, fx.find(items + [(a, a, f"shortcut {k}") for a, k in ACTIONS.items()], title="Commands", on_pick=go_to)
 
 
 @menu.key("/", help="search", when="searchable")
 def search(m: Demo):
-    return m.set(searching=True), focus("query")
+    return m.set(searching=True), fx.focus("query")
 
 
 @menu.key("t")
 def theme(m: Demo):
-    return m, pick_theme()
+    return m, fx.pick_theme()
 
 
 @menu.key("?")
@@ -144,8 +139,8 @@ def show_help(m: Demo):
     return m, help_dialog()
 
 
-menu.key("q", help="quit")(quit)  # the sidebar takes every key: q quits through here (asking first)
-menu.key("ctrl+c")(quit)
+menu.key("q", help="quit")(fx.quit)  # the sidebar takes every key: q quits through here (asking first)
+menu.key("ctrl+c")(fx.quit)
 ACTIONS = {"change theme": "t", "help": "?", "quit": "q"}
 
 
@@ -158,7 +153,7 @@ def quit_question(_m: Demo) -> str:
 
 def enter_page(m: Demo):
     """The page's first widget gets the focus (none: the page takes the keys itself)."""
-    return m, focus(".".join(str(p) for p in m.path))
+    return m, fx.focus(".".join(str(p) for p in m.path))
 
 
 def searched(m: Demo, _text: str = ""):
@@ -167,7 +162,7 @@ def searched(m: Demo, _text: str = ""):
 
 
 def close_search(m: Demo):
-    return m.set(searching=False), focus_back()
+    return m.set(searching=False), fx.focus_back()
 
 
 def clear_search(m: Demo):
@@ -186,7 +181,7 @@ def resized(m: Demo, msg: Resize) -> Demo:
 
 @update.key(FOCUS_KEY, help="menu")
 def to_menu(m: Demo):
-    return m.set(searching=False), focus(MENU)
+    return m.set(searching=False), fx.focus(MENU)
 
 
 update.mount(Demo.path, Demo.page_update)  # the open page: its keys, timers and footer hints on its state
@@ -304,7 +299,7 @@ def shell(m: Demo, ratio: float, limits: tuple[float, float]) -> SplitPane:
 
 
 def view(m: Demo):
-    header = Header("tuitela", "component gallery", right=current_theme().name, busy=True, clock=True)
+    header = Header("tuitela", "component gallery", right=look.theme.name, busy=True, clock=True)
     footer = Footer(None, f"{m.section + 1}/{len(PAGES)}")
     with Box(padding=(1, 2), grow=1), Dock(top=header, bottom=footer, gap=1):
         yield Fit({0: partial(shell, m, NARROW_RATIO, NARROW_LIMITS),

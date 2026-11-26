@@ -1,6 +1,6 @@
 """`find` is also the command palette (a note column), and one fuzzy matcher ranks the finder and autocomplete."""
 
-from tuitela import App, Key, Text, Update, find
+from tuitela import App, Key, Text, Update, fx
 from tuitela.testing import Tester
 from tuitela.widgets.data.finder import FinderState, rank
 from tuitela.widgets.input.autocomplete import Suggest
@@ -16,7 +16,7 @@ def test_find_draws_the_note_on_the_right_and_answers_the_value():
         return m
 
     update = Update()
-    update.key("ctrl+p")(lambda m: (m, find([("Save", "save", "ctrl+s"), ("Quit", "quit", "q")], on_pick=picked)))
+    update.key("ctrl+p")(lambda m: (m, fx.find([("Save", "save", "ctrl+s"), ("Quit", "quit", "q")], on_pick=picked)))
     t = Tester(App(0, update, lambda m: Text("x")), (70, 24)).press("ctrl+p")
     line = next(row for row in t.screen().splitlines() if "Save" in row)
     assert line.rstrip(" │").endswith("ctrl+s") and line.index("Save") < line.index("ctrl+s")
