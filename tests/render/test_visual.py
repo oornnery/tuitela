@@ -138,7 +138,7 @@ def test_detect_rejects_unknown_override():
     with pytest.raises(ValueError, match="TUITELA_COLOR"):
         detect_color_mode({"TUITELA_COLOR": "lots"}, True)
     with pytest.raises(ValueError, match="color mode"):
-        set_color_mode("lots")
+        set_color_mode("lots")  # ty: ignore[invalid-argument-type]
 
 
 def test_color_downgrade():

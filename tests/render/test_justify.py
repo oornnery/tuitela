@@ -41,7 +41,7 @@ def test_justify_with_one_child_or_no_room_left():
 
 def test_an_unknown_justify_says_which_ones_there_are():
     with pytest.raises(ValueError, match="between"):
-        Row(Text("a"), justify="spread")
+        Row(Text("a"), justify="spread")  # ty: ignore[invalid-argument-type]
 
 
 def test_a_justified_column_in_a_viewport_is_drawn_whole():

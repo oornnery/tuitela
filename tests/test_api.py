@@ -580,7 +580,7 @@ def test_default_border_is_configurable():
         App(0, lambda m, msg: m, lambda m: Text(""), border="heavy")
         assert default_border() == "heavy"
         with pytest.raises(ValueError, match="unknown border"):
-            set_border("nope")
+            set_border("nope")  # ty: ignore[invalid-argument-type]
     finally:
         set_border("rounded")
 

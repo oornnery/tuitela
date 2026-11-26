@@ -3,6 +3,7 @@
 import pytest
 
 from tuitela import App, Col, Model, Scroll, Text, Update
+from tuitela.render.options import LogLevel
 from tuitela.testing import Tester
 from tuitela.widgets.data.finder import Finder, FinderState, find
 from tuitela.widgets.data.log import Log, LogState
@@ -103,7 +104,7 @@ def log_view(m: Shell):
     return Log(m.log, timestamps=True, id="log")
 
 
-def write_lines(m: Shell, count: int, level: str = "info") -> Shell:
+def write_lines(m: Shell, count: int, level: LogLevel = "info") -> Shell:
     log = m.log
     for i in range(count):
         log = log.write(f"line {i}", level=level)
@@ -133,5 +134,5 @@ def test_log_write_rejects_an_unknown_level_and_splits_lines():
     log = LogState().write("a\nb", level="warning")
     assert [line.text for line in log.lines] == ["a", "b"] and log.lines[0].level == "warning"
     with pytest.raises(ValueError, match="level"):
-        log.write("x", level="loud")
+        log.write("x", level="loud")  # ty: ignore[invalid-argument-type]
     assert len(log.clear()) == 0

@@ -6,9 +6,10 @@ from collections.abc import Callable
 from typing import Any
 
 from .... import Button, Col, Model, Text, Update, Wrap, alert, choose, confirm, find, markup, prompt, toast
+from ....render.options import ToastKind
 from ...page import Page
 
-KINDS = ("info", "success", "warning", "error")
+KINDS: tuple[ToastKind, ...] = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal: on_close"), ("c", "confirm", "yes/no: on_yes, on_no, danger"),
            ("o", "choose", "options as buttons: on_pick, on_cancel"), ("p", "prompt", "asks for text: on_submit"),
            ("l", "commands", "find with notes: (text, value, note)"), ("f", "find", "fuzzy finder with a preview"),

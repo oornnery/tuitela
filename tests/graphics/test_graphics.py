@@ -87,7 +87,7 @@ def test_canvas_clips_outside_points():
 
 def test_canvas_validates_inputs():
     with pytest.raises(ValueError, match="mode"):
-        Canvas(2, 2, mode="pixel")
+        Canvas(2, 2, mode="pixel")  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="width"):
         Canvas(0, 2)
     with pytest.raises(ValueError, match="color"):
@@ -341,7 +341,7 @@ def test_image_reads_path_and_reports_errors(tmp_path):
 
 def test_image_validates_protocol():
     with pytest.raises(ValueError, match="protocol"):
-        Image(b"", protocol="sixel")
+        Image(b"", protocol="sixel")  # ty: ignore[invalid-argument-type]
 
 
 def test_kitty_escape_chunks_base64_payload():

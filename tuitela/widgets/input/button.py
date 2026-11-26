@@ -14,6 +14,7 @@ from ...core.keys import PICK_KEYS, Click, Key
 from ...render.anim import blend
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Child, Rect, Widget, as_node
+from ...render.options import Variant
 from ...render.style import Style, StyleLike, is_solid
 from ...render.text import str_width
 from .field import Callback
@@ -37,7 +38,7 @@ class Button(Widget):
     __slots__ = ("label", "solid", "variant")
 
     def __init__(self, label: str, *, on_click: Callback = None, value: Any = UNSET, key: Hashable | None = None,
-                 variant: str = "default", solid: bool | None = None, style: StyleLike = None,
+                 variant: Variant = "default", solid: bool | None = None, style: StyleLike = None,
                  **layout) -> None:
         super().__init__(style, key=key, value=value, on={"click": on_click}, **layout)
         self.label = label

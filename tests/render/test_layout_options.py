@@ -12,6 +12,7 @@ from tuitela.layout.box import Box
 from tuitela.layout.menu import Menu, MenuState
 from tuitela.layout.stack import Align, Center, Wrap
 from tuitela.render.node import render, render_to_string
+from tuitela.render.options import Horizontal, Vertical
 from tuitela.testing import Tester
 
 CHIP = "[ab]"
@@ -74,9 +75,9 @@ def test_align_takes_center_and_middle_on_both_axes():
         assert lines(Align("hi", h, v), 6, 3)[1] == "  hi"
     assert lines(Center("hi"), 6, 3)[1] == "  hi"
     with pytest.raises(ValueError):
-        Align("x", "top")
+        Align("x", "top")  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError):
-        Align("x", "left", "right")
+        Align("x", "left", "right")  # ty: ignore[invalid-argument-type]
 
 
 def test_align_margin_keeps_the_child_off_the_edges_and_counts_in_its_size():
@@ -89,7 +90,7 @@ def test_align_margin_keeps_the_child_off_the_edges_and_counts_in_its_size():
 # ---------------------------------------------------------------- Align slide
 
 
-def drawer(slide: float | None, align: str = "left", valign: str = "middle") -> Layers:
+def drawer(slide: float | None, align: Horizontal = "left", valign: Vertical = "middle") -> Layers:
     panel = Box(Text("menu", id="item"), border=True, width=6)
     return Layers(Text("." * 20 + "\n" + "." * 20 + "\n" + "." * 20), Align(panel, align, valign, slide=slide))
 
@@ -121,7 +122,7 @@ def test_align_slide_from_the_right_and_from_the_bottom():
 # ---------------------------------------------------------------- Menu submenus
 
 
-def menu_at(align: str) -> list[str]:
+def menu_at(align: Horizontal) -> list[str]:
     state = MenuState(items=[("Export", ["PNG", "SVG"]), "Quit"]).expand()
     return lines(Align(Box(Menu(state, id="m"), border=True), align), 30, 6)
 

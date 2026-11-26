@@ -183,10 +183,10 @@ def test_graph_rejects_unknown_node_in_edge():
 
 
 @pytest.mark.parametrize(("make", "message"), [
-    (lambda: GraphNode("a", shape="hexagon"), "unknown shape"),
+    (lambda: GraphNode("a", shape="hexagon"), "unknown shape"),  # ty: ignore[invalid-argument-type]
     (lambda: GraphNode(""), "non-empty text"),
-    (lambda: GraphEdge("a", "b", kind="wavy"), "unknown edge kind"),
-    (lambda: Graph(direction="diagonal"), "unknown direction"),
+    (lambda: GraphEdge("a", "b", kind="wavy"), "unknown edge kind"),  # ty: ignore[invalid-argument-type]
+    (lambda: Graph(direction="diagonal"), "unknown direction"),  # ty: ignore[invalid-argument-type]
     (lambda: Graph((GraphNode("a"), GraphNode("a"))), "repeated node"),
     (lambda: layout_graph(Graph(), rank_gap=0), "rank_gap"),
 ])

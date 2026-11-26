@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from ..render.anim import Tween
 from ..render.buffer import Buffer
 from ..render.node import NOTHING, Child, Container, Node, Rect, as_node, hide_cursor, one_node
+from ..render.options import Horizontal, Vertical
 from ..render.style import StyleLike
 
 
@@ -60,7 +61,7 @@ class Align(Container):
 
     __slots__ = ("align", "backdrop", "child", "margin", "shadow", "slide", "valign")
 
-    def __init__(self, child: Child | None = None, align: str = "left", valign: str = "top", *, margin=0,
+    def __init__(self, child: Child | None = None, align: Horizontal = "left", valign: Vertical = "top", *, margin=0,
                  backdrop: bool = False, shadow: bool = False, slide: float | Tween | None = None,
                  style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)

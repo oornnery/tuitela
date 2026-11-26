@@ -63,6 +63,9 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- Options given as text are typed as `Literal`s (`variant`, `border`, `align`, `justify`, `kind`, `level`,
+  `mode`, `protocol`, `shape`...), so an editor completes them and a type checker catches a wrong one. The values
+  checked at run time come from the same types (`tuitela/render/options.py`).
 - Editor example: one line at the bottom (mode, message, file info and position; the line of keys is gone),
   space lists what the next key does in a box at the corner, and `:` lists the commands with their help.
 - Chat example: the `/` and `@` menu is the command line look, over the prompt.

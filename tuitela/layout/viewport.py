@@ -21,6 +21,7 @@ from ..render.node import (
     as_node,
     one_node,
 )
+from ..render.options import Anchor
 from ..render.style import StyleLike, as_style, default_border
 from ..render.theme import current_theme
 
@@ -102,7 +103,7 @@ class Viewport(Container, Widget):
     __slots__ = ("anchor", "auto", "child", "offset", "scrollbar", "x")
 
     def __init__(self, child: Child | None = None, offset: int | None = None, *, x: int | None = None,
-                 scrollbar: bool = True, anchor: str = "top", focusable: bool = False, key: Hashable | None = None,
+                 scrollbar: bool = True, anchor: Anchor = "top", focusable: bool = False, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
         # False: it scrolls, but tab and clicks give the focus to the widgets inside it; True: it takes the focus
         # itself (content with nothing focusable, like a long Markdown, scrolls with pgup/pgdn/home/end)

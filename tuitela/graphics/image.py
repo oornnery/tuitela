@@ -23,11 +23,12 @@ import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Union
+from typing import Union, get_args
 
 from ..render.buffer import Buffer
 from ..render.geometry import Rect
 from ..render.node import Node, Text
+from ..render.options import ImageProtocol
 from ..render.style import CellStyle, Color, cell_style, check_color, color_mode, hex_rgb
 from ..render.theme import current_theme
 from .canvas import half_block
@@ -50,7 +51,7 @@ KITTY_CHUNK = 4096
 KITTY_CELL_PIXELS = (10, 20)  # pixels sent per cell at most: enough detail, a bounded payload
 KITTY_TERMS = ("xterm-kitty", "xterm-ghostty")
 KITTY_PROGRAMS = ("WezTerm", "ghostty")
-PROTOCOLS = ("auto", "blocks", "kitty")
+PROTOCOLS = get_args(ImageProtocol)
 RESIZE_METHODS = ("nearest", "box")
 BOX_SAMPLES = 2  # "box" averages at most this many source pixels a side per output pixel (bounds the work)
 HALVES = 2  # pixels per cell vertically (half-block)
@@ -455,7 +456,7 @@ class Image(Node):
 
     __slots__ = ("protocol", "source")
 
-    def __init__(self, source: Source, *, protocol: str = "blocks", **layout) -> None:
+    def __init__(self, source: Source, *, protocol: ImageProtocol = "blocks", **layout) -> None:
         super().__init__(**layout)
         if protocol not in PROTOCOLS:
             raise ValueError(f"Image: protocol must be one of {', '.join(PROTOCOLS)} (got {protocol!r})")

@@ -38,7 +38,7 @@ def app(size=(60, 48)) -> Tester:
 
 def test_items_validate_their_options():
     with pytest.raises(ValueError, match="unknown form item kind"):
-        FormItem("x", "X", "date")
+        FormItem("x", "X", "date")  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="needs options"):
         FormItem("x", "X", "choice")
     with pytest.raises(ValueError, match="maximum"):

@@ -18,7 +18,9 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from functools import lru_cache
-from typing import Any, Union
+from typing import Any, Union, cast, get_args
+
+from .options import Border, ColorMode
 
 Color = Union[str, int, None]
 CellStyle = tuple[Union[str, None], Union[str, None], int, Union[str, None]]  # (fg_sgr, bg_sgr, flags, link)
@@ -34,7 +36,7 @@ _NAMED = {
 }
 
 # (top-left, top-right, bottom-left, bottom-right, horizontal, vertical)
-BORDERS = {
+BORDERS: dict[Border, tuple[str, str, str, str, str, str]] = {
     "rounded": ("╭", "╮", "╰", "╯", "─", "│"),
     "square": ("┌", "┐", "└", "┘", "─", "│"),
     "double": ("╔", "╗", "╚", "╝", "═", "║"),
@@ -44,10 +46,10 @@ BORDERS = {
     "dotted": ("┌", "┐", "└", "┘", "┈", "┊"),
 }
 
-_default_border = "square"
+_default_border: Border = "square"
 
 
-def set_border(kind: str) -> None:
+def set_border(kind: Border) -> None:
     """Default border of Panel, Modal, FormField, dialogs and `Box(border=True)`."""
     global _default_border
     if kind not in BORDERS:
@@ -55,7 +57,7 @@ def set_border(kind: str) -> None:
     _default_border = kind
 
 
-def default_border() -> str:
+def default_border() -> Border:
     return _default_border
 
 
@@ -106,17 +108,17 @@ def use_palette(palette: dict[str, str]) -> None:
     _clear_colors()
 
 
-COLOR_MODES = ("truecolor", "256", "16", "none")
+COLOR_MODES = get_args(ColorMode)
 _TRUECOLOR_TERMS = ("truecolor", "24bit")
 
 
-def detect_color_mode(env: Mapping[str, str], tty: bool) -> str:
+def detect_color_mode(env: Mapping[str, str], tty: bool) -> ColorMode:
     """Color mode from the environment. Outside a terminal (tests, pipes) it stays truecolor."""
     forced = env.get("TUITELA_COLOR")
     if forced:
         if forced not in COLOR_MODES:
             raise ValueError(f"invalid TUITELA_COLOR: {forced!r} (options: {', '.join(COLOR_MODES)})")
-        return forced
+        return cast(ColorMode, forced)  # checked just above
     if env.get("NO_COLOR"):
         return "none"
     if not tty:
@@ -141,12 +143,12 @@ def _stdout_is_tty() -> bool:
 _color_mode = detect_color_mode(os.environ, _stdout_is_tty())
 
 
-def color_mode() -> str:
+def color_mode() -> ColorMode:
     """"truecolor", "256", "16" or "none"."""
     return _color_mode
 
 
-def set_color_mode(mode: str) -> None:
+def set_color_mode(mode: ColorMode) -> None:
     """Force the color mode (applies from the next frame)."""
     global _color_mode
     if mode not in COLOR_MODES:

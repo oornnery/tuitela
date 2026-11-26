@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable
 from functools import lru_cache, partial
-from typing import Any
+from typing import Any, get_args
 
 from ..core.keys import PICK_KEYS, Click
 from ..core.state import Model
 from ..render.buffer import Buffer, mix_sgr
 from ..render.node import UNSET, Child, Col, Container, Node, Rect, Text, Widget, as_node
+from ..render.options import Border, Side
 from ..render.style import BORDERS, DIM, CellStyle, Style, StyleLike, as_style, default_border, hex_rgb
 from ..render.text import str_width, truncate
 from ..render.theme import current_theme
@@ -19,7 +20,7 @@ from .stack import box_values
 FADE = 0.4  # how close the content of a Panel(dim=True) gets to the background
 
 
-SIDES = ("left", "center", "right")  # where a Rule puts its title
+SIDES = get_args(Side)  # where a Rule puts its title
 LABEL_ROOM = 6  # columns a title leaves to the border: a corner, a line and a space on each side
 
 
@@ -56,15 +57,15 @@ class Box(Container):
         self,
         *children: Child,
         style: StyleLike = None,
-        border: str | bool | None = None,
+        border: Border | bool | None = None,
         border_style: StyleLike = None,
         padding=0,
         title: str | Text | None = None,
         title_style: StyleLike = "bold",
-        title_align: str = "left",
+        title_align: Side = "left",
         subtitle: str | Text | None = None,
         subtitle_style: StyleLike = "$muted",
-        subtitle_align: str = "right",
+        subtitle_align: Side = "right",
         loading: bool | str = False,
         **layout,
     ) -> None:
@@ -204,7 +205,7 @@ class Panel(Box):
         title: str | Text | None = None,
         focused: bool | None = None,
         dim: bool = False,
-        border: str | bool = True,
+        border: Border | bool = True,
         padding=(0, 1),
         style: StyleLike = None,
         **kwargs,
@@ -327,7 +328,7 @@ class Rule(Node):
     __slots__ = ("align", "char", "title")
 
     def __init__(self, title: str | None = None, *, style: StyleLike = "$border", char: str = "─",
-                 align: str = "left", **layout) -> None:
+                 align: Side = "left", **layout) -> None:
         super().__init__(style, **layout)
         if align not in SIDES:
             raise ValueError(f"Rule: align must be one of {', '.join(SIDES)} (got {align!r})")

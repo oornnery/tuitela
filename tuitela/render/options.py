@@ -1,0 +1,27 @@
+"""The values of the options given as text (`variant="primary"`, `justify="between"`...), as `Literal` types: an
+editor completes them and a type checker points out a value that does not exist. The tuples the code checks at
+run time come from these types (`get_args`), so the two never disagree."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+Variant = Literal["default", "primary", "success", "warning", "error"]  # Button
+Side = Literal["left", "center", "right"]  # Text, the title of a Box, Rule, the columns of a Table
+Horizontal = Literal["left", "center", "middle", "right"]  # Align: "center" and "middle" are the same
+Vertical = Literal["top", "center", "middle", "bottom"]
+Cross = Literal["stretch", "start", "center", "end"]  # Row and Col: the other axis
+Justify = Literal["start", "center", "end", "between", "around", "evenly"]  # Row and Col: the room left over
+Border = Literal["rounded", "square", "double", "heavy", "ascii", "dashed", "dotted"]
+ColorMode = Literal["truecolor", "256", "16", "none"]
+Anchor = Literal["top", "bottom"]  # Viewport
+ToastKind = Literal["info", "success", "warning", "error"]
+LogLevel = Literal["debug", "info", "success", "warning", "error"]
+PaginatorKind = Literal["dots", "numbers"]
+FieldKind = Literal["text", "textarea", "check", "switch", "choice", "number"]  # FormItem
+CanvasMode = Literal["braille", "block", "char"]
+ImageProtocol = Literal["auto", "blocks", "kitty"]
+QRLevel = Literal["L", "M", "Q", "H"]
+NodeShape = Literal["box", "round", "diamond", "circle"]  # GraphNode
+EdgeKind = Literal["arrow", "line", "dotted", "thick"]  # GraphEdge
+Direction = Literal["down", "right", "up", "left"]  # Graph

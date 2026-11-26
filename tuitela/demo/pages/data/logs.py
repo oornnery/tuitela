@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap
+from ....render.options import LogLevel
 from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines
-EVENTS = (("request received", "info"), ("cache updated", "debug"), ("user signed in", "success"),
-          ("slow connection", "warning"), ("task finished", "info"), ("login attempt failed", "error"),
-          ("file saved", "success"), ("retrying the upload", "debug"))
+EVENTS: tuple[tuple[str, LogLevel], ...] = (
+    ("request received", "info"), ("cache updated", "debug"), ("user signed in", "success"),
+    ("slow connection", "warning"), ("task finished", "info"), ("login attempt failed", "error"),
+    ("file saved", "success"), ("retrying the upload", "debug"),
+)
 LEVELS = ("debug", "info", "success", "warning", "error")
 
 

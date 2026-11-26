@@ -26,6 +26,7 @@ from .... import (
     reorder,
 )
 from ....layout.stack import Align
+from ....render.options import Side
 from ....widgets.data.table import Table
 from ...page import Page
 
@@ -35,7 +36,7 @@ SLIDE_FRAMES = 12
 DRAWER_WIDTH = 24
 WRAP_WIDTH = 36
 DRAWER_ITEMS = ("Inbox", "Today", "Upcoming", "Archive")
-SIDES = ("left", "center", "right")  # where the title and the subtitle of a Box go
+SIDES: tuple[Side, ...] = ("left", "center", "right")  # where the title and the subtitle of a Box go
 
 
 class State(Model):

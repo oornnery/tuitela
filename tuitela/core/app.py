@@ -30,6 +30,7 @@ from typing import Any
 from ..render.buffer import Buffer
 from ..render.meter import profiling
 from ..render.node import Child
+from ..render.options import Border, ToastKind
 from ..render.record import Recorder
 from ..render.style import set_border
 from ..render.theme import SetTheme, Theme, set_theme
@@ -155,7 +156,7 @@ class App(Router, Dev, Drawing):
         *,
         init: Cmd = None,
         theme: str | Theme = "tokyo-night",
-        border: str | None = None,
+        border: Border | None = None,
         mouse: bool | None = None,
         hover: bool = False,
         select: bool = False,
@@ -361,7 +362,7 @@ class App(Router, Dev, Drawing):
             return
         self._track(start_job(job, self._workers, self._queue_all, self._owner()))
 
-    def notify(self, message: str, kind: str = "info", title: str | None = None) -> None:
+    def notify(self, message: str, kind: ToastKind = "info", title: str | None = None) -> None:
         """Show a toast from outside update (e.g. the App's own errors)."""
         self._effect(Toast(message, kind, title))
 
