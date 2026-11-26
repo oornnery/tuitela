@@ -81,11 +81,12 @@ def test_files_tree_loads_a_folder_when_it_opens(open_page):
     assert t.model.tree.current.data.parent == files.ROOT / t.model.tree.roots[0].data.name
 
 
-def test_files_previews_images_svg_as_text_and_other_binaries(open_page, monkeypatch, tmp_path):
+def test_files_previews_images_svg_pictures_and_other_binaries(open_page, monkeypatch, tmp_path):
     red, blue = (255, 0, 0), (0, 0, 255)
     (tmp_path / "a.gif").write_bytes(TINY_GIF)
     (tmp_path / "b.png").write_bytes(encode_png(Bitmap.from_rows([[red, red], [blue, blue]])))
-    (tmp_path / "c.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>\n')
+    (tmp_path / "c.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" '
+                                    'cy="4" r="4"/></svg>\n')
     (tmp_path / "d.bin").write_bytes(b"\0\1\2")
     huge = TINY_GIF[:6] + struct.pack("<HH", 4000, 4000) + TINY_GIF[10:]  # the header alone says it is too big
     (tmp_path / "e.gif").write_bytes(huge)
@@ -93,7 +94,9 @@ def test_files_previews_images_svg_as_text_and_other_binaries(open_page, monkeyp
     t = open_page(replace(files.PAGE, state=files.State(TreeState(file_roots(tmp_path)))))
     previews = [t.screen()] + [t.press("down").screen() for _ in range(4)]
     assert "▀▀" in previews[0] and "▀▀" in previews[1]  # half blocks: the test terminal draws no pixels
-    assert "SVG: vector image, shown as text" in previews[2] and "<circle r=" in previews[2]
+    assert "s: picture or source" in previews[2] and "<circle" not in previews[2]  # drawn, not its text
+    assert "<circle" in t.press("up", "up", "s").screen()  # s: its source
+    t.press("s", "down", "down")
     assert "binary file (3 bytes)" in previews[3]
     assert "image too large to preview here (16000000 pixels)" in previews[4]
 

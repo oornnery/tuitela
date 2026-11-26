@@ -920,7 +920,7 @@ código.
 
 **Gráficos**
 
-- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM; `protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`,
+- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM, SVG; `protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`,
   `Pixels`;
   `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
@@ -943,7 +943,7 @@ código.
 **Seus próprios widgets**, em `tuitela.widget` (`from tuitela.widget import Node, Widget`)
 
 - `Node`, `Widget`, `Component`: as bases. `Buffer`, `Rect`: o que o `_render` recebe. `frame_now`: animação.
-- `BrailleCanvas`, `Copies` (um alvo de clique que copia), `slide`, `area_text`, `decode_png`, `decode_gif`, `decode_ppm`.
+- `BrailleCanvas`, `Copies` (um alvo de clique que copia), `slide`, `area_text`, `decode_png`, `decode_gif`, `decode_ppm`, `decode_svg`.
 
 ## Exemplos
 

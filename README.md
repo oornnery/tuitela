@@ -913,7 +913,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Graphics**
 
-- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM; `protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`,
+- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM, SVG; `protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`,
   `Pixels`;
   `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.

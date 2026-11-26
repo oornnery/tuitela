@@ -36,6 +36,9 @@ from ..render.theme import current_theme
 from .canvas import half_block
 from .gif import GIF_MAGICS, read_gif
 from .pixels import iterm2_escape, sixel_escape
+from .svg.raster import rasterize
+from .svg.read import MAX_SVG_BYTES, is_svg, parse
+from .svg.screen import Screen, draw_screen, read_screen
 
 MAX_PIXELS = 4096 * 4096  # protection against decompression bombs
 MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -323,6 +326,12 @@ def decode_png(data: bytes) -> Bitmap:
     return Bitmap(width, height, _to_rgba(_unfilter(raw, width, height, bpp), color_type, palette, alpha))
 
 
+def decode_svg(data: bytes) -> Bitmap:
+    """Draws an SVG into pixels: shapes, paths, solid fills and strokes, groups and transforms (no gradients,
+    filters, masks, CSS or font text). A screen captured by tuitela is better shown as cells: `Image` does that."""
+    return Bitmap(*rasterize(parse(data)))
+
+
 def decode_gif(data: bytes) -> Bitmap:
     """Decodes the first frame of a GIF (87a or 89a: color tables, transparency, interlace)."""
     return Bitmap(*read_gif(data, MAX_PIXELS))
@@ -385,7 +394,46 @@ def _decode_bytes(data: bytes) -> Bitmap:
         return decode_gif(data)
     if data[:2] in PPM_MAGICS:
         return decode_ppm(data)
-    raise ValueError("unknown format (use PNG, GIF or PPM)")
+    if is_svg(data):
+        return decode_svg(data)
+    raise ValueError("unknown format (use PNG, GIF, PPM or SVG)")
+
+
+@lru_cache(maxsize=16)
+def _screen_of(data: bytes) -> Screen | None:
+    if not is_svg(data):
+        return None
+    try:
+        return read_screen(parse(data))
+    except ValueError:
+        return None
+
+
+@lru_cache(maxsize=16)
+def _screen_path(path: str, mtime_ns: int, size: int) -> Screen | None:
+    if size > MAX_SVG_BYTES:
+        return None
+    try:
+        with open(path, "rb") as f:
+            return _screen_of(f.read())
+    except OSError:
+        return None
+
+
+def load_screen(source: Source) -> Screen | None:
+    """The cells of a screen captured by tuitela (an SVG from `save_frame`), or None for anything else."""
+    if isinstance(source, Bitmap):
+        return None
+    if isinstance(source, (bytes, bytearray)):
+        return _screen_of(bytes(source))
+    path = os.fspath(source)
+    if not path.lower().endswith(".svg"):
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return _screen_path(path, st.st_mtime_ns, st.st_size) if stat.S_ISREG(st.st_mode) else None
 
 
 @lru_cache(maxsize=16)
@@ -497,6 +545,9 @@ class Image(Node):
         return Text(f"image: {message}", style="$error")
 
     def _measure(self, max_w: int) -> tuple[int, int]:
+        screen = load_screen(self.source)
+        if screen is not None:  # a tuitela capture: its own cells, clipped to the width
+            return min(screen.width, max_w), screen.height
         bmp = load_bitmap(self.source)
         if isinstance(bmp, str):
             return self._error(bmp).measure(max_w)
@@ -504,6 +555,10 @@ class Image(Node):
         return w, (h + 1) // HALVES
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
+        screen = load_screen(self.source)
+        if screen is not None:
+            draw_screen(buf, rect, screen)
+            return
         bmp = load_bitmap(self.source)
         if isinstance(bmp, str):
             self._error(bmp).render(buf, rect)
