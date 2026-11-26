@@ -1,0 +1,27 @@
+# Temporary: hunts the flaky timer test on real runners; removed before merge.
+name: flaky
+on:
+  push:
+    branches: [fix/flaky-timer-test]
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+        shard: [1, 2, 3]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group dev
+      - run: |
+          cat /proc/uptime
+          fails=0
+          for i in 1 2 3 4 5; do
+            uv run --group dev pytest -q -p no:cacheprovider -x tests/core tests/demo > run.log 2>&1 || { fails=$((fails+1)); grep -B2 -A30 "countdown panel" run.log || tail -60 run.log; }
+          done
+          echo "fails=$fails"
+          test $fails = 0

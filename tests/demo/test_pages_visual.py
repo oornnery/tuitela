@@ -22,6 +22,9 @@ from tuitela.demo.pages.visual import (
 )
 
 
+COUNTDOWN_PANEL_ROWS = 2  # the title and the time; the gauge below is tall
+
+
 class Clock:
     """A monotonic clock the test moves by hand."""
 
@@ -48,6 +51,17 @@ def later(t, clock: Clock, seconds: float, steps: int = 10):
         clock.now = start + seconds * step / steps
         t.resize(*t.size)  # the Tester runs the callbacks the frame reported (a timer that ran out)
     return t
+
+
+def countdown_report(t, clock: Clock) -> str:
+    """What a failing countdown check needs: the panel as drawn, the timer and the clock it was read with."""
+    lines = t.screen().splitlines()
+    top = next((i for i, line in enumerate(lines) if "Countdown: " in line), 0)
+    left = max(0, lines[top].find("Countdown: ") - 2)
+    panel = "\n".join(line[left:] for line in lines[top:top + COUNTDOWN_PANEL_ROWS])
+    timer = t.model.timer
+    return (f"countdown panel:\n{panel}\ntimer={timer!r} clock={clock.now!r} left={timer.left(clock.now)!r} "
+            f"running={t.running} toasts={t.toasts}")
 
 
 def test_charts_sample_and_approach_the_target(open_page):
@@ -105,7 +119,7 @@ def test_timers_count_by_themselves_and_the_countdown_rings(open_page, clock):
     t.press(" ", "c")
     assert t.model.watch.running and t.model.timer.running
     later(t, clock, 2)
-    assert "00:08" in t.screen()
+    assert "00:08" in t.screen(), countdown_report(t, clock)
     later(t, clock, timers.COUNTDOWN)
     assert t.model.rings == 1 and t.toasts[-1] == "time is up"
     later(t, clock, 1)
