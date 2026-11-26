@@ -162,8 +162,8 @@ def test_demo_form_validates_and_shows_the_submitted_values():
     t = demo_app()
     t.press("ctrl+s")
     assert "✗ required" in t.screen() and not t.model.sent
-    t.type("Ada").press("tab").type("ada@example.com").press("tab", "right", "tab", " ", "tab", "enter")
-    assert t.model.sent == "name=Ada, email=ada@example.com, plan=pro, terms=True"
+    t.type("Ada").press("tab").type("ada@example.com").press("enter", "right", "tab", " ", "tab", " ", "enter")
+    assert t.model.sent == "name=Ada, email=ada@example.com, plan=pro, extras=backups, terms=True"
     assert "sent: name=Ada" in t.screen() and t.model.form.values["name"] == ""
 
 

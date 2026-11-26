@@ -123,8 +123,8 @@ def test_pickers_answer_through_callbacks(open_page):
 
 def test_forms_extra_submits_and_marks_the_lines_of_a_node(open_page):
     t = open_page(declarative.PAGE, (112, 34))
-    t.type("Ada").press("tab").type("ada@example.com").press("tab", "right", "tab", " ", "tab", "enter")
-    assert t.model.sent == "name=Ada, email=ada@example.com, plan=pro, terms=True"
+    t.type("Ada").press("tab").type("ada@example.com").press("enter", "right", "tab", " ", "tab", " ", "enter")
+    assert t.model.sent == "name=Ada, email=ada@example.com, plan=pro, extras=backups, terms=True"
     assert t.toasts[-1] == "welcome, Ada"
     t = open_page(declarative.PAGE, (112, 34))
     t.press("shift+tab", "down", "right", "down", "right", "down", "down", "enter")  # out of the form: the tree
@@ -212,3 +212,18 @@ def test_input_extras_editor_wraps_and_has_no_numbers_or_status_line(open_page):
     first = next(line for line in screen.splitlines() if "A long line" in line)
     assert first.split("A long line")[0].strip(" │") == ""  # line_numbers=False: the text starts the row
     assert "end of it." in screen and "end of it." not in first  # wrap=True: the line goes on in the next row
+
+
+def test_buttons_link_takes_the_focus_and_presses_like_a_button(open_page):
+    t = open_page(buttons.PAGE)
+    assert "tuitela on PyPI (a link)" in t.screen()
+    t.click("link")
+    assert t.model.last == "the link" and t.model.presses == 1
+
+
+def test_fields_show_the_looks_of_an_input(open_page):
+    t = open_page(fields.PAGE)
+    screen = t.screen()
+    assert "─ Shell ─" in screen and 'look="underline"' in screen and 'look="filled"' in screen
+    t.click(("looks", 0)).type("ls")
+    assert t.model.looks[0].value == "ls"
