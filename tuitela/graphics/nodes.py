@@ -8,7 +8,7 @@ Events: `on_change(model, Edit)` for every change, or one kind: `on_connect(mode
 `on_disconnect(model, wire)`, `on_move(model, box_id)`, `on_remove(model, box_id)`, `on_refuse(model, Edit)`
 (`change.reason` says why the wire was refused).
 
-Mouse: drag a title bar to move a box, drag from an output port to an input port to wire them (releasing
+Mouse: drag a box (its title or body) to move it, drag from an output port to an input port to wire them (releasing
 anywhere else cancels), click a box or a wire to select it, drag the empty canvas to pan, the wheel scrolls.
 Keys: tab/shift+tab select the boxes, arrows move the selected box (or pan when nothing is selected); the
 canvas scrolls to keep the box they select or move in view,
@@ -271,6 +271,12 @@ def _into_view(start: int, size: int, scroll: int, view: int) -> int:
     """Scroll along one axis that shows start..start+size (and a margin); the start wins if it cannot all fit."""
     scroll = max(scroll, start + size + FOLLOW_MARGIN - view)
     return max(0, min(scroll, start - FOLLOW_MARGIN))
+
+
+def _kept_in(value: int, scroll: int, view: int, origin: int) -> int:
+    """One axis of a dragged box's corner: inside the view drawn last frame, so its title can be grabbed again
+    after the pointer left the editor; a box that started outside it goes no further out and is not pulled in."""
+    return min(max(value, min(scroll, origin)), max(scroll + view - 1, origin))
 
 
 # ---------------------------------------------------------------- state
@@ -545,9 +551,9 @@ class NodeEditorState(Model):
         part = self._part(msg.target)
         start = (msg.x, msg.y)
         match part:
-            case ("title", box):
+            case ("title", box) | ("body", box):
                 return self.set(selected=box, grab=Grab("move", start, self.box(box).at, box=box))
-            case ("body", box) | ("in", box, _):
+            case ("in", box, _):
                 return self.set(selected=box)
             case ("out", box, port):
                 return self.set(grab=Grab("wire", start, box=box, port=port, pointer=start, over=msg.target))
@@ -563,11 +569,18 @@ class NodeEditorState(Model):
             return self
         dx, dy = msg.x - grab.start[0], msg.y - grab.start[1]
         if grab.kind == "move" and grab.box is not None:
-            return self.place(grab.box, (grab.origin[0] + dx, grab.origin[1] + dy))
+            return self.place(grab.box, self._in_view((grab.origin[0] + dx, grab.origin[1] + dy), grab.origin))
         if grab.kind == "pan":
             return self.set(scroll=(max(0, grab.origin[0] - dx), max(0, grab.origin[1] - dy)))
         moved = Grab(grab.kind, grab.start, grab.origin, grab.box, grab.port, (msg.x, msg.y), msg.target)
         return self.set(grab=moved)
+
+    def _in_view(self, at: Cell, origin: Cell) -> Cell:
+        """Where a box dragged to `at` from `origin` goes: its corner kept in the view (see `_kept_in`)."""
+        if self.drawn.size is None:
+            return at
+        (sx, sy), (w, h) = self.scroll, self.drawn.size
+        return _kept_in(at[0], sx, w, origin[0]), _kept_in(at[1], sy, h, origin[1])
 
     def _drop_input(self, target: Any) -> tuple[str, str] | None:
         """(box, input) a dragged wire would land on, or None."""

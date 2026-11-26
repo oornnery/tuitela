@@ -8,7 +8,7 @@ from ....graphics.nodes import Edit, NodeBox, NodeEditor, NodeEditorState, Wire
 from ...page import Page
 
 EDITOR_HEIGHT = 14
-HINT = ("drag a title to move · drag out ○ → in ○ to wire · drag the canvas to pan · click to select\n"
+HINT = ("drag a box to move · drag out ○ → in ○ to wire · drag the canvas to pan · click to select\n"
         "tab select · arrows move · c wire from the keyboard (tab target, ↑↓ input, enter) · del remove · "
         "o arrange")
 

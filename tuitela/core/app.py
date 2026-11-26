@@ -125,9 +125,12 @@ _URGENT = (Key, Click, Release, Scroll, MouseMove, Paste, Resize, _Stale, Sync)
 _ROUTED = (Key, Paste, Click, Release, Scroll, MouseMove)  # messages the widgets get
 FLOOD_FPS = 30  # frames a second at most while messages keep arriving that are not input
 FLOOD_MESSAGES = 8  # messages handled while a frame is owed that make a flood (a 60 fps animation sends 1)
-def _summed_wheel(msgs: list[Any]) -> list[Any]:
-    """Wheel events in a row over the same cell become one with the deltas summed: a burst of the wheel (a fast
-    flick, a touchpad) scrolls in one step and is drawn once, instead of building a frame per event."""
+def _coalesced(msgs: list[Any]) -> list[Any]:
+    """A burst of the mouse read together becomes one message, drawn once instead of building a frame per event
+    (which made a drag fall further behind the pointer with every read). Wheel events in a row over the same
+    cell are summed (a fast flick, a touchpad); pointer moves in a row with the same button keep the last one.
+    shortcut: a widget that draws the pointer's path (freehand) gets only the last point of a burst; keep every
+    move for it if one is ever added."""
     out: list[Any] = []
     for m in msgs:
         last = out[-1] if out else None
@@ -135,6 +138,8 @@ def _summed_wheel(msgs: list[Any]) -> list[Any]:
             out[-1] = replace(last, delta=last.delta + m.delta)
             if not out[-1].delta:  # up and down cancelled out
                 out.pop()
+        elif isinstance(m, MouseMove) and isinstance(last, MouseMove) and m.button == last.button:
+            out[-1] = m  # a drag places things from where it started, so the moves in between change nothing
         else:
             out.append(m)
     return out
@@ -565,7 +570,7 @@ class App(Commands, Dev, Drawing):
         """Apply the messages. Return (the whole frame must be drawn again, the app keeps running)."""
         full = False
         self._handled += len(msgs)
-        for m in _summed_wheel(msgs):
+        for m in _coalesced(msgs):
             if isinstance(m, Resize):
                 self._resized(term, m)
             full = full or isinstance(m, (Resize, SetLook))
