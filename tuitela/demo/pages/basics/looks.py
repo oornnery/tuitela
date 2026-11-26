@@ -1,6 +1,6 @@
-"""Looks: the widgets that have two. On each row the plain one and, beside it, the same widget with `solid=True`
-(blocks of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer.
-`look.set(solid=True)` makes the blocks the default of every widget, the buttons of the dialogs included."""
+"""Looks: the widgets that have two, drawn once: `s` switches them between the plain look and `solid=True` (blocks
+of color): Button, Checkbox, Switch, RadioGroup, Slider, Stepper, Tabs, Header and Footer. `look.set(solid=True)`
+makes the blocks the default of every widget, the buttons of the dialogs included."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from ...page import Page
 SIZES = ("small", "large")
 STEPS = ("Account", "Profile", "Review")
 TABS = ("One", "Two", "Three")
-KEYS = (("s", "solid"), ("a", "ask"))
+KEYS = (("s", "solid"), ("d", "default"), ("a", "ask"))
 LABEL_WIDTH = 11
 SLIDER_WIDTH = 22
 
@@ -39,7 +39,8 @@ class State(Model):
     volume: float = 40
     step: int = 1
     tab: int = 0
-    solid: bool = False  # what look.solid was last set to: the default look of the page
+    solid: bool = False  # the look of the widgets in the panel
+    default: bool = False  # what look.solid was last set to: the look of a widget that does not say
 
 
 def set_on(s: State, on: bool) -> State:
@@ -66,13 +67,22 @@ def pressed(s: State) -> State:
     return s.set(on=not s.on)
 
 
+def set_default(s: State, on: bool) -> State:
+    look.set(solid=on)  # a global of the library, like the theme: every frame after this uses it
+    return s.set(default=on)
+
+
 update = Update()
 
 
-@update.key("s", help="solid by default")
+@update.key("s", help="solid")
+def toggle_solid(s: State) -> State:
+    return s.set(solid=not s.solid)
+
+
+@update.key("d", help="solid by default")
 def toggle_default(s: State) -> State:
-    look.set(solid=not look.solid)  # a global of the library, like the theme: every frame after this uses it
-    return s.set(solid=look.solid)
+    return set_default(s, not look.solid)
 
 
 @update.key("a", help="ask")
@@ -84,9 +94,10 @@ def label(text: str) -> Text:
     return Text(text, style="$muted", width=LABEL_WIDTH)
 
 
-def pair(solid: bool, s: State):
-    """One column of the page: every widget in one of its two looks."""
-    with Panel(title="solid=True" if solid else "solid=False", grow=1):
+def widgets(s: State):
+    """Every widget with two looks, in the one the page holds: `s` redraws them all in the other."""
+    solid = s.solid
+    with Panel(title=f"solid={solid}  (s switches)"):
         yield Header("app", "3 tasks", right="v1.2", solid=solid)
         yield Row(label("Button"), Button("Save", variant="primary", on_click=pressed, solid=solid), Text(" "),
                   Button("Cancel", on_click=pressed, solid=solid))
@@ -101,23 +112,16 @@ def pair(solid: bool, s: State):
 
 def view(s: State):
     with Col(gap=1):
-        with Row(gap=1):
-            yield from pair(False, s)
-            yield from pair(True, s)
+        yield from widgets(s)
         with Row(gap=2):
-            yield Text(f"look.set(solid={s.solid}): the look of a widget that does not say", style="$muted")
+            yield Text(f"look.set(solid={s.default}): the look of a widget that does not say", style="$muted")
             yield Button("Ask", on_click=ask, key="ask")
-            yield Switch(s.solid, "solid by default (s)", on_change=set_default, key="default")
-
-
-def set_default(s: State, on: bool) -> State:
-    look.set(solid=on)
-    return s.set(solid=on)
+            yield Switch(s.default, "solid by default (d)", on_change=set_default, key="default")
 
 
 PAGE = Page("Looks", "Basics", "the widgets with two looks, plain and solid=True, and look.solid for all of them", view,
             '''
-Button("Save", solid=True)     Checkbox(m.on, "sound", solid=True)
+Button("Save", solid=m.solid)     Checkbox(m.on, "sound", solid=True)
 Switch(m.on, solid=True)       Slider(m.volume, solid=True)      # ON · █████░░░ 40
 RadioGroup(SIZES, m.size, solid=True)
 Stepper(STEPS, m.step, solid=True)     Tabs(labels, m.tab, solid=True)

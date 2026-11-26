@@ -57,6 +57,7 @@ def mode_changed(s: State, option: str) -> State:
 
 
 def calendars(s: State):
+    # two on purpose: one is a month drawn only, the other a CalendarState that takes the keys
     with Panel(title="Calendar(2026, 1)", subtitle="selected=, today="):
         yield Calendar(DUE.year, DUE.month, selected=DUE.day, today=TODAY)
     with Panel(title="Calendar(m.day)", subtitle="nav=False"):
