@@ -1,7 +1,8 @@
 """The preview of the marked entry: images, Markdown, highlighted code, a hex dump for binaries, folder summaries.
 
-PNG and PPM are drawn with the library's own decoder (in real pixels on terminals with the kitty graphics protocol,
-in half blocks elsewhere); JPEG, GIF, BMP and WebP show their size only, since decoding them needs a dependency.
+PNG, GIF (its first frame) and PPM are drawn with the library's own decoders (in real pixels on terminals that
+draw them: kitty, iTerm2, Windows Terminal, foot..., in half blocks elsewhere); JPEG, BMP and WebP show their size
+only, since decoding them needs a dependency.
 Only regular files are read (a named pipe would block, a device may never end), and only their first bytes.
 `preview` reads the disk: the explorer runs it in a background job, never in `view()`.
 """
@@ -11,17 +12,18 @@ from __future__ import annotations
 import os
 import stat
 import struct
+from collections.abc import Callable
 from pathlib import Path
 
 from explorer.files import human, inside, is_folder, listing
-from tuitela import Code, Col, Image, Markdown, Text
-from tuitela.widget import Node, decode_png, decode_ppm
+from tuitela import Bitmap, Code, Col, Image, Markdown, Text
+from tuitela.widget import Node, decode_gif, decode_png, decode_ppm
 
 MAX_PREVIEW = 40_000  # bytes of text shown
 HEX_BYTES = 4096  # bytes shown in the hex dump
 HEX_ROW = 16
 PRINTABLE = range(0x20, 0x7F)
-DRAWN = (".png", ".ppm", ".pnm")
+DRAWN = (".png", ".gif", ".ppm", ".pnm")
 SNIFF = 32  # bytes read to tell a binary or an image header
 PNG_HEAD = b"\x89PNG\r\n\x1a\n"
 PNG_SIZE = slice(16, 24)  # width and height in the IHDR chunk
@@ -68,8 +70,6 @@ def jpeg_size(data: bytes) -> tuple[int, int] | None:
 
 def image_kind(path: Path, data: bytes) -> tuple[str, tuple[int, int] | None] | None:
     """(format, size) of an image Image cannot draw; None when it is not one of them."""
-    if data[:4] == b"GIF8":
-        return "GIF", gif_size(data)
     if data[:2] == b"\xff\xd8":
         return "JPEG", jpeg_size(data)
     if data[:2] == b"BM" and path.suffix.lower() == ".bmp":
@@ -82,7 +82,7 @@ def image_kind(path: Path, data: bytes) -> tuple[str, tuple[int, int] | None] | 
 def image_note(kind: str, size: tuple[int, int] | None) -> Node:
     dims = f" · {size[0]} × {size[1]} pixels" if size else ""
     return Col(Text((f"{kind} image", "bold"), (dims, "")),
-               message("Only PNG and PPM are drawn (no extra dependency): this shows the size only."))
+               message("Only PNG, GIF and PPM are drawn (no extra dependency): this shows the size only."))
 
 
 # ---------------------------------------------------------------- hex
@@ -133,15 +133,22 @@ def pixels(data: bytes, size: int) -> int:
     if data.startswith(PNG_HEAD) and len(data) >= PNG_SIZE.stop:
         width, height = struct.unpack(">II", data[PNG_SIZE])
         return width * height
-    return size // PPM_BYTES_PER_PIXEL
+    gif = gif_size(data)
+    return gif[0] * gif[1] if gif is not None else size // PPM_BYTES_PER_PIXEL
+
+
+def decoder(data: bytes) -> Callable[[bytes], Bitmap]:
+    if data.startswith(PNG_HEAD):
+        return decode_png
+    return decode_gif if gif_size(data) is not None else decode_ppm
 
 
 def picture(data: bytes, size: int) -> Node:
-    """Decode a PNG or PPM, refusing large ones, and shrink it: the view then only draws a small bitmap."""
+    """Decode a PNG, GIF or PPM, refusing large ones, and shrink it: the view then only draws a small bitmap."""
     if pixels(data, size) > MAX_PIXELS or size > MAX_IMAGE_BYTES:
         return message(f"image too large to preview here ({human(size)})")
     try:
-        bitmap = decode_png(data) if data.startswith(PNG_HEAD) else decode_ppm(data)
+        bitmap = decoder(data)(data)
     except ValueError as e:
         return message(f"image: {e}", "$error")
     scale = min(1.0, PREVIEW_SIDE / bitmap.width, PREVIEW_SIDE / bitmap.height)

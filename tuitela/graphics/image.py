@@ -1,16 +1,17 @@
-"""Images: pure-Python PNG/PPM decoder, Bitmap, Image (half-block) and Pixels (pixel art).
+"""Images: pure-Python PNG/GIF/PPM decoders, Bitmap, Image (half-block) and Pixels (pixel art).
 
     Image("logo.png")                                   # path, bytes or Bitmap
     Pixels("#.#\\n.#.", {"#": "$primary", ".": None})   # pixel art
 
 Accepted PNG: 8 bits, color types 0 (gray), 2 (RGB), 3 (palette, with tRNS), 4 (gray+alpha) and
 6 (RGBA), not interlaced, all five filters. Anything else (16 bits, 1/2/4 bits, Adam7, bad CRC,
-more than MAX_PIXELS pixels, chunks past the end) raises ValueError with the reason.
+more than MAX_PIXELS pixels, chunks past the end) raises ValueError with the reason. GIF: the first frame
+(`gif.py`).
 
 Pixel protocols: `Image(protocol="kitty")` (or "sixel", "iterm2") reserves the cells and registers the picture
 in `buf.overlays`; the App writes it after the frame, only when it changes. `protocol="auto"` picks the one the
-terminal announces (kitty: kitty, WezTerm, Ghostty; iTerm2: iTerm2, mintty; sixel: foot, mlterm, contour) and
-half-block elsewhere. The payloads are built from the decoded pixels only (`pixels.py`).
+terminal announces (kitty: kitty, WezTerm, Ghostty; iTerm2: iTerm2, mintty; sixel: Windows Terminal, foot, mlterm,
+contour) and half-block elsewhere. The payloads are built from the decoded pixels only (`pixels.py`).
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from ..render.options import ImageProtocol
 from ..render.style import CellStyle, Color, cell_style, check_color, color_mode, hex_rgb
 from ..render.theme import current_theme
 from .canvas import half_block
+from .gif import GIF_MAGICS, read_gif
 from .pixels import iterm2_escape, sixel_escape
 
 MAX_PIXELS = 4096 * 4096  # protection against decompression bombs
@@ -55,6 +57,7 @@ KITTY_TERMS = ("xterm-kitty", "xterm-ghostty")
 KITTY_PROGRAMS = ("WezTerm", "ghostty")
 ITERM2_PROGRAMS = ("iTerm.app", "mintty")
 SIXEL_TERMS = ("foot", "foot-extra", "mlterm", "contour")
+WINDOWS_TERMINAL = "WT_SESSION"  # set by Windows Terminal, which draws sixel since 1.22
 # shortcut: sixel is not scaled by the terminal, so its size assumes this cell size in pixels; ask the terminal
 # (CSI 16 t) when images come out too big or too small
 SIXEL_CELL_PIXELS = (8, 16)
@@ -320,6 +323,11 @@ def decode_png(data: bytes) -> Bitmap:
     return Bitmap(width, height, _to_rgba(_unfilter(raw, width, height, bpp), color_type, palette, alpha))
 
 
+def decode_gif(data: bytes) -> Bitmap:
+    """Decodes the first frame of a GIF (87a or 89a: color tables, transparency, interlace)."""
+    return Bitmap(*read_gif(data, MAX_PIXELS))
+
+
 # ---------------------------------------------------------------- PPM
 
 
@@ -373,9 +381,11 @@ Source = Union[str, os.PathLike, bytes, Bitmap]
 def _decode_bytes(data: bytes) -> Bitmap:
     if data.startswith(PNG_SIGNATURE):
         return decode_png(data)
+    if data[:6] in GIF_MAGICS:
+        return decode_gif(data)
     if data[:2] in PPM_MAGICS:
         return decode_ppm(data)
-    raise ValueError("unknown format (use PNG or PPM)")
+    raise ValueError("unknown format (use PNG, GIF or PPM)")
 
 
 @lru_cache(maxsize=16)
@@ -462,15 +472,17 @@ def image_protocol(protocol: ImageProtocol) -> ImageProtocol:
         return "kitty"
     if os.environ.get("TERM_PROGRAM") in ITERM2_PROGRAMS:
         return "iterm2"
-    return "sixel" if os.environ.get("TERM") in SIXEL_TERMS else "blocks"
+    if WINDOWS_TERMINAL in os.environ or os.environ.get("TERM") in SIXEL_TERMS:
+        return "sixel"
+    return "blocks"
 
 
 class Image(Node):
-    """PNG/PPM image fitting the space without distortion: in half-block (two pixels per cell) or, with
+    """PNG/GIF/PPM image fitting the space without distortion: in half-block (two pixels per cell) or, with
     `protocol="kitty"`, "sixel" or "iterm2" ("auto": the one the terminal supports), in real pixels.
 
         Image("photo.png")                    # also accepts bytes or a Bitmap
-        Image("photo.png", protocol="auto")   # pixels on kitty, WezTerm, Ghostty, iTerm2, foot...
+        Image("photo.png", protocol="auto")   # pixels on kitty, WezTerm, Ghostty, iTerm2, Windows Terminal...
     """
 
     __slots__ = ("protocol", "source")

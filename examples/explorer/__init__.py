@@ -3,7 +3,7 @@
     uv run python examples/explorer [folder]
 
   files.py     listing, scanning, folder sizes and the create/rename/delete that never leave the opened folder
-  preview.py   PNG/PPM images (kitty pixels or half blocks), JPEG/GIF/BMP sizes, Markdown, code, hex dumps
+  preview.py   PNG/GIF/PPM images (terminal pixels or half blocks), JPEG/BMP sizes, Markdown, code, hex dumps
   state.py     the model and the tree (folders load when they open; sorted; hidden entries on or off)
   update.py    the keys and the callbacks
   view.py      tree on the left; path, file info and the preview on the right

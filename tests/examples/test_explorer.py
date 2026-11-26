@@ -147,6 +147,11 @@ def test_bookmarks_and_copying_the_path(root, t):
 # ---------------------------------------------------------------- preview and info
 
 
+# 2x2: a red row over a blue one (tests/graphics/test_gif.py builds GIFs like it)
+TINY_GIF = (b"GIF89a\x02\x00\x02\x00\x81\x00\x00\xff\x00\x00\x00\xff\x00\x00\x00\xff\xff\xff\xff"
+            b",\x00\x00\x00\x00\x02\x00\x02\x00\x00\x02\x03\x04$\x05\x00;")
+
+
 def png(width: int, height: int, rgb: bytes) -> bytes:
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
@@ -168,11 +173,12 @@ def test_images_are_drawn_and_other_formats_show_their_size(root, t):
     (root / "dot.png").write_bytes(png(2, 2, red + blue))
     (root / "dot.ppm").write_bytes(b"P6 2 2 255\n" + red + blue)
     (root / "photo.jpg").write_bytes(b"\xff\xd8\xff\xe0\x00\x04ab\xff\xc0\x00\x11\x08\x00\x20\x00\x40" + b"\0" * 9)
-    (root / "anim.gif").write_bytes(b"GIF89a" + struct.pack("<HH", 64, 48) + b"\0" * 8)
-    for key in ("dot.png", "dot.ppm"):
+    (root / "dot.gif").write_bytes(TINY_GIF)
+    (root / "huge.gif").write_bytes(TINY_GIF[:6] + struct.pack("<HH", 4000, 4000) + TINY_GIF[10:])
+    for key in ("dot.png", "dot.ppm", "dot.gif"):
         assert "▀▀" in mark(t, key).screen()
     assert "JPEG image · 64 × 32 pixels" in mark(t, "photo.jpg").screen()
-    assert "GIF image · 64 × 48 pixels" in mark(t, "anim.gif").screen()
+    assert "image too large to preview here" in mark(t, "huge.gif").screen()  # the header alone says so
 
 
 def test_markdown_code_and_hex_previews(root, t):

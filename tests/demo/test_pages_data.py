@@ -1,6 +1,9 @@
 """The Data pages of the gallery, each run on its own: keyboard and mouse reach every widget."""
 
-from tuitela import Scroll
+import struct
+from dataclasses import replace
+
+from tuitela import Scroll, TreeState, file_roots
 from tuitela.demo.page import Searched
 from tuitela.demo.pages.data import (
     code,
@@ -15,7 +18,13 @@ from tuitela.demo.pages.data import (
     table,
     tabs,
 )
+from tuitela.graphics.image import Bitmap
+from tuitela.graphics.pixels import encode_png
 from tuitela.widgets.data.log import Logged
+
+# 2x2: a red row over a blue one (tests/graphics/test_gif.py builds GIFs like it)
+TINY_GIF = (b"GIF89a\x02\x00\x02\x00\x81\x00\x00\xff\x00\x00\x00\xff\x00\x00\x00\xff\xff\xff\xff"
+            b",\x00\x00\x00\x00\x02\x00\x02\x00\x00\x02\x03\x04$\x05\x00;")
 
 
 def test_lists_pick_from_the_list_and_the_tree(open_page):
@@ -70,6 +79,23 @@ def test_files_tree_loads_a_folder_when_it_opens(open_page):
     assert t.model.tree.loaded and t.model.tree.current.data.is_dir()
     t.press("down")
     assert t.model.tree.current.data.parent == files.ROOT / t.model.tree.roots[0].data.name
+
+
+def test_files_previews_images_svg_as_text_and_other_binaries(open_page, monkeypatch, tmp_path):
+    red, blue = (255, 0, 0), (0, 0, 255)
+    (tmp_path / "a.gif").write_bytes(TINY_GIF)
+    (tmp_path / "b.png").write_bytes(encode_png(Bitmap.from_rows([[red, red], [blue, blue]])))
+    (tmp_path / "c.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>\n')
+    (tmp_path / "d.bin").write_bytes(b"\0\1\2")
+    huge = TINY_GIF[:6] + struct.pack("<HH", 4000, 4000) + TINY_GIF[10:]  # the header alone says it is too big
+    (tmp_path / "e.gif").write_bytes(huge)
+    monkeypatch.setattr(files, "ROOT", tmp_path)
+    t = open_page(replace(files.PAGE, state=files.State(TreeState(file_roots(tmp_path)))))
+    previews = [t.screen()] + [t.press("down").screen() for _ in range(4)]
+    assert "▀▀" in previews[0] and "▀▀" in previews[1]  # half blocks: the test terminal draws no pixels
+    assert "SVG: vector image, shown as text" in previews[2] and "<circle r=" in previews[2]
+    assert "binary file (3 bytes)" in previews[3]
+    assert "image too large to preview here (16000000 pixels)" in previews[4]
 
 
 def test_finder_types_picks_and_esc_clears(open_page):

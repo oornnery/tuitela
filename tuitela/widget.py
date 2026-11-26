@@ -6,7 +6,7 @@ A `Node` only draws (`_measure` and `_render`), a `Widget` also takes the focus 
 builds a tree from other nodes. `Buffer` and `Rect` are what `_render` gets; `frame_now(buf, fps)` animates on the
 App's clock. The rest are pieces some widgets are made of: `BrailleCanvas` (dots in a grid of cells), `Copies` (a
 click target that copies its text), `slide` (a Slider's next value), `area_text` (the text of a screen area) and
-`decode_png` / `decode_ppm` (pixels for `Image`). Each name loads its module on first use.
+`decode_png` / `decode_gif` / `decode_ppm` (pixels for `Image`). Each name loads its module on first use.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from .loader import loader
 if TYPE_CHECKING:  # re-exports: pyproject.toml lets F401 pass in this file
     from .core.keys import Copies
     from .core.selection import area_text
-    from .graphics.image import decode_png, decode_ppm
+    from .graphics.image import decode_gif, decode_png, decode_ppm
     from .render.anim import frame_now
     from .render.buffer import Buffer
     from .render.geometry import Rect
@@ -30,6 +30,7 @@ if TYPE_CHECKING:  # re-exports: pyproject.toml lets F401 pass in this file
 _SOURCES = {
     "Copies": "core.keys",
     "area_text": "core.selection",
+    "decode_gif": "graphics.image",
     "decode_png": "graphics.image",
     "decode_ppm": "graphics.image",
     "frame_now": "render.anim",
