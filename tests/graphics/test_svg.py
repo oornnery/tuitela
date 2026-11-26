@@ -74,7 +74,7 @@ def test_an_icon_shows_through_image():
 def test_a_tuitela_capture_comes_back_as_its_cells(tmp_path):
     frame = render(Col(Text("hello", style="bold $primary on $surface"), Text("界 wide")), 12, 3)
     path = tmp_path / "shot.svg"
-    path.write_text(to_svg(frame))
+    path.write_text(to_svg(frame), encoding="utf-8")  # wide characters: not every OS writes UTF-8 by default
     screen = load_screen(str(path))
     assert screen is not None and (screen.width, screen.height) == (12, 3)
     again = render(Image(str(path)), 12, 3)

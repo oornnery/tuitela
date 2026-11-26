@@ -1,7 +1,7 @@
 """Export a frame to SVG (for docs, README, screenshots).
 
     from tuitela.export import to_svg
-    open("tuitela.svg", "w").write(to_svg(app.frame((100, 30))))
+    open("tuitela.svg", "w", encoding="utf-8").write(to_svg(app.frame((100, 30))))
 
 `App(keys=AppKeys(screenshot="f12"))` saves an SVG of the current frame when the key is pressed.
 """
