@@ -1,23 +1,9 @@
-from tuitela import (
-    Box,
-    Buffer,
-    Col,
-    Field,
-    Key,
-    List,
-    ListState,
-    Row,
-    Spacer,
-    Style,
-    Table,
-    Text,
-    render,
-    render_to_string,
-)
+from tuitela import Box, Col, Field, Key, List, ListState, Row, Spacer, Style, Table, Text, render, render_to_string
 from tuitela.core.keys import KeyParser
 from tuitela.render.buffer import diff
 from tuitela.render.node import Rect
 from tuitela.render.text import str_width, truncate, wrap
+from tuitela.widget import Buffer
 
 text = Text
 

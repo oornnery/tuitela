@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from tuitela import App, Button, Col, Key, Panel, Rect, Row, Text, Viewport
+from tuitela import App, Button, Col, Key, Panel, Row, Text, Viewport
 from tuitela.core.app import Resize
 from tuitela.core.keys import Click, MouseMove, Release, Scroll
 from tuitela.core.selection import area_text
 from tuitela.demo.pages.app.selection import PAGE
 from tuitela.render.node import render
 from tuitela.testing import Tester
+from tuitela.widget import Rect
 
 SIZE = (40, 10)
 

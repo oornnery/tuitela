@@ -93,7 +93,7 @@ Optional:
 
 ### The node
 
-Subclass `tuitela.render.node.Widget`:
+Subclass `Widget` (`from tuitela.widget import Widget`):
 
 - Constructor keyword arguments: `on_<event>=None`, `value=UNSET`, `key=None` (and `**layout`, which carries
   `focusable=`, `grow=`, `id=`...).
@@ -120,7 +120,7 @@ Widgets over a plain value (`bool`, `int`, `str`) have `state=None`; their `reac
 `(tag, i)` where `tag = self.id if self.id is not None else self`, and recognise `msg.target[0] == tag` in
 `handles`.
 
-**Animation.** A widget that animates calls `frame_now(buf, fps)` from `tuitela/render/anim.py` (as `Spinner`
+**Animation.** A widget that animates calls `frame_now(buf, fps)` from `tuitela.widget` (as `Spinner`
 does). It reads the App's clock and asks for the next frame; the user's model needs no frame counter.
 
 A complete example, a star rating:
@@ -129,9 +129,8 @@ A complete example, a star rating:
 from collections.abc import Callable, Hashable
 from typing import Any
 
-from tuitela import App, Click, Col, Footer, Model, Text, Widget
-from tuitela.render.buffer import Buffer
-from tuitela.render.geometry import Rect
+from tuitela import App, Click, Col, Footer, Model, Text
+from tuitela.widget import Buffer, Rect, Widget
 from tuitela.render.style import Style
 
 STEPS = {"left": -1, "right": 1}

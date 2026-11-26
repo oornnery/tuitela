@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from explorer.files import SORTS, folders_of, is_folder, key_of, listing, safe_lstat
-from tuitela import Field, Model, Node, TreeNode, TreeState
+from tuitela import Field, Model, TreeNode, TreeState
+from tuitela.widget import Node
 
 
 @dataclass(frozen=True)

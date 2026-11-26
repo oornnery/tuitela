@@ -2,8 +2,9 @@
 
 import pytest
 
-from tuitela import Box, Center, Col, Component, Dock, Grid, Layers, Panel, Row, Span, Text, Viewport, Wrap, lazy
+from tuitela import Box, Center, Col, Dock, Grid, Layers, Panel, Row, Span, Text, Viewport, Wrap, lazy
 from tuitela.render.node import render_to_string
+from tuitela.widget import Component
 
 
 def body(items: tuple[str, ...], note: str | None):

@@ -58,6 +58,13 @@ change in any minor version.
   demo uses them: its menu no longer takes the room of the page.
 
 ### Changed (breaking)
+- What you need to write a widget is in `tuitela.widget`: `Node`, `Widget`, `Component`, `Buffer`, `Rect`,
+  `frame_now`, and the pieces `BrailleCanvas`, `Copies`, `slide`, `area_text`, `decode_png` and `decode_ppm`.
+  These names are no longer at the top of `tuitela`.
+- `move(items, i, by=n)` moves an item n steps and `move(items, i, to=j)` puts it at position j, both returning
+  `(items, new index)`; `reorder` is gone.
+- `Tween(ease=)` takes the curve by name: "linear", "in", "out", "in_out" (the default) or "bounce", or any
+  function from 0..1 to 0..1. `linear`, `ease_in`, `ease_out`, `ease_in_out` and `bounce` are no longer public.
 - Effects and dialogs live in one namespace, `fx`: `from tuitela import fx`, then `fx.toast(...)`,
   `fx.confirm(...)`, `fx.work(...)`. The 22 names (`push`, `pop`, `focus`, `focus_back`, `send`, `copy`, `toast`,
   `run`, `work`, `cancel`, `quit`, `alert`, `confirm`, `choose`, `prompt`, `find`, `menu`, `pick_file`, `pick_date`,

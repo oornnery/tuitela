@@ -21,9 +21,8 @@ from .... import (
     Update,
     Wrap,
     clamp,
-    ease_out,
     fx,
-    reorder,
+    move,
 )
 from ....layout.stack import Align
 from ....render.options import Side
@@ -89,7 +88,7 @@ update = Update()
 @update.key("d", help="drawer")
 def toggle(s: State):
     opening = not s.drawer
-    slide = Tween(1.0 - opening, float(opening), frames=SLIDE_FRAMES, ease=ease_out).started()
+    slide = Tween(1.0 - opening, float(opening), frames=SLIDE_FRAMES, ease="out").started()
     return s.set(drawer=opening, slide=slide), fx.focus("places" if opening else "tasks")
 
 
@@ -112,7 +111,7 @@ def click_outside(s: State):
 def shift_row(s: State, key: Key) -> State:
     tasks = s.tasks
     dst = clamp(tasks.index + (1 if key.name == "shift+down" else -1), 0, len(tasks) - 1)
-    return s.set(tasks=tasks.set(rows=reorder(tasks.rows, tasks.index, dst), sort=None, index=dst))
+    return s.set(tasks=tasks.set(rows=move(tasks.rows, tasks.index, to=dst)[0], sort=None, index=dst))
 
 
 ABOUT = "wrap, padding, Align, box titles and subtitles, dim and filled panels, a drawer and draggable rows"

@@ -13,13 +13,11 @@ from tuitela import (
     Code,
     Col,
     Collapsible,
-    Copies,
     Dock,
     Fit,
     Footer,
     Header,
     Markdown,
-    Node,
     Panel,
     Progress,
     Row,
@@ -30,6 +28,7 @@ from tuitela import (
     each,
     markup,
 )
+from tuitela.widget import Copies, Node
 from tuitela.widgets.terminal import Terminal
 
 from ..agent.config import BRANCH, ROOT

@@ -10,7 +10,6 @@ from pathlib import Path
 
 from tuitela import Code, Help, ListState, Text, TreeNode, TreeState, file_roots, fx
 from tuitela.core.worker import Work
-from tuitela.widgets.data.finder import find
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
 
 from .files import grep, head, language_of, read, scan, write, write_all
@@ -113,7 +112,7 @@ def find_file(m: Editor):
     if not m.files:
         return m, fx.toast("still indexing the project…")
     items = [(name, str(m.root / name)) for name in m.files]
-    return m, find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}", boxed=True)
+    return m, fx.find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}", boxed=True)
 
 
 def preview(value: str):
@@ -295,7 +294,7 @@ def show_history(m: Editor):
     steps = undo_steps(m)
     if not steps:
         return m, fx.toast("nothing to undo")
-    return m, find(steps, on_pick=undo_to, title=f"Undo history of {m.current.name}")
+    return m, fx.find(steps, on_pick=undo_to, title=f"Undo history of {m.current.name}")
 
 
 def undo_to(m: Editor, steps: int):

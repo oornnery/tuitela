@@ -100,7 +100,6 @@ Where each name of the public API is shown:
 |---|---|
 | `Align` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) |
 | `App` | [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
-| `area_text` | [Selection](app.md#selection) |
 | `ast_tree` | [Forms extra](input.md#forms-extra) |
 | `Autocomplete` | [Autocomplete](input.md#autocomplete) |
 | `BarChart` | [Charts](visual.md#charts) |
@@ -119,7 +118,6 @@ Where each name of the public API is shown:
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
 | `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) |
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
-| `Component` | [Components](basics.md#components) |
 | `Diagram` | [Diagrams](visual.md#diagrams) |
 | `Diff` | [Code](data.md#code) · [Widgets+](visual.md#widgets) |
 | `Dock` | [Frame](basics.md#frame) |
@@ -137,7 +135,6 @@ Where each name of the public API is shown:
 | `FormField` | [Validation](input.md#validation) |
 | `FormItem` | [Forms extra](input.md#forms-extra) |
 | `FormState` | [Forms extra](input.md#forms-extra) |
-| `frame_now` | [Animations](visual.md#animations) |
 | `FrameMeter` | [Tools](app.md#tools) |
 | `fuzzy_filter` | [Autocomplete](input.md#autocomplete) |
 | `Gauge` | [Timers](visual.md#timers) |
@@ -171,7 +168,6 @@ Where each name of the public API is shown:
 | `ModalEditorState` | [Modal editor](input.md#modal-editor) |
 | `Model` | [Terminal](app.md#terminal) |
 | `move_between` | [Drag and drop](app.md#drag-and-drop) |
-| `Node` | [Custom widgets](basics.md#custom-widgets) |
 | `NodeBox` | [Node editor](visual.md#node-editor) |
 | `NodeEditor` | [Node editor](visual.md#node-editor) |
 | `NodeEditorState` | [Node editor](visual.md#node-editor) |
@@ -230,7 +226,6 @@ Where each name of the public API is shown:
 | `unmask` | [Fields](input.md#fields) |
 | `Update` | [Sub-models](app.md#sub-models) |
 | `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Selection](app.md#selection) |
-| `Widget` | [Custom widgets](basics.md#custom-widgets) |
 | `Wire` | [Node editor](visual.md#node-editor) |
 | `Wrap` | [Layout extras](basics.md#layout-extras) · [Settings](app.md#settings) |
 

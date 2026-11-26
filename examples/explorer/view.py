@@ -6,7 +6,8 @@ from explorer.files import SORTS, human, info, is_folder
 from explorer.preview import DRAWN, message
 from explorer.state import Explorer
 from explorer.update import clear_search, crumb, end_search, previewed, searched
-from tuitela import Breadcrumbs, Col, Dock, Footer, Input, Node, Panel, Row, Text, Tree, Viewport
+from tuitela import Breadcrumbs, Col, Dock, Footer, Input, Panel, Row, Text, Tree, Viewport
+from tuitela.widget import Node
 
 TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel, which takes a third of the width within them
 

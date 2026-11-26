@@ -7,11 +7,10 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable
 from typing import Any
 
-from .... import Click, Col, Model, Node, Panel, Row, Style, Text, Widget, clamp
-from ....render.buffer import Buffer
-from ....render.geometry import Rect
+from .... import Click, Col, Model, Panel, Row, Style, Text, clamp
 from ....render.node import UNSET
 from ....render.style import StyleLike
+from ....widget import Buffer, Node, Rect, Widget
 from ...page import Page
 
 STARS = 5

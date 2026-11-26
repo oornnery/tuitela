@@ -79,7 +79,7 @@ A `Model` subclass that lives in the user's model:
 
 ### A widget node
 
-A `Widget` subclass (`tuitela.render.node.Widget`):
+A `Widget` subclass (`from tuitela.widget import Widget`):
 
 - Keyword arguments `on_<event>=None`, `value=UNSET`, `key=None` and `**layout`; call
   `super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick}, **layout)`.
@@ -87,7 +87,7 @@ A `Widget` subclass (`tuitela.render.node.Widget`):
 - Override `handles`, `react`, `wired` or `adopt` only when needed. Widgets over a plain value have
   `state=None` and `react` returns `(None, (("change", new_value),))`.
 - Per-item clicks: `own_targets = True`, one region per item with the target `(tag, i)`.
-- Animation: call `frame_now(buf, fps)` from `tuitela/render/anim.py`; never add a frame counter to the model.
+- Animation: call `frame_now(buf, fps)` (`tuitela.widget`); never add a frame counter to the model.
 - Nodes never change once built. A view returns new nodes; `lazy`, `each` and measured heights rely on it.
 
 `tuitela/widgets/data/list.py` is the reference widget, `widgets/input/select.py` shows `open` and

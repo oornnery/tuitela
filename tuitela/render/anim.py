@@ -1,6 +1,6 @@
 """Animation: easing, per-frame tweens and color blending.
 
-    t = Tween(0, 100, frames=30, ease=ease_out).started()        # in update: starts on the App's clock
+    t = Tween(0, 100, frames=30, ease="out").started()           # in update: starts on the App's clock
     t.at(buf)                                                    # in a widget: 0 -> 100 in 30 frames
     blend("$primary", "$secondary", 0.5)                          # color halfway between
     gradient(("$primary", "$success"), 10)                        # 10 colors
@@ -20,6 +20,7 @@ from typing import Any
 
 from ..core.state import Model
 from .node import UNSET
+from .options import Ease
 from .style import Color, hex_rgb
 from .theme import current_theme
 
@@ -74,23 +75,23 @@ def report(buf: Any, key: Any, fn: Callable | None, value: Any = UNSET) -> None:
     ctx.calls.append((fn, value))
 
 
-def linear(t: float) -> float:
+def _linear(t: float) -> float:
     return t
 
 
-def ease_in(t: float) -> float:
+def _ease_in(t: float) -> float:
     return t * t * t
 
 
-def ease_out(t: float) -> float:
+def _ease_out(t: float) -> float:
     return 1 - (1 - t) ** 3
 
 
-def ease_in_out(t: float) -> float:
+def _ease_in_out(t: float) -> float:
     return 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
 
 
-def bounce(t: float) -> float:
+def _bounce(t: float) -> float:
     n, d = 7.5625, 2.75
     if t < 1 / d:
         return n * t * t
@@ -104,19 +105,30 @@ def bounce(t: float) -> float:
     return n * t * t + 0.984375
 
 
+# the curves a Tween takes by name; a function from 0..1 to 0..1 works too
+EASES: dict[str, Callable[[float], float]] = {
+    "linear": _linear, "in": _ease_in, "out": _ease_out, "in_out": _ease_in_out, "bounce": _bounce,
+}
+
+
 def pulse(frame: int, period: int = 30) -> float:
     """Smooth 0 -> 1 -> 0, repeating every `period` frames (good for blinking/breathing)."""
     return (1 - math.cos(2 * math.pi * (frame % period) / period)) / 2
 
 
 class Tween(Model):
-    """Value that goes from `begin` to `end` over `frames` frames starting at `start`."""
+    """Value that goes from `begin` to `end` over `frames` frames starting at `start`. `ease` names the curve
+    ("linear", "in", "out", "in_out" or "bounce") or is a function from 0..1 to 0..1."""
 
     begin: float = 0.0
     end: float = 1.0
     start: int = 0
     frames: int = 30
-    ease: Callable[[float], float] = ease_in_out
+    ease: Ease | Callable[[float], float] = "in_out"
+
+    def __post_init__(self) -> None:
+        if isinstance(self.ease, str) and self.ease not in EASES:
+            raise ValueError(f"Tween: unknown ease {self.ease!r} (options: {', '.join(EASES)})")
 
     def progress(self, frame: int) -> float:
         if self.frames <= 0:
@@ -124,7 +136,8 @@ class Tween(Model):
         return min(1.0, max(0.0, (frame - self.start) / self.frames))
 
     def value(self, frame: int) -> float:
-        return self.begin + (self.end - self.begin) * self.ease(self.progress(frame))
+        curve = EASES[self.ease] if isinstance(self.ease, str) else self.ease
+        return self.begin + (self.end - self.begin) * curve(self.progress(frame))
 
     def done(self, frame: int) -> bool:
         return frame - self.start >= self.frames

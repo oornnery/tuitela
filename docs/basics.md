@@ -183,7 +183,7 @@ class Trend(Component):                   # the same, written with yield
                 yield Sparkline(self.history)
 ```
 
-Names in the sample: `Component`, `Panel`, `Sparkline`, `Text`.
+Names in the sample: `Panel`, `Sparkline`, `Text`.
 
 The whole page: [tuitela/demo/pages/basics/component.py](../tuitela/demo/pages/basics/component.py).
 
@@ -213,7 +213,7 @@ class Rating(Widget):                            # takes keys (and clicks) too
 Rating(m.taste, on_change=set_taste)             # set_taste(m, stars)
 ```
 
-Names in the sample: `Node`, `Widget`.
+Names in the sample: .
 
 The whole page: [tuitela/demo/pages/basics/custom.py](../tuitela/demo/pages/basics/custom.py).
 

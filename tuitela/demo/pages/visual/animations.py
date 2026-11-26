@@ -2,35 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
+from collections.abc import Hashable
 
-from .... import (
-    Col,
-    Model,
-    Progress,
-    Row,
-    Text,
-    Timer,
-    TimerState,
-    Tween,
-    Update,
-    blend,
-    bounce,
-    ease_in,
-    ease_in_out,
-    ease_out,
-    frame_now,
-    linear,
-    pulse,
-)
+from .... import Col, Model, Progress, Row, Text, Timer, TimerState, Tween, Update, blend, pulse
 from ....render.anim import again, elapsed
-from ....render.buffer import Buffer
-from ....render.node import Node, Rect
+from ....render.options import Ease
+from ....widget import Buffer, Node, Rect, frame_now
 from ....widgets.effects.reveal import Reveal
 from ...page import Page
 
-EASES = (("linear", linear), ("ease_in", ease_in), ("ease_out", ease_out), ("ease_in_out", ease_in_out),
-         ("bounce", bounce))
+EASES: tuple[Ease, ...] = ("linear", "in", "out", "in_out", "bounce")
 FPS = 30
 SLIDE_FRAMES = 40
 PULSE_FRAMES = 40
@@ -42,7 +23,7 @@ class Eased(Node):
 
     __slots__ = ("ease", "key")
 
-    def __init__(self, ease: Callable[[float], float], key: Hashable, **layout) -> None:
+    def __init__(self, ease: Ease, key: Hashable, **layout) -> None:
         super().__init__(**layout)
         self.ease, self.key = ease, key
 
@@ -80,8 +61,8 @@ def label(text: str) -> Text:
 
 def view(s: State):
     with Col(gap=1):
-        for name, ease in EASES:
-            yield Row(label(name), Eased(ease, ("ease", name, s.plays), grow=1))
+        for ease in EASES:
+            yield Row(label(f'"{ease}"'), Eased(ease, ("ease", ease, s.plays), grow=1))
         yield Row(label("pulse+blend"), Breathing())
         yield Row(label("typing"), Reveal(MESSAGE, key=("typing", s.plays)))
         yield Row(label(""), Timer(s.clock, big=True, colors=("$primary", "$secondary")))
@@ -96,7 +77,7 @@ def restart(s: State) -> State:
 
 
 PAGE = Page("Animations", "Visual", "Tween with easing, pulse, blend and big text", view, '''
-tween = Tween(0, 1, frames=40, ease=ease_out).started()    # in update
+tween = Tween(0, 1, frames=40, ease="out").started()       # in update
 tween.at(buf)          # in a widget: the value now; asks for the next frame by itself
 blend("$primary", "$secondary", pulse(frame_now(buf, 30), 40))   # breathing color
 Reveal("typed text")       Timer(m.clock, big=True, colors=("$primary", "$secondary"))

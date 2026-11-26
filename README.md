@@ -687,7 +687,8 @@ Animated widgets read the App's clock and ask for their next frame. Your model n
 tick message.
 
 ```python
-from tuitela import Node, Spinner, frame_now
+from tuitela import Spinner
+from tuitela.widget import Node, frame_now
 
 
 class Blink(Node):
@@ -709,7 +710,9 @@ App(Stopwatch(), busy_view).run()
 ```
 
 `Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` and `Timer` work this way.
-`Tween`, `ease_in`, `ease_out`, `pulse`, `blend` and `gradient` help with values and colors.
+`Tween` (`ease="out"`; also "linear", "in", "in_out", "bounce" or your own function), `pulse`, `blend` and
+`gradient` help with values and colors. Everything to write your own widget is in `tuitela.widget`: `Node`,
+`Widget`, `Component`, `Buffer`, `Rect`, `frame_now`.
 
 ### Themes
 
@@ -845,10 +848,9 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
 - `Quit`, `fx.quit`: end the app (`fx.quit` asks first with `confirm_quit`). `Resize`: the terminal size.
-- Messages: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `Copies`,
-  `SetLook`.
-- Tuple helpers: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`, `approach`.
-- Drag and drop: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`, `reorder`.
+- Messages: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
+- Tuple helpers: `set_at`, `insert_at`, `remove_at`, `move` (`by=` steps or `to=` a position), `clamp`, `approach`.
+- Drag and drop: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`.
 
 **Effects and dialogs**, all in `fx` (`from tuitela import fx`)
 
@@ -870,7 +872,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Input**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
-- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider` (`slide`), `RadioGroup`.
+- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation.
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: editable key-value rows.
@@ -884,7 +886,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Feedback**
 
-- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`, `Heatmap`.
+- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
 - `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
@@ -898,7 +900,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Graphics**
 
-- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`, `decode_png`, `decode_ppm`; `QRCode`.
+- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`; `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
@@ -908,12 +910,16 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Drawing and styles**
 
-- `Node`, `Widget`, `Component`: bases for your own widgets. `Text`, `markup`: styled text.
-- `each`, `lazy`: cached subtrees. `render`, `render_to_string`, `save_frame`, `area_text`, `Buffer`, `Rect`.
+- `Text`, `markup`: styled text. `each`, `lazy`: cached subtrees. `render`, `render_to_string`, `save_frame`.
 - `Style`; `Theme`, `THEMES`.
 - `look`: the theme, the default border, the solid look and the color mode (`look.set(...)`, `look.theme`...).
-- `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `frame_now`.
+- `Tween`, `pulse`, `blend`, `gradient`.
 - `Pilot`: drives a running App (see [Testing](#testing)).
+
+**Your own widgets**, in `tuitela.widget` (`from tuitela.widget import Node, Widget`)
+
+- `Node`, `Widget`, `Component`: the bases. `Buffer`, `Rect`: what `_render` gets. `frame_now`: animation.
+- `BrailleCanvas`, `Copies` (a click target that copies), `slide`, `area_text`, `decode_png`, `decode_ppm`.
 
 ## Examples
 

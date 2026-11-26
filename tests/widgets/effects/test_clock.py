@@ -3,7 +3,7 @@
 import time
 
 from tuitela import App, Col, Model, Text
-from tuitela.render.anim import Tween, elapsed, linear
+from tuitela.render.anim import Tween, elapsed
 from tuitela.render.node import RenderContext, render, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.effects.ambient import AMBIENT_FPS, Fireworks, Rain, Snow
@@ -136,7 +136,7 @@ def test_tween_started_in_update_is_read_on_the_clock(monkeypatch):
         return now[0]
 
     monkeypatch.setattr(time, "monotonic", fake_clock)
-    t = Tween(0.0, 10.0, frames=30, ease=linear).started()
+    t = Tween(0.0, 10.0, frames=30, ease="linear").started()
     clock = Clock()
     probe = Text("")
     buf, _ = clock.draw(probe, START + 0.5)

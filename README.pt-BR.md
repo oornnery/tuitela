@@ -690,7 +690,8 @@ Os widgets animados leem o relógio do App e pedem o próximo frame. Seu modelo 
 nem de mensagem de tick.
 
 ```python
-from tuitela import Node, Spinner, frame_now
+from tuitela import Spinner
+from tuitela.widget import Node, frame_now
 
 
 class Blink(Node):
@@ -711,8 +712,10 @@ def busy_view(m: Stopwatch):
 App(Stopwatch(), busy_view).run()
 ```
 
-`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` e `Timer` funcionam assim. `Tween`,
-`ease_in`, `ease_out`, `pulse`, `blend` e `gradient` ajudam com valores e cores.
+`Spinner`, `Shimmer`, `Reveal`, `Logo`, `Rain`, `Snow`, `Fireworks`, `Clock` e `Timer` funcionam assim. `Tween`
+(`ease="out"`; também "linear", "in", "in_out", "bounce" ou uma função sua), `pulse`, `blend` e `gradient` ajudam
+com valores e cores. Tudo para escrever seu próprio widget fica em `tuitela.widget`: `Node`, `Widget`, `Component`,
+`Buffer`, `Rect`, `frame_now`.
 
 ### Temas
 
@@ -850,10 +853,10 @@ código.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
 - `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
   terminal.
-- Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `Copies`,
-  `SetLook`.
-- Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move`, `clamp`, `approach`.
-- Arrastar e soltar: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`, `reorder`.
+- Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
+- Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move` (`by=` passos ou `to=` uma posição), `clamp`,
+  `approach`.
+- Arrastar e soltar: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`.
 
 **Efeitos e diálogos**, todos em `fx` (`from tuitela import fx`)
 
@@ -876,7 +879,7 @@ código.
 **Entrada**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `unmask`), `TextArea`.
-- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider` (`slide`), `RadioGroup`.
+- `Button`, `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `Suggest`; `Tags`, `TagsState`; `Calendar`, `DateState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação.
 - `KeyValueEditor`, `KeyValueState`, `KeyValueRow`: linhas chave-valor editáveis.
@@ -891,7 +894,7 @@ código.
 
 **Feedback**
 
-- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `BrailleCanvas`, `Heatmap`.
+- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
 - `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
@@ -905,7 +908,7 @@ código.
 
 **Gráficos**
 
-- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`, `decode_png`, `decode_ppm`; `QRCode`.
+- `Canvas`, `Plot`; `Image`, `Bitmap`, `Pixels`; `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
@@ -915,12 +918,17 @@ código.
 
 **Desenho e estilos**
 
-- `Node`, `Widget`, `Component`: bases para seus próprios widgets. `Text`, `markup`: texto com estilo.
-- `each`, `lazy`: subárvores em cache. `render`, `render_to_string`, `save_frame`, `area_text`, `Buffer`, `Rect`.
+- `Text`, `markup`: texto com estilo. `each`, `lazy`: subárvores em cache. `render`, `render_to_string`,
+  `save_frame`.
 - `Style`; `Theme`, `THEMES`.
 - `look`: o tema, a borda padrão, o visual sólido e o modo de cor (`look.set(...)`, `look.theme`...).
-- `Tween`, `linear`, `ease_in`, `ease_out`, `ease_in_out`, `bounce`, `pulse`, `blend`, `gradient`, `frame_now`.
+- `Tween`, `pulse`, `blend`, `gradient`.
 - `Pilot`: dirige um App rodando (veja [Testes](#testes)).
+
+**Seus próprios widgets**, em `tuitela.widget` (`from tuitela.widget import Node, Widget`)
+
+- `Node`, `Widget`, `Component`: as bases. `Buffer`, `Rect`: o que o `_render` recebe. `frame_now`: animação.
+- `BrailleCanvas`, `Copies` (um alvo de clique que copia), `slide`, `area_text`, `decode_png`, `decode_ppm`.
 
 ## Exemplos
 
