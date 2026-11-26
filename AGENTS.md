@@ -25,7 +25,7 @@ tuitela/graphics/     Canvas, Plot, Image, QRCode, diagrams, node editor
 tuitela/demo/         the gallery (`uv run tuitela`): app.py is the shell, pages/<group>/<name>.py one page each
 tuitela/testing.py    Tester and assert_snapshot
 examples/             counter, todo, pomodoro, countdown, explorer, monitor, editor, pipeline, terminal, mux,
-                      inline, stress, chat (the chat needs the `chat` dependency group)
+                      inline, stress, snake, merge, blocks, chat (the chat needs the `chat` dependency group)
 tests/                mirrors the package; snapshots in tests/snapshots/
 docs/                 the gallery (README.md), the reference (one file per demo group) and their images
 ```

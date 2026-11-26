@@ -1023,6 +1023,18 @@ file and shell tools stay inside the current folder.
 
 [Still image](docs/images/chat.svg)
 
+**Games**, each one file: models, keys and timers, and a board drawn by a small `Node` of its own.
+
+- **Snake** (`uv run python examples/snake.py`): arrows, WASD or hjkl; it speeds up as it eats; `b` switches
+  walls and wrap.
+- **Merge** (`uv run python examples/merge.py`): slide equal tiles together on a 4x4 board; `u` undoes a move.
+- **Blocks** (`uv run python examples/blocks.py`): falling pieces with a landing shadow, the next piece, a hold
+  slot and rows that clear.
+
+![Snake: the snake goes after the food](docs/images/snake-demo.gif)
+![Merge: tiles slide and merge into bigger ones](docs/images/merge-demo.gif)
+![Blocks: pieces moved, turned and dropped into the well](docs/images/blocks-demo.gif)
+
 ## The demo
 
 `uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 63 pages: every widget and its

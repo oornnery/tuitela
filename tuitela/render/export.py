@@ -83,23 +83,35 @@ def _svg_text(x: int, y: int, text: str, fg: str, style) -> str:
     return f'<a href="{escape(link)}">{svg_text}</a>' if link else svg_text
 
 
+def _join(spans: list[list], x: int, y: int, cells: int, bg: str) -> None:
+    """Add a run of background `bg`, joined to the run before it when they touch: one rect, because the seam
+    between two would show as a thin line once the SVG is drawn."""
+    last = spans[-1] if spans else None
+    if last is not None and last[1] == y and last[0] + last[2] == x and last[3] == bg:
+        last[2] += cells
+    else:
+        spans.append([x, y, cells, bg])
+
+
 def to_svg(buf: Buffer, *, title: str | None = None) -> str:
     theme = current_theme()
     fg0, bg0 = theme.fg, theme.bg
     width, height = buf.w * CELL_W, buf.h * CELL_H
-    rects: list[str] = []
+    spans: list[list] = []  # [x, y, cells, color]: runs of one background, joined across styles
     texts: list[str] = []
     for x, y, cells, style, run in _style_runs(buf):
         fg, bg = sgr_color(style[0], fg0), sgr_color(style[1], bg0)
         if style[2] & REVERSE_BIT:
             fg, bg = bg, fg
         if bg != bg0:
-            rects.append(f'<rect x="{x * CELL_W:.1f}" y="{y * CELL_H}" width="{cells * CELL_W:.1f}" '
-                         f'height="{CELL_H}" fill="{bg}"/>')
+            _join(spans, x, y, cells, bg)
         text = "".join(c for c in run if c != CONT)
         if text.strip():
             texts.append(_svg_text(x, y, text, fg, style))
+    rects = [f'<rect x="{x * CELL_W:.1f}" y="{y * CELL_H}" width="{cells * CELL_W:.1f}" height="{CELL_H}" '
+             f'fill="{bg}"/>' for x, y, cells, bg in spans]
     head = f"<title>{escape(title)}</title>" if title else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height}" '
             f'viewBox="0 0 {width:.0f} {height}" font-family="{FONT}" font-size="14">{head}'
-            f'<rect width="100%" height="100%" fill="{bg0}"/>{"".join(rects)}{"".join(texts)}</svg>')
+            f'<rect width="100%" height="100%" fill="{bg0}"/><g shape-rendering="crispEdges">{"".join(rects)}</g>'
+            f'{"".join(texts)}</svg>')
