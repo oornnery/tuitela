@@ -1,8 +1,10 @@
 """Layers: nodes drawn one over the other. A card placed with Align (a margin from the edges, a backdrop that darkens
 the page), a Modal with no shadow, a key menu (Help in rows inside a titled Panel), the Toasts stack drawn by hand
-in a corner and the ThemePicker as a layer of the page."""
+in a place that changes with a key (the places of `App(toasts=)`) and the ThemePicker as a layer of the page."""
 
 from __future__ import annotations
+
+from typing import get_args
 
 from .... import (
     THEMES,
@@ -23,9 +25,14 @@ from .... import (
     Update,
     look,
 )
+from ....render.options import Horizontal, ToastPlace, Vertical
 from ...page import Page
 
 NAMES = tuple(THEMES)
+PLACES: tuple[ToastPlace, ...] = get_args(ToastPlace)
+CORNERS: dict[ToastPlace, tuple[Horizontal, Vertical]] = {  # a place of `App(toasts=)` as the sides of an Align
+    "bottom-right": ("right", "bottom"), "top-right": ("right", "top"), "top-left": ("left", "top"),
+    "bottom-left": ("left", "bottom"), "top": ("center", "top"), "bottom": ("center", "bottom")}
 NOTES = (Toast("3 files written", "success", "Saved", subtitle="ctrl+z undoes"),
          Toast("the disk is almost full", "warning", "Careful"))
 TOAST_WIDTH = 34
@@ -40,6 +47,7 @@ SPACE = (("f", "Open file picker"), ("w", "Write changes to disk"), ("b", "Open 
 class State(Model):
     over: str = ""  # the layer open over the page: "", "card", "window", "keys" or "themes"
     theme: int = 0  # the marked row of the theme picker
+    place: ToastPlace = "bottom-right"  # where the Toasts stack goes (p)
 
     @property
     def opened(self) -> bool:
@@ -69,6 +77,11 @@ def by_key(s: State, key: Key) -> State:
 update.key("esc", help="close", when="opened")(close)
 
 
+@update.key("p", help="move the toasts", unless="opened")
+def next_place(s: State) -> State:
+    return s.set(place=PLACES[(PLACES.index(s.place) + 1) % len(PLACES)])
+
+
 @update.key("up", "down", help="theme", when="picking")
 def mark(s: State, key: Key) -> State:
     return s.set(theme=(s.theme + (1 if key.name == "down" else -1)) % len(NAMES))
@@ -89,7 +102,8 @@ def page(s: State):
                 yield Button(f"{layer} ({key})", on_click=press, value=layer, key=layer)
         yield Text("card: Align with margin= and backdrop=True · window: Modal(shadow=False) · keys: Help(rows=True) "
                    "in a Panel · themes: ThemePicker", style="$muted")
-        yield Text("the two boxes at the bottom right are Toasts(items), placed with Align", style="$muted")
+        yield Text(f'the two boxes are Toasts(items), placed with Align at "{s.place}"  (p moves them)',
+                   style="$muted")
 
 
 def card() -> Panel:
@@ -107,7 +121,7 @@ def window():
 def view(s: State):
     with Layers(grow=1):
         yield page(s)
-        yield Align(Toasts(NOTES, width=TOAST_WIDTH, bar=True), "right", "bottom", margin=MARGIN)
+        yield Align(Toasts(NOTES, width=TOAST_WIDTH, bar=True), *CORNERS[s.place], margin=MARGIN)
         if s.over == "card":
             yield Align(card(), "right", "top", margin=MARGIN, backdrop=True)
         if s.over == "window":

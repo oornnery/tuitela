@@ -1,5 +1,6 @@
-"""Data extras: the mark and the selected look of a List and of a Table, a Table with no rows, a Tree that tells what
-opened and where the mark went, Tabs and a Menu that are only drawn, and a Finder with its preview below the list."""
+"""Data extras: the mark and the selected look of a List and of a Table, a Tree that tells what opened and where the
+mark went, both emptied with a key to show their `empty=` text, Tabs and a Menu that are only drawn, and a Finder with
+its preview below the list."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from .... import (
     Text,
     Tree,
     TreeNode,
+    Update,
 )
 from ....widgets.data.finder import Finder, FinderState
 from ...page import Page
@@ -39,6 +41,7 @@ class State(Model):
     table: TableState = TableState(COLUMNS, FOODS)
     cmds: FinderState = FinderState(COMMANDS)
     last: str = "nothing yet"
+    filled: bool = True  # e empties the Table and the Tree: they show their `empty=` text
 
 
 def chosen(s: State, items: tuple[str, ...]) -> State:
@@ -65,18 +68,16 @@ def rows(s: State):
     with Row(gap=1):
         with Panel(title="List", subtitle="marker=, selected_style=", grow=1):
             yield List(s.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
-        with Panel(title="Table", subtitle="header_style=, gap=4", grow=1):
-            yield Table(s.table, header_style="bold $secondary", selected_style=SELECTED, gap=COLUMN_GAP)
-        with Panel(title="Table", subtitle="empty=", grow=1):
-            yield Table((), columns=COLUMNS, empty="no rows yet")
+        title = f"Table · {len(s.table)} rows"
+        with Panel(title=title, subtitle="header_style=, gap=4, empty=  (e empties)", grow=1):
+            yield Table(s.table, header_style="bold $secondary", selected_style=SELECTED, gap=COLUMN_GAP,
+                        empty="no rows yet")
 
 
-def trees():
+def trees(s: State):
     with Row(gap=1, height=TREE_ROWS):
-        with Panel(title="Tree", subtitle="on_toggle=, on_move=", grow=1):
-            yield Tree(FILES, on_toggle=opened, on_move=marked, key="tree")
-        with Panel(title="Tree", subtitle="empty=", grow=1):
-            yield Tree((), empty="no files", key="none")
+        with Panel(title="Tree", subtitle="on_toggle=, on_move=, empty=  (e empties)", grow=1):
+            yield Tree(FILES if s.filled else (), on_toggle=opened, on_move=marked, empty="no files", key="tree")
         with Panel(title="drawn only", subtitle="closable=, horizontal=", grow=1):
             yield Tabs(("One", "Two", "Three"), 1, closable=True)
             yield Menu(ACTIONS, 1, horizontal=True)
@@ -85,18 +86,27 @@ def trees():
 def view(s: State):
     with Col(gap=1):
         yield from rows(s)
-        yield from trees()
+        yield from trees(s)
         with Panel(title="Finder(side=False, placeholder=, title=)", subtitle=f"last event · {s.last}"):
             yield Finder(s.cmds, preview=about, side=False, placeholder="command…", title="about", on_pick=ran,
                          height=FINDER_ROWS)
+
+
+update = Update()
+
+
+@update.key("e", help="empty or fill the Table and the Tree")
+def toggle_rows(s: State) -> State:
+    filled = not s.filled
+    return s.set(filled=filled, table=s.table.with_rows(FOODS if filled else ()))
 
 
 PAGE = Page("Data extras", "Data", "marks and looks of List and Table, empty Table and Tree, Tree events, a Finder "
             "with its preview below", view, '''
 List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
 Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
-Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
+Table(m.rows, empty="no rows yet")       Tree(roots, empty="no files")     # no rows
 Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
 Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
 Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
-''', State())
+''', State(), update)

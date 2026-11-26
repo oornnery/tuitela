@@ -6,8 +6,8 @@ The Visual pages of the demo (`uv run tuitela`): what each one shows, how it loo
 
 ## Charts
 
-Charts: Progress (with smooth animation, gradient, a stack and its looks), Sparkline, BarChart and the
-named spinners.
+Charts: Progress (with smooth animation, gradient, a stack, and a look that changes with a key), Sparkline,
+BarChart and a Spinner whose kind changes with a key.
 
 ![Charts](images/pages/visual-charts.gif)
 
@@ -26,8 +26,8 @@ The whole page: [tuitela/demo/pages/visual/charts.py](../tuitela/demo/pages/visu
 
 ## Chart options
 
-Chart options: the colors of a Heatmap, a LineChart without its axis labels, a Plot with its own limits and no
-legend, the three modes of a Canvas and the protocol of an Image.
+Chart options, each switched live with a key on one chart: the colors of a Heatmap, a LineChart without its axis
+labels, a Plot with its own limits and no legend, the three modes of a Canvas; and the protocol of an Image.
 
 ![Chart options](images/pages/visual-chart-options.svg)
 
@@ -123,8 +123,8 @@ The whole page: [tuitela/demo/pages/visual/timers.py](../tuitela/demo/pages/visu
 
 ## Animations
 
-Animations: Tween with easing, a Spring, pulse, blend, typed text and BigText in a gradient, all on the App's
-clock.
+Animations: a Tween whose easing changes with a key (and plays again), a Spring, pulse, blend, typed text and
+BigText in a gradient, all on the App's clock.
 
 ![Animations](images/pages/visual-animations.gif)
 
@@ -158,8 +158,9 @@ The whole page: [tuitela/demo/pages/visual/effects.py](../tuitela/demo/pages/vis
 
 ## Effect variants
 
-Effect variants: Rain, Snow and Fireworks in other colors and densities, a Logo in two colors at a fixed scale,
-a Reveal with no cursor, one that decodes from its own seed, and a Shimmer in other colors. Enter plays them again.
+Effect variants: one ambient effect (Rain, Snow or Fireworks) whose color and density change live with a key, a
+Logo in two colors at a fixed scale, a Reveal with no cursor, one that decodes from its own seed, and a Shimmer in
+other colors. Enter plays them again.
 
 ![Effect variants](images/pages/visual-effect-variants.gif)
 

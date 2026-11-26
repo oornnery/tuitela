@@ -45,8 +45,8 @@ The whole page: [tuitela/demo/pages/data/table.py](../tuitela/demo/pages/data/ta
 
 ## Tabs
 
-Tabs: Tabs with the active tab's page under them (body=), in their looks (line, box, pill, vertical), and a
-Paginator to switch pages inside a tab.
+Tabs: one Tabs with the active tab's page under it (body=), whose look (line, box, pill) and orientation change
+live with a key, and a Paginator to switch pages inside a tab.
 
 ![Tabs](images/pages/data-tabs.gif)
 
@@ -118,7 +118,7 @@ The whole page: [tuitela/demo/pages/data/jsonview.py](../tuitela/demo/pages/data
 ## Markdown
 
 Markdown with colored code, inside a scrolling Viewport or with its table of contents beside it; and Bullets, a
-list of plain text with bullets, numbers, letters or roman numerals, nested by level.
+list of plain text nested by level, whose marker (bullets, numbers, letters or roman numerals) changes with a key.
 
 ![Markdown](images/pages/data-markdown.gif)
 
@@ -194,15 +194,16 @@ The whole page: [tuitela/demo/pages/data/collapsible.py](../tuitela/demo/pages/d
 
 ## Data extras
 
-Data extras: the mark and the selected look of a List and of a Table, a Table with no rows, a Tree that tells what
-opened and where the mark went, Tabs and a Menu that are only drawn, and a Finder with its preview below the list.
+Data extras: the mark and the selected look of a List and of a Table, a Tree that tells what opened and where the
+mark went, both emptied with a key to show their `empty=` text, Tabs and a Menu that are only drawn, and a Finder with
+its preview below the list.
 
 ![Data extras](images/pages/data-data-extras.gif)
 
 ```python
 List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chosen)
 Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
-Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
+Table(m.rows, empty="no rows yet")       Tree(roots, empty="no files")     # no rows
 Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
 Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
 Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
