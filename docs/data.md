@@ -45,12 +45,15 @@ The whole page: [tuitela/demo/pages/data/table.py](../tuitela/demo/pages/data/ta
 
 ## Tabs
 
-Tabs: Tabs with content per tab and a Paginator to switch pages inside a tab.
+Tabs: Tabs with the active tab's page under them (body=), in their looks (line, box, pill, vertical), and a
+Paginator to switch pages inside a tab.
 
 ![Tabs](images/pages/data-tabs.gif)
 
 ```python
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
+Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")  # the page joined
+Tabs(LABELS, m.tab, look="pill")      Tabs(LABELS, m.tab, vertical=True)   # a sidebar
 Paginator(m.page, total, on_change=set_page)     # ●○○; kind="numbers": 2/5
 ```
 

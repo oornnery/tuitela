@@ -6,7 +6,8 @@ The App pages of the demo (`uv run tuitela`): what each one shows, how it looks 
 
 ## Dialogs
 
-Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast, all with callbacks.
+Dialogs: alert, confirm, choose, prompt, find (also as a command palette) and toast (placed with `App(toasts=)`,
+with the time left with `toast_bar=True`), all with callbacks.
 
 ![Dialogs](images/pages/app-dialogs.gif)
 
@@ -16,9 +17,10 @@ return m, fx.choose("Go on?", ["Save", "Discard"], on_pick=went)  # went(m, opti
 return m, fx.prompt("Name?", text=m.name, on_submit=rename)  # rename(m, text)
 return m, fx.find(files, preview=show, on_pick=open_file)  # boxed=True: two boxes
 return m, fx.toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")  # boxed
+App(m, update, view, toasts="top-right", toast_bar=True)   # where they go; time left
 ```
 
-Names in the sample: .
+Names in the sample: `App`.
 
 The whole page: [tuitela/demo/pages/app/dialogs.py](../tuitela/demo/pages/app/dialogs.py).
 
@@ -87,7 +89,7 @@ in a corner and the ThemePicker as a layer of the page.
 ![Layers](images/pages/app-layers.gif)
 
 ```python
-Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
+Layers(page, Align(Toasts(items, bar=True), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
 ThemePicker(m.row, active=look.theme.name)     # what fx.pick_theme() opens
@@ -223,12 +225,14 @@ The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tool
 
 ## Themes
 
-Themes: the palettes that ship with the library and the picker with preview.
+Themes: the palettes that ship with the library and the picker with preview; the App's own keys (AppKeys),
+the keys panel (?) and the command palette (ctrl+p) among them.
 
 ![Themes](images/pages/app-themes.gif)
 
 ```python
 App(model, update, view, theme="nord", keys=AppKeys(theme="ctrl+t"))
+AppKeys(help="?", palette="ctrl+p")   # defaults: every key, grouped; run one by name
 return m, fx.pick_theme(on_pick=chosen)  # previews while moving; chosen(m, name)
 Theme("mine", bg="#101010", primary="#ff8800", ...)
 look.colors        # "truecolor", "256", "16" or "none"; look.set(colors="256")

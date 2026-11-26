@@ -99,7 +99,7 @@ Where each name of the public API is shown:
 | Name | Pages |
 |---|---|
 | `Align` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) |
-| `App` | [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
+| `App` | [Dialogs](app.md#dialogs) · [Selection](app.md#selection) · [Tools](app.md#tools) · [Themes](app.md#themes) |
 | `AppKeys` | [Tools](app.md#tools) · [Themes](app.md#themes) |
 | `ast_tree` | [Forms extra](input.md#forms-extra) |
 | `Autocomplete` | [Autocomplete](input.md#autocomplete) |

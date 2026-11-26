@@ -847,7 +847,9 @@ código.
 **App e modelo**
 
 - `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
-  seletor de temas, captura de tela, gravação). `run_inline`: um app pequeno logo abaixo do prompt.
+  seletor de temas, painel de ajuda `?` com todas as teclas ativas, paleta de comandos `ctrl+p`, captura de tela,
+  gravação). `App(toasts="top-right", toast_bar=True)`: onde os toasts aparecem e uma barra do tempo que falta.
+  `run_inline`: um app pequeno logo abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
@@ -887,15 +889,19 @@ código.
 
 **Dados**
 
-- `List`, `ListState` (`multi=True` para caixas de seleção); `Table`, `TableState` (ordena, edita, arrasta
-  linhas).
-- `Tree`, `TreeNode`, `TreeState`, com `file_roots`, `json_tree` e `ast_tree`.
-- `Tabs`; `Finder`, `FinderState`, `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code`.
+- `List`, `ListState` (`multi=True` para caixas de seleção; cabeçalhos `ListGroup` e separadores `None`,
+  `disabled=`, `filter=True`); `Table`, `TableState` (ordena, edita, arrasta linhas; `cursor="cell"` ou
+  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+- `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
+- `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+  `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code` (`marks=` na margem).
+- `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
 
 **Feedback**
 
-- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
-- `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
+- `Progress` (`look="line"` ou `"segments"`; linhas de `Task` com contagem, velocidade e ETA), `Spinner`
+  (`kind="arc"`...), `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+- `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
 **Moldura**
