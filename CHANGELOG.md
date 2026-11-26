@@ -6,6 +6,8 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- Three game examples, one file each: `examples/snake.py`, `examples/merge.py` (slide and merge tiles) and
+  `examples/blocks.py` (falling pieces), with tests and GIFs in the README.
 - Each widget with more than one look has a library-wide default in `look`: `look.set(tabs=, input=, progress=,
   spinner=, grid=, guides=, paginator=)` and `look.tabs`...; the widget's own option wins (it defaults to None).
   `fx.look(...)` and `SetLook` take them too. The gallery's `L` opens a Look dialog that switches every one of
@@ -145,6 +147,8 @@ change in any minor version.
   container).
 
 ### Fixed
+- Frames exported as SVG join the cells of one background into one rect and draw rects without antialiasing, so
+  no thin seams show between cells once the SVG is drawn.
 - In a `Table` with a full or rounded grid, a striped or marked row stops at the grid's right edge.
 - A sequence diagram's note, and a graph's labels and boxes, no longer paint over what is around them when
   their area cuts the drawing (`Buffer.fill` takes a `clip`, like `put`).

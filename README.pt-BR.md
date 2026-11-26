@@ -1032,6 +1032,19 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 
 [Imagem parada](docs/images/chat.svg)
 
+**Jogos**, cada um num arquivo: modelo, teclas e timers, e um tabuleiro desenhado por um `Node` próprio.
+
+- **Snake** (`uv run python examples/snake.py`): setas, WASD ou hjkl; acelera conforme come; `b` troca entre
+  paredes e atravessar.
+- **Merge** (`uv run python examples/merge.py`): deslize peças iguais para juntá-las num tabuleiro 4x4; `u`
+  desfaz o lance.
+- **Blocks** (`uv run python examples/blocks.py`): peças caindo, com a sombra de onde caem, a próxima peça, uma
+  peça guardada e linhas que somem.
+
+![Snake: a cobra vai atrás da comida](docs/images/snake-demo.gif)
+![Merge: peças deslizam e se juntam em maiores](docs/images/merge-demo.gif)
+![Blocks: peças movidas, giradas e soltas no poço](docs/images/blocks-demo.gif)
+
 ## O demo
 
 `uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 63 páginas: cada widget e
