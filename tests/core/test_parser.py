@@ -98,6 +98,7 @@ def test_the_app_flushes_a_lone_esc_after_a_short_delay():
     App(Escapes(), count_escapes, lambda m: Text("x")).run(autopilot=script, headless=True)
 
 
-def test_the_horizontal_wheel_does_not_scroll_vertically():
+def test_the_horizontal_wheel_scrolls_sideways_not_up_and_down():
     events = KeyParser().feed(b"\x1b[<66;1;1M\x1b[<67;1;1M\x1b[<64;1;1M\x1b[<65;1;1M")
-    assert events == [Scroll(0, 0, -1), Scroll(0, 0, 1)]
+    assert events == [Scroll(0, 0, -1, sideways=True), Scroll(0, 0, 1, sideways=True), Scroll(0, 0, -1),
+                      Scroll(0, 0, 1)]

@@ -6,6 +6,12 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- GIF images: `decode_gif` (in `tuitela.widget`) and `Image("a.gif")` (the first frame). The gallery's Files page
+  and the explorer example show PNG, GIF and PPM files as pictures; SVG as text.
+- `Image(protocol="auto")` picks sixel in Windows Terminal (`WT_SESSION`; version 1.22 or later).
+- A `Viewport`'s scrollbars follow the mouse: a click jumps there and a drag scrolls. `Viewport(sideways=True)`
+  scrolls sideways by itself; `Scroll(sideways=True)` comes from shift+wheel or a wheel tilted left and right,
+  and a `Table` too wide for its area scrolls its columns with it.
 - `FormItem(kind="multi")` (a tuple of the chosen options, `minimum=`/`maximum=`) and `FormItem(page=)`: a form
   in steps, each page checked before Next, with a `Stepper` on top.
 - `Input(look="box" | "underline" | "filled", label=)`, `Button(link=)` (a focusable OSC 8 link, only http, https
@@ -110,6 +116,8 @@ change in any minor version.
   `tuitela.render.node`.
 
 ### Changed
+- The prompt dialog's field is a box; a tab's × has a space before it; the key-value editor highlights only the
+  check mark.
 - The line under the tabs and under an `Input(look="underline")` sits low in its cell (`▁`, and `▂` under the
   active tab), away from the text; the active tab's bar is lit while the tabs have the focus. A focused solid
   `Button`, a focused link and the active tab no longer use the terminal's underline, which touched the text.
@@ -125,6 +133,12 @@ change in any minor version.
   container).
 
 ### Fixed
+- Drags keep up with the pointer: mouse moves read together are drawn once (the App built a frame for each,
+  so a drag fell further behind with every read). Node editor boxes also move when dragged by their body, and
+  a box dragged past the edge stays where its title can be grabbed again.
+- shift+wheel no longer scrolls up and down; lists ignore the sideways wheel.
+- An open `Select` highlights the whole marked row; a `Menu` of plain items answers clicks and keys.
+- Gallery: esc closes the Layers page's card and key panel (the focus stays on the page).
 - `Timer` showed one second off now and then: the float noise of the monotonic clock (2 s read as
   1.99999999999999) made a countdown, rounded up, show one second more and a stopwatch one second less.
 - A `Box` or `Panel` drawn over another layer (in `Layers`, or as the `content` of `Rain`, `Snow` and

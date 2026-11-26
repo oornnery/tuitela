@@ -167,7 +167,7 @@ def select_step(state: MouseSelection, msg: Any, buf: Buffer | None,
         if state.range is None:
             return state, False, None
         return MouseSelection(), msg.name == "escape", None
-    if isinstance(msg, Scroll):  # the text moves under the screen coordinates of the range
+    if isinstance(msg, Scroll):  # the text moves under the screen coordinates of the range (either way)
         return MouseSelection(), False, None
     if isinstance(msg, Click):
         return _press(msg, buf, clicks)

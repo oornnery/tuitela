@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Hashable
 from typing import Any
 
-from ..core.keys import WHEEL_LINES, Scroll
+from ..core.keys import WHEEL_COLUMNS, WHEEL_LINES, Click, MouseMove, Release, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.node import (
@@ -26,6 +26,8 @@ from ..render.style import StyleLike, as_style, default_border
 from ..render.theme import current_theme
 
 PAGE = 10  # lines pgup/pgdn scroll
+BARS = ("bar", "hbar")  # the vertical and the horizontal scrollbar, as click targets
+BAR_TARGET = 3  # (tag, bar, the offset or x it stands for)
 SCROLL_KEYS = ("pgup", "pgdn", "home", "end")
 END = 1 << 30  # "the end": clamped at draw time
 
@@ -69,21 +71,54 @@ def _plain(node: Node) -> bool:
 
 
 class ScrollState(Model):
-    """The scroll position the App keeps for a `Viewport()` without `offset`, and the focus it last followed."""
+    """The scroll position the App keeps for a `Viewport()` without `offset` (`x` sideways), the focus it last
+    followed, and which scrollbar is being dragged ("bar" or "hbar")."""
 
     offset: int = 0
     followed: Any = None
+    x: int = 0
+    dragging: str | None = None
 
-    def handles(self, msg: Any) -> bool:
+    def handles(self, msg: Any, tag: Hashable = None) -> bool:
+        """`tag`: the tag of the click targets of the Viewport that draws it."""
+        if isinstance(msg, Click):
+            return _bar_target(msg.target, tag) is not None
+        if isinstance(msg, (MouseMove, Release)):
+            return self.dragging is not None
         return isinstance(msg, Scroll) or getattr(msg, "name", None) in SCROLL_KEYS
 
-    def handle(self, msg: Any) -> ScrollState:
+    def handle(self, msg: Any, tag: Hashable = None) -> ScrollState:
+        """`tag`: as in `handles`."""
+        if isinstance(msg, (Click, MouseMove, Release)):
+            return self._drag(msg, tag)
+        if isinstance(msg, Scroll) and msg.sideways:
+            return self.set(x=max(0, self.x + msg.delta * WHEEL_COLUMNS))
         if isinstance(msg, Scroll):
             return self.set(offset=max(0, self.offset + msg.delta * WHEEL_LINES))
         name = getattr(msg, "name", None)
         if name in ("pgup", "pgdn"):
             return self.set(offset=max(0, self.offset + (PAGE if name == "pgdn" else -PAGE)))
         return self.set(offset=0 if name == "home" else END)
+
+    def _drag(self, msg: Click | MouseMove | Release, tag: Hashable) -> ScrollState:
+        """A click on a scrollbar jumps there and starts a drag; a move with the button follows the pointer, the
+        release ends it (a move with no button ends a drag whose release was lost)."""
+        if isinstance(msg, MouseMove) and msg.button is None:
+            return self.set(dragging=None)
+        found = _bar_target(msg.target, tag)
+        state = self
+        if found is not None and (isinstance(msg, Click) or found[0] == self.dragging):
+            bar, value = found
+            state = self.set(offset=value) if bar == "bar" else self.set(x=value)
+            state = state.set(dragging=bar)
+        return state.set(dragging=None) if isinstance(msg, Release) else state
+
+
+def _bar_target(target: Any, tag: Hashable) -> tuple[str, int] | None:
+    """("bar" or "hbar", the offset it stands for) from a target `(tag, bar, value)` of a Viewport's scrollbar."""
+    if isinstance(target, tuple) and len(target) == BAR_TARGET and target[0] == tag and target[1] in BARS:
+        return target[1], target[2]
+    return None
 
 
 class Viewport(Container, Widget):
@@ -100,11 +135,11 @@ class Viewport(Container, Widget):
     being fitted to the area, so wide content (a table, a diagram) can be scrolled sideways.
     """
 
-    __slots__ = ("anchor", "auto", "child", "offset", "scrollbar", "x")
+    __slots__ = ("anchor", "auto", "child", "dragging", "offset", "scrollbar", "x")
 
     def __init__(self, child: Child | None = None, offset: int | None = None, *, x: int | None = None,
-                 scrollbar: bool = True, anchor: Anchor = "top", focusable: bool = False, key: Hashable | None = None,
-                 style: StyleLike = None, **layout) -> None:
+                 sideways: bool = False, scrollbar: bool = True, anchor: Anchor = "top", focusable: bool = False,
+                 key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
         # False: it scrolls, but tab and clicks give the focus to the widgets inside it; True: it takes the focus
         # itself (content with nothing focusable, like a long Markdown, scrolls with pgup/pgdn/home/end)
         super().__init__(style, state=ScrollState() if offset is None else None, key=key, focusable=focusable,
@@ -114,7 +149,11 @@ class Viewport(Container, Widget):
         self.child = NOTHING if child is None else as_node(child)
         self.auto = offset is None
         self.offset = max(0, offset or 0)
+        # `sideways` in a Viewport that scrolls by itself: the child keeps its width and the App keeps `x` too
         self.x = None if x is None else max(0, x)
+        if sideways and self.auto and self.x is None:
+            self.x = 0
+        self.dragging: str | None = None
         self.scrollbar = scrollbar
         self.anchor = anchor
 
@@ -130,12 +169,17 @@ class Viewport(Container, Widget):
     def adopt(self, state: Any) -> None:
         super().adopt(state)
         if isinstance(self.state, ScrollState):
-            self.offset = self.state.offset
+            self.offset, self.dragging = self.state.offset, self.state.dragging
+            if self.x is not None:
+                self.x = self.state.x
+
+    def handles(self, msg: Any) -> bool:
+        return self.state is not None and self.state.handles(msg, self._tag())
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
-        if self.anchor == "bottom" and isinstance(msg, Scroll):  # the offset counts from the end
+        if self.anchor == "bottom" and isinstance(msg, Scroll) and not msg.sideways:  # the offset counts from the end
             msg = Scroll(msg.x, msg.y, -msg.delta)
-        return self.state.handle(msg), ()
+        return self.state.handle(msg, self._tag()), ()
 
     def _bar(self) -> int:
         return 1 if self.scrollbar else 0
@@ -175,6 +219,8 @@ class Viewport(Container, Widget):
         if self.anchor == "bottom":
             offset = limit - offset
         x = min(self.x or 0, width - cw)
+        if self.auto and self.x is not None and x != self.x:
+            self._keep_x(buf, x)  # scrolled past the end: the kept x stops there, so scrolling back acts at once
         full = Rect(0, 0, width, max(ch, view.h))
         clip = Rect(view.x, view.y, rect.w if not sideways else cw, view.h)
         if column is not None:
@@ -182,10 +228,8 @@ class Viewport(Container, Widget):
         else:
             offset, tmp = self._render_auto(buf, view, full, offset, limit)
             buf.blit(tmp, view.x - x, view.y, 0, view.h, clip)
-        if self.scrollbar and ch > view.h:
-            self._draw_scrollbar(buf, view, offset, ch)
-        if self.scrollbar and sideways:
-            self._draw_hbar(buf, Rect(view.x, view.y + view.h, cw, 1), x, width)
+        if self.scrollbar:
+            self._bars(buf, rect, view, (offset, limit, ch), (x, width))
 
     def _window(self, buf: Buffer, full: Rect, offset: int, height: int) -> Buffer:
         """The child drawn into a buffer the size of the window: the whole child is laid out (its widgets take
@@ -274,6 +318,45 @@ class Viewport(Container, Widget):
         for i in range(rect.h):
             on = top <= i < top + thumb
             buf.put(x, rect.y + i, "┃" if on else "│", bar if on else track, Rect(x, rect.y, 1, rect.h))
+
+    def _bars(self, buf: Buffer, rect: Rect, view: Rect, rows: tuple[int, int, int], cols: tuple[int, int]) -> None:
+        """The scrollbars that are needed, and in a Viewport that scrolls by itself their click and drag targets.
+        `rows`: (offset, limit, content height); `cols`: (x, content width)."""
+        offset, limit, ch = rows
+        x, width = cols
+        if ch > view.h:
+            self._draw_scrollbar(buf, view, offset, ch)
+            if self.auto:
+                self._bar_targets(buf, view, rect, limit)
+        if width > view.w:
+            bar = Rect(view.x, view.y + view.h, view.w, 1)
+            self._draw_hbar(buf, bar, x, width)
+            if self.auto:
+                self._hbar_targets(buf, bar, rect, width - view.w)
+
+    def _keep_x(self, buf: Buffer, x: int) -> None:
+        ctx, state = buf.ctx, self.state
+        if ctx is not None and isinstance(state, ScrollState):
+            kept = ctx.views.get(self.focus_key, state)
+            ctx.keep(self.focus_key, kept.set(x=x))
+
+    def _bar_targets(self, buf: Buffer, view: Rect, rect: Rect, limit: int) -> None:
+        """Each row of the scrollbar is a target with the offset it stands for (the top is 0, the bottom the end);
+        while it is dragged, each row of the whole Viewport is one, so the pointer may leave the bar."""
+        tag, x = self._tag(), view.x + view.w
+        for i in range(view.h):
+            top = round(i * limit / max(1, view.h - 1))
+            stored = limit - top if self.anchor == "bottom" else top
+            cell = Rect(rect.x, view.y + i, rect.w, 1) if self.dragging == "bar" else Rect(x, view.y + i, 1, 1)
+            buf.regions.append(((tag, "bar", stored), cell))
+
+    def _hbar_targets(self, buf: Buffer, bar: Rect, rect: Rect, limit: int) -> None:
+        """As `_bar_targets`, for the horizontal scrollbar: each column stands for an `x`."""
+        tag = self._tag()
+        for i in range(bar.w):
+            x = round(i * limit / max(1, bar.w - 1))
+            cell = Rect(bar.x + i, rect.y, 1, rect.h) if self.dragging == "hbar" else Rect(bar.x + i, bar.y, 1, 1)
+            buf.regions.append(((tag, "hbar", x), cell))
 
     def _draw_hbar(self, buf: Buffer, rect: Rect, x: int, width: int) -> None:
         thumb = max(1, rect.w * rect.w // width)

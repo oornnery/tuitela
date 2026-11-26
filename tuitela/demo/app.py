@@ -240,7 +240,7 @@ class Sidebar(Widget):
     def handles(self, msg: Any) -> bool:
         if isinstance(msg, Click):
             return isinstance(msg.target, tuple) and msg.target[:1] == ("nav",)
-        return isinstance(msg, Scroll) or (isinstance(msg, Key) and msg.name not in TAB_KEYS)
+        return (isinstance(msg, Scroll) and not msg.sideways) or (isinstance(msg, Key) and msg.name not in TAB_KEYS)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         if isinstance(msg, Scroll):

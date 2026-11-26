@@ -876,7 +876,8 @@ código.
 - `Dock`: bordas em volta de um corpo. `Fit`: o filho certo para a largura. `Align`, `Center`, `Spacer`:
   posicionamento.
 - `Box`, `Panel` (`kind="warning"`: um aviso na cor do tipo), `Rule` (`border="dashed"`...): bordas, títulos,
-  padding. `Viewport`: rolagem. `SplitPane`, `SplitPaneState`: dois painéis.
+  padding. `Viewport`: rolagem (a roda, shift+roda de lado com `sideways=True`, e as barras arrastadas com o
+  mouse). `SplitPane`, `SplitPaneState`: dois painéis.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: desenhar por cima.
 - `Menu`, `MenuItem`, `MenuState`: barra de menu ou lista com submenus. `Scope`: uma view sobre um submodelo.
 
@@ -919,7 +920,8 @@ código.
 
 **Gráficos**
 
-- `Canvas`, `Plot`; `Image` (`protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`, `Pixels`;
+- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM; `protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`,
+  `Pixels`;
   `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
@@ -941,7 +943,7 @@ código.
 **Seus próprios widgets**, em `tuitela.widget` (`from tuitela.widget import Node, Widget`)
 
 - `Node`, `Widget`, `Component`: as bases. `Buffer`, `Rect`: o que o `_render` recebe. `frame_now`: animação.
-- `BrailleCanvas`, `Copies` (um alvo de clique que copia), `slide`, `area_text`, `decode_png`, `decode_ppm`.
+- `BrailleCanvas`, `Copies` (um alvo de clique que copia), `slide`, `area_text`, `decode_png`, `decode_gif`, `decode_ppm`.
 
 ## Exemplos
 

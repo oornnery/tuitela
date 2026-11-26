@@ -8,7 +8,7 @@ from tuitela.widgets.data.tabs import Tabs
 def test_closable_tabs_close_target_is_separate():
     buf = render(Tabs(["one", "two"], 0, closable=True, id="tabs"), 30, 2)
     line = buf.lines()[0]
-    assert "one ×" in line and "two ×" in line
+    assert "one  ×" in line and "two  ×" in line  # a space between the label and its ×
     close = line.index("×")
     assert buf.target_at(close, 0) == ("tabs", "close", 0)
     assert buf.target_at(1, 0) == ("tabs", 0)
@@ -29,7 +29,7 @@ def files_view(m: Files):
 
 def test_tabs_with_on_close_show_the_x_and_close_with_a_click_or_delete():
     t = Tester(App(Files(), Update(), files_view), (40, 3))
-    assert "a.py ×" in t.screen()
+    assert "a.py  ×" in t.screen()
     t.click(("tabs", "close", 1))
     assert t.model.files == ("a.py", "c.py")
     t.press("delete")

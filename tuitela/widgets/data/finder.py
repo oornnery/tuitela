@@ -19,7 +19,7 @@ from dataclasses import field
 from typing import Any
 
 from ...core.effects import Pop, Push, answer, dialog
-from ...core.keys import Click, Key, Paste, Scroll
+from ...core.keys import Click, Key, Paste, Scroll, is_wheel
 from ...core.state import Field, Model, clamp
 from ...layout.box import Panel
 from ...layout.overlay import BACKDROP, Modal
@@ -305,7 +305,7 @@ class Finder(Widget):
         if isinstance(msg, Click):
             row = self._clicked_row(msg.target)
             return row is not None and (picks or row != state.index)  # without on_pick the app gets the pick
-        if isinstance(msg, Scroll):
+        if is_wheel(msg):
             return True
         if getattr(msg, "name", None) in PICK_KEYS:
             return picks

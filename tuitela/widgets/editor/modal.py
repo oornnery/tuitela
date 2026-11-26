@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
-from ...core.keys import WHEEL_LINES, Click, Key, Paste, Scroll
+from ...core.keys import WHEEL_LINES, Click, Key, Paste, Scroll, is_wheel
 from ...core.state import TAB, Field, Lines, Model, clamp, line_bounds, lines_of
 from ...render.text import char_width, str_width
 from . import registers as regs
@@ -255,7 +255,7 @@ class ModalEditorState(Model):
             return s._paste(msg)
         if isinstance(msg, Click) and self._ours(msg.target):
             return s._click(msg)
-        if isinstance(msg, Scroll) and self._ours(msg.target):
+        if is_wheel(msg) and self._ours(msg.target):
             step = msg.delta * WHEEL_LINES
             return s.set(buffer=s.buffer.set(cursor=vertical(s, s.cursor, step)), top=s.top + step)
         return s._key(name) if isinstance(name, str) else None

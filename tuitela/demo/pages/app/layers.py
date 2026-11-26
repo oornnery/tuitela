@@ -21,6 +21,7 @@ from .... import (
     Toast,
     Toasts,
     Update,
+    fx,
     look,
 )
 from ...page import Page
@@ -50,19 +51,23 @@ class State(Model):
         return self.over == "themes"
 
 
-def show(s: State, layer: str) -> State:
-    return s.set(over=layer, theme=NAMES.index(look.theme.name))
+CLOSERS = {"card": "close-card", "keys": "close-keys", "window": "close"}  # the button that takes the focus
 
 
-def close(s: State) -> State:
-    return s.set(over="")
+def show(s: State, layer: str):
+    opened = s.set(over=layer, theme=NAMES.index(look.theme.name))
+    return (opened, fx.focus(CLOSERS[layer])) if layer in CLOSERS else opened
+
+
+def close(s: State):
+    return s.set(over=""), fx.focus(s.over)  # back to the button that opened the layer
 
 
 update = Update()
 
 
 @update.key("c", "w", "k", "t", help="open a layer", unless="opened")
-def by_key(s: State, key: Key) -> State:
+def by_key(s: State, key: Key):
     return show(s, OPEN[key.name])
 
 
@@ -94,7 +99,9 @@ def page(s: State):
 
 def card() -> Panel:
     call = Text('Align(card, "right", "top", margin=(1, 2), backdrop=True)')
-    return Panel(call, Text("esc closes it", style="$muted"), title="card", style="on $surface", width=CARD_WIDTH)
+    # a button keeps the focus inside the page while the buttons under the layer are only drawn, so esc reaches it
+    closer = Row(Button("Close (esc)", on_click=close, key="close-card"))
+    return Panel(call, closer, title="card", style="on $surface", width=CARD_WIDTH)
 
 
 def window():
@@ -113,7 +120,8 @@ def view(s: State):
         if s.over == "window":
             yield from window()
         if s.over == "keys":
-            yield Align(Panel(Help(SPACE, rows=True), title="Space", style="on $surface"), "left", "bottom",
+            closer = Row(Button("Close (esc)", on_click=close, key="close-keys"))
+            yield Align(Panel(Help(SPACE, rows=True), closer, title="Space", style="on $surface"), "left", "bottom",
                         margin=MARGIN)
         if s.picking:
             yield ThemePicker(s.theme, active=look.theme.name, title="ThemePicker")

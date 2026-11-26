@@ -27,7 +27,7 @@ from collections.abc import AsyncIterator, Collection, Hashable
 from dataclasses import dataclass
 from typing import Any
 
-from ...core.keys import WHEEL_LINES, Click, Scroll
+from ...core.keys import WHEEL_LINES, Click, Scroll, is_wheel
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
 from ...render.node import Rect, Text, Widget
@@ -98,7 +98,7 @@ class LogState(Model):
 
     def handles(self, msg: Any) -> bool:
         name = getattr(msg, "name", None)
-        return name in LOG_STEPS or name in LOG_ENDS or isinstance(msg, Scroll)
+        return name in LOG_STEPS or name in LOG_ENDS or is_wheel(msg)
 
     def handle(self, msg: Any) -> LogState:
         if isinstance(msg, Scroll):

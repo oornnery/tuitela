@@ -149,7 +149,7 @@ Where each name of the public API is shown:
 | `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
 | `Help` | [Frame](basics.md#frame) · [Layers](app.md#layers) |
-| `Image` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
+| `Image` | [Files](data.md#files) · [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
 | `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) |
 | `json_tree` | [JSON](data.md#json) |
 | `Key` | [Events](app.md#events) |

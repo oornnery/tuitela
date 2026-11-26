@@ -63,7 +63,7 @@ The whole page: [tuitela/demo/pages/data/tabs.py](../tuitela/demo/pages/data/tab
 
 ## Files
 
-Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code/Markdown.
+Files: a lazy Tree of the real folder (`file_roots`) and a preview with Code, Markdown or Image.
 
 ![Files](images/pages/data-files.gif)
 
@@ -72,9 +72,10 @@ tree: TreeState = TreeState(file_roots(Path(".")))   # folders load when they op
 Tree(m.tree, on_pick=open_file)       # → ← open and close, enter on a file picks it
 m.tree.current.data                     # the marked Path
 Viewport(Code(text, language="python", line_numbers=True))   # scrolls by itself
+Image(str(path), protocol="auto")       # PNG, GIF, PPM: real pixels or half blocks
 ```
 
-Names in the sample: `Code`, `file_roots`, `Tree`, `TreeState`, `Viewport`.
+Names in the sample: `Code`, `file_roots`, `Image`, `Tree`, `TreeState`, `Viewport`.
 
 The whole page: [tuitela/demo/pages/data/files.py](../tuitela/demo/pages/data/files.py).
 
@@ -204,7 +205,7 @@ List(m.picks, multi=True, marker="▸", selected_style=SELECTED, on_change=chose
 Table(m.rows, header_style="bold $secondary", selected_style=SELECTED, gap=4)
 Table((), columns=("name", "kind"), empty="no rows yet")    Tree((), empty="no files")
 Tree(roots, on_toggle=opened, on_move=marked)    # opened(m, node)    marked(m, node)
-Tabs(labels, 1, closable=True)    Menu(items, 1, horizontal=True)        # drawn only
+Tabs(m.tabs, m.tab, closable=True, on_close=closed)    Menu(items, horizontal=True)
 Finder(m.cmds, preview=about, side=False, placeholder="command…", title="about")
 ```
 

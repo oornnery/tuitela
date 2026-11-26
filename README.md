@@ -869,7 +869,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Row`, `Col`, `Stack`: side by side or stacked. `Wrap`: breaks onto new lines. `Grid`, `Span`: cells.
 - `Dock`: edges around a body. `Fit`: the child for the width. `Align`, `Center`, `Spacer`: placement.
 - `Box`, `Panel` (`kind="warning"`: a callout in the kind's color), `Rule` (`border="dashed"`...): borders,
-  titles, padding. `Viewport`: scrolling. `SplitPane`, `SplitPaneState`: two panes.
+  titles, padding. `Viewport`: scrolling (the wheel, shift+wheel sideways with `sideways=True`, and its
+  scrollbars dragged with the mouse). `SplitPane`, `SplitPaneState`: two panes.
 - `Collapsible`, `CollapsibleState`; `Tooltip`; `Layers`, `Modal`: drawing on top.
 - `Menu`, `MenuItem`, `MenuState`: menu bar or list with submenus. `Scope`: a view over a sub-model.
 
@@ -912,7 +913,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Graphics**
 
-- `Canvas`, `Plot`; `Image` (`protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`, `Pixels`;
+- `Canvas`, `Plot`; `Image` (PNG, GIF, PPM; `protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`,
+  `Pixels`;
   `QRCode`.
 - `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
@@ -933,7 +935,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Your own widgets**, in `tuitela.widget` (`from tuitela.widget import Node, Widget`)
 
 - `Node`, `Widget`, `Component`: the bases. `Buffer`, `Rect`: what `_render` gets. `frame_now`: animation.
-- `BrailleCanvas`, `Copies` (a click target that copies), `slide`, `area_text`, `decode_png`, `decode_ppm`.
+- `BrailleCanvas`, `Copies` (a click target that copies), `slide`, `area_text`, `decode_png`, `decode_gif`,
+  `decode_ppm`.
 
 ## Examples
 

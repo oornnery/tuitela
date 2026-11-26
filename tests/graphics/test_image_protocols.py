@@ -15,7 +15,7 @@ FLAG = Bitmap.from_rows([[RED, RED, BLUE], [RED, BLUE, BLUE], [BLUE, BLUE, BLUE]
 _SIXEL = re.compile(r"\x1bP0;1;0q\"1;1;(\d+);(\d+)(.*)\x1b\\", re.DOTALL)
 _COLOR = re.compile(r"#(\d+);2;(\d+);(\d+);(\d+)")
 _TOKEN = re.compile(r"#(\d+)|!(\d+)(.)|([?-~])|(\$)|(-)")
-DETECTED = ("KITTY_WINDOW_ID", "TERM", "TERM_PROGRAM")
+DETECTED = ("KITTY_WINDOW_ID", "TERM", "TERM_PROGRAM", "WT_SESSION")
 
 
 def byte(percent: str) -> int:
@@ -97,6 +97,9 @@ def test_pixel_protocols_reserve_the_cells_and_register_one_overlay(protocol):
     ({"TERM_PROGRAM": "iTerm.app"}, "iterm2"),
     ({"TERM_PROGRAM": "iTerm.app", "KITTY_WINDOW_ID": "1"}, "kitty"),
     ({"TERM_PROGRAM": "WezTerm"}, "kitty"),
+    ({"WT_SESSION": "0f8e6c1a-5b2d-4c3e-9a7f-1d2e3f4a5b6c"}, "sixel"),  # Windows Terminal (also from WSL)
+    ({"WT_SESSION": "1", "TERM_PROGRAM": "WezTerm"}, "kitty"),  # a terminal started from Windows Terminal
+    ({"WT_SESSION": "1", "TERM_PROGRAM": "mintty"}, "iterm2"),
 ])
 def test_auto_picks_the_best_protocol_the_terminal_announces(monkeypatch, env, protocol):
     for name in DETECTED:

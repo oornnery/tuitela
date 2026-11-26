@@ -164,7 +164,7 @@ def _prompt_view(p: Prompt) -> Modal:
     return Modal(
         Text(p.question),
         Text(""),
-        Input(p.field, placeholder=p.placeholder, on_submit=_submitted, style="on $bg"),
+        Input(p.field, placeholder=p.placeholder, on_submit=_submitted, look="box"),
         Text(""),
         Help([("enter", "confirm"), ("esc", "cancel")], wrap=False),
         title=p.title,
