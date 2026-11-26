@@ -3,7 +3,8 @@
     uv run python examples/pomodoro.py
 
 Shows: a timer that only runs while the clock is on (`@update.every`), BigText, Progress with a gradient,
-a Slider to set the length, a toast at the end of each cycle and a question before quitting a running clock
+a Slider to set the length, a toast at the end of each cycle (top right, with a line that runs down with its
+time: `App(toasts="top-right", toast_bar=True)`) and a question before quitting a running clock
 (`App(confirm_quit=...)`).
 """
 
@@ -83,4 +84,4 @@ def view(m: Pomodoro):
 
 
 if __name__ == "__main__":
-    App(Pomodoro(), update, view, border="square", confirm_quit=quit_question).run()
+    App(Pomodoro(), update, view, border="square", confirm_quit=quit_question, toasts="top-right", toast_bar=True).run()

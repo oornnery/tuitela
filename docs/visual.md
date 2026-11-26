@@ -6,15 +6,18 @@ The Visual pages of the demo (`uv run tuitela`): what each one shows, how it loo
 
 ## Charts
 
-Charts: Progress (with smooth animation and gradient), Sparkline, BarChart and spinners.
+Charts: Progress (with smooth animation, gradient, a stack and its looks), Sparkline, BarChart and the
+named spinners.
 
 ![Charts](images/pages/visual-charts.gif)
 
 ```python
 Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
 Progress(0.45, stack=((0.25, "$warning"), (0.1, "$secondary")))   # used, cache, free
+Progress(0.6, look="line")    Progress(0.6, look="segments")   # look="bar" by default
 @update.every(0.08)        # new data; approach(m.value, target) eases toward it
 Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
+Spinner(kind="arc")   # also "line", "circle", "bounce", "grow", "pulse", "clock"
 ```
 
 Names in the sample: `BarChart`, `Progress`, `Sparkline`, `Spinner`.
@@ -99,7 +102,8 @@ The whole page: [tuitela/demo/pages/visual/nodes.py](../tuitela/demo/pages/visua
 
 ## Timers
 
-Timers: a stopwatch and a countdown (TimerState) that count by themselves, on_done, Gauge and Heatmap.
+Timers: a stopwatch and a countdown (TimerState) that count by themselves, on_done, Gauge, Heatmap, and
+Progress of tasks (Task) with their count, rate and ETA on the same clock.
 
 ![Timers](images/pages/visual-timers.gif)
 
@@ -108,9 +112,11 @@ watch: TimerState = TimerState()     timer: TimerState = TimerState(10)  # model
 m.set(watch=m.watch.toggle())         # start/pause; .reset(); no ticks in the model
 Timer(m.watch, big=True)             Timer(m.timer, on_done=ring)   # ring(m) at 0
 Gauge(m.timer.ratio(), label="elapsed")      Heatmap({date(2024, 1, 1): 3})
+copy: Task = Task("copy", total=120)          m.set(copy=m.copy.advance(6))
+Progress((m.copy, m.index), columns=("name", "bar", "count", "rate", "eta"))
 ```
 
-Names in the sample: `Gauge`, `Heatmap`, `Timer`, `TimerState`.
+Names in the sample: `Gauge`, `Heatmap`, `Progress`, `Task`, `Timer`, `TimerState`.
 
 The whole page: [tuitela/demo/pages/visual/timers.py](../tuitela/demo/pages/visual/timers.py).
 

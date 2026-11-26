@@ -5,6 +5,7 @@
     Tree(m.tree, on_pick=show, on_move=marked)           # ↑/↓, ←/→ close/open, enter, clicks, wheel
     Tree(file_roots("."), on_pick=open_node)             # the file system: folders load when they open
     Tree(json_tree(data)) / Tree(ast_tree(source))         # a JSON value, Python source
+    Tree(roots, guides="ascii")                           # the lines to the parent: bold, double, ascii, none
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from ...core.keys import PICK_KEYS, Click, row_step
 from ...core.state import Model, clamp
 from ...render.buffer import Buffer
 from ...render.node import UNSET, Node, Rect, Text, Widget, split_events
+from ...render.options import TreeGuides
 from ...render.style import StyleLike
 from ...render.text import str_width
 from ..common import empty_node
@@ -76,6 +78,14 @@ class TreeRow:
 # (the branch drawn before a row, what goes under it for its children), by [a level below the roots][the last
 # row of its level]: the roots have no branch
 BRANCHES = ((("", ""), ("", "")), (("├─ ", "│  "), ("└─ ", "   ")))
+GUIDE_CHARS = "├└│─"  # the characters of BRANCHES, and what each guide style draws instead
+GUIDES: dict[str, dict[int, int]] = {
+    "normal": {},
+    "bold": str.maketrans(GUIDE_CHARS, "┣┗┃━"),
+    "double": str.maketrans(GUIDE_CHARS, "╠╚║═"),
+    "ascii": str.maketrans(GUIDE_CHARS, "|`|-"),
+    "none": str.maketrans(GUIDE_CHARS, " " * len(GUIDE_CHARS)),
+}
 
 
 def flatten_tree(roots: Sequence[TreeNode], expanded: frozenset | set = frozenset(),
@@ -250,22 +260,27 @@ class Tree(Widget):
     enter, space or a click on the marked row opens/closes a folder (`on_toggle(model, node)`) or chooses a leaf
     (`on_pick(model, node)`); a click on another row marks it. The wheel moves the mark. Each time the mark
     moves to another row (keys, wheel, click) `on_move(model, node)` is called. With no rows it shows `empty`.
+    `guides` draws the lines from a node to its parent: "normal", "bold", "double", "ascii" or "none".
     Plain roots in a layout that does not give the tree its height (no `grow`, no `height`) need an `id` or
     `key`, so the App finds what is open before it measures the tree.
     """
 
-    __slots__ = ("_view", "empty")
+    __slots__ = ("_view", "empty", "guides")
     own_targets = True
 
     def __init__(self, roots: TreeState | Sequence[TreeNode], *, on_pick: Callable | None = None,
                  on_toggle: Callable | None = None, on_move: Callable | None = None, empty: str | Node = "",
-                 value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None, **layout) -> None:
+                 guides: TreeGuides = "normal", value: Any = UNSET, key: Hashable | None = None,
+                 style: StyleLike = None, **layout) -> None:
+        if guides not in GUIDES:
+            raise ValueError(f"Tree: guides must be one of {tuple(GUIDES)} (got {guides!r})")
         state = roots if isinstance(roots, TreeState) else TreeState(tuple(roots))
         if not isinstance(roots, TreeState) and key is None:
             key = layout.get("id")  # kept by the App: with an id it is found before it is measured
         super().__init__(style, state=state, key=key, value=value,
                          on={"pick": on_pick, "toggle": on_toggle, "move": on_move}, **layout)
         self.empty = empty
+        self.guides = guides
         self._view: Rows | None = None
 
     def wired(self) -> bool:
@@ -295,7 +310,7 @@ class Tree(Widget):
     def _list(self) -> Rows:
         if self._view is None:
             state = self.state
-            self._view = Rows(state.rows, state.index, render=partial(_row_text, state.expanded),
+            self._view = Rows(state.rows, state.index, render=partial(_row_text, state.expanded, GUIDES[self.guides]),
                               natural=_widest(state.rows, state.expanded), style=self.style, marker=" ",
                               focused=self.focused, id=self._tag())
         return self._view
@@ -317,10 +332,12 @@ def _icon(node: TreeNode, expanded: frozenset) -> str:
     return ("▾ " if node.id in expanded else "▸ ") if node.expandable else "  "
 
 
-def _row_text(expanded: frozenset, row: TreeRow) -> Text:
-    """A row as drawn: only the rows on screen are built, not every row of a big open tree."""
+def _row_text(expanded: frozenset, guides: dict[int, int], row: TreeRow) -> Text:
+    """A row as drawn: only the rows on screen are built, not every row of a big open tree. `guides` turns the
+    lines into another style (they keep their width)."""
     n = row.node
-    return Text((row.prefix, "$border"), (_icon(n, expanded), "$primary"), n.label, wrap=False)
+    prefix = row.prefix.translate(guides) if guides else row.prefix
+    return Text((prefix, "$border"), (_icon(n, expanded), "$primary"), n.label, wrap=False)
 
 
 def _row_width(row: TreeRow, expanded: frozenset) -> int:

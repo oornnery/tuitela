@@ -107,7 +107,7 @@ def window():
 def view(s: State):
     with Layers(grow=1):
         yield page(s)
-        yield Align(Toasts(NOTES, width=TOAST_WIDTH), "right", "bottom", margin=MARGIN)
+        yield Align(Toasts(NOTES, width=TOAST_WIDTH, bar=True), "right", "bottom", margin=MARGIN)
         if s.over == "card":
             yield Align(card(), "right", "top", margin=MARGIN, backdrop=True)
         if s.over == "window":
@@ -121,7 +121,7 @@ def view(s: State):
 
 PAGE = Page("Layers", "App", "Align with a margin and a backdrop, a Modal with no shadow, Toasts and ThemePicker as "
             "layers", view, '''
-Layers(page, Align(Toasts(items, width=34), "right", "bottom", margin=(1, 2)))
+Layers(page, Align(Toasts(items, bar=True), "right", "bottom", margin=(1, 2)))
 Align(card, "right", "top", margin=(1, 2), backdrop=True)     # darkens what is under
 Modal(Text("saved"), title="Done", width=44, shadow=False)    # a window in the middle
 ThemePicker(m.row, active=look.theme.name)     # what fx.pick_theme() opens

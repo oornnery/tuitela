@@ -1,4 +1,5 @@
-"""Themes: the palettes that ship with the library and the picker with preview."""
+"""Themes: the palettes that ship with the library and the picker with preview; the App's own keys (AppKeys),
+the keys panel (?) and the command palette (ctrl+p) among them."""
 
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ def pick(state):
 
 PAGE = Page("Themes", "App", "the library themes and the picker with preview", view, '''
 App(model, update, view, theme="nord", keys=AppKeys(theme="ctrl+t"))
+AppKeys(help="?", palette="ctrl+p")   # defaults: every key, grouped; run one by name
 return m, fx.pick_theme(on_pick=chosen)  # previews while moving; chosen(m, name)
 Theme("mine", bg="#101010", primary="#ff8800", ...)
 look.colors        # "truecolor", "256", "16" or "none"; look.set(colors="256")

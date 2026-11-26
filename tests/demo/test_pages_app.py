@@ -9,7 +9,8 @@ from tuitela.testing import Tester
 def test_layers_draws_the_toasts_stack_in_the_corner_by_hand(open_page):
     lines = open_page(layers.PAGE).screen().splitlines()
     top = next(i for i, line in enumerate(lines) if "─ Saved ─" in line)
-    assert "3 files written" in lines[top + 1] and "ctrl+z undoes ─┘" in lines[top + 2]
+    assert "3 files written" in lines[top + 1] and "━━━━" in lines[top + 2]  # bar=True: the time left
+    assert "ctrl+z undoes ─┘" in lines[top + 3]
     assert lines[top].rstrip().endswith("┐") and len(lines[top].rstrip()) == 120 - layers.MARGIN[1]
 
 

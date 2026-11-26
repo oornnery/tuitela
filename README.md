@@ -843,7 +843,9 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **App and model**
 
 - `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
-  theme picker, screenshot, recording). `run_inline`: a small app below the prompt.
+  theme picker, `?` help panel with every active key, `ctrl+p` command palette, screenshot, recording).
+  `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left. `run_inline`: a
+  small app below the prompt.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
@@ -880,14 +882,19 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Data**
 
-- `List`, `ListState` (`multi=True` for checkboxes); `Table`, `TableState` (sort, edit, drag rows).
-- `Tree`, `TreeNode`, `TreeState`, with `file_roots`, `json_tree` and `ast_tree`.
-- `Tabs`; `Finder`, `FinderState`, `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code`.
+- `List`, `ListState` (`multi=True` for checkboxes; `ListGroup` headers and `None` separators, `disabled=`,
+  `filter=True`); `Table`, `TableState` (sort, edit, drag rows; `cursor="cell"` or `"column"`, `fixed_columns=`,
+  `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+- `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
+- `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+  `fuzzy_match`; `Log`, `LogState`; `Markdown`; `Code` (`marks=` in the gutter).
+- `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).
 
 **Feedback**
 
-- `Progress`, `Spinner`, `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
-- `BigText`, `Shimmer`, `Diff`, `Paginator`, `Stepper`.
+- `Progress` (`look="line"` or `"segments"`; `Task` rows with count, rate and ETA), `Spinner` (`kind="arc"`...),
+  `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+- `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
 **Frame**

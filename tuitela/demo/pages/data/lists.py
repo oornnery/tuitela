@@ -1,13 +1,18 @@
-"""Lists: List with a custom render and search; a Tree that opens and closes."""
+"""Lists: a List with a custom render, group headers, a separator, a sold-out item the mark skips and its own
+filter (type to narrow it, esc clears); a Tree that opens and closes, with its guide lines in each style."""
 
 from __future__ import annotations
 
-from .... import List, Model, Panel, Row, Text, Tree, TreeNode, Update
+from .... import List, ListGroup, Model, Panel, Row, Text, Tree, TreeNode, Update
+from ....render.options import TreeGuides
 from ...page import Page, Searched
 
-FRUITS = (("Apple", "red", "$error"), ("Banana", "yellow", "$warning"), ("Grape", "purple", "$secondary"),
-          ("Lime", "green", "$success"), ("Blueberry", "blue", "$primary"), ("Pear", "green", "$success"),
-          ("Orange", "orange", "$warning"), ("Blackberry", "purple", "$secondary"), ("Kiwi", "green", "$success"))
+FRUITS = (ListGroup("Sweet"), ("Apple", "red", "$error"), ("Banana", "yellow", "$warning"),
+          ("Grape", "purple", "$secondary"), ("Blueberry", "blue", "$primary"), ("Pear", "green", "$success"),
+          ("Orange", "orange", "$warning"), ("Blackberry", "purple", "$secondary"), None, ListGroup("Sour"),
+          ("Lime", "green", "$success"), ("Kiwi", "green", "$success"))
+SOLD_OUT = ("Pear",)
+GUIDES: tuple[TreeGuides, ...] = ("normal", "bold", "double", "ascii", "none")
 FILES = (
     TreeNode("tuitela", (TreeNode("app.py"), TreeNode("style.py"), TreeNode("layout.py"),
                       TreeNode("demo", (TreeNode("app.py"), TreeNode("pages")))),),
@@ -18,15 +23,21 @@ FILES = (
 
 class State(Model):
     chosen: str = "—"
+    guides: TreeGuides = "normal"
     search: Searched = Searched("")  # the latest search text (/)
 
 
 def found(s: State) -> list:
-    return [f for f in FRUITS if s.search.matches(f[0], f[1])]
+    """The fruits the search finds; the headers and the separator stay."""
+    return [f for f in FRUITS if not isinstance(f, tuple) or s.search.matches(f[0], f[1])]
 
 
 def fruit_text(f) -> Text:
     return Text(("● ", f[2]), f[0], (f"  {f[1]}", "$muted"))
+
+
+def sold_out(f) -> bool:
+    return f[0] in SOLD_OUT
 
 
 def pick_fruit(s: State, fruit) -> State:
@@ -45,18 +56,25 @@ def searched(s: State, msg: Searched) -> State:
     return s.set(search=msg)
 
 
+@update.key("ctrl+g", help="next tree guides")
+def next_guides(s: State) -> State:
+    return s.set(guides=GUIDES[(GUIDES.index(s.guides) + 1) % len(GUIDES)])
+
+
 def view(s: State):
     fruits = found(s)
     with Row(gap=1, grow=1):
-        with Panel(title=f"List ({len(fruits)})", grow=1):
-            yield List(fruits, render=fruit_text, on_pick=pick_fruit, empty="nothing found")
-        with Panel(title="Tree", grow=1):
-            yield Tree(FILES, on_pick=pick_file)
-            yield Text(f"chosen: {s.chosen}", style="$muted")
+        with Panel(title=f"List ({sum(isinstance(f, tuple) for f in fruits)})", grow=1):
+            yield List(fruits, render=fruit_text, disabled=sold_out, filter=True, on_pick=pick_fruit,
+                       empty="nothing found")
+        with Panel(title=f"Tree · {s.guides}", grow=1):
+            yield Tree(FILES, guides=s.guides, on_pick=pick_file, id="files")
+            yield Text(f"chosen: {s.chosen} · ctrl+g: guides", style="$muted")
 
 
-PAGE = Page("Lists", "Data", "List with a custom render, search and Tree", view, '''
+PAGE = Page("Lists", "Data", "List with a custom render, groups and a filter; Tree", view, '''
 List(fruits, render=fruit_text, on_pick=pick)   # the App keeps mark and scroll
-Tree(roots, on_pick=pick_file)    # → ← open and close; enter on a leaf picks it
-def pick(m, fruit): ...       # ↑/↓ j/k home/end pgup/pgdn and the wheel: no code
+List((ListGroup("Sweet"), APPLE, None, PEAR), disabled=sold_out, filter=True)
+Tree(roots, on_pick=pick_file, guides="bold")    # → ← open and close; enter picks
+def pick(m, fruit): ...       # ↑/↓ home/end pgup/pgdn and the wheel: no code
 ''', State(), update, searchable=True)

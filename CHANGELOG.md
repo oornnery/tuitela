@@ -6,6 +6,21 @@ change in any minor version.
 ## [Unreleased]
 
 ### Added
+- `Table`: `cursor="cell"` or `"column"` (the arrows move a cell or a column; `on_pick` gets `(row, column)` or
+  the column), sideways scrolling, `fixed_columns=` and `fixed_rows=`, a `footer=` row, `widths=` per column and
+  `grid=` ("none", "header" as before, "lines", "full", "rounded").
+- `List`: `ListGroup` headers and `None` separators among the items, `disabled=` items the mark skips, and
+  `filter=True` (a fuzzy filter line on top). `Tree(guides=)`: "normal", "bold", "double", "ascii" or "none".
+- `Progress` of tasks: `Task` (`advance`, `rate`, `eta`) and `Progress(task)` or `Progress((t1, t2))` with aligned
+  columns (`columns=`: name, bar, count, percent, rate, eta, elapsed); `look="line"` and `look="segments"`.
+- `Spinner(kind=)`: dots, line, arc, circle, bounce, grow, pulse, clock. `Diff(side_by_side=True)`.
+  `Code(marks={line: "error"})`: error, warning, added and removed marks in the gutter.
+- `Pretty(value)` (any Python value, indented when it does not fit), `Traceback(exc)` and `Bullets(items,
+  marker=)` (•, 1., a., i., nested).
+- The App's help panel and command palette: `AppKeys(help="?", palette="ctrl+p")` (both on by default, only when
+  the app does not take those keys). The footer shows "? help".
+- `Tabs(body=)` draws the active tab's page with the tabs; `Tabs(look="box" | "pill", vertical=True)`.
+- `App(toasts=)` places the toasts (corners, top or bottom) and `App(toast_bar=True)` shows the time each has left.
 - A view (and a `Component.build`) can be a generator: what it yields is a column, `None` left out. Inside it,
   `with Row(...):`, `Col`, `Box`, `Panel`, `Grid`, `Wrap`, `Layers`, `Align`/`Center`, `Viewport`, `Modal` and `Dock`
   (the body) take the nodes yielded in their block. Anywhere a node goes, a generator is a column.
