@@ -1,9 +1,11 @@
-"""Log view: a LogState written by a timer; levels filter the view, scrolling up stops following the end."""
+"""Log view: a LogState written by a timer; levels filter the view, scrolling up stops following the end. Beside
+it, Traceback draws a caught exception as Python prints it, colored: its frames, their code and the cause."""
 
 from __future__ import annotations
 
 from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap
 from ....render.options import LogLevel
+from ....widgets.data.pretty import Traceback
 from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines
@@ -13,6 +15,32 @@ EVENTS: tuple[tuple[str, LogLevel], ...] = (
     ("file saved", "success"), ("retrying the upload", "debug"),
 )
 LEVELS = ("debug", "info", "success", "warning", "error")
+TRACEBACK_WIDTH = 58  # the panel with the caught exception: a frame's file:line in name on one line
+
+
+def parse_port(text: str) -> int:
+    if not text.isdigit():
+        raise ValueError(f"not a port: {text!r}")
+    return int(text)
+
+
+def load_config() -> int:
+    try:
+        return parse_port("eighty")
+    except ValueError as exc:
+        raise RuntimeError("bad config") from exc
+
+
+def failure() -> BaseException:
+    """A real exception, caught, for Traceback to draw."""
+    try:
+        load_config()
+    except RuntimeError as exc:
+        return exc
+    return RuntimeError("the config loaded")
+
+
+FAILURE = failure()
 
 
 class State(Model):
@@ -45,8 +73,11 @@ def view(s: State):
         with Wrap(gap=2, line_gap=1):
             for level in LEVELS:
                 yield Checkbox(level in s.levels, level, on_change=toggle_level, value=level)
-        with Panel(title=f"Log · {len(s.log)} lines", grow=1):
-            yield Log(s.log, timestamps=s.stamps, levels=s.levels)
+        with Row(gap=1, grow=1):
+            with Panel(title=f"Log · {len(s.log)} lines", grow=1):
+                yield Log(s.log, timestamps=s.stamps, levels=s.levels)
+            with Panel(title="Traceback(exc)", width=TRACEBACK_WIDTH):
+                yield Traceback(FAILURE)
         yield Text(status, style="$muted")
 
 
@@ -69,4 +100,5 @@ log: LogState = LogState(max_lines=500)               # in the model
 m.set(log=m.log.write("disk almost full", level="warning"))
 Log(m.log, timestamps=True, levels={"warning", "error"})   # ↑/↓ scroll, end follows
 @update.every(0.5, when="running")                    # a timer that writes lines
+Traceback(exc)                                        # frames, code lines and cause
 ''', State(), update)

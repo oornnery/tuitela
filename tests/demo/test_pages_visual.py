@@ -127,6 +127,19 @@ def test_timers_count_by_themselves_and_the_countdown_rings(open_page, clock):
     assert t.model.watch == TimerState() and not t.model.timer.running
 
 
+def test_timers_tasks_show_their_count_rate_and_eta_until_they_finish(open_page, clock):
+    t = open_page(timers.PAGE)
+    t.press("t")
+    assert t.model.working
+    clock.now += 2
+    t.tick()
+    copy = next(line for line in t.screen().splitlines() if "copy " in line)
+    assert "6/120" in copy and "3.0/s" in copy and "00:38" in copy  # 114 left at 3 a second
+    for _ in range(int(max(task.total for task in timers.TASKS))):
+        t.tick()
+    assert all(task.finished for task in t.model.tasks) and not t.model.working
+
+
 def test_animations_play_on_the_clock_and_restart(open_page, clock):
     t = open_page(animations.PAGE)
     assert "  0%" in t.screen()
