@@ -26,3 +26,6 @@ NodeShape = Literal["box", "round", "diamond", "circle"]  # GraphNode
 EdgeKind = Literal["arrow", "line", "dotted", "thick"]  # GraphEdge
 Direction = Literal["down", "right", "up", "left"]  # Graph
 Ease = Literal["linear", "in", "out", "in_out", "bounce"]  # Tween
+TableCursor = Literal["row", "cell", "column"]  # Table: what the arrows move and `on_pick` reports
+TableGrid = Literal["none", "header", "lines", "full", "rounded"]  # Table: the lines between the cells
+TreeGuides = Literal["normal", "bold", "double", "ascii", "none"]  # Tree: the lines that join a node to its parent

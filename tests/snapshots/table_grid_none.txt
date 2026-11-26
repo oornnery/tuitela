@@ -1,0 +1,4 @@
+name  age  city
+ana   31   Recife
+bia   7    Natal
+2     38

@@ -6,6 +6,8 @@
     Table(m.rows, editable=True, on_edit=save_cell)               # enter or a click on the marked cell edits it
     Table.from_records([{"name": "ana", "age": 31}])              # dicts or dataclasses; numbers on the right
     Table.from_csv(Path("data.csv"), zebra=True)                  # or the CSV text
+    Table(m.rows, cursor="cell", on_pick=show)                    # show(m, (row, column)); "column": the index
+    Table(m.rows, grid="full", fixed_columns=1, footer=TOTALS)    # boxed cells, a column that stays, a last row
 """
 
 from __future__ import annotations
@@ -15,20 +17,35 @@ import io
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import asdict, field, is_dataclass
 from functools import lru_cache
-from itertools import zip_longest
+from itertools import chain, zip_longest
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple, get_args
 
 from ...core.drag import DRAGGED, DROP, DROP_MARKER
 from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release, row_step
 from ...core.state import Field, Model, clamp
 from ...render.buffer import Buffer, CellStyle
-from ...render.geometry import first_shown
 from ...render.node import UNSET, Node, Rect, Widget, split_events
-from ...render.style import UNDERLINE, Style, StyleLike, as_style
+from ...render.options import Border, TableCursor, TableGrid
+from ...render.style import BORDERS, UNDERLINE, Style, StyleLike, as_style, default_border
 from ...render.text import str_width, truncate
 from ..common import SELECTED, empty_node
 from ..input.field import Input
+from .cells import (
+    BOTTOM,
+    EDGE_LEAD,
+    EDGE_SEP,
+    EDGE_TRAIL,
+    GRIDS,
+    LINES,
+    MIDDLE,
+    RULE,
+    TOP,
+    leftmost,
+    place_columns,
+    row_window,
+    rule,
+)
 
 WIDTH_SAMPLE = 500  # rows measured to decide the column widths
 MAX_CELL_WIDTH = 40
@@ -36,8 +53,11 @@ WIDTH_CACHE = 16
 CELL_WIDTH_CACHE = 8192  # cell texts whose width is kept
 ALIGNS = ("left", "right", "center")
 DRAG_PAD = 2  # columns before a draggable Table's cells: the drop marker and a space
-HEADER_ROWS = 2  # the header and the line under it
 EDIT_KEY = "enter"
+CURSORS = get_args(TableCursor)
+CURSOR_HINTS = {"cell": (("↑/↓/←/→", "move"), ("enter", "select")), "column": (("←/→", "move"), ("enter", "select"))}
+BORDER_STYLE = Style(fg="$border")
+BAR = 5  # the vertical line in a border's characters
 ROW_TARGET, CELL_TARGET = 2, 3  # click targets: (tag, position) for a row, (tag, position, column) for a cell
 # (rows id, count, headers) -> ((first, last row), widths).
 # shortcut: replacing a middle row of a list without changing its size does not remeasure;
@@ -227,12 +247,22 @@ class TableState(Model):
         return self.set(editing=editing.handle(msg))
 
 
+class Placed(NamedTuple):
+    """Where one frame draws the columns of a Table."""
+
+    slots: tuple[tuple[int, int, int], ...]  # (column, x, width) of each column shown
+    stops: tuple[int, ...]  # x of each line between columns of a full grid (the edges first and last), else ()
+    x: int  # where the table starts, after the drag pad
+    border: Border  # the characters of a full grid
+
+
 class Table(Widget):
     """Table with header, marked row, stripes and sort indicator.
 
         Table(rows, columns=("name", "age"), on_pick=show)       # the App keeps the marked row and the sort
         Table(m.rows, on_pick=show, on_sort=sorted_by)            # m.rows: a TableState
         Table(m.rows, editable=True, on_edit=save_cell)             # save_cell(m, (row, column, text))
+        Table(m.rows, cursor="cell", grid="full", fixed_columns=1, footer=("total", "38"))
 
     enter, space or a click on the marked row calls `on_pick(model, row)`; a click on a header sorts by that
     column (again: the other direction) and calls `on_sort(model, (column, descending))`. With `editable=True`,
@@ -240,10 +270,20 @@ class Table(Widget):
     enter saves and calls `on_edit(model, (row, column, text))` (`row`: the position in the rows given), esc
     cancels. `align` sets each column's alignment: "left", "right" or "center". A `TableState(...,
     draggable=True)` lets the rows be dragged to another place. With no rows, `empty` shows under the header.
+
+    `cursor` says what is marked: "row" (one row), "cell" (the four arrows move one cell; `on_pick` gets
+    `(row, column)`) or "column" (←/→ move the column, ↑/↓ scroll the rows; `on_pick` gets the column index).
+    The column is `TableState.column`. Columns wider than the room scroll sideways: they follow the marked cell or
+    column, and in a row table ←/→ scroll them (only when they do not all fit, so the keys reach the app
+    otherwise). `fixed_columns` and `fixed_rows` keep the first columns and rows in place while the rest scroll.
+    `footer` is a row of cells under the rows, drawn like the header. `widths` gives each column its width, or
+    None to measure it. `grid`: "header" (a line under the header), "none", "lines" (also between the rows),
+    "full" (every cell boxed, with the characters of `look.border`) or "rounded".
     """
 
-    __slots__ = ("align", "columns", "editable", "empty", "gap", "header_style", "rows", "selected", "selected_style",
-                 "sorted_by", "zebra")
+    __slots__ = ("_limits", "align", "columns", "cursor", "editable", "empty", "fixed_columns", "fixed_rows",
+                 "footer", "gap", "grid", "header_style", "rows", "selected", "selected_style", "sizes", "sorted_by",
+                 "zebra")
     own_targets = True
 
     def __init__(
@@ -255,6 +295,12 @@ class Table(Widget):
         on_sort: Callable | None = None,
         on_edit: Callable | None = None,
         editable: bool = False,
+        cursor: TableCursor = "row",
+        grid: TableGrid = "header",
+        fixed_columns: int = 0,
+        fixed_rows: int = 0,
+        footer: Sequence[Any] | None = None,
+        widths: Sequence[int | None] | None = None,
         value: Any = UNSET,
         key: Hashable | None = None,
         style: StyleLike = None,
@@ -269,8 +315,8 @@ class Table(Widget):
         state = data if isinstance(data, TableState) else TableState(tuple(columns or ()), tuple(data))
         super().__init__(style, state=state, key=key, value=value,
                          on={"pick": on_pick, "sort": on_sort, "edit": on_edit}, **layout)
-        if align is not None and (len(align) != len(state.columns) or any(a not in ALIGNS for a in align)):
-            raise ValueError(f"Table: align needs one value per column, among {ALIGNS} (got {align!r})")
+        _check_columns(len(state.columns), align, widths, footer)
+        _check_looks(cursor, grid, editable)
         self.align = align
         self.header_style = as_style(header_style)
         self.selected_style = as_style(selected_style)
@@ -278,6 +324,14 @@ class Table(Widget):
         self.zebra = zebra
         self.empty = empty
         self.editable = editable
+        self.cursor = cursor
+        self.grid = grid
+        self.fixed_columns = max(0, fixed_columns)
+        self.fixed_rows = max(0, fixed_rows)
+        self.footer = None if footer is None else tuple(footer)
+        self.sizes = None if widths is None else tuple(widths)
+        # how far the last frame could scroll (columns, rows): the keys stop there, so none is lost past the end
+        self._limits = (0, 0)
         self._sync()
 
     @classmethod
@@ -300,10 +354,16 @@ class Table(Widget):
 
     # ------------------------------------------------------------ state and routing
 
+    @property
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        if self.state.editing is None and self.cursor in CURSOR_HINTS:
+            return CURSOR_HINTS[self.cursor]
+        return super().hints
+
     def _sync(self) -> None:
         state = self.state
         self.columns, self.rows, self.sorted_by = state.columns, state.rows, state.sort
-        self.selected = state.index if state.rows else None
+        self.selected = state.index if state.rows and self.cursor == "row" else None
 
     def wired(self) -> bool:
         return self.pinned is None  # always: navigated with the keys even without callbacks
@@ -333,11 +393,18 @@ class Table(Widget):
         if isinstance(msg, (MouseMove, Release)):
             return state.dragging is not None
         name = getattr(msg, "name", None)
-        if state.editing is None and self.editable and (name in SIDE_STEPS or name == EDIT_KEY):
-            return True
-        if state.editing is None and name in PICK_KEYS and "pick" not in self.on:
-            return False
+        if state.editing is None:
+            if name in SIDE_STEPS:
+                return self._follows() or self._limits[0] > 0
+            if self.editable and name == EDIT_KEY:
+                return True
+            if name in PICK_KEYS and "pick" not in self.on:
+                return False
         return state.handles(msg)
+
+    def _follows(self) -> bool:
+        """True when ←/→ move a marked column the view follows; False when they only scroll a row table."""
+        return self.cursor != "row" or self.editable
 
     def _dragging(self, state: TableState, msg: MouseMove | Release) -> TableState:
         """A row being dragged: the row under the pointer while it moves (never the header), the drop when
@@ -354,13 +421,33 @@ class Table(Widget):
             return self._click(state, self._place(msg.target))
         if isinstance(msg, (MouseMove, Release)):
             return self._dragging(state, msg), ()
-        name = getattr(msg, "name", None)
-        if state.editing is None and self.editable:
-            if name in SIDE_STEPS:
-                return state.set(column=state.column + SIDE_STEPS[name]), ()
-            if name == EDIT_KEY:
-                return state.edit(), ()
+        if state.editing is None:
+            done = self._key(state, getattr(msg, "name", None), msg)
+            if done is not None:
+                return done
         return split_events(state.handle(msg))
+
+    def _key(self, state: TableState, name: str | None, msg: Any) -> tuple[TableState, Events] | None:
+        """A key the cursor or the editing changes; None: the state takes it as in a row table."""
+        if name in SIDE_STEPS:
+            column = state.column + SIDE_STEPS[name]
+            return state.set(column=column if self._follows() else min(column, self._limits[0])), ()
+        if self.editable and name == EDIT_KEY:
+            return state.edit(), ()
+        if self.cursor == "row":
+            return None
+        if name in PICK_KEYS:
+            return state, ((("pick", self._picked(state)),) if state.rows else ())
+        step = row_step(msg, state.index, len(state.rows))
+        if self.cursor == "column" and step is not None:  # ↑/↓ scroll the rows, up to where the last one shows
+            return state.to(min(step, self._limits[1])), ()
+        return None
+
+    def _picked(self, state: TableState) -> Any:
+        """What `on_pick` gets: the row, `(row, column)` or the column index."""
+        if self.cursor == "cell":
+            return state.current, state.column
+        return state.column if self.cursor == "column" else state.current
 
     def _click(self, state: TableState, place: tuple[Any, ...] | None) -> tuple[TableState, Events]:
         if state.editing is not None:
@@ -373,14 +460,21 @@ class Table(Widget):
             new = state.sort_by(place[1])
             return new, (("sort", new.sort),)
         position, column = place
-        if self.editable and position == state.index and column in (None, state.column):
+        if self.cursor == "column":
+            return (state, (("pick", column),)) if column == state.column else (state.set(column=column), ())
+        return self._click_row(state, position, column)
+
+    def _click_row(self, state: TableState, position: int, column: int | None) -> tuple[TableState, Events]:
+        """A click on a row (or one of its cells): it marks it; on the marked one it picks or edits."""
+        hit = position == state.index and column in (None, state.column)
+        if self.editable and hit:
             return state.edit(), ()
-        events: Events = (("pick", state.current),) if position == state.index and not self.editable else ()
+        events: Events = (("pick", self._picked(state)),) if hit else ()
         moved = state.set(index=position, column=state.column if column is None else column,
                           dragging=position if state.draggable else None)
         return moved, events
 
-    # ------------------------------------------------------------ drawing
+    # ------------------------------------------------------------ measuring
 
     def _headers(self) -> list[str]:
         out = list(self.columns)
@@ -405,41 +499,128 @@ class Table(Widget):
         _WIDTHS[key] = (ends, widths)
         return widths
 
+    def _sizes(self) -> list[int]:
+        """The width of each column: the one given in `widths`, else the measured one (the footer counts)."""
+        measured = self._widths()
+        if self.footer is not None:
+            measured = [max(w, str_width(_text(cell))) for w, cell in zip_longest(measured, self.footer)]
+        if self.sizes is None:
+            return measured
+        return [w if w is not None else m for w, m in zip(self.sizes, measured, strict=False)]
+
+    def _spacing(self) -> tuple[int, int, int]:
+        """Columns before the first cell, between two cells and after the last one."""
+        return (EDGE_LEAD, EDGE_SEP, EDGE_TRAIL) if LINES[self.grid].edges else (0, self.gap, 0)
+
     def _pad(self) -> int:
         return DRAG_PAD if self.state.draggable else 0
 
-    def _measure(self, max_w: int) -> tuple[int, int]:
-        ws = self._widths()
-        body = len(self.rows) if self.rows or not self.empty else empty_node(self.empty).measure(max_w)[1]
-        return self._pad() + sum(ws) + self.gap * (len(ws) - 1), body + HEADER_ROWS
+    def _head(self) -> int:
+        """Lines over the rows: the top edge, the header, the line under it."""
+        lines = LINES[self.grid]
+        return lines.edges + 1 + lines.rules
 
-    def _line(self, buf: Buffer, y: int, rect: Rect, cells: Sequence[Any], widths: list[int], cs) -> None:
-        line = Rect(rect.x, y, rect.w, 1)
-        x = rect.x
-        for i, (cell, w) in enumerate(zip(cells, widths, strict=False)):  # a row with fewer cells is accepted
-            text = truncate(_text(cell), w)
-            free = w - str_width(text)
-            how = self.align[i] if self.align else "left"
-            buf.put(x + (free if how == "right" else free // 2 if how == "center" else 0), y, text, cs, line)
-            x += w + self.gap
+    def _foot(self) -> int:
+        """Lines under the rows: the line over the footer, the footer, the bottom edge."""
+        lines = LINES[self.grid]
+        return (lines.rules + 1 if self.footer is not None else 0) + lines.edges
+
+    def _measure(self, max_w: int) -> tuple[int, int]:
+        ws = self._sizes()
+        lead, sep, trail = self._spacing()
+        w = self._pad() + lead + sum(ws) + sep * max(0, len(ws) - 1) + trail
+        if not self.rows and self.empty:
+            return w, self._head() + empty_node(self.empty).measure(max_w)[1]
+        count = len(self.rows)
+        return w, self._head() + count + LINES[self.grid].between * max(0, count - 1) + self._foot()
+
+    # ------------------------------------------------------------ drawing
+
+    def _placed(self, rect: Rect) -> Placed:
+        """The columns this frame shows: the fixed ones, then the scrolled ones from where the scroll is."""
+        widths = self._sizes()
+        lead, sep, trail = self._spacing()
+        x = rect.x + self._pad()
+        fixed = min(self.fixed_columns, len(widths))
+        room = rect.x + rect.w - x - lead - trail - sum(widths[:fixed]) - sep * fixed
+        last = len(widths) - 1
+        limit = leftmost(widths, fixed, room, sep, last) - fixed if widths else 0
+        if not widths:
+            first = fixed
+        elif self._follows():
+            first = leftmost(widths, fixed, room, sep, min(self.state.column, last))
+        else:
+            first = fixed + min(self.state.column, limit)
+        self._limits = (limit, self._limits[1])
+        slots = place_columns(widths, fixed, first, x + lead, rect.x + rect.w, sep)
+        stops = (slots[0][1] - lead, *(cx + w + 1 for _, cx, w in slots)) if lead and slots else ()
+        return Placed(slots, stops, x, "rounded" if self.grid == "rounded" else default_border())
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
-        if rect.h <= HEADER_ROWS:
+        lines = LINES[self.grid]
+        if rect.h <= self._head():
             return
-        widths = self._widths()
-        pad = self._pad()
-        cells = Rect(rect.x + pad, rect.y, max(0, rect.w - pad), rect.h)
-        self._line(buf, rect.y, cells, self._headers(), widths, (self.style | self.header_style).cell)
+        placed = self._placed(rect)
+        y = rect.y
+        if lines.edges:
+            self._rule(buf, y, rect, placed, TOP)
+            y += 1
+        self._line(buf, y, rect, placed, self._headers(), (self.style | self.header_style).cell)
         tag = self._tag()
-        x = cells.x
-        for i, w in enumerate(widths):
-            buf.regions.append(((tag, "header", i), Rect(x, rect.y, w, 1)))
-            x += w + self.gap
-        buf.put(rect.x, rect.y + 1, "─" * rect.w, (self.style | Style(fg="$border")).cell, rect)
+        for c, x, w in placed.slots:
+            buf.regions.append(((tag, "header", c), Rect(x, y, w, 1)))
+        y += 1
+        if lines.rules:
+            self._rule(buf, y, rect, placed, MIDDLE)
+            y += 1
         if not self.rows and self.empty:
-            empty_node(self.empty).render(buf, Rect(rect.x, rect.y + HEADER_ROWS, rect.w, rect.h - HEADER_ROWS))
+            empty_node(self.empty).render(buf, Rect(rect.x, y, rect.w, rect.y + rect.h - y))
             return
-        self._body(buf, rect, cells, widths, tag)
+        y = self._body(buf, rect, placed, y, rect.y + rect.h - self._foot())
+        self._bottom(buf, rect, placed, y)
+
+    def _rule(self, buf: Buffer, y: int, rect: Rect, placed: Placed, kind: int) -> None:
+        """A line across the table: plain, or with the joints of a full grid."""
+        cs = (self.style | BORDER_STYLE).cell
+        if not placed.stops:
+            buf.put(rect.x, y, RULE * rect.w, cs, rect)
+            return
+        x = placed.x
+        buf.put(x, y, rule(kind, [s - x for s in placed.stops], placed.stops[-1] + 1 - x, placed.border), cs, rect)
+
+    def _bottom(self, buf: Buffer, rect: Rect, placed: Placed, y: int) -> None:
+        """Under the rows: the footer (with the line over it) and the bottom edge."""
+        lines = LINES[self.grid]
+        if self.footer is not None:
+            if lines.rules:
+                self._rule(buf, y, rect, placed, MIDDLE)
+                y += 1
+            self._line(buf, y, rect, placed, self.footer, (self.style | self.header_style).cell)
+            y += 1
+        if lines.edges:
+            self._rule(buf, y, rect, placed, BOTTOM)
+
+    def _line(self, buf: Buffer, y: int, rect: Rect, placed: Placed, cells: Sequence[Any], cs: CellStyle,
+              marked: tuple[int, CellStyle] | None = None) -> None:
+        """One line of cells (the header, a row, the footer) with the lines between them of a full grid.
+        `marked`: (column, style) of the cell drawn in its own style."""
+        line = Rect(rect.x, y, rect.w, 1)
+        for column, x, w in placed.slots:
+            style = cs
+            if marked is not None and column == marked[0]:
+                style = marked[1]
+                buf.fill(Rect(x, y, min(w, max(0, line.x + line.w - x)), 1), " ", style)
+            text = truncate(_text(cells[column] if column < len(cells) else None), w)  # fewer cells are accepted
+            buf.put(x + self._indent(column, w - str_width(text)), y, text, style, line)
+        if placed.stops:
+            bar = _bar(cs, (self.style | BORDER_STYLE).cell[0])
+            for stop in placed.stops:
+                buf.put(stop, y, BORDERS[placed.border][BAR], bar, line)
+
+    def _indent(self, column: int, free: int) -> int:
+        """Where the text of a cell starts, by the alignment of its column, given the `free` room of the cell."""
+        how = self.align[column] if self.align else "left"
+        return free if how == "right" else free // 2 if how == "center" else 0
 
     def _drops(self) -> tuple[int | None, int | None]:
         state = self.state
@@ -461,38 +642,85 @@ class Table(Widget):
             return self.selected_style
         return Style(bg="$surface", bold=True)
 
-    def _body(self, buf: Buffer, rect: Rect, cells: Rect, widths: list[int], tag: Hashable) -> None:
-        body_h = rect.h - HEADER_ROWS
-        offset = first_shown(self.selected or 0, body_h)
-        state = self.state
+    def _body(self, buf: Buffer, rect: Rect, placed: Placed, y: int, end: int) -> int:
+        """The rows that fit from line `y` to `end` (the fixed ones first); the line under the last one."""
+        between = int(LINES[self.grid].between)
+        fit = max(0, (end - y + between) // (1 + between))
+        count = len(self.rows)
+        pinned, start, limit = row_window(self.state.index, count, self.fixed_rows, fit, self.cursor != "column")
+        self._limits = (self._limits[0], limit)
+        for n, idx in enumerate(chain(range(pinned), range(start, min(count, start + fit - pinned)))):
+            if n and between:
+                self._rule(buf, y, rect, placed, MIDDLE)
+                y += 1
+            self._row(buf, rect, placed, y, idx)
+            y += 1
+        return y
+
+    def _row(self, buf: Buffer, rect: Rect, placed: Placed, y: int, idx: int) -> None:
+        """One row: its style (marked, dragged, striped), its click targets, its cells."""
         dragged, target = self._drops()
         base = self.style.cell
-        for r, idx in enumerate(range(offset, min(len(self.rows), offset + body_h))):
-            y = rect.y + HEADER_ROWS + r
-            line = Rect(rect.x, y, rect.w, 1)
-            cs = self._row_style(idx, dragged, target, base)
-            if cs is not base:
-                buf.fill(line, " ", cs)
-            if idx == target and idx != dragged:
-                buf.put(line.x, y, DROP_MARKER, cs, line)
+        line = Rect(rect.x, y, rect.w, 1)
+        cs = self._row_style(idx, dragged, target, base)
+        if cs is not base:
+            buf.fill(line, " ", cs)
+        if idx == target and idx != dragged:
+            buf.put(line.x, y, DROP_MARKER, cs, line)
+        tag = self._tag()
+        if self.cursor == "row":
             buf.regions.append(((tag, idx), line))
-            self._line(buf, y, cells, state.shown(idx), widths, cs)
-            if self.editable and idx == self.selected:
-                self._cells(buf, y, cells, widths, tag, idx, state)
+        self._line(buf, y, rect, placed, self.state.shown(idx), cs, self._marked(idx))
+        if self.cursor != "row" or (self.editable and idx == self.selected):
+            self._cells(buf, y, rect, placed, tag, idx)
 
-    def _cells(self, buf: Buffer, y: int, rect: Rect, widths: list[int], tag: Hashable, idx: int,
-               state: TableState) -> None:
-        """The marked row of an editable table: each cell a target, the marked one underlined, the editor."""
-        x = rect.x
-        for c, w in enumerate(widths):
-            cell = Rect(x, y, min(w, max(0, rect.x + rect.w - x)), 1)
+    def _marked(self, idx: int) -> tuple[int, CellStyle] | None:
+        """(column, style) of the marked cell of row `idx` in a cell or column table."""
+        state = self.state
+        if self.cursor == "column" or (self.cursor == "cell" and idx == state.index):
+            return state.column, (self.style | self._marked_style()).cell
+        return None
+
+    def _cells(self, buf: Buffer, y: int, rect: Rect, placed: Placed, tag: Hashable, idx: int) -> None:
+        """Each cell of a row a click target; on the marked cell, the editor or (a row table) an underline."""
+        state = self.state
+        end = rect.x + rect.w
+        room = self._spacing()[1] - (EDGE_SEP - 1 if placed.stops else 0)  # after the cell: the editor's cursor
+        for c, x, w in placed.slots:
+            cell = Rect(x, y, min(w, max(0, end - x)), 1)
             buf.regions.append(((tag, idx, c), cell))
-            if c == state.column and state.editing is not None:
-                room = Rect(x, y, min(w + self.gap, max(0, rect.x + rect.w - x)), 1)  # the gap holds the cursor
-                Input(state.editing).pin(True).render(buf, room)
-            elif c == state.column and self.focused:
+            if idx != state.index or c != state.column:
+                continue
+            if state.editing is not None:
+                Input(state.editing).pin(True).render(buf, Rect(x, y, min(w + room, max(0, end - x)), 1))
+            elif self.focused and self.cursor == "row":
                 buf.recolor(cell, _underlined)
-            x += w + self.gap
+
+
+def _check_columns(count: int, align: Sequence[str] | None, widths: Sequence[int | None] | None,
+                   footer: Sequence[Any] | None) -> None:
+    """The options given per column have one value per column."""
+    if align is not None and (len(align) != count or any(a not in ALIGNS for a in align)):
+        raise ValueError(f"Table: align needs one value per column, among {ALIGNS} (got {align!r})")
+    if widths is not None and (len(widths) != count or any(w is not None and w < 1 for w in widths)):
+        raise ValueError(f"Table: widths needs one value per column, a width of 1 or more or None (got {widths!r})")
+    if footer is not None and len(footer) > count:
+        raise ValueError(f"Table: the footer has more cells than the {count} columns (got {footer!r})")
+
+
+def _check_looks(cursor: str, grid: str, editable: bool) -> None:
+    if cursor not in CURSORS:
+        raise ValueError(f"Table: cursor must be one of {CURSORS} (got {cursor!r})")
+    if editable and cursor == "column":
+        raise ValueError("Table: editable needs the cursor 'row' or 'cell'")
+    if grid not in GRIDS:
+        raise ValueError(f"Table: grid must be one of {GRIDS} (got {grid!r})")
+
+
+@lru_cache(maxsize=256)
+def _bar(cs: CellStyle, fg: Any) -> CellStyle:
+    """The line between two cells: the border color over the background of its row."""
+    return fg, cs[1], 0, None
 
 
 def _column_width(cells: tuple) -> int:
