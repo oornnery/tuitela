@@ -741,15 +741,17 @@ There are 13 built-in themes: `tokyo-night` (the default), `catppuccin-mocha`, `
 `solarized-light`. `ctrl+t` opens the theme picker with a live preview; `fx.pick_theme()` does the same from code.
 The color mode (truecolor, 256, 16, none) is detected and `NO_COLOR` is respected.
 
-The theme, the default border, the solid look and the color mode are the library's look, kept in one object,
-`look`. `App(theme=, border=)` is a shortcut for it; from an update, `fx.look(...)` changes it and draws the whole
-screen again.
+The theme, the default border, the solid look, the color mode and the default look of each widget with more than
+one (tabs, input, progress, spinner, table grid, tree guides, paginator) are the library's look, kept in one object,
+`look`. A widget's own option wins over it. `App(theme=, border=)` is a shortcut for it; from an update,
+`fx.look(...)` changes it and draws the whole screen again. The gallery's `L` opens a dialog with all of them.
 
 ```python
 from tuitela import fx, look
 
 look.set(theme="nord", border="rounded", solid=True, colors="256")
-print(look.theme.name, look.border, look.solid, look.colors)  # nord rounded True 256
+look.set(tabs="pill", input="box", grid="full", spinner="arc")  # every Tabs, Input... that does not say
+print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
 
 
 def go_dark(m: Stopwatch):
@@ -928,7 +930,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Text` (`badge="success"`: a chip), `markup`: styled text. `each`, `lazy`: cached subtrees. `render`,
   `render_to_string`, `save_frame`.
 - `Style`; `Theme`, `THEMES`.
-- `look`: the theme, the default border, the solid look and the color mode (`look.set(...)`, `look.theme`...).
+- `look`: the theme, the default border, the solid look, the color mode and each widget's default look
+  (`look.set(...)`, `look.theme`, `look.tabs`...).
 - `Tween`, `Spring` (a value that follows its target), `pulse`, `blend`, `gradient`.
 - `Pilot`: drives a running App (see [Testing](#testing)).
 
