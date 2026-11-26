@@ -1,9 +1,13 @@
-"""Log view: a LogState written by a timer; levels filter the view, scrolling up stops following the end."""
+"""Log view: a LogState written by a timer and by the `logging` module (a LogHandler, also from worker threads);
+levels filter the view, scrolling up stops following the end."""
 
 from __future__ import annotations
 
-from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap
+import logging
+
+from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap, fx
 from ....render.options import LogLevel
+from ....widgets.data.log import Logged, LogHandler
 from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines
@@ -13,6 +17,11 @@ EVENTS: tuple[tuple[str, LogLevel], ...] = (
     ("file saved", "success"), ("retrying the upload", "debug"),
 )
 LEVELS = ("debug", "info", "success", "warning", "error")
+LOGGER = logging.getLogger("tuitela.demo.logs")
+HANDLER = LogHandler()
+LOGGER.addHandler(HANDLER)  # a demo logger of its own: the records reach no other handler
+LOGGER.propagate = False
+LOGGER.setLevel(logging.DEBUG)
 
 
 class State(Model):
@@ -21,6 +30,7 @@ class State(Model):
     running: bool = True
     levels: frozenset = frozenset(LEVELS)
     stamps: bool = True
+    listening: bool = False  # the App runs HANDLER.listen (started by the first `l`)
 
 
 def toggle_level(s: State, level: str) -> State:
@@ -59,6 +69,24 @@ def write(s: State) -> State:
     return s.set(log=s.log.write(f"#{s.count + 1} {text}", level=level), count=s.count + 1)
 
 
+def records() -> None:
+    """A worker thread that writes with the `logging` module."""
+    LOGGER.info("worker started")
+    LOGGER.warning("disk %d%% full", 91)
+    LOGGER.error("upload failed")
+
+
+@update.key("l", help="log from a thread")
+def log_from_thread(s: State):
+    job = fx.work(records, name="records")
+    return s.set(listening=True), job if s.listening else [HANDLER.listen, job]
+
+
+@update.on(Logged)
+def logged(s: State, msg: Logged) -> State:
+    return s.set(log=s.log.write(f"{msg.logger}: {msg.text}", level=msg.level))
+
+
 @update.key("x", help="clear")
 def clear(s: State) -> State:
     return s.set(log=s.log.clear())
@@ -69,4 +97,6 @@ log: LogState = LogState(max_lines=500)               # in the model
 m.set(log=m.log.write("disk almost full", level="warning"))
 Log(m.log, timestamps=True, levels={"warning", "error"})   # ↑/↓ scroll, end follows
 @update.every(0.5, when="running")                    # a timer that writes lines
+logging.getLogger().addHandler(handler := LogHandler())   # records as Logged
+App(model, update, view, init=handler.listen)   # @update.on(Logged): m.log.write
 ''', State(), update)

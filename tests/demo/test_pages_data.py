@@ -15,6 +15,7 @@ from tuitela.demo.pages.data import (
     table,
     tabs,
 )
+from tuitela.widgets.data.log import Logged
 
 
 def test_lists_pick_from_the_list_and_the_tree(open_page):
@@ -94,6 +95,22 @@ def test_markdown_viewport_takes_the_focus_and_scrolls(open_page):
     assert t.screen() != top
     t.press("home")
     assert t.screen() == top
+
+
+def test_markdown_table_of_contents_goes_to_a_heading(open_page):
+    t = open_page(markdown.PAGE)
+    t.press("t")
+    assert "│    Lists     │" in t.screen()
+    t.press("down", "down", "enter")  # "Code"
+    assert "│ Code " in t.screen().splitlines()[1]
+
+
+def test_log_page_starts_listening_and_shows_logging_records(open_page):
+    t = open_page(logs.PAGE)
+    t.press("l")
+    assert t.model.listening
+    t.send(Logged("upload failed", "error", "tuitela.demo.logs"))
+    assert "tuitela.demo.logs: upload failed" in t.screen()
 
 
 def test_log_writes_filters_by_level_and_follows(open_page):
