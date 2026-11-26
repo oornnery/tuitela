@@ -14,6 +14,16 @@ def test_layers_draws_the_toasts_stack_in_the_corner_by_hand(open_page):
     assert lines[top].rstrip().endswith("┐") and len(lines[top].rstrip()) == 120 - layers.MARGIN[1]
 
 
+def test_layers_p_moves_the_toasts_stack_through_the_places_of_the_app(open_page):
+    t = open_page(layers.PAGE)
+    t.press("p", "p")
+    assert t.model.place == "top-left" and '"top-left"' in t.screen()
+    top = next(i for i, line in enumerate(t.screen().splitlines()) if "─ Saved ─" in line)
+    assert top == layers.MARGIN[0] and t.screen().splitlines()[top].startswith(" " * layers.MARGIN[1] + "┌")
+    t.press(*"pppp")
+    assert t.model.place == "bottom-right"  # around to the first
+
+
 def test_layers_card_opens_over_the_page_and_esc_closes_it(open_page):
     t = open_page(layers.PAGE)
     assert "─ card ─" not in t.screen()

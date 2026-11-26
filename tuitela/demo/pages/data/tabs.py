@@ -1,14 +1,17 @@
-"""Tabs: Tabs with the active tab's page under them (body=), in their looks (line, box, pill, vertical), and a
-Paginator to switch pages inside a tab."""
+"""Tabs: one Tabs with the active tab's page under it (body=), whose look (line, box, pill) and orientation change
+live with a key, and a Paginator to switch pages inside a tab."""
 
 from __future__ import annotations
 
+from typing import get_args
+
 from .... import BarChart, Col, Model, Paginator, Row, Tabs, Text, Update
+from ....render.options import TabsLook
 from ...page import Page
 
 LABELS = ("Summary", "Numbers", "Notes")
 NOTES_TAB = 2
-LOOKS_GAP = 6  # columns between the samples of the other looks
+LOOKS: tuple[TabsLook, ...] = get_args(TabsLook)
 NOTES = ('look="box" opens the active tab into its page: body= is what goes under the tabs.',
          "The state is an integer in the model: the active tab; on_change sets it.",
          "Clicking the labels also switches tabs; vertical tabs move with ↑/↓.")
@@ -17,6 +20,8 @@ NOTES = ('look="box" opens the active tab into its page: body= is what goes unde
 class State(Model):
     tab: int = 0
     note: int = 0
+    look: TabsLook = "box"
+    vertical: bool = False
 
     @property
     def on_notes(self) -> bool:
@@ -45,17 +50,8 @@ def page(s: State):
 
 
 def view(s: State):
-    yield Tabs(LABELS, s.tab, on_change=set_tab, body=page(s), look="box")
-    with Row(gap=LOOKS_GAP):
-        with Col():
-            yield Text('look="line" (the default)', style="$muted")
-            yield Tabs(LABELS, s.tab, on_change=set_tab)
-        with Col(gap=1):
-            yield Text('look="pill"', style="$muted")
-            yield Tabs(LABELS, s.tab, on_change=set_tab, look="pill")
-        with Col():
-            yield Text("vertical=True", style="$muted")
-            yield Tabs(LABELS, s.tab, on_change=set_tab, vertical=True)
+    yield Text(f'look="{s.look}"  vertical={s.vertical}  (o: next look · v: vertical)', style="$muted")
+    yield Tabs(LABELS, s.tab, on_change=set_tab, body=page(s), look=s.look, vertical=s.vertical)
 
 
 update = Update()
@@ -66,7 +62,17 @@ def next_note(s: State) -> State:
     return s.set(note=(s.note + 1) % len(NOTES))
 
 
-PAGE = Page("Tabs", "Data", "Tabs with their page, in four looks, and Paginator", view, '''
+@update.key("o", help="next look: line, box, pill")
+def next_look(s: State) -> State:
+    return s.set(look=LOOKS[(LOOKS.index(s.look) + 1) % len(LOOKS)])
+
+
+@update.key("v", help="vertical")
+def toggle_vertical(s: State) -> State:
+    return s.set(vertical=not s.vertical)
+
+
+PAGE = Page("Tabs", "Data", "Tabs with their page, in three looks or vertical, and Paginator", view, '''
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
 Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")  # the page joined
 Tabs(LABELS, m.tab, look="pill")      Tabs(LABELS, m.tab, vertical=True)   # a sidebar

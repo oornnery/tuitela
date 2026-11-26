@@ -1,5 +1,6 @@
-"""Effect variants: Rain, Snow and Fireworks in other colors and densities, a Logo in two colors at a fixed scale,
-a Reveal with no cursor, one that decodes from its own seed, and a Shimmer in other colors. Enter plays them again."""
+"""Effect variants: one ambient effect (Rain, Snow or Fireworks) whose color and density change live with a key, a
+Logo in two colors at a fixed scale, a Reveal with no cursor, one that decodes from its own seed, and a Shimmer in
+other colors. Enter plays them again."""
 
 from __future__ import annotations
 
@@ -13,11 +14,17 @@ LOGO_WIDTH = 34
 WORDS = "typed with no cursor"
 SECRET = "decoded from seed 7"  # noqa: S105 - text the effect reveals, not a credential
 SEED = 7
-HEAVY_RAIN, HEAVY_SNOW, MANY_BURSTS = 1.0, 0.8, 1.0  # the defaults are 0.6, 0.3 and 0.8; 1 is the most
+AMBIENTS = {"Rain": Rain, "Snow": Snow, "Fireworks": Fireworks}
+NAMES = tuple(AMBIENTS)
+COLORS = ("$primary", "$secondary", "$success", "$warning")  # Fireworks burst in every theme color instead
+DENSITIES = (0.3, 0.6, 1.0)  # the share of columns, cells or launches with something in them; 1 is the most
 
 
 class State(Model):
     plays: int = 0  # each restart plays the logo and the reveals again (they are keyed by it)
+    effect: str = NAMES[0]
+    color: str = COLORS[0]
+    density: float = DENSITIES[-1]
 
 
 update = Update()
@@ -28,19 +35,27 @@ def restart(s: State) -> State:
     return s.set(plays=s.plays + 1)
 
 
-def weather():
-    with Row(gap=1, height=EFFECT_ROWS):
-        with Panel(title="Rain", subtitle="color=, density=1.0", padding=0, grow=1):
-            yield Rain(color="$primary", density=HEAVY_RAIN, grow=1)
-        with Panel(title="Snow", subtitle="color=, density=0.8", padding=0, grow=1):
-            yield Snow(color="$secondary", density=HEAVY_SNOW, grow=1)
-        with Panel(title="Fireworks", subtitle="density=1.0", padding=0, grow=1):
-            yield Fireworks(density=MANY_BURSTS, grow=1)
+@update.key("e", help="next effect")
+def next_effect(s: State) -> State:
+    return s.set(effect=NAMES[(NAMES.index(s.effect) + 1) % len(NAMES)])
+
+
+@update.key("c", help="next color")
+def next_color(s: State) -> State:
+    return s.set(color=COLORS[(COLORS.index(s.color) + 1) % len(COLORS)])
+
+
+@update.key("d", help="next density")
+def next_density(s: State) -> State:
+    return s.set(density=DENSITIES[(DENSITIES.index(s.density) + 1) % len(DENSITIES)])
 
 
 def view(s: State):
+    color = "" if s.effect == "Fireworks" else f'color="{s.color}", '
+    title = f"{s.effect}({color}density={s.density})"
     with Col(gap=1):
-        yield from weather()
+        with Panel(title=title, subtitle="e effect · c color · d density", padding=0, height=EFFECT_ROWS):
+            yield AMBIENTS[s.effect](color=s.color, density=s.density, grow=1)
         with Row(gap=1):
             with Panel(title="Logo", subtitle="colors=, scale=1", width=LOGO_WIDTH):
                 yield Logo("hi tui", colors=("$error", "$warning"), scale=1, key=("logo", s.plays))

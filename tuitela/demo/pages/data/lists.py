@@ -3,6 +3,8 @@ filter (type to narrow it, esc clears); a Tree that opens and closes, with its g
 
 from __future__ import annotations
 
+from typing import get_args
+
 from .... import List, ListGroup, Model, Panel, Row, Text, Tree, TreeNode, Update
 from ....render.options import TreeGuides
 from ...page import Page, Searched
@@ -12,7 +14,7 @@ FRUITS = (ListGroup("Sweet"), ("Apple", "red", "$error"), ("Banana", "yellow", "
           ("Orange", "orange", "$warning"), ("Blackberry", "purple", "$secondary"), None, ListGroup("Sour"),
           ("Lime", "green", "$success"), ("Kiwi", "green", "$success"))
 SOLD_OUT = ("Pear",)
-GUIDES: tuple[TreeGuides, ...] = ("normal", "bold", "double", "ascii", "none")
+GUIDES: tuple[TreeGuides, ...] = get_args(TreeGuides)
 FILES = (
     TreeNode("tuitela", (TreeNode("app.py"), TreeNode("style.py"), TreeNode("layout.py"),
                       TreeNode("demo", (TreeNode("app.py"), TreeNode("pages")))),),
@@ -67,9 +69,9 @@ def view(s: State):
         with Panel(title=f"List ({sum(isinstance(f, tuple) for f in fruits)})", grow=1):
             yield List(fruits, render=fruit_text, disabled=sold_out, filter=True, on_pick=pick_fruit,
                        empty="nothing found")
-        with Panel(title=f"Tree · {s.guides}", grow=1):
+        with Panel(title=f'Tree  guides="{s.guides}"', subtitle="ctrl+g cycles", grow=1):
             yield Tree(FILES, guides=s.guides, on_pick=pick_file, id="files")
-            yield Text(f"chosen: {s.chosen} · ctrl+g: guides", style="$muted")
+            yield Text(f"chosen: {s.chosen}", style="$muted")
 
 
 PAGE = Page("Lists", "Data", "List with a custom render, groups and a filter; Tree", view, '''

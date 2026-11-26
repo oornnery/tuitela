@@ -71,6 +71,15 @@ def test_charts_sample_and_approach_the_target(open_page):
     assert t.model.t == 5 and 0 < t.model.progress < charts.TARGETS[1]
 
 
+def test_charts_l_cycles_the_progress_look_and_k_the_spinner_kind(open_page):
+    t = open_page(charts.PAGE)
+    assert 'look="line"' in t.screen() and 'kind="dots"' in t.screen()
+    t.press("l")
+    assert t.model.look == "segments" and "▌▌▌" in t.screen()
+    t.press("k", "k")
+    assert t.model.spinner == "arc" and 'kind="arc"' in t.screen()
+
+
 def test_dashboard_sections_open_and_all_toggle(open_page):
     t = open_page(dashboard.PAGE)
     t.tick()
@@ -150,6 +159,15 @@ def test_animations_play_on_the_clock_and_restart(open_page, clock):
     assert "  0%" in t.screen() and t.model.plays == 1
 
 
+def test_animations_e_changes_the_easing_and_plays_it_again(open_page, clock):
+    t = open_page(animations.PAGE)
+    later(t, clock, 2)
+    assert "100%" in t.screen()
+    t.press("e")
+    later(t, clock, 0.01, 1)
+    assert t.model.ease == "in_out" and 'ease="in_out"' in t.screen() and "  0%" in t.screen()
+
+
 def test_effects_switch_and_reveal_plays(open_page, clock):
     t = open_page(effects.PAGE, (80, 20))
     later(t, clock, 5)
@@ -193,30 +211,48 @@ def test_widgets_calendar_picks_a_day(open_page):
     assert t.model.t == 1
 
 
-def test_chart_options_page_draws_every_variation(open_page):
+def test_chart_options_page_draws_one_of_each_chart(open_page):
     screen = open_page(options.PAGE).screen()
-    assert screen.count("■") >= 2 * options.WEEKS * 7  # the two heatmaps
-    assert "labels=False" in screen and "legend=False" in screen
-    assert "█" in screen and "▀" in screen  # the half-block canvas
-    assert "•" in screen  # the char canvas
-    assert screen.count("└┬") == 2  # two plots, each with its x axis
+    assert screen.count("■") >= options.WEEKS * 7  # the heatmap
+    assert "labels=True" in screen and "the defaults" in screen and 'mode="braille"' in screen
+    assert screen.count("└┬") == 1 and "━ sin" in screen  # one plot, with its x axis and its legend
 
 
-def test_chart_options_zoomed_plot_keeps_its_limits(open_page):
-    screen = open_page(options.PAGE).screen()
-    axis = next(line for line in screen.splitlines() if " 3  " in line and " 4  " in line)
-    zoomed = axis.split("│ │")[1]
-    assert zoomed.split() == ["2", "3", "4", "5", "6", "│"]  # xlim=(2, 6); the plot beside it starts at 0
-    assert "━ sin" in screen and screen.count("━ sin") == 1  # legend=False on the zoomed one
+def test_chart_options_keys_switch_each_option_live(open_page):
+    t = open_page(options.PAGE)
+    t.press("h", "a")
+    assert '"$primary")  (h)' in t.screen() and "labels=False" in t.screen()
+    t.press("m")
+    assert t.model.mode == "block" and "█" in t.screen() and "▀" in t.screen()  # half blocks
+    t.press("m")
+    assert t.model.mode == "char" and "•" in t.screen()
+
+
+def test_chart_options_z_zooms_the_plot_to_its_limits(open_page):
+    t = open_page(options.PAGE)
+    t.press("z")
+    screen = t.screen()
+    axis = next(line for line in screen.splitlines() if "2.0" in line and "6.0" in line)
+    assert axis.split()[1] == "2.0" and axis.split()[-2] == "6.0"  # xlim=(2, 6)
+    assert "legend=False" in screen and "━ sin" not in screen
 
 
 def test_effect_variants_play_again_on_enter(open_page):
     t = open_page(variants.PAGE)
     screen = t.screen()
-    assert all(name in screen for name in ("Rain", "Snow", "Fireworks", "Logo", "Reveal", "Shimmer"))
+    assert all(name in screen for name in ("Rain", "Logo", "Reveal", "Shimmer"))
     assert "a shimmer in other colors" in screen and variants.WORDS not in screen  # the reveal has just started
     t.press("enter")
     assert t.model.plays == 1
+
+
+def test_effect_variants_keys_switch_the_effect_its_color_and_density(open_page):
+    t = open_page(variants.PAGE)
+    assert 'Rain(color="$primary", density=1.0)' in t.screen()
+    t.press("e", "c", "d")
+    assert 'Snow(color="$secondary", density=0.3)' in t.screen()
+    t.press("e")
+    assert "Fireworks(density=0.3)" in t.screen()  # bursts in every theme color: no color=
 
 
 def test_diagrams_built_in_code_are_drawn_by_their_own_views(open_page):

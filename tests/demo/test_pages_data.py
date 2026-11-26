@@ -35,6 +35,13 @@ def test_lists_pick_from_the_list_and_the_tree(open_page):
     assert t.model.chosen == "README.md"
 
 
+def test_lists_ctrl_g_cycles_the_tree_guides(open_page):
+    t = open_page(lists.PAGE)
+    assert 'guides="normal"' in t.screen()
+    t.press("ctrl+g")
+    assert t.model.guides == "bold" and 'guides="bold"' in t.screen()
+
+
 def test_lists_wheel_moves_the_mark_with_no_code(open_page):
     t = open_page(lists.PAGE)
     t.send(Scroll(3, 3, 1)).press("enter")
@@ -70,6 +77,18 @@ def test_tabs_and_paginator(open_page):
     assert t.model.tab == 2 and "Notes" in t.screen()
     t.press("n", "tab", "right")
     assert t.model.note == 2
+
+
+def test_tabs_o_cycles_the_look_and_v_makes_them_vertical(open_page):
+    t = open_page(tabs.PAGE)
+    assert "┌─────────┐" in t.screen()  # look="box": the active tab is a box
+    t.press("o")
+    assert t.model.look == "pill" and "▐ Summary ▌" in t.screen() and 'look="pill"' in t.screen()
+    t.press("v")
+    lines = t.screen().splitlines()
+    assert t.model.vertical and "Numbers" in lines[2] and "Notes" in lines[3]  # one tab per line
+    t.press("v", "o")
+    assert not t.model.vertical and t.model.look == "line" and "▂▂▂" in t.screen()
 
 
 def test_files_tree_loads_a_folder_when_it_opens(open_page):
@@ -134,6 +153,15 @@ def test_markdown_table_of_contents_goes_to_a_heading(open_page):
     assert "│ Code " in t.screen().splitlines()[1]
 
 
+def test_markdown_m_cycles_the_bullets_marker(open_page):
+    t = open_page(markdown.PAGE)
+    assert "• install" in t.screen()
+    t.press("m")
+    assert t.model.marker == "1." and "1. install" in t.screen() and 'marker="1."' in t.screen()
+    t.press("m", "m")
+    assert t.model.marker == "i." and "ii. configure" in t.screen()
+
+
 def test_log_page_starts_listening_and_shows_logging_records(open_page):
     t = open_page(logs.PAGE)
     t.press("l")
@@ -170,14 +198,22 @@ def test_data_extras_list_and_table_take_their_own_mark_and_looks(open_page):
     t = open_page(extras.PAGE)
     screen = t.screen()
     assert "▸ [ ] apple" in screen and "[✓] banana" in screen  # marker="▸" on a multi List
-    assert "apple     fruit" in screen and "no rows yet" in screen  # gap=4 after the widest name; empty=
+    assert "apple     fruit" in screen  # gap=4 after the widest name
     t.press(" ")
     assert t.model.last == "List on_change: apple, banana"
 
 
+def test_data_extras_e_empties_the_table_and_the_tree_and_fills_them_again(open_page):
+    t = open_page(extras.PAGE)
+    assert "no rows yet" not in t.screen() and "no files" not in t.screen()
+    t.press("e")
+    assert "no rows yet" in t.screen() and "no files" in t.screen() and "carrot" not in t.screen()  # empty=
+    t.press("e")
+    assert "carrot" in t.screen() and "README.md" in t.screen()
+
+
 def test_data_extras_tree_tells_what_opened_and_where_the_mark_went(open_page):
     t = open_page(extras.PAGE)
-    assert "no files" in t.screen()
     t.click("tree")  # a click on the marked row opens it
     assert t.model.last == "Tree on_toggle: src" and "app.py" in t.screen()
     t.press("down")
