@@ -3,9 +3,8 @@ numbers, letters or roman numerals, nested by level."""
 
 from __future__ import annotations
 
-from .... import Col, Markdown, Panel, Row, Viewport
+from .... import Bullets, Col, Markdown, Panel, Row, Viewport
 from ....render.options import BulletMarker
-from ....widgets.data.bullets import Bullets
 from ...page import Page
 
 DOC = """# Markdown

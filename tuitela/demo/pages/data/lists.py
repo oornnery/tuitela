@@ -3,9 +3,8 @@ filter (type to narrow it, esc clears); a Tree that opens and closes, with its g
 
 from __future__ import annotations
 
-from .... import List, Model, Panel, Row, Text, Tree, TreeNode, Update
+from .... import List, ListGroup, Model, Panel, Row, Text, Tree, TreeNode, Update
 from ....render.options import TreeGuides
-from ....widgets.data.list import ListGroup
 from ...page import Page, Searched
 
 FRUITS = (ListGroup("Sweet"), ("Apple", "red", "$error"), ("Banana", "yellow", "$warning"),

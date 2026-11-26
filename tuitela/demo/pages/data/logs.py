@@ -3,9 +3,8 @@ it, Traceback draws a caught exception as Python prints it, colored: its frames,
 
 from __future__ import annotations
 
-from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Update, Wrap
+from .... import Checkbox, Col, Log, LogState, Model, Panel, Row, Switch, Text, Traceback, Update, Wrap
 from ....render.options import LogLevel
-from ....widgets.data.pretty import Traceback
 from ...page import Page
 
 EVERY = 0.5  # seconds between two new lines

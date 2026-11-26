@@ -5,8 +5,7 @@ from __future__ import annotations
 
 import json
 
-from .... import Model, Panel, Row, Shimmer, Text, Tree, TreeState, Update, fx, json_tree
-from ....widgets.data.pretty import Pretty
+from .... import Model, Panel, Pretty, Row, Shimmer, Text, Tree, TreeState, Update, fx, json_tree
 from ...page import Page
 
 DATA = {

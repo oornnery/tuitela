@@ -3,9 +3,24 @@ Progress of tasks (Task) with their count, rate and ETA on the same clock."""
 
 from __future__ import annotations
 
-from .... import Button, Col, Gauge, Heatmap, Model, Panel, Progress, Row, Text, Timer, TimerState, Update, Wrap, fx
+from .... import (
+    Button,
+    Col,
+    Gauge,
+    Heatmap,
+    Model,
+    Panel,
+    Progress,
+    Row,
+    Task,
+    Text,
+    Timer,
+    TimerState,
+    Update,
+    Wrap,
+    fx,
+)
 from ....render.options import ProgressColumn
-from ....widgets.feedback.progress import Task
 from ...page import Page
 
 COUNTDOWN = 10.0

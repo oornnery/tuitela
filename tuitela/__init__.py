@@ -48,11 +48,13 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .render.syntax import Code
     from .render.theme import THEMES, Theme
     from .widgets.data.ast import ast_tree
+    from .widgets.data.bullets import Bullets
     from .widgets.data.finder import Finder, FinderState, fuzzy_filter, fuzzy_match
     from .widgets.data.json import json_tree
-    from .widgets.data.list import List, ListState
+    from .widgets.data.list import List, ListGroup, ListState
     from .widgets.data.log import Log, LogState
     from .widgets.data.markdown import Markdown
+    from .widgets.data.pretty import Pretty, Traceback
     from .widgets.data.table import Table, TableState
     from .widgets.data.tabs import Tabs
     from .widgets.data.tree import Tree, TreeNode, TreeState, file_roots
@@ -70,7 +72,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.feedback.heatmap import Heatmap
     from .widgets.feedback.meter import FrameMeter
     from .widgets.feedback.paginator import Paginator
-    from .widgets.feedback.progress import Progress
+    from .widgets.feedback.progress import Progress, Task
     from .widgets.feedback.spinner import Spinner
     from .widgets.feedback.stepper import Stepper
     from .widgets.feedback.timers import Timer, TimerState, format_duration
@@ -95,6 +97,11 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
 # name -> module that defines it. `import tuitela` loads nothing heavy; `from tuitela import App` loads only
 # what App needs. Graphics, the terminal widget, editors and the demo load only when an app uses them.
 _SOURCES = {
+    "ListGroup": "widgets.data.list",
+    "Bullets": "widgets.data.bullets",
+    "Pretty": "widgets.data.pretty",
+    "Traceback": "widgets.data.pretty",
+    "Task": "widgets.feedback.progress",
     "fx": "fx",  # a module: `fx.toast(...)`
     "widget": "widget",  # a module: `from tuitela.widget import Node`
     "look": "render.look",
@@ -276,6 +283,7 @@ __all__ = [
     "Bitmap",
     "Box",
     "Breadcrumbs",
+    "Bullets",
     "Button",
     "Calendar",
     "CalendarState",
@@ -326,6 +334,7 @@ __all__ = [
     "Layers",
     "LineChart",
     "List",
+    "ListGroup",
     "ListState",
     "Log",
     "LogState",
@@ -348,6 +357,7 @@ __all__ = [
     "Pilot",
     "Pixels",
     "Plot",
+    "Pretty",
     "Progress",
     "QRCode",
     "Quit",
@@ -384,6 +394,7 @@ __all__ = [
     "Tabs",
     "Tags",
     "TagsState",
+    "Task",
     "Terminal",
     "TerminalState",
     "Text",
@@ -395,6 +406,7 @@ __all__ = [
     "Toast",
     "Toasts",
     "Tooltip",
+    "Traceback",
     "Tree",
     "TreeNode",
     "TreeState",
