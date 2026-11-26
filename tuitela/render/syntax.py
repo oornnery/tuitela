@@ -11,17 +11,26 @@ on the line where they open and close; swap for a stateful lexer if this gets in
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
 from ..core.keys import Copies
 from .buffer import Buffer
 from .node import Node, Rect
+from .options import CodeMark
 from .style import EMPTY, Style, StyleLike, as_style
 from .text import str_width
 
 COPY_ICON = "⧉"
 COPY_ROOM = 3  # columns kept for the copy button: some fonts draw the icon wider than one cell
+MARKS: dict[str, tuple[str, str]] = {  # the glyph and color of each gutter mark
+    "error": ("●", "$error"),
+    "warning": ("▲", "$warning"),
+    "added": ("+", "$success"),
+    "removed": ("-", "$error"),
+}
+MARK_GUTTER = 2  # the gutter of marks without line numbers: the mark and a space
 
 STYLES = {
     "comment": Style(fg="$muted", italic=True),
@@ -210,15 +219,22 @@ def put_spans(buf: Buffer, x: int, y: int, spans, base: Style, skip: int, width:
 
 class Code(Node):
     """Read-only code block, with highlighting, line numbers and marked lines.
-    `copy=True` adds a copy button at the top right: a click copies the code (no handler needed)."""
+    `copy=True` adds a copy button at the top right: a click copies the code (no handler needed).
+    `marks={12: "error"}` puts a colored mark in the gutter of a line: "error", "warning", "added" or "removed".
+    """
 
     inert = True
-    __slots__ = ("_widest", "copy", "highlight_lines", "language", "line_numbers", "lines", "source", "start")
+    __slots__ = ("_widest", "copy", "highlight_lines", "language", "line_numbers", "lines", "marks", "source",
+                 "start")
 
     def __init__(self, source: str, language: str | None = "python", *, line_numbers: bool = True,
                  highlight_lines: set[int] | frozenset[int] = frozenset(), start: int = 1, copy: bool = False,
-                 style: StyleLike = None, **layout) -> None:
+                 marks: Mapping[int, CodeMark] | None = None, style: StyleLike = None, **layout) -> None:
         super().__init__(style, **layout)
+        marks = marks or {}
+        if wrong := [kind for kind in marks.values() if kind not in MARKS]:
+            raise ValueError(f"Code: unknown mark {wrong[0]!r} (options: {', '.join(MARKS)})")
+        self.marks = {line: (MARKS[kind][0], as_style(MARKS[kind][1]).cell) for line, kind in marks.items()}
         self.source = source.rstrip("\n")
         self.copy = copy
         self.lines = source.expandtabs(4).rstrip("\n").split("\n")
@@ -229,7 +245,9 @@ class Code(Node):
         self._widest: int | None = None  # columns of the widest line, once measured
 
     def _gutter(self) -> int:
-        return len(str(self.start + len(self.lines) - 1)) + 2 if self.line_numbers else 0
+        if self.line_numbers:
+            return len(str(self.start + len(self.lines) - 1)) + 2
+        return MARK_GUTTER if self.marks else 0
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         if self._widest is None:
@@ -248,9 +266,11 @@ class Code(Node):
             if n in self.highlight_lines:
                 base = base | Style(bg="$surface")
                 buf.fill(Rect(rect.x, y, rect.w, 1), " ", base.cell)
-            if gutter:
+            if self.line_numbers:
                 mark = "▌" if n in self.highlight_lines else " "
                 buf.put(rect.x, y, f"{n:>{gutter - 2}}{mark}", num_style.cell, rect)
+            if n in self.marks:
+                buf.put(rect.x + gutter - 2, y, self.marks[n][0], self.marks[n][1], rect)
             put_spans(buf, rect.x + gutter, y, highlight_line(line, self.language), base, 0, rect.w - gutter, rect)
         if self.copy and rect.w >= COPY_ROOM * 2 and rect.h > 0:
             x = rect.x + rect.w - COPY_ROOM
