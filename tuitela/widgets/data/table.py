@@ -25,6 +25,7 @@ from ...core.drag import DRAGGED, DROP, DROP_MARKER
 from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release, row_step
 from ...core.state import Field, Model, clamp
 from ...render.buffer import Buffer, CellStyle
+from ...render.look import defaults
 from ...render.node import UNSET, Node, Rect, Widget, split_events
 from ...render.options import Border, TableCursor, TableGrid
 from ...render.style import BORDERS, UNDERLINE, Style, StyleLike, as_style, default_border
@@ -278,7 +279,8 @@ class Table(Widget):
     otherwise). `fixed_columns` and `fixed_rows` keep the first columns and rows in place while the rest scroll.
     `footer` is a row of cells under the rows, drawn like the header. `widths` gives each column its width, or
     None to measure it. `grid`: "header" (a line under the header), "none", "lines" (also between the rows),
-    "full" (every cell boxed, with the characters of `look.border`) or "rounded".
+    "full" (every cell boxed, with the characters of `look.border`) or "rounded"; left out, the library's
+    (`look.grid`, "header" unless set).
     """
 
     __slots__ = ("_limits", "align", "columns", "cursor", "editable", "empty", "fixed_columns", "fixed_rows",
@@ -296,7 +298,7 @@ class Table(Widget):
         on_edit: Callable | None = None,
         editable: bool = False,
         cursor: TableCursor = "row",
-        grid: TableGrid = "header",
+        grid: TableGrid | None = None,
         fixed_columns: int = 0,
         fixed_rows: int = 0,
         footer: Sequence[Any] | None = None,
@@ -316,6 +318,7 @@ class Table(Widget):
         super().__init__(style, state=state, key=key, value=value,
                          on={"pick": on_pick, "sort": on_sort, "edit": on_edit}, **layout)
         _check_columns(len(state.columns), align, widths, footer)
+        grid = defaults().grid if grid is None else grid
         _check_looks(cursor, grid, editable)
         self.align = align
         self.header_style = as_style(header_style)

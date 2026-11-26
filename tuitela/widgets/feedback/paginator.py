@@ -11,6 +11,7 @@ from typing import Any
 from ...core.keys import SIDE_STEPS, Click
 from ...core.state import clamp
 from ...render.buffer import Buffer
+from ...render.look import defaults
 from ...render.node import UNSET, Rect, Text, Widget
 from ...render.options import PaginatorKind
 
@@ -25,16 +26,19 @@ class Paginator(Widget):
 
     ←/→ (h/l) while focused or a click on a dot calls `on_change(model, page)`; in "numbers" a click goes to the
     next page (after the last: the first). With `id` and no `on_change`, each dot is a click target
-    `(id, page)` and in "numbers" the whole indicator is `(id, next page)`.
+    `(id, page)` and in "numbers" the whole indicator is `(id, next page)`. Left out, `kind` is the library's
+    (`look.paginator`, "dots" unless set).
     """
 
     __slots__ = ("kind", "page", "total")
     own_targets = True
 
-    def __init__(self, page: int, total: int, *, kind: PaginatorKind = "dots", on_change: Callable | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, **layout) -> None:
+    def __init__(self, page: int, total: int, *, kind: PaginatorKind | None = None,
+                 on_change: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
+                 **layout) -> None:
         super().__init__(key=key, value=value, on={"change": on_change}, **layout)
-        self.page, self.total, self.kind = page, total, kind
+        self.page, self.total = page, total
+        self.kind = defaults().paginator if kind is None else kind
 
     def handles(self, msg: Any) -> bool:
         if isinstance(msg, Click):

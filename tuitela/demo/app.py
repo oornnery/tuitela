@@ -14,6 +14,7 @@ from .. import (
     App,
     AppKeys,
     Box,
+    Change,
     Click,
     Col,
     Dock,
@@ -28,6 +29,7 @@ from .. import (
     Resize,
     Row,
     Scroll,
+    Setting,
     SplitPane,
     Text,
     Update,
@@ -38,7 +40,10 @@ from .. import (
     markup,
 )
 from ..layout.scope import Scope
+from ..render.look import CHOICES
 from ..render.node import Rect, Widget, as_node
+from ..render.style import BORDERS, COLOR_MODES
+from ..render.theme import THEMES
 from ..widget import Node
 from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
@@ -56,6 +61,23 @@ OPEN_KEYS = ("enter", "right", "l", FOCUS_KEY)
 TAB_KEYS = ("tab", "shift+tab")
 BACK_KEYS = ("esc", "left", "h")  # keys the page does not use that go back to the menu
 MENU = "nav"  # the focus key of the sidebar
+LOOK_KEY = "L"  # the Look dialog: every library-wide setting of `look`, applied at once
+LOOK_OPTIONS: dict[str, tuple] = {"theme": tuple(THEMES), "border": tuple(BORDERS), "solid": (),
+                                  "colors": COLOR_MODES, **CHOICES}  # each row and what it cycles through
+LOOK_ROWS = tuple(LOOK_OPTIONS)
+LOOK_HELP = {  # the line under the dialog for each row: what it changes
+    "theme": "the colors of every page",
+    "border": "Panel, Modal, dialogs and boxes",
+    "solid": "blocks of color: buttons, checks, switches, header, footer",
+    "colors": "how many colors the terminal gets",
+    "tabs": "every Tabs left without look=",
+    "input": "every Input left without look=",
+    "progress": "every Progress left without look=",
+    "spinner": "every Spinner left without kind=",
+    "grid": "every Table left without grid=",
+    "guides": "every Tree left without guides=",
+    "paginator": "every Paginator left without kind=",
+}
 
 
 class Demo(Model):
@@ -105,6 +127,7 @@ def help_dialog():
         Text(""),
         markup("[bold]Anywhere[/]"),
         Text("  ctrl+p command palette · ctrl+t theme (with preview)", style="$muted"),
+        Text(f"  {LOOK_KEY} the look: theme, borders, solid, tabs, inputs, tables...", style="$muted"),
         Text("  / searches on the Lists and Table pages · f12 saves an SVG of the screen", style="$muted"),
         Text("  ? this help · q quits (asks first)", style="$muted"),
         title="Help",
@@ -140,9 +163,22 @@ def show_help(m: Demo):
     return m, help_dialog()
 
 
+@menu.key(LOOK_KEY)
+def look_settings(m: Demo):
+    """Every setting of `look` in one dialog; each change applies at once, so the page behind shows it."""
+    now = {**{name: getattr(look, name) for name in LOOK_ROWS if name != "theme"}, "theme": look.theme.name}
+    rows = [Setting(name, name.capitalize(), now[name], options=LOOK_OPTIONS[name], help=LOOK_HELP[name])
+            for name in LOOK_ROWS]
+    return m, fx.settings(rows, title="Look", on_change=look_changed)
+
+
+def look_changed(m: Demo, change: Change):
+    return m, fx.look(**{change.key: change.value})
+
+
 menu.key("q", help="quit")(fx.quit)  # the sidebar takes every key: q quits through here (asking first)
 menu.key("ctrl+c")(fx.quit)
-ACTIONS = {"change theme": "t", "help": "?", "quit": "q"}
+ACTIONS = {"change theme": "t", "look settings": LOOK_KEY, "help": "?", "quit": "q"}
 
 
 def quit_question(_m: Demo) -> str:

@@ -17,6 +17,7 @@ from ...core.state import clamp
 from ...layout.box import Box
 from ...render.buffer import Buffer
 from ...render.geometry import Rect
+from ...render.look import defaults
 from ...render.node import UNSET, Child, Node, Widget, as_node
 from ...render.options import TabsLook
 from ...render.style import BORDERS, LOW_BAR, LOW_LINE, Style, StyleLike, default_border, is_solid
@@ -44,7 +45,8 @@ class Tabs(Widget):
         Tabs(LABELS, m.tab, on_change=set_tab, body=page(m))     # the active tab's page under the tabs
 
     `look="box"` draws the active tab as a box open on its page (3 rows; with `body`, the page is framed by the
-    same box); `look="pill"` fills it, round ends and all (1 row). `vertical=True` stacks the tabs in a column
+    same box); `look="pill"` fills it, round ends and all (1 row). Left out, the look is the library's
+    (`look.tabs`, "line" unless set). `vertical=True` stacks the tabs in a column
     (↑/↓, k/j), a sidebar with the page on its right.
 
     With `on_close`, each tab has a × to close it: a click on the × or del (ctrl+w) on the active tab calls
@@ -61,9 +63,10 @@ class Tabs(Widget):
 
     def __init__(self, labels: Sequence[str], active: int = 0, *, on_change: Callable | None = None,
                  on_close: Callable | None = None, closable: bool = False, solid: bool | None = None,
-                 look: TabsLook = "line", vertical: bool = False, body: Child | None = None,
+                 look: TabsLook | None = None, vertical: bool = False, body: Child | None = None,
                  value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None,
                  drag: Drag | None = None, **layout) -> None:
+        look = defaults().tabs if look is None else look
         if look not in LOOKS:
             raise ValueError(f"Tabs: unknown look {look!r} (options: {', '.join(LOOKS)})")
         super().__init__(style, key=key, value=value, on={"change": on_change, "close": on_close}, **layout)
