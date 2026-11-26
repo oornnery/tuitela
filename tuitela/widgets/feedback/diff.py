@@ -13,7 +13,7 @@ from ...render.text import str_width
 Half = tuple[int, str, str] | None  # (line number, sign, text) of one side of a row; None: nothing on that side
 SIGN_STYLES = {"-": Style(fg="$error"), "+": Style(fg="$success"), " ": Style(fg="$muted")}
 HUNK = Style(fg="$secondary")
-DIVIDER = "│"
+DIVIDER = "│ "  # between the halves, with room before the new text
 
 
 def _hunk(group: list[tuple[str, int, int, int, int]]) -> str:
@@ -62,7 +62,7 @@ class Diff(Node):
             return max((str_width(line) for line in self.lines), default=0), len(self.lines)
         texts = (half[2] for row in self.rows if isinstance(row, tuple) for half in row if half is not None)
         half = self.digits + 3 + max((str_width(text) for text in texts), default=0)  # "12 - text"
-        return 2 * half + 1, len(self.rows)
+        return 2 * half + len(DIVIDER), len(self.rows)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.side_by_side:
@@ -80,8 +80,8 @@ class Diff(Node):
             buf.put(rect.x, rect.y + i, line, st.cell, rect)
 
     def _render_split(self, buf: Buffer, rect: Rect) -> None:
-        half = (rect.w - 1) // 2
-        left, right = Rect(rect.x, rect.y, half, rect.h), Rect(rect.x + half + 1, rect.y, rect.w - half - 1, rect.h)
+        half, gap = (rect.w - len(DIVIDER)) // 2, len(DIVIDER)
+        left, right = Rect(rect.x, rect.y, half, rect.h), Rect(rect.x + half + gap, rect.y, rect.w - half - gap, rect.h)
         divider = Style(fg="$border").cell
         for i, row in enumerate(self.rows[: rect.h]):
             y = rect.y + i

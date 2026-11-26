@@ -1,15 +1,21 @@
-"""Charts: Progress (with smooth animation and gradient), Sparkline, BarChart and spinners."""
+"""Charts: Progress (with smooth animation, gradient, a stack and its looks), Sparkline, BarChart and the
+named spinners."""
 
 from __future__ import annotations
 
 import math
 
 from .... import BarChart, Col, Model, Panel, Progress, Row, Sparkline, Spinner, Text, Update, approach
+from ....render.options import SpinnerKind
 from ...page import Page
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 TARGETS = (0.7, 0.25, 1.0, 0.5)
-SPINNERS = (("$primary", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"), ("$secondary", "|/-\\"), ("$success", "◐◓◑◒"), ("$warning", ".oOo"))
+SPINNERS: tuple[tuple[str, SpinnerKind], ...] = (
+    ("$primary", "dots"), ("$secondary", "line"), ("$success", "arc"), ("$warning", "circle"),
+    ("$primary", "bounce"), ("$secondary", "grow"), ("$success", "pulse"), ("$warning", "clock"),
+)
+LOOK_RATIO = 0.6  # how full the bars that show the looks are
 LOOP_FRAMES = 120
 STACK = ((0.25, "$warning"), (0.1, "$secondary"))  # the parts after the filled one: used, cache, free
 
@@ -40,14 +46,17 @@ def view(s: State):
         yield Row(label("smooth"), Progress(s.progress, style="$success", fill="█", empty="░", label=True, grow=1))
         yield Row(label("gradient"), Progress(0.85, gradient=("$primary", "$secondary", "$success"), grow=1))
         yield Row(label("stack"), Progress(0.45, stack=STACK, grow=1))
-        yield Text("            space changes the smooth bar's target; approach() moves toward it each step",
-                   style="$muted")
+        with Row():
+            yield label("look=")
+            with Row(gap=2, grow=1):
+                yield Progress(LOOK_RATIO, look="line", label=True, grow=1)
+                yield Progress(LOOK_RATIO, look="segments", label=True, grow=1)
         yield Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1))
         with Row():
             yield label("Spinner")
             with Row(gap=2):
-                for color, frames in SPINNERS:
-                    yield Spinner(style=color, frames=frames)
+                for color, kind in SPINNERS:
+                    yield Spinner(style=color, kind=kind)
         with Panel(title="BarChart"):
             yield BarChart(bars, maximum=100, style="$success")
 
@@ -68,6 +77,8 @@ def new_target(s: State) -> State:
 PAGE = Page("Charts", "Visual", "Progress, Sparkline, BarChart and Spinner", view, '''
 Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success"))
 Progress(0.45, stack=((0.25, "$warning"), (0.1, "$secondary")))   # used, cache, free
+Progress(0.6, look="line")    Progress(0.6, look="segments")   # look="bar" by default
 @update.every(0.08)        # new data; approach(m.value, target) eases toward it
 Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
+Spinner(kind="arc")   # also "line", "circle", "bounce", "grow", "pulse", "clock"
 ''', State(), update)

@@ -40,9 +40,18 @@ def test_columns_choose_what_a_row_shows():
     line = draw(Progress(copying(), columns=("bar", "rate", "elapsed")), 30, now=START + 2).lines()[0]
     assert line.endswith(" 2.0/s 00:02") and line.startswith("━")
     unknown = draw(Progress(Task(total=3), columns=("rate", "eta")), 20).lines()[0]
-    assert unknown.rstrip() == "--/s --:--"  # not started: nothing to measure yet
+    assert unknown.strip() == "--/s --:--"  # not started: nothing to measure yet
     with pytest.raises(ValueError, match="column"):
         Progress(copying(), columns=("speed",))  # ty: ignore[invalid-argument-type]
+
+
+def test_the_bar_keeps_its_width_as_the_count_and_rate_grow():
+    columns: tuple = ("bar", "count", "rate")
+    task = Task(total=100).start(now=START).advance(4, now=START + 2)  # 4/100 at 2.0/s
+    early = draw(Progress(task, columns=columns), 40, now=START + 2).lines()[0]
+    later = draw(Progress(task.advance(36, now=START + 3), columns=columns), 40, now=START + 3).lines()[0]
+    assert later.endswith(" 40/100 13.3/s")
+    assert early.count("━") + early.count("─") == later.count("━") + later.count("─")
 
 
 def test_several_tasks_are_rows_with_aligned_columns():

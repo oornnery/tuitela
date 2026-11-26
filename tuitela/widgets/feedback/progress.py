@@ -34,7 +34,8 @@ TASK_COLUMNS: tuple[ProgressColumn, ...] = ("name", "bar", "count", "percent", "
 TIME_COLUMNS = frozenset({"rate", "eta", "elapsed"})  # they change with the clock alone
 BAR_WIDTH = 20  # columns a bar asks for
 GAP = 1  # columns between two columns of a row
-TIME_WIDTH = 5  # "mm:ss": the time columns never get narrower, so the bar does not jump as they change
+# the least width of the columns that change as the work goes on ("mm:ss", "99.9/s"), so the bar does not jump
+LEAST_WIDTHS = {"eta": 5, "elapsed": 5, "rate": 6}
 TASK_REFRESH = 0.5  # seconds between two redraws of a running task that shows a time column
 UNKNOWN_TIME = "--:--"
 UNKNOWN_RATE = "--/s"
@@ -170,8 +171,10 @@ class Progress(Node):
         for column in self.columns:
             if column == "bar":
                 continue
-            least = TIME_WIDTH if column in ("eta", "elapsed") else 0
-            width = max(least, max((str_width(_cell(task, column, now)) for task in self.tasks), default=0))
+            cells = [_cell(task, column, now) for task in self.tasks]
+            if column == "count":  # as wide as when done, so it does not grow as the count does
+                cells += [_cell(task.set(done=task.total), column, now) for task in self.tasks]
+            width = max(LEAST_WIDTHS.get(column, 0), max(map(str_width, cells), default=0))
             if width:
                 out[column] = width
         return out

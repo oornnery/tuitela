@@ -166,6 +166,17 @@ def test_code_page_diff_shows_as_much_context_as_asked(open_page):
     assert " three" not in t.screen()
 
 
+def test_code_page_marks_the_gutter_and_puts_the_diff_side_by_side(open_page):
+    t = open_page(code.PAGE)
+    assert "43+" in t.screen() and "44▲" in t.screen()
+    t.press("s")
+    assert t.model.split
+    face = next(line for line in t.screen().splitlines() if "2 - two" in line)
+    assert "2 + 2" in face  # the changed line faces its new version
+    t.press("s")
+    assert "2 - two" not in t.screen() and "-two" in t.screen()
+
+
 def test_finder_page_switches_to_the_boxed_look_and_back(open_page):
     t = open_page(finder.PAGE)
     assert not t.model.boxed and not t.screen().splitlines()[0].startswith("┌")
