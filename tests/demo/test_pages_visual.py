@@ -1,6 +1,5 @@
 """The Visual pages of the gallery, each run on its own: keyboard, mouse and the animations on the App's clock."""
 
-import math
 import time
 
 import pytest
@@ -27,9 +26,7 @@ class Clock:
     """A monotonic clock the test moves by hand."""
 
     def __init__(self) -> None:
-        # the real one (states made at import time read it), rounded up to a whole second: from a start with a
-        # fraction, (start + 2) - start can come out 1.9999999998 and the countdown, rounded up, shows one more
-        self.now = float(math.ceil(time.monotonic()))
+        self.now = time.monotonic()  # the real one: states made at import time read it
 
     def __call__(self) -> float:
         return self.now
