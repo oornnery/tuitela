@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-28
+
 ### Fixed
 - Windows Terminal starts in truecolor (it sets `WT_SESSION`, not `COLORTERM` or `TERM`); it started in 16 colors.
 
