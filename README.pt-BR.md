@@ -38,6 +38,12 @@ pip install tuitela
 uv add tuitela
 ```
 
+Teste o demo sem instalar nada (Linux, macOS e Windows):
+
+```bash
+uvx tuitela
+```
+
 A partir do código-fonte:
 
 ```bash
