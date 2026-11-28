@@ -119,6 +119,8 @@ def test_theme_contrast_is_readable(name):
     ({"NO_COLOR": "", "TERM": "xterm"}, True, "16"),
     ({"TERM": "xterm"}, False, "truecolor"),
     ({"TUITELA_COLOR": "256", "NO_COLOR": "1"}, True, "256"),
+    ({"WT_SESSION": "c0ffee"}, True, "truecolor"),  # Windows Terminal sets neither COLORTERM nor TERM
+    ({"WT_SESSION": "c0ffee", "NO_COLOR": "1"}, True, "none"),
 ])
 def test_detect_color_mode(env, tty, mode):
     assert detect_color_mode(env, tty) == mode
