@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
 ### Changed
 - The README shows `uvx tuitela`: the demo with nothing installed.
 
