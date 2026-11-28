@@ -128,8 +128,8 @@ def detect_color_mode(env: Mapping[str, str], tty: bool) -> ColorMode:
         return "none"
     if not tty:
         return "truecolor"
-    if env.get("COLORTERM", "").lower() in _TRUECOLOR_TERMS:
-        return "truecolor"
+    if env.get("COLORTERM", "").lower() in _TRUECOLOR_TERMS or env.get("WT_SESSION"):
+        return "truecolor"  # WT_SESSION: Windows Terminal, which sets neither COLORTERM nor TERM
     term = env.get("TERM", "")
     if "256color" in term:
         return "256"
