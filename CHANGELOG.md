@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
 ### Added
 - Three game examples, one file each: `examples/snake.py`, `examples/merge.py` (slide and merge tiles) and
   `examples/blocks.py` (falling pieces), with tests and GIFs in the README.
