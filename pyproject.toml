@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tuitela"
-version = "0.3.1"
+version = "0.3.2"
 description = "Terminal UIs in pure Python: an immutable model, a view, and widgets that wire themselves"
 readme = "README.md"
 requires-python = ">=3.10"
