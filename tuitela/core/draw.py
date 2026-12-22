@@ -140,6 +140,7 @@ class Drawing:
         self._last: Buffer | None = None
         self._lazy: LazySlots = {}  # (fn, key) -> (args, node) of the `lazy` calls in this App's frames
         self._drawn: Any = None  # the model the last frame was drawn from
+        self._watched: tuple = ()  # rects the last frame asked about through `ctx.hovered`
         self._pointer_read = False  # the last frame read where the mouse is: a mouse move must draw again
         self._refresh: asyncio.TimerHandle | None = None  # pending redraw asked by a clock
         self._cursor: tuple | None = None  # terminal cursor shown after the last frame (None: hidden)
@@ -169,6 +170,7 @@ class Drawing:
         finally:
             lazy_slots.reset(token)
         self._pointer_read = buf.ctx.pointer_read
+        self._watched = tuple(buf.ctx.watched)
         for fn, value in calls:  # reported while drawing (a timer ran out): run as messages, after the frame
             self._queue.put_nowait(Call(anchored(fn, self.model), value, self._token))
         return buf
@@ -208,10 +210,15 @@ class Drawing:
 
     def _screen_state(self) -> tuple:
         """Everything `frame` reads: while it stays equal, the next frame would be identical. The pointer counts only
-        when the last frame read it (a `Tooltip`): over a view that does not, a mouse move draws nothing."""
+        when the last frame read it, and a watched rect (a `Tooltip`) counts only whether the pointer is in it: a move
+        that enters or leaves none draws nothing."""
         return (self.model, self._toasts, self._selection, self._tip, self.view, current_theme(),
                 default_border(), default_solid(), color_mode(), defaults(), self._focus, self._views,
-                len(self._screens), self._help, self._pointer if self._pointer_read else None)
+                len(self._screens), self._help, self._pointer if self._pointer_read else None, self._hovering())
+
+    def _hovering(self) -> tuple[bool, ...]:
+        pointer = self._pointer
+        return tuple(pointer is not None and rect.contains(*pointer) for rect in self._watched)
 
     def _release_waiting(self) -> None:
         for done in self._waiting:  # the pilot was waiting for this frame

@@ -8,7 +8,7 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from tuitela import Code, Help, ListState, Text, TreeNode, TreeState, file_roots, fx
+from tuitela import Code, Help, ListState, Quit, Text, TreeNode, TreeState, file_roots, fx
 from tuitela.core.worker import Work
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
 
@@ -213,17 +213,24 @@ def failed(m: Editor, error: str, *, action: str):
 
 
 def leave(m: Editor, force: bool = False):
-    """Quit; with unsaved changes, ask whether to save them first."""
-    if not m.dirty or force:
-        fx.quit()
+    """Quit; with unsaved changes the App asks first (`quit_question`), unless forced."""
+    if force:
+        raise Quit(m)
+    return m, fx.quit  # a cmd keeps the model, so the question sees what was just written
+
+
+def quit_question(m: Editor):
+    """`App(confirm_quit=...)`: with unsaved changes, ask whether to save them first."""
+    if not m.dirty:
+        return None
     names = ", ".join(b.name for b in m.dirty)
-    return m, fx.choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
+    return fx.choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
                      on_pick=quit_choice)
 
 
 def quit_choice(m: Editor, choice: str):
     if choice == QUIT_ANYWAY:
-        fx.quit()
+        raise Quit(m)
     if choice == SAVE_AND_QUIT:
         return save_all(m.set(quit_after_write=True))
     return m

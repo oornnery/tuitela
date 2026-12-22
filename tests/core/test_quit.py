@@ -113,3 +113,25 @@ def test_quit_as_a_cmd_keeps_the_model_then_asks():
 
 def count_and_quit(m: Clock):
     return m.set(stopped=m.stopped + 1), fx.quit
+
+
+def choose_question(m: Clock):
+    return fx.choose("Stop it?", ["Quit", "Cancel"], title="Quit", on_pick=picked) if m.running else None
+
+
+def picked(m: Clock, choice: str):
+    if choice == "Quit":
+        raise Quit(m.set(stopped=1))
+    return m
+
+
+def test_the_question_can_be_a_dialog_with_its_own_choices():
+    t = Tester(App(Clock(running=True), Update(), view, confirm_quit=choose_question), (60, 12))
+    t.press("q")
+    assert t.running and "Stop it?" in t.screen()
+    t.press("esc")
+    assert t.running and t.dialog is None
+    t.press("q").click(("option", 1))  # cancel
+    assert t.running
+    t.press("q").click(("option", 0))
+    assert not t.running and t.model.stopped == 1

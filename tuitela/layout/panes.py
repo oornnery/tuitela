@@ -196,11 +196,7 @@ class Tooltip(Node):
         return self.child.measure(max_w)
 
     def _hovered(self, buf: Buffer, rect: Rect) -> bool:
-        pointer = buf.ctx.pointer if buf.ctx is not None else None
-        if pointer is None:
-            return False
-        x, y = pointer
-        return rect.contains(x, y)
+        return buf.ctx is not None and buf.ctx.hovered(rect)
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         self.child.render(buf, rect)

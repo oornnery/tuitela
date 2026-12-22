@@ -93,3 +93,13 @@ def test_a_float_setting_does_not_drift_and_a_bad_range_raises():
             Setting("x", "X", 1, minimum=minimum, maximum=maximum, increment=increment)
     with pytest.raises(ValueError):
         Setting("x", "X", 11, minimum=0, maximum=10)
+
+
+def test_the_theme_picker_keys_belong_to_a_widget():
+    t = opener(pick_theme(on_pick=picked)).press("f1")
+    assert t.focus == ("keys",)
+    before = look.theme.name
+    t.press("j", "k")
+    assert look.theme.name == before
+    t.press("enter")
+    assert t.model.log == (before,) and t.dialog is None

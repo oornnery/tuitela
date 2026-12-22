@@ -140,7 +140,7 @@ class Router:
     update: Callable
     view: Callable
     keys: AppKeys
-    confirm_quit: Callable[[Any], str | None] | None
+    confirm_quit: Callable[[Any], str | Push | None] | None
     _last: Buffer | None
     _drawn: Any
 
@@ -213,12 +213,15 @@ class Router:
 
     def _ask_quit(self) -> bool:
         """Quit now (False: the app stops) or, when `confirm_quit` has a question for the model, ask first (True:
-        the app goes on)."""
+        the app goes on). The question is a text (Quit / Cancel) or a dialog of its own (`fx.choose`), which
+        quits with `raise Quit(model)`."""
         question = None if self.confirm_quit is None else self.confirm_quit(self.base_model())
         if question is None:
             return False
-        self._effect(confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
-                             also=self.keys.quit))
+        if isinstance(question, str):
+            question = confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
+                               also=self.keys.quit)
+        self._effect(question)
         return True
 
     def _run(self, fn: Callable, *args: Any) -> bool:

@@ -25,8 +25,12 @@ change in any minor version.
   for an app's own settings screen.
 - `fx.screenshot(path)` saves the frame on screen where the app says: `.svg`, `.ans` or plain text, by the
   suffix. The screenshot key keeps its stamped name.
+- `confirm_quit` may return a dialog (`fx.choose(...)`) instead of a question text; the dialog quits with
+  `raise Quit(model)`. The editor example asks "save all / quit / cancel" through it.
 
 ### Changed
+- `Tooltip(show=None)` asks for a frame only when the pointer enters or leaves it, not on every pointer move.
+  A widget of your own gets the same from `buf.ctx.hovered(rect)`.
 - `fx.focus_back()` remembers one focus per screen: a screen opened with `fx.push` starts with none, and
   `fx.pop` gives the screen below its own back.
 - Each App keeps its own `lazy` slots; two Apps in one process shared them.

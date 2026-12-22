@@ -156,9 +156,10 @@ class App(Commands, Dev, Drawing):
 
     `keys=AppKeys(...)` sets the App's own keys: quit (`q` and `ctrl+c` unless a widget or a shortcut takes them),
     the theme picker (`ctrl+t`), the help panel (`?`), the command palette (`ctrl+p`), a screenshot and a recording
-    (off). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also applies to
-    `fx.quit` and `raise Quit`. `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left",
-    "top" or "bottom"); `toast_bar=True` gives each one a line that runs down with the time it has left.
+    (off). `confirm_quit=fn(model)` returns a question to ask first (a text, or a dialog such as `fx.choose` that
+    quits with `raise Quit(model)`), or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
+    `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left", "top" or "bottom");
+    `toast_bar=True` gives each one a line that runs down with the time it has left.
     `accessible=True` (or TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the
     full-screen frame.
     """
@@ -180,7 +181,7 @@ class App(Commands, Dev, Drawing):
         background: bool = True,
         hot_reload: bool = False,
         keys: AppKeys = AppKeys(),  # noqa: B008  # frozen: one shared default is safe
-        confirm_quit: Callable[[Any], str | None] | None = None,
+        confirm_quit: Callable[[Any], str | Push | None] | None = None,
         record: str | Path | None = None,
         alt_screen: bool = True,
         fps: int = 60,

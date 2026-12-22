@@ -878,7 +878,8 @@ código.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
-- `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
+- `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`, que
+  devolve o texto da pergunta ou um diálogo próprio, como `fx.choose`). `Resize`: o tamanho do
   terminal.
 - Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
 - Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move` (`by=` passos ou `to=` uma posição), `clamp`,

@@ -20,6 +20,7 @@ from ...render.node import Node, Row, Text
 from ...render.style import TOKENS
 from ...render.theme import THEMES, current_theme
 from ..frame.footer import Help
+from .keys import Keys, KeyTable
 
 VISIBLE = 10  # theme rows shown at once
 THEME_TAG = "themes"  # the click and hover targets of the rows: (THEME_TAG, index)
@@ -35,7 +36,7 @@ class ThemePicker(Modal):
     __slots__ = ()
 
     def __init__(self, selected: int, *, active: str | None = None, title: str = "Theme",
-                 id: str = THEME_TAG) -> None:
+                 id: str = THEME_TAG, keys: Node | None = None) -> None:
         themes = list(THEMES.items())
         # whole page (not a window following the item): hovering does not make the list move
         start = selected // VISIBLE * VISIBLE
@@ -50,8 +51,12 @@ class ThemePicker(Modal):
             label = Text(("› " if on else "  ", "$primary"), (name, "bold $primary" if on else "$fg"),
                          (" (current)" if name == active else "", "$muted"), wrap=False, width=26)
             rows.append(Row(label, *chips, id=(id, i)))
-        keys = Help([("↑/↓", "preview"), ("enter", "apply"), ("esc", "cancel")], wrap=False)
-        super().__init__(*rows, Text(""), keys, title=title, width=56, id=id)
+        help_line = Help([("↑/↓", "preview"), ("enter", "apply"), ("esc", "cancel")], wrap=False)
+        super().__init__(*rows, keys or Text(""), help_line, title=title, width=56, id=id)
+
+
+THEME_KEYS = KeyTable((("up", "step", -1), ("k", "step", -1), ("down", "step", 1), ("j", "step", 1),
+                       ("enter", "pick"), (" ", "pick"), ("esc", "back"), ("q", "back")))
 
 
 class Themes(Model):
@@ -59,6 +64,7 @@ class Themes(Model):
 
     before: str = ""
     index: int = 0
+    keys: KeyTable = THEME_KEYS
 
 
 def _preview(t: Themes, index: int) -> Any:
@@ -67,12 +73,8 @@ def _preview(t: Themes, index: int) -> Any:
     return t if index == t.index else (t.set(index=index), Send(SetLook(theme=names[index])))
 
 
-def _up(t: Themes) -> Any:
-    return _preview(t, t.index - 1)
-
-
-def _down(t: Themes) -> Any:
-    return _preview(t, t.index + 1)
+def _step(t: Themes, delta: int) -> Any:
+    return _preview(t, t.index + delta)
 
 
 def _hovered(t: Themes, msg: MouseMove) -> Any:
@@ -94,17 +96,13 @@ def _back(t: Themes) -> tuple[Themes, list]:
 
 
 _UPDATE = Update()
-_UPDATE.key("up", "k")(_up)
-_UPDATE.key("down", "j")(_down)
-_UPDATE.key("enter", " ")(_picked)
-_UPDATE.key("esc", "q")(_back)
 _UPDATE.on(MouseMove, target=(THEME_TAG, int))(_hovered)
 _UPDATE.on(Click, target=(THEME_TAG, int))(_clicked)
 _UPDATE.on(Click, target=BACKDROP)(_back)
 
 
 def _view(t: Themes) -> ThemePicker:
-    return ThemePicker(t.index, active=t.before)
+    return ThemePicker(t.index, active=t.before, keys=Keys(t.keys, on={"step": _step, "pick": _picked, "back": _back}))
 
 
 def pick_theme(*, on_pick: Callable | None = None, on_cancel: Callable | None = None) -> Push:

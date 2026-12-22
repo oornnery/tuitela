@@ -873,7 +873,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
-- `Quit`, `fx.quit`: end the app (`fx.quit` asks first with `confirm_quit`). `Resize`: the terminal size.
+- `Quit`, `fx.quit`: end the app (`fx.quit` asks first with `confirm_quit`, which
+  returns a question text or a dialog of its own, such as `fx.choose`). `Resize`: the terminal size.
 - Messages: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
 - Tuple helpers: `set_at`, `insert_at`, `remove_at`, `move` (`by=` steps or `to=` a position), `clamp`, `approach`.
 - Drag and drop: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`.

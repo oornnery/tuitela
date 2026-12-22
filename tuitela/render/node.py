@@ -177,10 +177,11 @@ class RenderContext:
     takes first), the callbacks widgets report while drawing (`calls`: a timer that ran out, an animation that
     ended), which the App runs after the frame, and where the mouse pointer is (`pointer`: (x, y) or None, for
     widgets that react to hovering, like `Tooltip`). Reading `pointer` sets `pointer_read`: the App draws again when
-    the mouse moves only if the frame read it."""
+    the mouse moves only if the frame read it. `hovered(rect)` is cheaper: it records `rect` in `watched`, and the App
+    draws again only when the pointer enters or leaves one of those rects."""
 
     __slots__ = ("_pointer", "calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now",
-                 "paths", "pointer_read", "real_cursor", "scope", "views")
+                 "paths", "pointer_read", "real_cursor", "scope", "views", "watched")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
@@ -189,6 +190,7 @@ class RenderContext:
         self.paths = paths
         self._pointer = pointer
         self.pointer_read = False
+        self.watched: list[Rect] = []  # rects asked through `hovered`
         self.focus = focus
         self.views = {} if views is None else views
         self.now = now
@@ -209,6 +211,11 @@ class RenderContext:
     def pointer(self) -> tuple[int, int] | None:
         self.pointer_read = True
         return self._pointer
+
+    def hovered(self, rect: Rect) -> bool:
+        """Whether the pointer is inside `rect`; the App draws again only when this answer changes."""
+        self.watched.append(rect)
+        return self._pointer is not None and rect.contains(*self._pointer)
 
     def key_of(self, key: Hashable) -> Hashable:
         """The focus key of a widget's `key=`: a path, relative to the scope being drawn."""
