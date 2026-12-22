@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..render.buffer import Buffer, diff
-from ..render.export import to_svg
+from ..render.export import save_frame
 from ..render.options import ToastKind
 from ..render.record import Recorder
 
@@ -40,17 +40,19 @@ class Dev:
     def _wake(self) -> None:
         raise NotImplementedError
 
-    def _screenshot(self) -> None:
+    def _screenshot(self, path: str | Path | None = None) -> None:
+        """Save the frame on screen: to `path` (`fx.screenshot`, quiet: a toast would show in the app's next
+        screenshot), or under a stamped name with a toast (the screenshot key). A failure always shows a toast."""
         if self._last is None:
+            self.notify("nothing drawn yet", "error", "Screenshot")
             return
-        path = stamped(".svg")
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(to_svg(self._last))
+            saved = save_frame(self._last, stamped(".svg") if path is None else path)
         except OSError as e:
             self.notify(f"could not save: {e}", "error", "Screenshot")
             return
-        self.notify(path, "success", "Screenshot saved")
+        if path is None:
+            self.notify(str(saved), "success", "Screenshot saved")
 
     def _toggle_recording(self) -> None:
         if self._recorder is not None:

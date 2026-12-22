@@ -19,8 +19,17 @@ change in any minor version.
   where tabs are hidden.
 - `Tester.click((x, y))` clicks a point and `Tester.click(text="Save")` clicks a text on screen (it must be there
   exactly once).
+- `Setting(key, label, value, minimum=0, maximum=10, increment=1)`: a number in `fx.settings`; ←/→ step it and
+  stop at the ends.
+- `look.choices`: the values each widget default accepts (`look.choices["tabs"]` is `("line", "box", "pill")`),
+  for an app's own settings screen.
+- `fx.screenshot(path)` saves the frame on screen where the app says: `.svg`, `.ans` or plain text, by the
+  suffix. The screenshot key keeps its stamped name.
 
 ### Changed
+- `fx.focus_back()` remembers one focus per screen: a screen opened with `fx.push` starts with none, and
+  `fx.pop` gives the screen below its own back.
+- Each App keeps its own `lazy` slots; two Apps in one process shared them.
 - `Input(label=)` is drawn in every look: `plain`, `underline` and `filled` write it before the text, muted;
   `box` keeps it as the title.
 - `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of

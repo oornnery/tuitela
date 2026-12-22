@@ -40,6 +40,7 @@ class Screen:
     focus: Hashable | None
     focus_index: int
     focus_started: bool
+    focus_before: Hashable | None  # where `focus_back()` goes on this screen
     views: dict
     on_close: Callable | None  # of the screen pushed above this one
     token: object  # names this screen in the callbacks it started (`Call.screen`)
@@ -461,15 +462,15 @@ class Router:
 
     def _push(self, push: Push) -> None:
         self._screens.append(Screen(self.model, self.update, self.view, self._focus, self._focus_index,
-                                    self._focus_started, self._views, push.on_close, self._token, self._modal,
-                                    self._owner()))
+                                    self._focus_started, self._focus_before, self._views, push.on_close,
+                                    self._token, self._modal, self._owner()))
         self.model, self.view = push.model, push.view
         self.update = push.update if push.update is not None else Update()
         self._token, self._modal = object(), push.modal
         self._focus, self._focus_index, self._focus_started, self._views = None, 0, False, {}
+        self._focus_before = None
         if push.focus is not None:
             self._focus, self._focus_inside = push.focus, True
-        self._focus_before = None  # shortcut: focus_back() stays within a screen; keep one per screen if needed
 
     def _pop(self, value: Any) -> bool:
         if not self._screens:
@@ -477,7 +478,8 @@ class Router:
         below = self._screens.pop()
         self.model, self.update, self.view = below.model, below.update, below.view
         self._focus, self._focus_index, self._focus_started = below.focus, below.focus_index, below.focus_started
-        self._views, self._token, self._modal, self._focus_before = below.views, below.token, below.modal, None
+        self._views, self._token, self._modal = below.views, below.token, below.modal
+        self._focus_before = below.focus_before
         return below.on_close is None or self._deliver(below.opener, below.on_close, value)
 
     def _reply(self, value: Any) -> bool:

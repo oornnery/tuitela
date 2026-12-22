@@ -4,6 +4,7 @@ solid look, the color mode and the default look of each widget that has several.
     look.set(theme="nord", border="rounded", solid=True, colors="256")
     look.set(tabs="pill", input="box", progress="segments", spinner="arc", grid="full", guides="bold")
     look.theme.name, look.border, look.solid, look.colors, look.tabs, look.input...
+    look.choices["tabs"]    # ("line", "box", "pill"): the values each widget default accepts
 
 A widget's own option wins: `Tabs(..., look="box")` stays a box whatever `look.tabs` says; left out (None), the
 widget takes the library's when it is built. Inside an update, `fx.look(theme="nord", tabs="pill")` changes them as
@@ -43,7 +44,7 @@ class Defaults:
     paginator: PaginatorKind = "dots"  # Paginator(kind=)
 
 
-CHOICES: dict[str, tuple[str, ...]] = {  # what each default accepts, from the Literal types of options.py
+_CHOICES: dict[str, tuple[str, ...]] = {  # what each default accepts, from the Literal types of options.py
     "tabs": get_args(TabsLook),
     "input": get_args(InputLook),
     "progress": get_args(ProgressLook),
@@ -66,8 +67,8 @@ def set_defaults(**changes: str | None) -> None:
     global _defaults
     given: dict[str, Any] = {name: value for name, value in changes.items() if value is not None}
     for name, value in given.items():
-        if value not in CHOICES[name]:
-            raise ValueError(f"look: unknown {name} {value!r} (options: {', '.join(CHOICES[name])})")
+        if value not in _CHOICES[name]:
+            raise ValueError(f"look: unknown {name} {value!r} (options: {', '.join(_CHOICES[name])})")
     if given:
         _defaults = replace(_defaults, **given)
 
@@ -95,6 +96,12 @@ class Look:
     def colors(self) -> ColorMode:
         """The color mode: "truecolor", "256", "16" or "none" (detected from the terminal at start)."""
         return color_mode()
+
+    @property
+    def choices(self) -> dict[str, tuple[str, ...]]:
+        """What each widget default accepts: `look.choices["tabs"]` is `("line", "box", "pill")`. For a settings
+        screen that lists them."""
+        return dict(_CHOICES)  # a copy: changing it must not change what `look.set` accepts
 
     @property
     def tabs(self) -> TabsLook:

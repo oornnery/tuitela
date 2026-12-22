@@ -18,7 +18,7 @@ from ..layout.stack import Align
 from ..render.buffer import Buffer, diff, scroll_diff
 from ..render.look import defaults
 from ..render.meter import Meter, profiling
-from ..render.node import Node, as_node, render
+from ..render.node import LazySlots, Node, as_node, lazy_slots, render
 from ..render.options import ToastPlace
 from ..render.record import Recorder
 from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_border, default_solid, themed
@@ -138,6 +138,7 @@ class Drawing:
 
     def _init_drawing(self, meter: bool) -> None:
         self._last: Buffer | None = None
+        self._lazy: LazySlots = {}  # (fn, key) -> (args, node) of the `lazy` calls in this App's frames
         self._drawn: Any = None  # the model the last frame was drawn from
         self._pointer_read = False  # the last frame read where the mouse is: a mouse move must draw again
         self._refresh: asyncio.TimerHandle | None = None  # pending redraw asked by a clock
@@ -158,11 +159,15 @@ class Drawing:
         """Draw the current model (with screens below, dialog and toasts) into a buffer, without a terminal."""
         now = time.monotonic()
         self._drawn = self.model
-        buf = self._frame(size, now)
-        calls = buf.ctx.calls
-        if self._settle_focus(buf):  # first frame, or the focused widget went away: draw with the new focus
+        token = lazy_slots.set(self._lazy)  # `lazy` keeps this App's subtrees apart from another App's
+        try:
             buf = self._frame(size, now)
-            calls += buf.ctx.calls
+            calls = buf.ctx.calls
+            if self._settle_focus(buf):  # first frame, or the focused widget went away: draw with the new focus
+                buf = self._frame(size, now)
+                calls += buf.ctx.calls
+        finally:
+            lazy_slots.reset(token)
         self._pointer_read = buf.ctx.pointer_read
         for fn, value in calls:  # reported while drawing (a timer ran out): run as messages, after the frame
             self._queue.put_nowait(Call(anchored(fn, self.model), value, self._token))

@@ -72,11 +72,9 @@ similar widget already exists, extend it with an option instead of creating anot
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
   fix it). Undo keeps whole copies, so its depth costs memory on big files.
 - One huge line with `wrap=True` is wrapped as a whole on each frame.
-- `fx.focus_back()` remembers one focus for the whole App, not one per screen.
 - The editor's quit asks with three choices (save all, quit, cancel), so it does not go through `confirm_quit`.
 - The theme and color dialogs read some keys in their update instead of through widgets.
 - `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.
-- `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
 ### 2. Recorded tours (autopilot + recording)
 

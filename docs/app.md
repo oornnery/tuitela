@@ -32,7 +32,8 @@ Settings: the `settings` dialog, switches and choices applied live while it is o
 
 ```python
 items = [Setting("wrap", "Wrap long lines", m.wrap),
-         Setting("density", "Density", m.density, options=("compact", "roomy"))]
+         Setting("density", "Density", m.density, options=("compact", "roomy")),
+         Setting("indent", "Indent", m.indent, minimum=0, maximum=8, increment=2)]
 return m, fx.settings(items, on_change=changed, on_close=closed)
 def changed(m, change): return m.set(**{change.key: change.value})
 ```

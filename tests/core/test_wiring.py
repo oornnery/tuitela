@@ -593,6 +593,43 @@ def test_screens_push_two_levels_pop_with_values_and_keep_their_focus():
     assert t.model.second.value == "z"
 
 
+def focus_first(m):
+    return m, fx.focus("first")
+
+
+def focus_second(m):
+    return m, fx.focus("second")
+
+
+def go_back(m):
+    return m, fx.focus_back()
+
+
+def open_inner(m):
+    return m, fx.push(Detail(), detail_view, inner_update)
+
+
+inner_update = Update()
+inner_update.key("f2")(detail_close)
+inner_update.key("f4")(go_back)
+
+
+def test_focus_back_remembers_one_focus_per_screen():
+    update = Update()
+    update.key("f1")(open_inner)
+    update.key("f5")(focus_first)
+    update.key("f6")(focus_second)
+    update.key("f4")(go_back)
+    t = app(Two(), two_view, update)
+    t.press("f5", "f6", "f1")  # base: first, then second; then a screen above
+    t.press("f4")
+    assert t.focus is None  # the pushed screen has no focus to go back to: the base's is not its own
+    t.press("f2")  # pop: the base gets its focus and its own focus_back() again
+    assert t.focus == ("second",)
+    t.press("f4")
+    assert t.focus == ("first",)
+
+
 # ---------------------------------------------------------------- viewport, frame skip
 
 

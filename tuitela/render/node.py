@@ -762,7 +762,10 @@ NOTHING = Col()  # the child of a single-child container that gets it in a `with
 
 
 LAZY_SLOTS = 16384  # (fn, key) pairs whose last subtree is kept between frames
-_lazy: dict[tuple[Callable, Hashable], tuple[tuple, Node]] = {}
+LazySlots = dict[tuple[Callable, Hashable], tuple[tuple, Node]]
+_unowned: LazySlots = {}  # the slots of `lazy` calls made outside an App's frame (a test, `render_to_string`)
+# set by the App while it draws (its own slots); a ContextVar, so Apps in two threads keep theirs apart too
+lazy_slots: ContextVar[LazySlots] = ContextVar("tuitela_lazy", default=_unowned)
 
 
 def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
@@ -772,15 +775,17 @@ def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
         Col(header(m.title), *(lazy(message_view, msg, key=msg.id) for msg in m.messages))
 
     `fn` may yield its nodes (collected once, then kept). `fn` must depend only on `args`. Give each call of the
-    same `fn` in one view its own `key` (an item's id), or they take turns in one slot and every call builds again."""
+    same `fn` in one view its own `key` (an item's id), or they take turns in one slot and every call builds again.
+    Each App keeps its own slots: two Apps in one process never share a subtree."""
+    slots = lazy_slots.get()
     slot = (fn, key)
-    cached = _lazy.get(slot)
+    cached = slots.get(slot)
     if cached is not None and cached[0] == args:
         return cached[1]
     node = as_node(fn(*args))
-    if cached is None and len(_lazy) >= LAZY_SLOTS:
-        del _lazy[next(iter(_lazy))]  # shortcut: drops the oldest slot, not the least used; fine for one view
-    _lazy[slot] = (args, node)
+    if cached is None and len(slots) >= LAZY_SLOTS:
+        del slots[next(iter(slots))]  # shortcut: drops the oldest slot, not the least used; fine for one view
+    slots[slot] = (args, node)
     return node
 
 

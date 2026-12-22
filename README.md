@@ -557,12 +557,13 @@ that context in the model while the dialog is open.
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
-| `fx.settings([Setting(...)])` | `on_change(m, change)` on each change, `on_close(m)` |
+| `fx.settings([Setting(...)])`: on/off, `options=` or a number with `minimum=`, `maximum=` | `on_change(m, change)` on each change, `on_close(m)` |
 | `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
 
 Other effects: `fx.toast(message, kind, title, subtitle=)` (a box in the corner, its border in the color of the
 kind, the title on the top border and the subtitle on the bottom one), `fx.copy(text)` (clipboard over OSC 52),
+`fx.screenshot(path)` (the frame on screen to a file: `.svg`, `.ans` or plain text),
 `fx.focus(path)`,
 `fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` and `fx.cancel(name)` for a running job.
 
@@ -771,6 +772,7 @@ from tuitela import fx, look
 look.set(theme="nord", border="rounded", solid=True, colors="256")
 look.set(tabs="pill", input="box", grid="full", spinner="arc")  # every Tabs, Input... that does not say
 print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
+print(look.choices["tabs"])  # ("line", "box", "pill"): what each of these accepts
 
 
 def go_dark(m: Stopwatch):

@@ -49,6 +49,7 @@ from .effects import (
     Push,
     Reply,
     RunProgram,
+    Screenshot,
     Send,
     Toast,
 )
@@ -357,11 +358,17 @@ class App(Commands, Dev, Drawing):
                     task.cancel()
             case RunProgram():
                 self._run_program(eff)
+            case Screenshot(path=path):
+                self._screenshot(path)
             case Copy(text=text):
-                self.copied = text
-                if self._term is not None:
-                    payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
-                    self._term.write(f"\x1b]52;c;{payload}\x07")
+                self._copy(text)
+
+    def _copy(self, text: str) -> None:
+        """Keep `text` as `copied` and send it to the terminal clipboard (OSC 52)."""
+        self.copied = text
+        if self._term is not None:
+            payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
+            self._term.write(f"\x1b]52;c;{payload}\x07")
 
     def _run_program(self, eff: RunProgram) -> None:
         """Hand the terminal to a program until it ends, then draw the whole frame again and report its code
