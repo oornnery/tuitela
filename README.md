@@ -1072,14 +1072,11 @@ it in use and its sample code.
 
 ## Status
 
-tuitela is young: version 0.0.x, and the API can still change. What exists: the Elm core, automatic wiring
+tuitela is young: version 0.x, and the API can still change. What exists: the Elm core, automatic wiring
 and focus, every widget in the catalog, dialogs, workers, themes, mouse and selection, inline apps, the test
 driver, snapshots and the examples above. What is missing or limited:
 
-- scroll regions, the kitty keyboard and images, focus events, suspend and the OSC 52 clipboard were tested in
-  tmux and against a VT emulator, not yet in kitty, WezTerm, iTerm2 or GNOME Terminal;
-- the Windows console driver needs testing on real Windows terminals, and the embedded `Terminal` runs only on
-  Linux and macOS;
+- the embedded `Terminal` runs only on Linux and macOS;
 - typing in a huge file copies its text on each key, and one huge line with `wrap=True` is wrapped on every
   frame;
 - recorded tours (an autopilot run at a human pace, with a visible pointer, exported as a GIF or video) are

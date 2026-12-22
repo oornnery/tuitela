@@ -1083,14 +1083,11 @@ em uso e o código de exemplo.
 
 ## Situação
 
-O tuitela é novo: versão 0.0.x, e a API ainda pode mudar. O que existe: o núcleo Elm, a ligação automática e o
+O tuitela é novo: versão 0.x, e a API ainda pode mudar. O que existe: o núcleo Elm, a ligação automática e o
 foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
 snapshots e os exemplos acima. O que falta ou tem limites:
 
-- regiões de rolagem, o teclado e as imagens do kitty, eventos de foco, suspender e a área de transferência OSC
-  52 foram testados no tmux e contra um emulador VT, ainda não no kitty, WezTerm, iTerm2 ou GNOME Terminal;
-- o driver do console do Windows precisa de testes em terminais Windows de verdade, e o `Terminal` embutido só
-  roda no Linux e no macOS;
+- o `Terminal` embutido só roda no Linux e no macOS;
 - digitar num arquivo enorme copia o texto a cada tecla, e uma linha enorme com `wrap=True` é quebrada a cada
   frame;
 - tours gravados (uma execução do autopilot em ritmo humano, com ponteiro visível, exportada como GIF ou vídeo)

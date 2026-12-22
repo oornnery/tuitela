@@ -67,14 +67,7 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Next steps
 
-### 1. Try it for real
-
-- Run the examples and the gallery in real terminals (kitty, WezTerm, iTerm2, GNOME Terminal): scroll regions,
-  kitty keyboard and images, focus events, suspend/resume and the OSC 52 clipboard were tested in tmux and against
-  escape sequences and a VT emulator only.
-- The chat against a real model (OpenRouter), not only the test model.
-
-### 2. Known limits
+### 1. Known limits
 
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
   fix it). Undo keeps whole copies, so its depth costs memory on big files.
@@ -85,7 +78,7 @@ similar widget already exists, extend it with an option instead of creating anot
 - `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.
 - `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
-### 3. Recorded tours (autopilot + recording)
+### 2. Recorded tours (autopilot + recording)
 
 What works today: `App.run(autopilot=script, headless=True)` with a `Pilot` that types, presses, pastes, clicks,
 hovers, drags, scrolls, waits for text and saves screenshots (SVG, ANSI, text), while `record="tour.cast"` writes an
@@ -99,11 +92,11 @@ asciicast of the whole run. What is missing to make a tour you can publish:
 - A tour file: the steps as plain data (type, press, click "target", wait for "text", screenshot "name") that a
   command runs, e.g. `uv run tuitela tour docs/tours/todo.toml`, so docs can be regenerated.
 
-### 4. Windows
+### 3. Windows
 
 - The terminal driver and the embedded terminal on Windows.
 
-### 5. Compiled wheels (mypyc)
+### 4. Compiled wheels (mypyc)
 
 Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
 pure Python until this is decided.
