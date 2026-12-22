@@ -25,6 +25,7 @@ from ...render.text import str_width
 
 CLOSE_KEYS = ("delete", "ctrl+w")
 CLOSE = "×"
+MORE_LEFT, MORE_RIGHT = "‹", "›"  # at the edges of a row cut short: tabs are hidden on that side
 CLOSE_GAP = " "  # between a label and its ×, so the mark does not touch a filled tab
 TAB_TARGET, CLOSE_TARGET = 2, 3  # click targets: (tag, index) for a tab, (tag, "close", index) for its ×
 LOOKS = get_args(TabsLook)
@@ -48,7 +49,8 @@ class Tabs(Widget):
     `look="box"` draws the active tab as a box open on its page (3 rows; with `body`, the page is framed by the
     same box); `look="pill"` fills it, round ends and all (1 row). Left out, the look is the library's
     (`look.tabs`, "line" unless set). `vertical=True` stacks the tabs in a column
-    (↑/↓, k/j), a sidebar with the page on its right.
+    (↑/↓, k/j), a sidebar with the page on its right. A row wider than its area scrolls to keep the active
+    tab in sight; ‹ and › mark the sides where tabs are hidden.
 
     With `on_close`, each tab has a × to close it: a click on the × or del (ctrl+w) on the active tab calls
     `on_close(model, index)`. `closable=True` draws the × without a callback. `solid=True` fills the active
@@ -143,6 +145,29 @@ class Tabs(Widget):
             return bar - 1
         return bar + (BODY_GAP if self.vertical or self.look == "pill" else 0)
 
+    def _stop(self, first: int, x: int, right: int) -> int:
+        """One past the last tab from `first` that fits before column `right`, leaving a column for a ›."""
+        count, stop = len(self.labels), first
+        for i in range(first, count):
+            end = x + self._tab_width(i)
+            if end > (right if i == count - 1 else right - 1):
+                break
+            x, stop = end + 1, i + 1
+        return stop
+
+    def _row_layout(self, width: int) -> tuple[int, int, int]:
+        """(first visible tab, one past the last, columns before the first) of a row `width` columns wide: the
+        fewest tabs hidden on the left that leave the active one in sight."""
+        count, inset = len(self.labels), self._inset()
+        if self._bar()[0] <= width or not 0 <= self.active < count:
+            return 0, count, inset
+        for first in range(self.active + 1):
+            lead = inset + (1 if first else 0)
+            stop = self._stop(first, lead, width - inset)
+            if stop > self.active:
+                return first, stop, lead
+        return self.active, self.active + 1, inset + (1 if self.active else 0)
+
     def _active_at(self, rect: Rect) -> tuple[int, int] | None:
         """Where the active tab is drawn: (first column, column after it), or (row, row) in a column."""
         if not 0 <= self.active < len(self.labels):
@@ -150,7 +175,8 @@ class Tabs(Widget):
         if self.vertical:
             row = rect.y + self.active + (1 if self.look == "box" else 0)
             return row, row
-        x = rect.x + self._inset() + sum(self._tab_width(i) + 1 for i in range(self.active))
+        first, _, lead = self._row_layout(rect.w)
+        x = rect.x + lead + sum(self._tab_width(i) + 1 for i in range(first, self.active))
         return x, x + self._tab_width(self.active)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
@@ -200,15 +226,24 @@ class Tabs(Widget):
         if self.look != "pill" and y + 1 < rect.y + rect.h:
             line = LOW_LINE if self.look == "line" else BORDERS[default_border()][4]
             buf.put(rect.x, y + 1, line * rect.w, self._border(), rect)
-        x = rect.x + self._inset()
+        first, stop, lead = self._row_layout(rect.w)
+        x = rect.x + lead
         tag = self._target()
         dragged, target = drop_index(self.drag, self.id)
-        for i in range(len(self.labels)):
+        for i in range(first, stop):
             look = (self.style | DRAGGED).cell if i == dragged else on if i == self.active else off
             x = self._tab(buf, rect, i, (x, y), look, tag, target if i != dragged else None) + 1
+        self._mark_more(buf, rect, y, (first, stop), off)
         span = self._active_at(rect)
         if span is not None:
             self._mark_row(buf, rect, span, y)
+
+    def _mark_more(self, buf: Buffer, rect: Rect, y: int, shown: tuple[int, int], look: Any) -> None:
+        """‹ and › at the ends of a row with tabs hidden on that side."""
+        if shown[0]:
+            buf.put(rect.x, y, MORE_LEFT, look, rect)
+        if shown[1] < len(self.labels):
+            buf.put(rect.x + rect.w - 1, y, MORE_RIGHT, look, rect)
 
     def _render_column(self, buf: Buffer, rect: Rect) -> None:
         on, off = self._looks()

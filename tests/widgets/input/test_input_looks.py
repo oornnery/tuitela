@@ -7,6 +7,7 @@ import pytest
 from tuitela import App, Col, Field, Input, Model, Style, render, render_to_string
 from tuitela.testing import Tester, assert_snapshot
 
+LOOK_ROWS = {"plain": 1, "underline": 2, "filled": 1}
 SNAPSHOTS = Path(__file__).parents[2] / "snapshots"
 
 
@@ -69,3 +70,16 @@ def test_each_look_types_and_takes_the_focus_through_the_app():
     t.press("tab").type("ada").press("tab").type("hi")
     assert (t.model.name.value, t.model.note.value) == ("ada", "hi")
     assert_snapshot(App(Screen(), view), 24, 7, SNAPSHOTS / "input_looks.txt")
+
+
+@pytest.mark.parametrize("look", ["plain", "underline", "filled"])
+def test_the_label_leads_the_text_in_the_looks_without_a_border(look):
+    field = Input("ls", look=look, label="Shell").pin(False)
+    assert render_to_string(field, 12, LOOK_ROWS[look]).splitlines()[0] == "Shell ls"
+    assert render(field, 12, 1).styles[0][0] == Style(fg="$muted").cell[0]
+    assert render(field, 12, 1).styles[6][0] != Style(fg="$muted").cell[0]
+
+
+def test_the_label_comes_before_the_prefix():
+    field = Input("5", label="Price", prefix="$").pin(False)
+    assert render_to_string(field, 14, 1) == "Price $5"

@@ -222,3 +222,20 @@ def test_a_striped_row_stops_at_the_right_edge_of_a_full_grid():
     row = next(i for i, line in enumerate(buf.lines()) if line.startswith("│ b"))
     inside, past = buf.styles[row * width + 2], buf.styles[row * width + width - 2]
     assert inside[1] is not None and past[1] is None  # striped inside the grid, the table's background past it
+
+
+def test_min_col_keeps_the_columns_from_moving_when_a_value_grows():
+    short = Table((("1", "x"), ("2", "y")), columns=("n", "k"), min_col=4)
+    longer = Table((("1", "x"), ("1000", "y")), columns=("n", "k"), min_col=4)
+    assert short.measure(40) == longer.measure(40)
+    assert render_to_string(short, 20, 4).split("\n")[0].index("k") == 6
+
+
+def test_min_col_leaves_explicit_widths_alone():
+    table = Table(ROWS, columns=COLUMNS, widths=(2, None, 3, None), min_col=5)
+    assert render_to_string(table, 40, 3).split("\n")[0].startswith("n…  age    ci…  job")
+
+
+def test_min_col_must_not_be_negative():
+    with pytest.raises(ValueError, match="min_col"):
+        Table(ROWS, columns=COLUMNS, min_col=-1)

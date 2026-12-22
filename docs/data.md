@@ -35,7 +35,7 @@ rows: TableState = TableState(("name", "year"), ROWS)      # in the model
 Table(m.rows, editable=True, zebra=True, on_pick=show, on_sort=sorted_by,
       on_edit=save_cell)        # save_cell(m, (row, column, text))
 Table(m.rows, cursor="cell", grid="full", fixed_columns=1, footer=TOTALS,
-      widths=(12, None))        # show(m, (row, column)); "column": the index
+      widths=(12, None), min_col=6)   # show(m, (row, column)); "column": the index
 m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ```
 
@@ -54,6 +54,7 @@ live with a key, and a Paginator to switch pages inside a tab.
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
 Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")  # the page joined
 Tabs(LABELS, m.tab, look="pill")      Tabs(LABELS, m.tab, vertical=True)   # a sidebar
+Tabs(FILES, m.file, on_change=set_file)   # too many to fit: scrolls, ‹ › mark more
 Paginator(m.page, total, on_change=set_page)     # ●○○; kind="numbers": 2/5
 ```
 

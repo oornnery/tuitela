@@ -13,7 +13,16 @@ change in any minor version.
 - `LineChart(format=)` and `BarChart(format=)`: a format string (`"{:.0f} ms"`) or a function for the axis labels
   and the bar values. `LineChart(legend=("cpu", "mem"))` draws one name per series in a row under the chart.
 
+- `Table(min_col=6)`: the least width of a measured column, so a value that gains a digit does not move the
+  columns beside it. A width given in `widths=` still wins.
+- `Tabs`: a row with more tabs than fit scrolls to keep the active tab in sight; `‹` and `›` mark the sides
+  where tabs are hidden.
+- `Tester.click((x, y))` clicks a point and `Tester.click(text="Save")` clicks a text on screen (it must be there
+  exactly once).
+
 ### Changed
+- `Input(label=)` is drawn in every look: `plain`, `underline` and `filled` write it before the text, muted;
+  `box` keeps it as the title.
 - `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of
   running the `a` shortcut); it stays listed and a click still runs it. `Help(pairs, muted=...)` draws given pairs
   that way.

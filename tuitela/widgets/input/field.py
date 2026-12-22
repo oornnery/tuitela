@@ -164,8 +164,9 @@ class Input(_FieldWidget):
     (from `tuitela.widgets.input.mask`) gives the typed characters alone.
 
     `look` draws the field in another way: "plain" (the default: the text alone), "box" (its own border, with
-    `label` as the title), "underline" (a line under the text) or "filled" (a `$surface` block). The border and
-    the line are `$primary` while the field has the focus. Left out, the look is the library's (`look.input`).
+    `label` as the title; the other looks write it before the text, muted), "underline" (a line under the text)
+    or "filled" (a `$surface` block). The border and the line are `$primary` while the field has the focus.
+    Left out, the look is the library's (`look.input`).
 
         Input(m.cmd, look="box", label="Shell")     Input(m.name, look="underline")
     """
@@ -215,9 +216,10 @@ class Input(_FieldWidget):
         if self.style.bg is not None:  # the field background covers the whole line, not just behind the letters
             buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         muted = (self.style | Style(fg="$muted")).cell
-        pre, suf = str_width(self.prefix), str_width(self.suffix)
+        lead = self.prefix if self.look == "box" or not self.label else f"{self.label} {self.prefix}"  # box titles it
+        pre, suf = str_width(lead), str_width(self.suffix)
         if pre:
-            buf.put(rect.x, rect.y, self.prefix, muted, rect)
+            buf.put(rect.x, rect.y, lead, muted, rect)
         if suf and rect.w > pre + suf:
             buf.put(rect.x + rect.w - suf, rect.y, self.suffix, muted, rect)
         inner = Rect(rect.x + pre, rect.y, max(0, rect.w - pre - suf), 1)

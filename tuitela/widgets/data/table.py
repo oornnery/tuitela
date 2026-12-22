@@ -278,14 +278,15 @@ class Table(Widget):
     column, and in a row table ←/→ scroll them (only when they do not all fit, so the keys reach the app
     otherwise). `fixed_columns` and `fixed_rows` keep the first columns and rows in place while the rest scroll.
     `footer` is a row of cells under the rows, drawn like the header. `widths` gives each column its width, or
-    None to measure it. `grid`: "header" (a line under the header), "none", "lines" (also between the rows),
+    None to measure it; `min_col` is the least width of a measured column, so a value that gains a digit does
+    not move its neighbours. `grid`: "header" (a line under the header), "none", "lines" (also between the rows),
     "full" (every cell boxed, with the characters of `look.border`) or "rounded"; left out, the library's
     (`look.grid`, "header" unless set).
     """
 
     __slots__ = ("_limits", "align", "columns", "cursor", "editable", "empty", "fixed_columns", "fixed_rows",
-                 "footer", "gap", "grid", "header_style", "rows", "selected", "selected_style", "sizes", "sorted_by",
-                 "zebra")
+                 "footer", "gap", "grid", "header_style", "min_col", "rows", "selected", "selected_style", "sizes",
+                 "sorted_by", "zebra")
     own_targets = True
 
     def __init__(
@@ -303,6 +304,7 @@ class Table(Widget):
         fixed_rows: int = 0,
         footer: Sequence[Any] | None = None,
         widths: Sequence[int | None] | None = None,
+        min_col: int = 0,
         value: Any = UNSET,
         key: Hashable | None = None,
         style: StyleLike = None,
@@ -318,6 +320,8 @@ class Table(Widget):
         super().__init__(style, state=state, key=key, value=value,
                          on={"pick": on_pick, "sort": on_sort, "edit": on_edit}, **layout)
         _check_columns(len(state.columns), align, widths, footer)
+        if min_col < 0:
+            raise ValueError(f"Table: min_col must be 0 or more (got {min_col!r})")
         grid = defaults().grid if grid is None else grid
         _check_looks(cursor, grid, editable)
         self.align = align
@@ -332,6 +336,7 @@ class Table(Widget):
         self.fixed_columns = max(0, fixed_columns)
         self.fixed_rows = max(0, fixed_rows)
         self.footer = None if footer is None else tuple(footer)
+        self.min_col = min_col
         self.sizes = None if widths is None else tuple(widths)
         # how far the last frame could scroll (columns, rows): the keys stop there, so none is lost past the end
         self._limits = (0, 0)
@@ -506,9 +511,9 @@ class Table(Widget):
 
     def _sizes(self) -> list[int]:
         """The width of each column: the one given in `widths`, else the measured one (the footer counts)."""
-        measured = self._widths()
+        measured = [max(w, self.min_col) for w in self._widths()]
         if self.footer is not None:
-            measured = [max(w, str_width(_text(cell))) for w, cell in zip_longest(measured, self.footer)]
+            measured = [max(w or 0, str_width(_text(cell))) for w, cell in zip_longest(measured, self.footer)]
         if self.sizes is None:
             return measured
         return [w if w is not None else m for w, m in zip(self.sizes, measured, strict=False)]

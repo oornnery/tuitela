@@ -24,6 +24,8 @@ from .render.buffer import diff
 from .render.export import save_frame
 from .render.node import Node, render
 
+POINT_SIZE = 2  # (x, y)
+
 
 def assert_snapshot(node: Node | App, width: int, height: int, path: str | Path, *, colors: bool = False) -> None:
     """Compare the rendered text with the file. A missing file fails: TUITELA_UPDATE_SNAPSHOTS=1 writes it.
@@ -43,6 +45,11 @@ def assert_snapshot(node: Node | App, width: int, height: int, path: str | Path,
     expected = path.read_text(encoding="utf-8")
     if got != expected:
         raise AssertionError(f"snapshot differs: {path}\n--- expected\n{expected}--- got\n{got}")
+
+
+def is_point(target: Any) -> bool:
+    return (isinstance(target, tuple) and len(target) == POINT_SIZE
+            and all(type(n) is int for n in target))
 
 
 class Tester:
@@ -130,10 +137,26 @@ class Tester:
     def type(self, text: str) -> Tester:
         return self.press(*text)
 
-    def click(self, target: Any) -> Tester:
-        """Click the first point of the node with this `id` (it must be on screen)."""
-        rect = find_target(self.app._last, target)
-        return self.send(Click(rect.x, rect.y))
+    def click(self, target: Any = None, *, text: str | None = None) -> Tester:
+        """Click the first point of the node with this `id` or key (it must be on screen); a point `(x, y)` of
+        two ints; or `text=`, the first cell of that text on screen (it must appear exactly once)."""
+        if text is not None:
+            x, y = self._find_text(text)
+        elif is_point(target):
+            x, y = target
+        else:
+            rect = find_target(self.app._last, target)
+            x, y = rect.x, rect.y
+        return self.send(Click(x, y))
+
+    def _find_text(self, text: str) -> tuple[int, int]:
+        found = [(line.index(text, i), y) for y, line in enumerate(self.app._last.lines())
+                 for i in range(len(line)) if line.startswith(text, i)]
+        if not found:
+            raise AssertionError(f"text is not on screen: {text!r}")
+        if len(found) > 1:
+            raise AssertionError(f"text is on screen {len(found)} times, click it by point or id: {text!r}")
+        return found[0]
 
     def hover(self, target: Any) -> Tester:
         rect = find_target(self.app._last, target)

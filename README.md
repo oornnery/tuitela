@@ -792,7 +792,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` and `send(msg)` drive it;
+- `press`, `type`, `click(target)` (an id or key, a point `(x, y)`, or `click(text="Save")`), `scroll`, `paste`, `drag`, `hover`, `resize` and `send(msg)` drive it;
   `batch(*msgs)` applies messages read together, as one terminal read.
 - `t.model`, `t.dialog` (the open dialog's model), `t.screen()`, `t.focus` and `t.toasts` read it.
 - `t.tick()` fires each active `@update.every` timer once; timers do not run on their own.
@@ -910,9 +910,10 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `List`, `ListState` (`multi=True` for checkboxes; `ListGroup` headers and `None` separators, `disabled=`,
   `filter=True`); `Table`, `TableState` (sort, edit, drag rows; `cursor="cell"` or `"column"`, `fixed_columns=`,
-  `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+  `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
-- `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+- `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`; a row with more tabs than fit
+  scrolls to keep the active one in sight); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` and `Logged` (the `logging` module into a
   `Log`); `Markdown` (`toc=True`: its headings beside it); `Code` (`marks=` in the gutter).
 - `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).

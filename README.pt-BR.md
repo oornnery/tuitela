@@ -796,7 +796,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
+- `press`, `type`, `click(target)` (um id ou key, um ponto `(x, y)`, ou `click(text="Save")`), `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
   `batch(*msgs)` aplica mensagens lidas juntas, como numa leitura só do terminal.
 - `t.model`, `t.dialog` (o modelo do diálogo aberto), `t.screen()`, `t.focus` e `t.toasts` leem o estado.
 - `t.tick()` dispara uma vez cada timer `@update.every` ativo; os timers não rodam sozinhos.
@@ -918,9 +918,10 @@ código.
 
 - `List`, `ListState` (`multi=True` para caixas de seleção; cabeçalhos `ListGroup` e separadores `None`,
   `disabled=`, `filter=True`); `Table`, `TableState` (ordena, edita, arrasta linhas; `cursor="cell"` ou
-  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
-- `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+- `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`; uma linha com mais abas do que
+  cabem rola para manter a ativa à vista); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` e `Logged` (o módulo `logging` num `Log`);
   `Markdown` (`toc=True`: os títulos ao lado); `Code` (`marks=` na margem).
 - `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
