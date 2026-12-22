@@ -584,6 +584,9 @@ def start(m):
     return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
 ```
 
+As the app ends, every job is told to stop and the ones on threads of their own get half a second to finish, so a
+job's `finally` runs.
+
 ### Screens and your own dialogs
 
 `fx.push(model, view, update=None, on_close=fn)` opens a screen with its own model, view and update. `fx.pop(value)`

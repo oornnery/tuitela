@@ -63,7 +63,7 @@ from .routing import AppKeys, Quit, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
 from .terminal import HeadlessTerminal, open_terminal
 from .update import Timer, Update
-from .worker import CancelWork, Jobs, Work, callback, run_job_now, start_job
+from .worker import CancelWork, Jobs, Work, callback, end_jobs, run_job_now, start_job
 
 
 @dataclass(frozen=True, slots=True)
@@ -701,6 +701,7 @@ class App(Commands, Dev, Drawing):
                 term.detach()
                 self._leave_screen(term)
                 self._stop_recording()
+                end_jobs(self._workers)  # after the screen is given back: the wait is not a frozen frame
                 for t in [*self._tasks, *self._subs.values()]:
                     t.cancel()
 
