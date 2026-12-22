@@ -10,7 +10,8 @@
 With the focus, keys (tab too), pastes, the wheel and the mouse go to the child, except the `escape` keys (ctrl+\
 by default), which go to the app's update so it keeps a way out. Output redraws by itself.
 
-POSIX only (Linux, macOS): elsewhere the widget shows a "not supported" message and `start()` does nothing.
+It runs on Linux, macOS and Windows 10 1809+ (a pseudo-console): on an older Windows the widget shows a
+"not supported" message and `start()` does nothing. On Windows the exit status is never negative.
 On macOS the kernel discards what the child wrote and nobody read yet when it exits, so the last output of a
 command that ends at once (`printf`, `ls`) can be missing; a shell, or anything that stays, is not affected.
 A basic VT100/xterm subset, enough for a shell, CLI tools and simple full-screen programs; not a full xterm.
@@ -23,7 +24,8 @@ redrawn. Output is never lost while the terminal is not drawn (a hidden page or 
 becomes one redraw per frame.
 
 Size: the widget cannot change state while drawing, so it only records the area it was given on the
-session; the reader task applies it (screen resize + TIOCSWINSZ) and asks for a redraw. The app does nothing.
+session; the reader task applies it (to the screen and the pseudo-terminal) and asks for a redraw. The app does
+nothing.
 """
 
 from __future__ import annotations
@@ -60,7 +62,7 @@ from ..render.node import UNSET, Widget
 from ..render.style import Style, StyleLike, cell_style
 
 TERM = "xterm-256color"  # what the child is told it runs in: the subset here covers what it uses most
-NOT_SUPPORTED = "embedded terminals are not supported on this platform (Linux and macOS only)"
+NOT_SUPPORTED = "embedded terminals are not supported here (they need Windows 10 1809 or newer)"
 DEFAULT_ESCAPE = ("ctrl+\\", "ctrl+|")  # ctrl+\ (kitty keyboard protocol / legacy encoding names)
 SCROLL_KEYS = ("shift+pgup", "shift+pgdn")
 
@@ -203,8 +205,7 @@ class TerminalSession:
         if data == b"":
             return
         if data is None:
-            if self._loop is not None and self.process.fd is not None:
-                self._loop.remove_reader(self.process.fd)
+            self.process.unwatch()
             wake.put_nowait(_EOF)
             return
         reply = self.screen.feed(data)
@@ -230,10 +231,8 @@ class TerminalSession:
             yield _Exited(None, str(e))
             return
         loop, fd = asyncio.get_running_loop(), self.process.fd
-        if fd is None:
-            raise RuntimeError("Terminal: the process has no terminal to read")
         self._loop, self._wake = loop, asyncio.Queue()
-        loop.add_reader(fd, self._on_readable)
+        self.process.watch(loop, self._on_readable)
         try:
             while (item := await self._wake.get()) != _EOF:
                 if item == _RESIZE:
@@ -244,8 +243,9 @@ class TerminalSession:
                 await asyncio.sleep(EXIT_POLL)
             yield _Exited(self.process.returncode)
         finally:
-            loop.remove_reader(fd)
-            loop.remove_writer(fd)
+            self.process.unwatch()
+            if fd is not None:  # None on Windows, whose event loop has no writers
+                loop.remove_writer(fd)
             self._wake = self._loop = None
             self.process.close()  # on app exit (task cancelled) this hangs up the child and reaps it
 
@@ -258,10 +258,17 @@ def _child_env(env: Mapping[str, str] | None) -> dict[str, str]:
     return {**inherited, "TERM": TERM}
 
 
+def _shell() -> str:
+    """The user's shell. On Windows not SHELL: Git Bash and the like set it to a path Windows cannot run."""
+    if os.name == "nt":
+        return os.environ.get("COMSPEC") or "cmd.exe"
+    return os.environ.get("SHELL") or "/bin/sh"
+
+
 class TerminalState(Model):
     """An embedded terminal, drawn by `Terminal`: keys, pastes, wheel and mouse go to the child.
 
-        term = TerminalState(argv=("/bin/sh",))             # argv None: the user's $SHELL (else /bin/sh)
+        term = TerminalState(argv=("/bin/sh",))             # argv None: $SHELL (else /bin/sh); Windows: %COMSPEC%
         return m, m.term.start()                            # spawning is a side effect: a cmd
 
     `escape` keys never reach the child, so the app keeps a way out (focus another pane, quit...); tab does.
@@ -297,10 +304,10 @@ class TerminalState(Model):
         return self.screen.title
 
     def start(self) -> Any:
-        """Cmd that spawns the child and streams its messages. None where pseudo-terminals do not exist."""
+        """Cmd that spawns the child and streams its messages. None on a Windows too old for it."""
         if not SUPPORTED:
             return None
-        argv = self.argv or (os.environ.get("SHELL") or "/bin/sh",)
+        argv = self.argv or (_shell(),)
         return partial(self.session.run, argv, _child_env(self.env), self.cwd)
 
     def send(self, data: bytes | str) -> None:
@@ -308,7 +315,7 @@ class TerminalState(Model):
         self.session.send(data.encode() if isinstance(data, str) else data)
 
     def hangup(self) -> None:
-        """Ask the child to end (SIGHUP); the `on_exit` of its Terminal follows."""
+        """Ask the child to end (SIGHUP; on Windows its console closes); the `on_exit` of its Terminal follows."""
         self.session.process.hangup()
 
     def _inside(self, msg: Any) -> bool:

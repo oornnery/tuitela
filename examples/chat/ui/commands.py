@@ -127,7 +127,7 @@ def cmd_terminal(m: Chat, _arg: str = ""):
     if m.term_open:
         return m.set(term_open=False), fx.focus("draft")
     if not PTY_SUPPORTED:
-        return m.add(Entry("error", "the terminal pane needs Linux or macOS"))
+        return m.add(Entry("error", "the terminal pane needs Linux, macOS or Windows 10 1809 or newer"))
     if m.term is not None and m.term.running:
         return m.set(term_open=True), fx.focus("term")
     term = TerminalState(id="chat-terminal", cwd=str(ROOT), escape=(TERMINAL_KEY,))

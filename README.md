@@ -993,7 +993,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Terminal**
 
-- `Terminal`, `TerminalState`: a shell or any program inside a widget (Linux and macOS).
+- `Terminal`, `TerminalState`: a shell or any program inside a widget (Linux, macOS and
+  Windows 10 1809 or newer, through ConPTY).
 
 **Drawing and styles**
 
@@ -1064,7 +1065,7 @@ mouse or the keys, and every value is recomputed when something changes.
 
 ![Pipeline: a number changes, then a box is added, moved and wired](docs/images/pipeline-demo.gif)
 
-**Terminal** (`uv run python examples/terminal.py`): your shell inside a panel (Linux and macOS).
+**Terminal** (`uv run python examples/terminal.py`): your shell inside a panel (`cmd.exe` on Windows).
 
 ![Terminal: a few commands in a shell](docs/images/terminal-demo.gif)
 
@@ -1125,7 +1126,6 @@ tuitela is young: version 0.x, and the API can still change. What exists: the El
 and focus, every widget in the catalog, dialogs, workers, themes, mouse and selection, inline apps, the test
 driver, snapshots and the examples above. What is missing or limited:
 
-- the embedded `Terminal` runs only on Linux and macOS;
 - typing in a huge file copies its text on each key.
 
 [ROADMAP.md](ROADMAP.md) has the full list.

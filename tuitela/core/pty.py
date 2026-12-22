@@ -1,4 +1,4 @@
-"""Pseudo-terminals: the child process (`PtyProcess`, POSIX only) and the screen it draws on (`TerminalScreen`).
+"""Pseudo-terminals: the child process (`PtyProcess`) and the screen it draws on (`TerminalScreen`).
 
     proc = PtyProcess()
     proc.spawn(["/bin/sh"], env=env, cwd=None, size=(80, 24))
@@ -6,6 +6,9 @@
     data = proc.read()            # never blocks: b"" when nothing arrived, None once the child side closed
     proc.resize(100, 30)          # TIOCSWINSZ: the child gets SIGWINCH
     proc.close()                  # SIGHUP, then SIGKILL if it lingers; reaps the child and closes the fd
+
+`PtyProcess` is `PosixPty` here on Linux and macOS, and `WindowsPty` (`tuitela.core.conpty`, a pseudo-console) on
+Windows 10 1809+; `SUPPORTED` is False on an older Windows.
 
 It runs whatever it is given with the user's privileges, like any terminal: pass an argv list (never a
 shell string built from untrusted input).
@@ -20,6 +23,7 @@ The screen is pure (no IO) and understands a basic VT100/xterm subset; the widge
 
 from __future__ import annotations
 
+import asyncio
 import codecs
 import contextlib
 import itertools
@@ -29,7 +33,7 @@ import signal
 import struct
 import subprocess
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Union
 
 from ..render.buffer import CONT
@@ -37,10 +41,13 @@ from ..render.style import BOLD, DIM, ITALIC, REVERSE, STRIKE, UNDERLINE
 from ..render.text import clusters
 from .state import clamp
 
-SUPPORTED = os.name == "posix"
-if SUPPORTED:
+if os.name == "nt":
+    from .conpty import SUPPORTED, WindowsPty
+else:
     import fcntl
     import termios
+
+    SUPPORTED = os.name == "posix"
 
 READ_SIZE = 65536
 HANGUP_GRACE = 0.5  # seconds a child gets to exit after SIGHUP before SIGKILL
@@ -55,13 +62,14 @@ def _set_size(fd: int, cols: int, rows: int) -> None:
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
 
-class PtyProcess:
+class PosixPty:
     """One child process attached to a pseudo-terminal. Mutable: the terminal state holds it."""
 
     def __init__(self) -> None:
         self.fd: int | None = None  # master side; non-blocking
         self._popen: subprocess.Popen | None = None
         self._out = bytearray()  # input the child did not take yet (its pty buffer was full)
+        self._watched: tuple[asyncio.AbstractEventLoop, int] | None = None
 
     @property
     def pid(self) -> int | None:
@@ -108,6 +116,19 @@ class PtyProcess:
             os.close(slave)
         os.set_blocking(master, False)
         self.fd = master
+
+    def watch(self, loop: asyncio.AbstractEventLoop, on_readable: Callable[[], object]) -> None:
+        """Call `on_readable` on `loop` while there is something to `read` (the end included)."""
+        if self.fd is None:
+            raise RuntimeError("PtyProcess.watch: the process has no terminal to read")
+        self._watched = loop, self.fd
+        loop.add_reader(self.fd, on_readable)
+
+    def unwatch(self) -> None:
+        if self._watched is not None:
+            loop, fd = self._watched
+            self._watched = None
+            loop.remove_reader(fd)
 
     def read(self) -> bytes | None:
         """What the child wrote so far, b"" when nothing arrived, None when its side of the pty closed."""
@@ -169,6 +190,9 @@ class PtyProcess:
             os.close(self.fd)
             self.fd = None
         self._out.clear()
+
+
+PtyProcess = WindowsPty if os.name == "nt" else PosixPty
 
 
 # ---------------------------------------------------------------- screen

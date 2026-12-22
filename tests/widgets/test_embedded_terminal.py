@@ -10,6 +10,7 @@ import sys
 import time
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -28,9 +29,9 @@ from tuitela.widgets import terminal as widget
 from tuitela.widgets.terminal import DEFAULT_ESCAPE, Terminal, TerminalState, _deliver, _Exited, _Output, key_bytes
 
 POSIX = os.name == "posix"
-needs_pty = pytest.mark.skipif(not POSIX, reason="pseudo-terminals are POSIX only")
-posix_widget = pytest.mark.skipif(sys.platform == "win32",
-                                  reason="the Terminal widget is POSIX only: Windows gets a 'not supported' note")
+needs_pty = pytest.mark.skipif(not POSIX, reason="the test runs POSIX programs (/bin/sh, cat, sleep)")
+needs_conpty = pytest.mark.skipif(POSIX, reason="the test runs Windows programs (cmd.exe)")
+CONSOLE_START = 20.0  # seconds: a new Windows console is slow to show its first prompt on CI
 CLEAN_ENV = {"PATH": "/usr/bin:/bin", "PS1": "$ ", "HOME": "/tmp", "LANG": "C"}
 
 
@@ -311,7 +312,6 @@ def test_a_stopped_terminal_lets_keys_through_to_the_app():
     assert not state.handles(Click(0, 0)) and not state.handles("anything")
 
 
-@posix_widget
 def test_wheel_and_shift_pgup_scroll_back_on_the_primary_screen():
     state, fake = fake_state()
     state.screen.resize(20, 4)
@@ -330,7 +330,6 @@ def test_wheel_and_shift_pgup_scroll_back_on_the_primary_screen():
     assert state.scroll == 0 and fake.written == b"x"
 
 
-@posix_widget
 def test_wheel_sends_arrows_on_the_alternate_screen_and_reports_when_the_child_asks():
     state, fake = fake_state()
     state.screen.feed(b"\x1b[?1049h")
@@ -357,7 +356,6 @@ def test_output_and_exit_change_the_model_so_the_frame_redraws():
     assert done.exited and done.status == 3
 
 
-@posix_widget
 def test_widget_draws_colors_cursor_and_the_requested_size():
     state, _ = fake_state()
     state.screen.feed(b"\x1b[31mred\x1b[0m \x1b[1;44mbold\x1b[0m\r\n> ")
@@ -369,7 +367,6 @@ def test_widget_draws_colors_cursor_and_the_requested_size():
     assert state.session._wanted == (20, 4) and state.session.area is not None
 
 
-@posix_widget
 def test_widget_hides_the_cursor_when_the_child_does():
     state, _ = fake_state()
     state.screen.feed(b"\x1b[?25l")
@@ -484,6 +481,56 @@ def test_pty_process_close_kills_a_child_that_ignores_hangup():
     assert proc.returncode is not None and proc.fd is None
 
 
+@needs_conpty
+def test_windows_shell_takes_typed_input_and_its_exit_status_arrives():
+    async def script(pilot):
+        await pilot.wait_for(">", timeout=CONSOLE_START)
+        await pilot.type("echo from-%OS%")
+        await pilot.press("enter")
+        await pilot.wait_for("from-Windows_NT")
+        await pilot.type("exit 7")
+        await pilot.press("enter")
+        await wait_exit(pilot)
+
+    final = run_terminal(TerminalState(), script)  # no argv: the default shell
+    assert final.term.status == 7 and not final.term.error
+
+
+@needs_conpty
+def test_windows_output_of_a_command_that_ends_at_once_is_kept():
+    async def script(pilot):
+        await wait_exit(pilot, CONSOLE_START)
+
+    final = run_terminal(TerminalState(argv=("cmd.exe", "/c", "echo", "hello")), script)
+    assert "hello" in final.term.screen.lines() and final.term.status == 0
+
+
+@needs_conpty
+def test_windows_start_errors_and_no_child_left_when_the_app_ends():
+    final = run_terminal(TerminalState(argv=("nonexistent-program.exe",)), wait_exit)
+    assert final.term.status is None and final.term.error and "cannot start" in final.term.screen.lines()[0]
+
+    async def script(pilot):
+        await pilot.wait_for(">", timeout=CONSOLE_START)
+        assert pilot.model.term.running
+
+    process = run_terminal(TerminalState(argv=("cmd.exe",)), script).term.session.process
+    assert process.returncode is not None and not process.running
+
+
+@pytest.mark.parametrize(("os_name", "environ", "expected"), [
+    ("nt", {"COMSPEC": r"C:\Windows\cmd.exe", "SHELL": "/usr/bin/bash"}, r"C:\Windows\cmd.exe"),
+    ("nt", {}, "cmd.exe"),
+    ("posix", {"COMSPEC": "x", "SHELL": "/bin/zsh"}, "/bin/zsh"),
+    ("posix", {}, "/bin/sh"),
+])
+def test_the_default_shell_is_the_one_of_the_system(monkeypatch, os_name, environ, expected):
+    with monkeypatch.context() as patch:
+        patch.setattr(widget, "os", SimpleNamespace(name=os_name, environ=environ))
+        shell = widget._shell()
+    assert shell == expected
+
+
 # ---------------------------------------------------------------- demo page
 
 
@@ -491,7 +538,6 @@ def page_tester(state: page.State) -> Tester:
     return Tester(App(state, page.PAGE.update, page.PAGE.view), (60, 24))
 
 
-@posix_widget
 def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
     t = page_tester(page.State())
     t.model.term.screen.feed(b"\x1b]0;demo shell\x07hello from the screen")
@@ -502,7 +548,6 @@ def test_demo_page_draws_the_screen_and_starts_on_the_first_tick():
     assert t.model.started
 
 
-@posix_widget
 def test_demo_page_offers_a_restart_after_the_shell_ended():
     t = page_tester(page.State(started=True))
     t.send(exited(t.model.term.session, 0))
@@ -539,7 +584,6 @@ def load(name: str):
     return module
 
 
-@posix_widget
 def test_terminal_example_shows_the_title_and_quits_when_the_shell_exits():
     ex = load("terminal")
     app = App(ex.Shell(term=TerminalState(id="shell")), ex.view, keys=AppKeys(quit=DEFAULT_ESCAPE, theme=ex.THEME_KEY),
@@ -562,7 +606,6 @@ def exit_of(t: Tester, id: int) -> None:
     t.send(exited(t.model.term(id).session, 0))
 
 
-@posix_widget
 def test_mux_splits_moves_zooms_tabs_and_closes():
     mux = load("mux")
     first, _ = mux.new_tab(mux.Mux())
@@ -673,7 +716,6 @@ def shell_view(m: Shell):
     return Terminal(m.term, on_exit=ended, on_title=renamed)
 
 
-@posix_widget
 def test_new_style_terminal_updates_itself_and_calls_on_exit_and_on_title():
     t = Tester(App(Shell(term=TerminalState(env=CLEAN_ENV)), shell_view), (40, 6))
     session = t.model.term.session

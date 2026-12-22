@@ -1001,7 +1001,8 @@ código.
 
 **Terminal**
 
-- `Terminal`, `TerminalState`: um shell ou qualquer programa dentro de um widget (Linux e macOS).
+- `Terminal`, `TerminalState`: um shell ou qualquer programa dentro de um widget (Linux, macOS e
+  Windows 10 1809 ou mais novo, pelo ConPTY).
 
 **Desenho e estilos**
 
@@ -1073,7 +1074,7 @@ o mouse ou as teclas, e cada valor é recalculado quando algo muda.
 
 ![Pipeline: um número muda, depois uma caixa é adicionada, movida e ligada](docs/images/pipeline-demo.gif)
 
-**Terminal** (`uv run python examples/terminal.py`): seu shell dentro de um painel (Linux e macOS).
+**Terminal** (`uv run python examples/terminal.py`): seu shell dentro de um painel (`cmd.exe` no Windows).
 
 ![Terminal: alguns comandos em um shell](docs/images/terminal-demo.gif)
 
@@ -1136,7 +1137,6 @@ O tuitela é novo: versão 0.x, e a API ainda pode mudar. O que existe: o núcle
 foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
 snapshots e os exemplos acima. O que falta ou tem limites:
 
-- o `Terminal` embutido só roda no Linux e no macOS;
 - digitar num arquivo enorme copia o texto a cada tecla.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.

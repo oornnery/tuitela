@@ -1,4 +1,4 @@
-"""Terminal: your shell in a panel (POSIX). Every key goes to the shell; f6 goes back to the menu."""
+"""Terminal: your shell in a panel. Every key goes to the shell; f6 goes back to the menu."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def restart(s: State):
 
 def hint(s: State) -> Text:
     if not SUPPORTED:
-        return Text("embedded terminals need a POSIX system (Linux or macOS)", style="$muted")
+        return Text("embedded terminals need Linux, macOS or Windows 10 1809 or newer", style="$muted")
     if s.ended:
         status = s.term.error or (f"exit status {s.term.status}" if s.term.exited else "exited")
         return Text(f"the shell ended ({status}) · enter starts a new one", style="$warning")
@@ -84,4 +84,4 @@ Panel(Terminal(m.term, on_exit=ended, on_title=renamed), grow=1)
 def ended(m, status): ...                   # status None: it could not start
 '''
 
-PAGE = Page("Terminal", "App", "your shell in a panel (pty, POSIX)", view, CODE, State(), update)
+PAGE = Page("Terminal", "App", "your shell in a panel (a pseudo-terminal)", view, CODE, State(), update)
