@@ -1,0 +1,25 @@
+# The todo example: check a task, clear the done ones, add a task.
+# Record it with `uv run tuitela tour docs/tours/todo.toml` (add `--out DIR` to write the files elsewhere).
+
+app = "../../examples/todo.py:Todos"   # a .py file (or a module) and a name in it: an App, or the model's class
+size = [60, 16]                        # columns and rows of the recorded screen
+cast = "todo.cast"                     # outputs, relative to this file's folder (or --out)
+svg = "todo.svg"
+# gif = "todo.gif"                     # needs `agg` on PATH
+
+steps = [
+    { click = "todos" },               # a target: an `id`, a focus key, or a list such as ["todos", 0]
+    { wait_for = "✓ learn tuitela" },
+    { press = ["c", "left", "enter"] },
+    { wait_for = "nothing to do" },
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { pause = 1 },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+typing = 0.08
+step = 0.6

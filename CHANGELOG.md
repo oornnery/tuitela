@@ -37,6 +37,10 @@ change in any minor version.
   pressed (`pointer=`, `captions=`). Without a recording the script runs at once.
 - `cast_to_svg(path)` turns an asciicast into an animated SVG (real text, loops, nothing to install);
   `export_gif(cast, out)` makes a GIF through the external `agg` when it is on PATH.
+- Tour files: `tuitela tour docs/tours/todo.toml` records a tour written as data (the app, the screen size, the
+  pace and the steps: `type`, `press`, `click`, `hover`, `wait_for`, `pause`, `screenshot`) and writes its cast,
+  SVG, GIF and screenshots; `--out DIR` sends them elsewhere. It needs Python 3.11 (`tomllib`). `tuitela` alone
+  still opens the gallery.
 
 ### Changed
 - Undo keeps what each edit changed, not a copy of the text: 50 steps on a 36 MB text hold a few KB (they held

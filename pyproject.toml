@@ -42,7 +42,7 @@ Issues = "https://github.com/oornnery/tuitela/issues"
 Changelog = "https://github.com/oornnery/tuitela/blob/main/CHANGELOG.md"
 
 [project.scripts]
-tuitela = "tuitela.demo:main"
+tuitela = "tuitela.__main__:main"
 
 [dependency-groups]
 dev = ["pytest", "pytest-cov"]

@@ -834,6 +834,29 @@ Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an an
 export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
 ```
 
+Um arquivo de tour guarda os passos como dados, para a gravação ser refeita com um comando
+(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 ou mais novo):
+
+```toml
+app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it
+size = [60, 16]
+cast = "todo.cast"                     # written beside the file, or in `--out DIR`
+svg = "todo.svg"
+steps = [
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+step = 0.6
+```
+
+Passos: `type`, `press` (uma tecla ou uma lista), `click` e `hover` (um id, ou uma lista como `["todos", 0]`),
+`wait_for`, `pause` e `screenshot`.
+
 ### Desempenho
 
 Só as células que mudaram são escritas, dentro de uma atualização sincronizada. Quando uma faixa de linhas
@@ -1109,8 +1132,7 @@ foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleçã
 snapshots e os exemplos acima. O que falta ou tem limites:
 
 - o `Terminal` embutido só roda no Linux e no macOS;
-- digitar num arquivo enorme copia o texto a cada tecla;
-- um arquivo de tour (os passos de um tour gravado como dados, rodados por um comando) está nos planos.
+- digitar num arquivo enorme copia o texto a cada tecla.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.
 

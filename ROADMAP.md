@@ -73,20 +73,11 @@ similar widget already exists, extend it with an option instead of creating anot
   fix it; it means the text stops being one `str`, across the editor's motions and registers).
 - Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
 
-### 2. Recorded tours (autopilot + recording)
-
-What works today: `App.run(autopilot=script, headless=True, tour=Tour())` with `record="tour.cast"` runs a `Pilot`
-script at a human pace and records it with the pointer, a click ripple and the keys pressed; `cast_to_svg` turns
-the cast into an animated SVG and `export_gif` hands it to `agg`. What is missing to make a tour you can publish:
-
-- A tour file: the steps as plain data (type, press, click "target", wait for "text", screenshot "name") that a
-  command runs, e.g. `uv run tuitela tour docs/tours/todo.toml`, so docs can be regenerated.
-
-### 3. Windows
+### 2. Windows
 
 - The terminal driver and the embedded terminal on Windows.
 
-### 4. Compiled wheels (mypyc)
+### 3. Compiled wheels (mypyc)
 
 Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
 pure Python until this is decided.

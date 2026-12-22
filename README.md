@@ -830,6 +830,29 @@ Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an an
 export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
 ```
 
+A tour file keeps the steps as data, so the recording can be made again with one command
+(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 or newer):
+
+```toml
+app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it
+size = [60, 16]
+cast = "todo.cast"                     # written beside the file, or in `--out DIR`
+svg = "todo.svg"
+steps = [
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+step = 0.6
+```
+
+Steps: `type`, `press` (a key or a list), `click` and `hover` (an id, or a list such as `["todos", 0]`), `wait_for`,
+`pause` and `screenshot`.
+
 ### Performance
 
 Only the cells that changed are written, inside one synchronized update. When a band of rows scrolls, the
@@ -1098,8 +1121,7 @@ and focus, every widget in the catalog, dialogs, workers, themes, mouse and sele
 driver, snapshots and the examples above. What is missing or limited:
 
 - the embedded `Terminal` runs only on Linux and macOS;
-- typing in a huge file copies its text on each key;
-- a tour file (the steps of a recorded tour as plain data, run by a command) is planned.
+- typing in a huge file copies its text on each key.
 
 [ROADMAP.md](ROADMAP.md) has the full list.
 
