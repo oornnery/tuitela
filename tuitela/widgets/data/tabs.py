@@ -4,6 +4,7 @@ tab's page under them when given `body=`.
     Tabs(("Summary", "Notes"), m.tab, on_change=set_tab)                     # set_tab(m, index)
     Tabs(m.files, m.tab, on_change=set_tab, on_close=close_file)            # close_file(m, index)
     Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")        # the active tab joined to its page
+    Tabs(m.files, m.tab, on_change=set_tab, trailing=Button("+", on_click=new_file))  # after the last tab
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ LABEL_PADDING = 2  # a space on each side of a label
 PILL_LEFT, PILL_RIGHT = "▐", "▌"  # half blocks in the fill color: the round ends of the active pill
 BODY_GAP = 1  # columns between vertical tabs and their body; rows between pills and their body
 BODY_PADDING = (0, 1)  # inside the frame of the box look
+MAX_TRAILING = 40  # columns the item after the last tab may take
+TRAILING_GAP = 1  # columns before it
 
 Events = tuple[tuple[str, Any], ...]
 
@@ -56,19 +59,23 @@ class Tabs(Widget):
     `on_close(model, index)`. `closable=True` draws the × without a callback. `solid=True` fills the active
     tab with `$primary`.
 
+    `trailing=` is a node one row high right after the last tab (under it in a column), such as a button that opens
+    a new one: `trailing=Clickable(Text("+"), on_click=new_tab)`. It takes its own clicks and stays in sight when
+    the row scrolls.
+
     Without callbacks it only draws (with `id`, each tab is a click target `(id, index)` and each × is
     `(id, "close", index)`). With `drag=` and `id`, the dragged tab is dimmed and a bar shows where it will land
     (reorder with `tuitela.drag.reorder`); the clicks on the tabs then go to your update, where the Drag handles
     them.
     """
 
-    __slots__ = ("active", "body", "closable", "drag", "labels", "look", "solid", "vertical")
+    __slots__ = ("active", "body", "closable", "drag", "labels", "look", "solid", "trailing", "vertical")
 
     def __init__(self, labels: Sequence[str], active: int = 0, *, on_change: Callable | None = None,
                  on_close: Callable | None = None, closable: bool = False, solid: bool | None = None,
                  look: TabsLook | None = None, vertical: bool = False, body: Child | None = None,
-                 value: Any = UNSET, key: Hashable | None = None, style: StyleLike = None,
-                 drag: Drag | None = None, **layout) -> None:
+                 trailing: Child | None = None, value: Any = UNSET, key: Hashable | None = None,
+                 style: StyleLike = None, drag: Drag | None = None, **layout) -> None:
         look = defaults().tabs if look is None else look
         if look not in LOOKS:
             raise ValueError(f"Tabs: unknown look {look!r} (options: {', '.join(LOOKS)})")
@@ -80,6 +87,7 @@ class Tabs(Widget):
         self.drag = drag
         self.look = look
         self.vertical = vertical
+        self.trailing = None if trailing is None else as_node(trailing)
         self.body = None if body is None else self._framed(as_node(body))
 
     def _framed(self, body: Node) -> Node:
@@ -128,16 +136,21 @@ class Tabs(Widget):
         return str_width(self.labels[i]) + LABEL_PADDING + close
 
     def _cell(self) -> int:
-        """Columns of every tab in a column: the widest."""
-        return max((self._tab_width(i) for i in range(len(self.labels))), default=0)
+        """Columns of every tab in a column: the widest (or the trailing item, when wider)."""
+        return max(self._reserved(), *(self._tab_width(i) for i in range(len(self.labels))), 0)
+
+    def _reserved(self) -> int:
+        """Columns of the trailing item, with the space before it."""
+        return 0 if self.trailing is None else TRAILING_GAP + self.trailing.measure(MAX_TRAILING)[0]
 
     def _bar(self) -> tuple[int, int]:
         """(width, height) of the tabs alone."""
         count, inset = len(self.labels), self._inset()
         if self.vertical:  # a line (or the box's side) on the right; the pill's round end in its place
-            return inset + self._cell() + 1, count + (BOX_ROWS if self.look == "box" else 0)
+            rows = count + (BOX_ROWS if self.look == "box" else 0) + (self.trailing is not None)
+            return inset + self._cell() + 1, rows
         width = sum(self._tab_width(i) for i in range(count)) + max(0, count - 1)
-        return 2 * inset + width, BAR_ROWS[self.look]
+        return 2 * inset + width + self._reserved(), BAR_ROWS[self.look]
 
     def _body_offset(self, bar: int) -> int:
         """Where the page starts, `bar` being the depth of the tabs: on the box's last line, else after them."""
@@ -161,6 +174,7 @@ class Tabs(Widget):
         count, inset = len(self.labels), self._inset()
         if self._bar()[0] <= width or not 0 <= self.active < count:
             return 0, count, inset
+        width -= self._reserved()
         for first in range(self.active + 1):
             lead = inset + (1 if first else 0)
             stop = self._stop(first, lead, width - inset)
@@ -227,16 +241,26 @@ class Tabs(Widget):
             line = LOW_LINE if self.look == "line" else BORDERS[default_border()][4]
             buf.put(rect.x, y + 1, line * rect.w, self._border(), rect)
         first, stop, lead = self._row_layout(rect.w)
+        area = Rect(rect.x, rect.y, max(0, rect.w - self._reserved()), rect.h)  # the tabs, without the trailing item
         x = rect.x + lead
         tag = self._target()
         dragged, target = drop_index(self.drag, self.id)
         for i in range(first, stop):
             look = (self.style | DRAGGED).cell if i == dragged else on if i == self.active else off
-            x = self._tab(buf, rect, i, (x, y), look, tag, target if i != dragged else None) + 1
-        self._mark_more(buf, rect, y, (first, stop), off)
+            x = self._tab(buf, area, i, (x, y), look, tag, target if i != dragged else None) + 1
+        self._mark_more(buf, area, y, (first, stop), off)
         span = self._active_at(rect)
         if span is not None:
-            self._mark_row(buf, rect, span, y)
+            self._mark_row(buf, area, span, y)
+        end = area.x + area.w
+        after = x - 1 + self._inset()  # past the last tab and the side of the box or the round end of the pill
+        self._draw_trailing(buf, rect, min(after, end) if stop == len(self.labels) else end, y)
+
+    def _draw_trailing(self, buf: Buffer, rect: Rect, x: int, y: int) -> None:
+        """The trailing item on row `y`, a space after column `x`; nothing where no room is left."""
+        if self.trailing is not None and y < rect.y + rect.h:
+            width = min(self._reserved(), rect.x + rect.w - x) - TRAILING_GAP
+            self.trailing.render(buf, Rect(x + TRAILING_GAP, y, width, 1))
 
     def _mark_more(self, buf: Buffer, rect: Rect, y: int, shown: tuple[int, int], look: Any) -> None:
         """‹ and › at the ends of a row with tabs hidden on that side."""
@@ -259,6 +283,7 @@ class Tabs(Widget):
             boxed = self.look == "box" and i == self.active
             self._tab(buf, rect, i, (x, y + boxed), look, tag, None, self._cell())
             y += 1 + (BOX_ROWS if boxed else 0)
+        self._draw_trailing(buf, rect, x, y)
         span = self._active_at(rect)
         if span is not None:
             self._mark_column(buf, rect, span[0], side)

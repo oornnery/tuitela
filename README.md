@@ -961,7 +961,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
 - `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`; a row with more tabs than fit
-  scrolls to keep the active one in sight); `Finder`, `FinderState`,
+  scrolls to keep the active one in sight; `trailing=` an item after the last tab, such as a "+" that opens a new
+  one); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` and `Logged` (the `logging` module into a
   `Log`); `Markdown` (`toc=True`: its headings beside it); `Code` (`marks=` in the gutter).
 - `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).

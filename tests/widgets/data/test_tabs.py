@@ -1,6 +1,10 @@
 """Tabs with a × to close: `closable=True` or `on_close`."""
 
-from tuitela import App, Model, Update, render
+from functools import partial
+
+import pytest
+
+from tuitela import Align, App, Button, Clickable, Layers, Model, Text, Update, render
 from tuitela.render.options import TabsLook
 from tuitela.testing import Tester
 from tuitela.widgets.data.tabs import Tabs
@@ -94,3 +98,74 @@ def test_keys_move_through_hidden_tabs_and_the_view_follows():
     assert t.model.tab == 7 and "tab7" in t.screen()
     t.click(("tabs", 6))
     assert t.model.tab == 6
+
+
+class Open(Model):
+    files: tuple = ("one", "two")
+    tab: int = 0
+
+
+def set_open(m: Open, i: int) -> Open:
+    return m.set(tab=i)
+
+
+def add_file(m: Open) -> Open:
+    return m.set(files=(*m.files, f"new{len(m.files)}"), tab=len(m.files))
+
+
+def plus(kind: str):
+    return Button("+", on_click=add_file) if kind == "button" else Clickable(Text("+"), on_click=add_file)
+
+
+def open_view(m: Open, *, look: TabsLook = "line", kind: str = "clickable", vertical: bool = False):
+    return Tabs(m.files, m.tab, on_change=set_open, trailing=plus(kind), look=look, vertical=vertical, id="tabs",
+                body=Text("the page"))
+
+
+@pytest.mark.parametrize("vertical", [False, True])
+@pytest.mark.parametrize("look", ["line", "box", "pill"])
+def test_a_trailing_item_comes_after_the_last_tab_and_takes_its_click(look, vertical):
+    t = Tester(App(Open(), Update(), partial(open_view, look=look, vertical=vertical)), (40, 9))
+    lines = t.screen().splitlines()
+    row = next(y for y, line in enumerate(lines) if "+" in line)
+    if vertical:
+        assert "two" in lines[row - 1]
+    else:
+        assert lines[row].index("two") < lines[row].index("+") <= lines[row].index("two") + len("two") + 3
+    t.click(text="+")
+    assert t.model.files == ("one", "two", "new2") and t.model.tab == 2
+    t.click(text="one")
+    assert t.model.tab == 0
+
+
+def test_a_trailing_button_takes_its_click_and_the_focus():
+    t = Tester(App(Open(), Update(), partial(open_view, kind="button")), (40, 6))
+    t.click(text="+")
+    assert len(t.model.files) == 3
+    t.press("enter")
+    assert len(t.model.files) == 4
+
+
+@pytest.mark.parametrize("look", ["line", "box", "pill"])
+def test_a_trailing_item_stays_in_sight_when_the_row_scrolls(look):
+    for active in range(len(LONG)):
+        lines = render(Tabs(LONG, active, look=look, trailing=Text("+")), 30, 3).lines()
+        line = next(line for line in lines if "+" in line)
+        assert f"tab{active}" in line and len(line) <= 30, (look, active)
+        assert ("›" in line) == ("tab9" not in line) and line.rindex("+") > line.rindex("tab")
+
+
+def test_trailing_shows_without_tabs_and_in_a_narrow_row():
+    assert "+" in render(Tabs((), 0, trailing=Text("+")), 10, 2).lines()[0]
+    assert Tabs(("one",), 0, trailing=Text("+")).measure(40)[0] == len(" one ") + 2
+    render(Tabs(LONG, 3, trailing=Text("+")), 1, 2)
+
+
+def test_a_clickable_drawn_over_a_focusable_widget_gets_its_click():
+    def view(m: Open):
+        return Layers(Tabs(m.files, m.tab, on_change=set_open, width=30),
+                      Align(plus("clickable"), "right", "top"))
+
+    t = Tester(App(Open(), Update(), view), (30, 3))
+    t.click(text="+")
+    assert len(t.model.files) == 3

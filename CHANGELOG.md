@@ -5,6 +5,16 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-22
+
+### Added
+- `Tabs(..., trailing=node)`: an item one row high right after the last tab (under it in a column), such as a "+"
+  that opens a new tab. It takes its own clicks and stays in sight when the row scrolls.
+
+### Fixed
+- A `Clickable` drawn over a widget that takes the focus (with `Layers`, for example) gets its click; before, the
+  widget under it took the click.
+
 ## [0.3.7] - 2026-12-22
 
 ### Added
