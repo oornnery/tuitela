@@ -252,6 +252,57 @@ def test_app_shows_the_cursor_where_the_widget_asks_and_hides_it_after():
     assert third == "\x1b[?25l\x1b[?2026l\x1b[0 q"  # hidden, then the shape is reset on exit
 
 
+def beating_update() -> Update:
+    update = Update()
+    update.key("+")(lambda m: m.set(n=m.n + 1))
+    update.key("b")(lambda m: m.set(cursor=(1, "bar")))
+    update.key("u")(lambda m: m.set(cursor=(1, "underline")))
+    update.key("x")(lambda m: m.set(cursor=None))
+    return update
+
+
+def beating_view(m: Lines):
+    return Col(Text(f"tick {m.n}"), CursorAt(m.cursor))
+
+
+def frames(script, cursor=(1, "bar")) -> list[str]:
+    out = "".join(run_headless(App(Lines(cursor=cursor), beating_update(), beating_view), script))
+    return out.split("\x1b[?2026h")[1:]
+
+
+async def beat_twice(pilot):
+    await pilot.press("+")
+    await pilot.press("+")
+
+
+def test_a_frame_that_writes_cells_hides_the_visible_cursor_first_and_shows_it_at_the_end():
+    _, second, _ = frames(beat_twice)
+    assert second.startswith("\x1b[?25l")
+    assert second.index("\x1b[?25l") < second.index("3")  # only the digit changed
+    assert second.endswith("\x1b[2;2H\x1b[?25h\x1b[?2026l")
+
+
+def test_the_cursor_shape_is_sent_once_not_with_every_frame_that_writes_cells():
+    first, second, third = frames(beat_twice)
+    assert "\x1b[5 q" in first
+    assert " q" not in second and " q" not in third.split("\x1b[?2026l")[0]
+
+
+def test_the_cursor_shape_is_sent_again_when_it_changes():
+    async def script(pilot):
+        await pilot.press("+")
+        await pilot.press("u")
+
+    _, second, third = frames(script)
+    assert " q" not in second
+    assert "\x1b[3 q" in third
+
+
+def test_a_frame_without_a_cursor_has_no_cursor_sequence():
+    out = "".join(frames(beat_twice, cursor=None)[:-1])
+    assert "\x1b[?25" not in out and " q" not in out
+
+
 def test_without_a_cursor_nothing_about_it_is_written():
     out = "".join(run_headless(App(Lines(), lines_update(), lines_view), nothing))
     assert "\x1b[?25" not in out and " q" not in out

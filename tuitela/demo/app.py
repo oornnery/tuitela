@@ -40,7 +40,6 @@ from .. import (
     markup,
 )
 from ..layout.scope import Scope
-from ..render.look import CHOICES
 from ..render.node import Rect, Widget, as_node
 from ..render.style import BORDERS, COLOR_MODES
 from ..render.theme import THEMES
@@ -63,7 +62,7 @@ BACK_KEYS = ("esc", "left", "h")  # keys the page does not use that go back to t
 MENU = "nav"  # the focus key of the sidebar
 LOOK_KEY = "L"  # the Look dialog: every library-wide setting of `look`, applied at once
 LOOK_OPTIONS: dict[str, tuple] = {"theme": tuple(THEMES), "border": tuple(BORDERS), "solid": (),
-                                  "colors": COLOR_MODES, **CHOICES}  # each row and what it cycles through
+                                  "colors": COLOR_MODES, **look.choices}  # each row and what it cycles through
 LOOK_ROWS = tuple(LOOK_OPTIONS)
 LOOK_HELP = {  # the line under the dialog for each row: what it changes
     "theme": "the colors of every page",

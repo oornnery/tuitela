@@ -1,12 +1,15 @@
 """Text editing in Field: undo, selection, words, search and Input/TextArea drawing."""
 
+import random
+
 import pytest
 
-from tuitela import Col, Field, Input, Key, Paste, Style, Text, TextArea, Viewport
+from tuitela import App, Button, Col, Field, Footer, Input, Key, Model, Paste, Style, Text, TextArea, Update, Viewport
 from tuitela.core.keys import KeyParser
-from tuitela.core.state import HISTORY_LIMIT
+from tuitela.core.state import HISTORY_LIMIT, Edit
 from tuitela.render.node import render
 from tuitela.render.style import REVERSE
+from tuitela.testing import Tester
 from tuitela.widgets.common import SELECTED_TEXT
 
 
@@ -55,6 +58,51 @@ def test_undo_backspace_and_paste():
     f = keys(typed("abc"), "backspace").handle(Paste("XY"))
     assert f.value == "abXY"
     assert keys(f, "ctrl+z").value == "ab" and keys(f, "ctrl+z", "ctrl+z").value == "abc"
+
+
+def test_undo_steps_keep_the_edits_not_copies_of_the_text():
+    big = "line\n" * 10_000
+    f = Field(big, cursor=len(big) // 2, multiline=True)
+    for _ in range(50):
+        f = keys(f, "left", "x")
+    assert len(f.undo_stack) == 50 and sum(step.size for step in f.undo_stack) == 50
+    assert f.undo_stack[-1].edits == (Edit(len(big) // 2 - 1, "", "x"),)
+    assert keys(f, *["ctrl+z"] * 50).value == big
+    assert keys(f, *["ctrl+z"] * 50, *["ctrl+y"] * 50).value == f.value
+
+
+def test_set_text_keeps_only_the_changed_part_for_undo():
+    old = "a" * 10_000 + "middle" + "b" * 10_000
+    f = Field(old).set_text(old.replace("middle", "MID"))
+    assert f.undo_stack[-1].edits == (Edit(10_000, "middle", "MID"),)
+    assert f.cursor == len(f.value) and keys(f, "ctrl+z").value == old
+    same = Field("aaa").set_text("aa")  # shared start and end overlap: one character goes
+    assert same.value == "aa" and keys(same, "ctrl+z").value == "aaa"
+
+
+def test_squash_joins_steps_into_one_that_undoes_at_once():
+    f = Field("hello world", cursor=0)
+    depth = len(f.undo_stack)
+    f = keys(f, "X", "Y", "home", "delete", "end", "backspace")
+    f = f.squash(depth)
+    assert f.value == "Yhello worl" and len(f.undo_stack) == 1
+    assert len(f.undo_stack[0].edits) == 2  # the edits at the start join; the one at the end stays apart
+    assert keys(f, "ctrl+z").value == "hello world" and keys(f, "ctrl+z").cursor == 0
+    assert keys(f, "ctrl+z", "ctrl+y").value == "Yhello worl"
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_squashed_random_edits_undo_and_redo_exactly(seed):
+    rng = random.Random(seed)
+    f = Field("".join(rng.choice("ab\n") for _ in range(30)), multiline=True)
+    first = f.value
+    for _ in range(15):
+        a = rng.randrange(len(f.value) + 1)
+        b = rng.randrange(a, min(len(f.value), a + 4) + 1)
+        f = f.set(anchor=a, cursor=b).paste(rng.choice(("", "x", "yz", "\n")))
+    last = f.squash(0)
+    assert len(last.undo_stack) <= 1
+    assert keys(last, "ctrl+z").value == first and keys(last, "ctrl+z", "ctrl+y").value == f.value
 
 
 # ---------------------------------------------------------------- selection
@@ -264,3 +312,99 @@ def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor(
     at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True).pin(True), 10, 2)
     assert at_end.lines()[1].startswith("long") and (at_end.cursor or ())[:2] == (4, 1)  # scrolled to the cursor's row
     assert render(TextArea(Field(text, multiline=True)).pin(True), 10, 2).lines()[0] == "hello worl"
+
+
+def slow_wrap_starts(line: str, width: int) -> tuple[int, ...]:
+    """The character by character definition `wrap_starts` must agree with."""
+    room = max(1, width - 1)
+    starts, used, space = [0], 0, -1
+    for i, ch in enumerate(line):
+        if used + 1 > room and i > starts[-1]:
+            cut = space + 1 if space >= starts[-1] else i
+            starts.append(cut)
+            used = i - cut
+            space = -1
+        used += 1
+        if ch == " ":
+            space = i
+    return tuple(starts)
+
+
+@pytest.mark.parametrize("width", [1, 2, 3, 7, 20, 80])
+def test_wrap_starts_of_ascii_text_matches_the_character_by_character_rule(width):
+    from tuitela.widgets.input.field import wrap_starts
+
+    for line in ("", " ", "   ", "a b  c   d", "x" * 50, "word " * 30, " lead and trail ", "ab cdefghijklmnop q rs "):
+        assert wrap_starts(line, width) == slow_wrap_starts(line, width), (line, width)
+
+
+def test_a_huge_wrapped_line_styles_only_the_rows_on_screen(monkeypatch):
+    """One 200k-character line: the styles built per frame cover the visible rows, not the whole line."""
+    styled = []
+    cells = TextArea._cells
+
+    def spy(self, *args):
+        out = cells(self, *args)
+        styled.append(len(out))
+        return out
+
+    monkeypatch.setattr(TextArea, "_cells", spy)
+    text = "lorem ipsum dolor " * 11_000
+    buf = render(TextArea(Field(text, cursor=len(text) // 2, multiline=True), wrap=True).pin(True), 40, 6)
+    assert sum(styled) <= 40 * 6
+    assert buf.lines()[0].strip() and buf.cursor is not None
+
+
+def test_a_wrapped_text_area_in_the_middle_of_a_long_line_draws_the_cursor_row():
+    text = "".join(f"w{i:04d} " for i in range(2000))
+    cursor = text.index("w1000")
+    buf = render(TextArea(Field(text, cursor=cursor, multiline=True), wrap=True).pin(True), 31, 4)
+    assert "w1000" in "".join(buf.lines())
+    assert buf.cursor is not None and buf.cursor[1] < 4
+
+
+# ---------------------------------------------------------------- leaving a TextArea with the keyboard
+
+
+class Note(Model):
+    title: Field = Field()
+    body: Field = Field()  # a single-line Field: the TextArea still edits it as multiline
+    left: int = 0
+
+
+def cancel_note(m: Note) -> Note:
+    return m.set(left=m.left + 1)
+
+
+def press_ok(m: Note) -> Note:
+    return m
+
+
+def note_view(m: Note):
+    return Col(Input(m.title), TextArea(m.body, height=2), Button("ok", on_click=press_ok), Footer())
+
+
+def cancelable_view(m: Note):
+    return Col(Input(m.title), TextArea(m.body, height=2, on_cancel=cancel_note), Footer())
+
+
+@pytest.mark.parametrize("body", [Field(), Field(multiline=True)])
+def test_shift_tab_leaves_a_text_area_where_tab_indents(body: Field):
+    t = Tester(App(Note(body=body), Update(), note_view), (40, 6)).press("tab")
+    assert t.focus == ("body",)
+    t.press("tab")
+    assert t.model.body.value == "    " and t.focus == ("body",)
+    t.press("shift+tab")
+    assert t.focus == ("title",) and t.model.body.value == "    "
+
+
+def test_the_footer_shows_how_to_leave_a_text_area_while_it_has_the_focus():
+    t = Tester(App(Note(), Update(), note_view), (40, 6))
+    assert "⇧tab leave" not in t.screen()
+    t.press("tab")
+    assert "⇧tab leave" in t.screen()
+
+
+def test_esc_still_cancels_a_text_area_with_on_cancel():
+    t = Tester(App(Note(), Update(), cancelable_view), (40, 6)).press("tab", "esc")
+    assert t.model.left == 1 and t.focus == ("body",)

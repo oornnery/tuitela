@@ -13,6 +13,17 @@ A job is a plain function or generator (runs in a thread) or an async function o
 `exclusive=False`; `cancel(name)` cancels every job of that name. Jobs keep running while the user navigates:
 their callbacks run on the screen that started them (a screen pushed meanwhile is not touched), and are dropped
 once that screen is closed.
+
+Thread jobs share the loop's pool of threads; a job that never ends (a ping, a watch per tab) takes
+`own_thread=True` so it does not hold one of them. With `stop=True` the job is called as `fn(stop=event)`, a
+`threading.Event` set on cancel: a blocking loop checks `stop.is_set()`, or waits with `stop.wait(seconds)`, which a
+cancel wakes at once:
+
+    def ping(stop):
+        while not stop.wait(1):
+            yield measure()
+
+    return m, work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
 """
 
 from __future__ import annotations
@@ -21,6 +32,7 @@ import asyncio
 import inspect
 import threading
 from collections.abc import Callable, Hashable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -33,13 +45,15 @@ Jobs = dict[Any, list[tuple[asyncio.Task, threading.Event]]]  # the App's runnin
 
 @dataclass(frozen=True)
 class Work(Effect):
-    fn: Callable[[], Any]
+    fn: Callable[..., Any]  # no arguments, or `stop=` with stop=True
     name: Hashable = "work"
     exclusive: bool = True
     on_done: Callable | None = None  # (model, result)
     on_progress: Callable | None = None  # (model, value) for each `yield`
     on_error: Callable | None = None  # (model, "Type: message")
     on_cancel: Callable | None = None  # (model)
+    own_thread: bool = False  # a thread of its own instead of one of the loop's shared pool
+    stop: bool = False  # call `fn(stop=event)`, the event set on cancel
 
 
 @dataclass(frozen=True)
@@ -47,15 +61,18 @@ class CancelWork(Effect):
     name: Hashable = "work"
 
 
-def work(fn: Callable[[], Any], *, on_done: Callable | None = None, on_progress: Callable | None = None,
+def work(fn: Callable[..., Any], *, on_done: Callable | None = None, on_progress: Callable | None = None,
          on_error: Callable | None = None, on_cancel: Callable | None = None, name: Hashable = "work",
-         exclusive: bool = True) -> Work:
+         exclusive: bool = True, own_thread: bool = False, stop: bool = False) -> Work:
     """Effect: run `fn` in the background as the job `name`. Each callback is `(model)` or `(model, value)`.
-    With no `on_error`, a failure shows in an error toast."""
+    With no `on_error`, a failure shows in an error toast. `own_thread=True` runs a thread job on a thread of its
+    own; `stop=True` calls `fn(stop=event)`, a `threading.Event` set when the job is cancelled."""
     if not callable(fn):
-        raise TypeError(f"work: expected a function with no arguments, got {type(fn).__name__}")
+        raise TypeError(f"work: expected a function, got {type(fn).__name__}")
+    if own_thread and (inspect.iscoroutinefunction(fn) or inspect.isasyncgenfunction(fn)):
+        raise TypeError("work: own_thread=True is for plain functions and generators; async jobs run on the loop")
     failed = on_error if on_error is not None else partial(_error_toast, str(name))
-    return Work(fn, name, exclusive, on_done, on_progress, failed, on_cancel)
+    return Work(fn, name, exclusive, on_done, on_progress, failed, on_cancel, own_thread, stop)
 
 
 def _error_toast(title: str, model: Any, error: str) -> tuple[Any, Toast]:
@@ -78,30 +95,54 @@ def cancel(name: Hashable = "work") -> CancelWork:
     return CancelWork(name)
 
 
-def _drain(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
+def _drain(fn: Callable[[], Any], stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
     """Thread side of a plain function or generator job. Generators stop at the next `yield` once cancelled."""
-    result = job.fn()
+    result = fn()
     if not inspect.isgenerator(result):
         return result
     try:
         while not stop.is_set():
-            emit(next(result))
+            value = next(result)
+            if stop.is_set():  # cancelled while it produced this one: drop it
+                break
+            emit(value)
     except StopIteration as done:
         return done.value
     result.close()
     return None
 
 
+async def _own_thread(fn: Callable[[], Any], stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
+    """`_drain` on a thread of its own, out of the loop's shared pool."""
+    future: Future = Future()
+
+    def target() -> None:
+        if not future.set_running_or_notify_cancel():  # cancelled before the thread started
+            return
+        try:
+            future.set_result(_drain(fn, stop, emit))
+        except BaseException as e:  # noqa: BLE001 - goes to the awaiting task, as an executor does
+            future.set_exception(e)
+
+    # daemon, not joined: a cancel sets `stop`, so a job that yields or waits on it ends by itself, but one stuck in
+    # a blocking call must not keep the app from exiting (joining would also block the loop or delay on_cancel)
+    threading.Thread(target=target, name="tuitela-work", daemon=True).start()
+    return await asyncio.wrap_future(future)
+
+
 async def run_job(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
     """Run the job to the end and return its result. `emit(value)` gets each `yield`; it must be safe to call
     from another thread."""
-    if inspect.isasyncgenfunction(job.fn):
-        async for value in job.fn():
+    fn: Callable[[], Any] = partial(job.fn, stop=stop) if job.stop else job.fn
+    if inspect.isasyncgenfunction(fn):
+        async for value in fn():
             emit(value)
         return None
-    if inspect.iscoroutinefunction(job.fn):
-        return await job.fn()
-    return await asyncio.to_thread(_drain, job, stop, emit)
+    if inspect.iscoroutinefunction(fn):
+        return await fn()
+    if job.own_thread:
+        return await _own_thread(fn, stop, emit)
+    return await asyncio.to_thread(_drain, fn, stop, emit)
 
 
 def run_job_now(job: Work, screen: Any = None) -> list[Call]:

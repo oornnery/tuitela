@@ -559,18 +559,33 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
-| `fx.settings([Setting(...)])` | `on_change(m, change)` a cada mudança, `on_close(m)` |
-| `fx.work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `fx.settings([Setting(...)])`: liga/desliga, `options=` ou um número com `minimum=`, `maximum=` | `on_change(m, change)` a cada mudança, `on_close(m)` |
+| `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
 
 Outros efeitos: `fx.toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
 título na borda de cima e o subtítulo na de baixo), `fx.copy(text)` (área de transferência via OSC 52),
+`fx.screenshot(path)` (o frame na tela num arquivo: `.svg`, `.ans` ou texto puro),
 `fx.focus(path)`,
 `fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` e `fx.cancel(name)` para um job em andamento.
 
 `work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada
 `yield` chama `on_progress`. Um job novo com o nome de um que está rodando toma o lugar dele. Um job sem
 `on_error` mostra o erro num toast, então nenhuma falha passa em silêncio.
+
+Jobs de thread dividem o pool de threads do loop. Um job que nunca termina leva `own_thread=True`, para não
+ocupar uma delas, e `stop=True` para ser chamado como `fn(stop=event)`, um `threading.Event` ligado quando o job é
+cancelado:
+
+```python
+def ping(stop):
+    while not stop.wait(1):  # sleeps 1 s; a cancel wakes it at once
+        yield measure()
+
+
+def start(m):
+    return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
+```
 
 ### Telas e seus próprios diálogos
 
@@ -761,6 +776,7 @@ from tuitela import fx, look
 look.set(theme="nord", border="rounded", solid=True, colors="256")
 look.set(tabs="pill", input="box", grid="full", spinner="arc")  # todo Tabs, Input... que não diz
 print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
+print(look.choices["tabs"])  # ("line", "box", "pill"): what each of these accepts
 
 
 def go_dark(m: Stopwatch):
@@ -782,7 +798,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
+- `press`, `type`, `click(target)` (um id ou key, um ponto `(x, y)`, ou `click(text="Save")`), `scroll`, `paste`, `drag`, `hover`, `resize` e `send(msg)` dirigem o app;
   `batch(*msgs)` aplica mensagens lidas juntas, como numa leitura só do terminal.
 - `t.model`, `t.dialog` (o modelo do diálogo aberto), `t.screen()`, `t.focus` e `t.toasts` leem o estado.
 - `t.tick()` dispara uma vez cada timer `@update.every` ativo; os timers não rodam sozinhos.
@@ -803,6 +819,43 @@ async def script(pilot):
 final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
 assert final.count == 2
 ```
+
+Um tour gravado: com `record=` e `tour=Tour()` o script roda em ritmo humano (`Tour(typing=0.08, step=0.6)`), e a
+gravação mostra o ponteiro, uma ondulação a cada clique e as teclas pressionadas (`pointer=False` e
+`captions=False` desligam). Sem gravação o mesmo script roda de uma vez.
+
+```python
+from pathlib import Path
+
+from tuitela import Tour, cast_to_svg, export_gif
+
+App(Counter(), {"+": inc}, view, record="tour.cast").run(autopilot=script, headless=True, tour=Tour())
+Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an animated SVG, nothing to install
+export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
+```
+
+Um arquivo de tour guarda os passos como dados, para a gravação ser refeita com um comando
+(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 ou mais novo):
+
+```toml
+app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it
+size = [60, 16]
+cast = "todo.cast"                     # written beside the file, or in `--out DIR`
+svg = "todo.svg"
+steps = [
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+step = 0.6
+```
+
+Passos: `type`, `press` (uma tecla ou uma lista), `click` e `hover` (um id, ou uma lista como `["todos", 0]`),
+`wait_for`, `pause` e `screenshot`.
 
 ### Desempenho
 
@@ -855,14 +908,17 @@ código.
 **App e modelo**
 
 - `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
-  seletor de temas, painel de ajuda `?` com todas as teclas ativas, paleta de comandos `ctrl+p`, captura de tela,
+  seletor de temas, painel de ajuda `?` com todas as teclas ativas (`esc` fecha), paleta de comandos `ctrl+p`, captura de tela,
   gravação). `App(toasts="top-right", toast_bar=True)`: onde os toasts aparecem e uma barra do tempo que falta.
+  `App(settings="myapp")` guarda o visual (tema, borda, looks dos widgets) entre execuções, na pasta de
+  configuração do usuário, ou no arquivo que um `Path` indicar.
   `App(accessible=True)` (ou `TUITELA_ACCESSIBLE=1`): linhas simples que um leitor de tela acompanha.
   `run_inline`: um app pequeno logo abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
   desfazer.
 - `Update`: decoradores `key`, `on`, `every`, `fallback` e `mount`.
-- `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`). `Resize`: o tamanho do
+- `Quit`, `fx.quit`: encerram o app (`fx.quit` pergunta antes quando há `confirm_quit`, que
+  devolve o texto da pergunta ou um diálogo próprio, como `fx.choose`). `Resize`: o tamanho do
   terminal.
 - Mensagens: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
 - Ajudantes de tupla: `set_at`, `insert_at`, `remove_at`, `move` (`by=` passos ou `to=` uma posição), `clamp`,
@@ -892,7 +948,7 @@ código.
 **Entrada**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
-  `unmask`), `TextArea`.
+  `unmask`), `TextArea` (tab indenta; shift+tab sempre sai dele).
 - `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
@@ -904,9 +960,11 @@ código.
 
 - `List`, `ListState` (`multi=True` para caixas de seleção; cabeçalhos `ListGroup` e separadores `None`,
   `disabled=`, `filter=True`); `Table`, `TableState` (ordena, edita, arrasta linhas; `cursor="cell"` ou
-  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...; uma célula pode
+  ser um nó: `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
-- `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+- `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`; uma linha com mais abas do que
+  cabem rola para manter a ativa à vista); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` e `Logged` (o módulo `logging` num `Log`);
   `Markdown` (`toc=True`: os títulos ao lado); `Code` (`marks=` na margem).
 - `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
@@ -914,13 +972,15 @@ código.
 **Feedback**
 
 - `Progress` (`look="line"` ou `"segments"`; linhas de `Task` com contagem, velocidade e ETA), `Spinner`
-  (`kind="arc"`...), `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+  (`kind="arc"`...), `Gauge`, `Sparkline`, `BarChart` e `LineChart` (`format="{:.0f} ms"` para os
+  valores; `LineChart(legend=)` dá nome às séries), `Heatmap`.
 - `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
 **Moldura**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. O `Footer()` esmaece o atalho cuja tecla o widget focado pega
+  antes (um campo de texto a digita); um clique ainda o executa.
 
 **Efeitos visuais**
 
@@ -1067,18 +1127,12 @@ em uso e o código de exemplo.
 
 ## Situação
 
-O tuitela é novo: versão 0.0.x, e a API ainda pode mudar. O que existe: o núcleo Elm, a ligação automática e o
+O tuitela é novo: versão 0.x, e a API ainda pode mudar. O que existe: o núcleo Elm, a ligação automática e o
 foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
 snapshots e os exemplos acima. O que falta ou tem limites:
 
-- regiões de rolagem, o teclado e as imagens do kitty, eventos de foco, suspender e a área de transferência OSC
-  52 foram testados no tmux e contra um emulador VT, ainda não no kitty, WezTerm, iTerm2 ou GNOME Terminal;
-- o driver do console do Windows precisa de testes em terminais Windows de verdade, e o `Terminal` embutido só
-  roda no Linux e no macOS;
-- digitar num arquivo enorme copia o texto a cada tecla, e uma linha enorme com `wrap=True` é quebrada a cada
-  frame;
-- tours gravados (uma execução do autopilot em ritmo humano, com ponteiro visível, exportada como GIF ou vídeo)
-  estão nos planos.
+- o `Terminal` embutido só roda no Linux e no macOS;
+- digitar num arquivo enorme copia o texto a cada tecla.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.
 

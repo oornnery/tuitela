@@ -13,6 +13,7 @@ from ...page import Page
 WEEKS = 16  # columns of the heatmap
 POINTS = 40
 CHART_ROWS = 4
+PHASE = math.pi / 2  # the second series of the LineChart
 PLOT_ROWS = 6
 CANVAS_COLS, CANVAS_ROWS = 18, 3
 LEVELS = 5  # values 0 to 4 in the heatmap
@@ -28,8 +29,8 @@ def heat() -> list[list[int]]:
     return [[(week * 3 + day * day) % LEVELS for week in range(WEEKS)] for day in range(7)]
 
 
-def wave() -> list[float]:
-    return [math.sin(i / 3) for i in range(POINTS)]
+def wave(phase: float = 0) -> list[float]:
+    return [math.sin(i / 3 + phase) for i in range(POINTS)]
 
 
 def picture() -> Bitmap:
@@ -41,6 +42,7 @@ def picture() -> Bitmap:
 class State(Model):
     heat: int = 0  # index into HEAT_COLORS (h)
     labels: bool = True  # the axis labels of the LineChart (a)
+    legend: bool = True  # the legend of the LineChart (l)
     zoom: bool = False  # the Plot with its own limits and no legend (z)
     mode: CanvasMode = "braille"  # (m)
 
@@ -65,8 +67,10 @@ def charts(s: State):
     with Row(gap=1):
         with Panel(title="Heatmap", subtitle=f'colors=("{colors[0]}", "{colors[1]}")  (h)'):
             yield Heatmap(heat(), colors=colors)
-        with Panel(title="LineChart", subtitle=f"labels={s.labels}  (a)", grow=1):
-            yield LineChart([wave()], minimum=-1, maximum=1, labels=s.labels, height=CHART_ROWS)
+        with Panel(title="LineChart", subtitle=f"labels={s.labels}  (a)  legend={s.legend}  (l)", grow=1):
+            yield LineChart([wave(), wave(PHASE)], colors=("$primary", "$secondary"), minimum=-1, maximum=1,
+                            labels=s.labels, format="{:+.1f}", legend=("sin", "cos") if s.legend else (),
+                            height=CHART_ROWS)
 
 
 def view(s: State):
@@ -96,6 +100,11 @@ def toggle_labels(s: State) -> State:
     return s.set(labels=not s.labels)
 
 
+@update.key("l", help="LineChart legend")
+def toggle_legend(s: State) -> State:
+    return s.set(legend=not s.legend)
+
+
 @update.key("z", help="Plot limits and legend")
 def toggle_zoom(s: State) -> State:
     return s.set(zoom=not s.zoom)
@@ -106,10 +115,11 @@ def next_mode(s: State) -> State:
     return s.set(mode=CANVAS_MODES[(CANVAS_MODES.index(s.mode) + 1) % len(CANVAS_MODES)])
 
 
-PAGE = Page("Chart options", "Visual", "Heatmap colors, LineChart labels, Plot limits and legend, Canvas modes, Image "
-            "protocol", view, '''
+PAGE = Page("Chart options", "Visual",
+            "Heatmap colors, LineChart labels and legend, Plot limits and legend, Canvas modes, "
+            "Image protocol", view, '''
 Heatmap(grid, colors=("$surface", "$primary"))       # from the least to the most
 Plot("zoom", xlim=(2, 6), ylim=(-0.5, 1.2), legend=False).line(xs, ys)
 Canvas(18, 3, mode="block").fill_rect(0, 0, 6, 6, "$success")    # "braille", "char"
-LineChart([cpu], labels=False)      Image(bitmap, protocol="auto")   # pixels on kitty
+LineChart([a, b], legend=("a", "b"), format="{:.0f}%")  Image(bitmap, protocol="auto")
 ''', State(), update)

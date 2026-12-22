@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Bitmap, Image
+from tuitela import App, Bitmap, Image, Key
 from tuitela.core.effects import Call
 from tuitela.graphics.image import load_bitmap
 from tuitela.render.node import render
@@ -26,6 +26,7 @@ explorer_update = importlib.import_module("explorer.update")
 explorer_view = importlib.import_module("explorer.view")
 
 BLOCK_WAIT = 2.0  # seconds a call may take before it counts as blocked
+BURST = 20  # arrow keys read together, as one terminal read
 needs_fifo = pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="named pipes need a POSIX system")
 
 
@@ -99,6 +100,43 @@ def test_an_edited_file_gets_a_fresh_preview(root):
     assert t.model.preview_stale
     t.send(Call(explorer_update.edited, 0))  # back from $EDITOR
     assert "ALPHA = 100" in t.screen()
+
+
+def test_a_failed_preview_says_why(root, monkeypatch):
+    def broken(*args):
+        raise OSError("disk on fire")
+
+    monkeypatch.setattr(explorer_update, "preview", broken)
+    assert "no preview: OSError: disk on fire" in started(root).screen()
+
+
+def many_files(root: Path) -> None:
+    for i in range(BURST):
+        (root / f"f{i:02}.py").write_text(f"# file f{i:02}\n")
+
+
+def test_a_burst_of_arrow_keys_builds_one_frame(root, monkeypatch):
+    many_files(root)
+    built = []
+
+    def counted(*args, **kwargs):
+        built.append(1)
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr("tuitela.core.draw.render", counted)
+    t = Tester(App(state.start(root), explorer_update.update, explorer_view.view), (120, 30))
+    built.clear()
+    t.batch(*(Key("down") for _ in range(BURST)))
+    assert t.model.tree.index == BURST
+    assert len(built) == 1  # the frame after the burst: the preview job did not rebuild one per step
+
+
+def test_the_preview_after_a_burst_is_the_final_row(root):
+    many_files(root)
+    t = started(root)
+    t.batch(*(Key("down") for _ in range(BURST)))  # every job runs here; the older results are dropped
+    assert t.model.tree.index == BURST and not t.model.preview_stale
+    assert f"# file {t.model.path.stem}" in t.screen()
 
 
 @needs_fifo

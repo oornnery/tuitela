@@ -122,3 +122,14 @@ def test_pasting_a_hex_value_sets_the_color():
 def test_help_line_lists_the_adjust_keys():
     t, _ = open_dialog()
     assert "h/H s/S l/L" in t.screen()
+
+
+def test_the_keys_belong_to_a_widget_that_takes_the_focus_back_after_typing():
+    t, got = open_dialog("#336699")
+    assert t.focus == ("keys",)
+    t.press("#")
+    assert t.focus == ("hex",)
+    t.press("esc")
+    assert t.focus == ("keys",)
+    t.press("right", "enter")
+    assert got == [("pick", palette_from("#336699")[PALETTE_STEPS + 1])]

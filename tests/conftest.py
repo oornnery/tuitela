@@ -15,7 +15,7 @@ def truecolor():
     theme, border, solid, widgets = look.theme, look.border, look.solid, looks.defaults()
     yield
     look.set(theme=theme, border=border, solid=solid, colors="truecolor")
-    looks.set_defaults(**{name: getattr(widgets, name) for name in looks.CHOICES})
+    looks.set_defaults(**{name: getattr(widgets, name) for name in look.choices})
 
 
 @pytest.fixture(autouse=True)

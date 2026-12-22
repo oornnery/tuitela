@@ -22,6 +22,7 @@ from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
 Width = Union[int, str, None]  # columns or a percentage of the available width ("50%")
+Hints = tuple[list[tuple[str, str]], frozenset[tuple[str, str]]]  # the shortcuts to show, those to show dimmed
 TEXT_LAYOUT_CACHE = 4096  # (text, width) pairs whose line breaks are kept between frames
 
 
@@ -172,21 +173,24 @@ FRAME_COUNT = ("#", "frames")  # key of the frame counter in the views
 class RenderContext:
     """What the App tells the widgets while it draws: which widget has the focus, where each state lives in the
     model (`paths`: id(state) -> path), the view state the App keeps for widgets (`views`: key -> state), the
-    App's clock (`now`, monotonic seconds), the shortcuts to show (`hints()`), the callbacks widgets report
-    while drawing (`calls`: a timer that ran out, an animation that ended), which the App runs after the frame,
-    and where the mouse pointer is (`pointer`: (x, y) or None, for widgets that react to hovering, like `Tooltip`).
-    Reading `pointer` sets `pointer_read`: the App draws again when the mouse moves only if the frame read it."""
+    App's clock (`now`, monotonic seconds), the shortcuts to show (`hints()`: all, and those the focused widget
+    takes first), the callbacks widgets report while drawing (`calls`: a timer that ran out, an animation that
+    ended), which the App runs after the frame, and where the mouse pointer is (`pointer`: (x, y) or None, for
+    widgets that react to hovering, like `Tooltip`). Reading `pointer` sets `pointer_read`: the App draws again when
+    the mouse moves only if the frame read it. `hovered(rect)` is cheaper: it records `rect` in `watched`, and the App
+    draws again only when the pointer enters or leaves one of those rects."""
 
     __slots__ = ("_pointer", "calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now",
-                 "paths", "pointer_read", "real_cursor", "scope", "views")
+                 "paths", "pointer_read", "real_cursor", "scope", "views", "watched")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
-                 now: float = 0.0, hints: Callable[[], list[tuple[str, str]]] | None = None,
+                 now: float = 0.0, hints: Callable[[], Hints] | None = None,
                  pointer: tuple[int, int] | None = None) -> None:
         self.paths = paths
         self._pointer = pointer
         self.pointer_read = False
+        self.watched: list[Rect] = []  # rects asked through `hovered`
         self.focus = focus
         self.views = {} if views is None else views
         self.now = now
@@ -207,6 +211,11 @@ class RenderContext:
     def pointer(self) -> tuple[int, int] | None:
         self.pointer_read = True
         return self._pointer
+
+    def hovered(self, rect: Rect) -> bool:
+        """Whether the pointer is inside `rect`; the App draws again only when this answer changes."""
+        self.watched.append(rect)
+        return self._pointer is not None and rect.contains(*self._pointer)
 
     def key_of(self, key: Hashable) -> Hashable:
         """The focus key of a widget's `key=`: a path, relative to the scope being drawn."""
@@ -760,7 +769,10 @@ NOTHING = Col()  # the child of a single-child container that gets it in a `with
 
 
 LAZY_SLOTS = 16384  # (fn, key) pairs whose last subtree is kept between frames
-_lazy: dict[tuple[Callable, Hashable], tuple[tuple, Node]] = {}
+LazySlots = dict[tuple[Callable, Hashable], tuple[tuple, Node]]
+_unowned: LazySlots = {}  # the slots of `lazy` calls made outside an App's frame (a test, `render_to_string`)
+# set by the App while it draws (its own slots); a ContextVar, so Apps in two threads keep theirs apart too
+lazy_slots: ContextVar[LazySlots] = ContextVar("tuitela_lazy", default=_unowned)
 
 
 def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
@@ -770,15 +782,17 @@ def lazy(fn: Callable[..., Child], *args: Any, key: Hashable = None) -> Node:
         Col(header(m.title), *(lazy(message_view, msg, key=msg.id) for msg in m.messages))
 
     `fn` may yield its nodes (collected once, then kept). `fn` must depend only on `args`. Give each call of the
-    same `fn` in one view its own `key` (an item's id), or they take turns in one slot and every call builds again."""
+    same `fn` in one view its own `key` (an item's id), or they take turns in one slot and every call builds again.
+    Each App keeps its own slots: two Apps in one process never share a subtree."""
+    slots = lazy_slots.get()
     slot = (fn, key)
-    cached = _lazy.get(slot)
+    cached = slots.get(slot)
     if cached is not None and cached[0] == args:
         return cached[1]
     node = as_node(fn(*args))
-    if cached is None and len(_lazy) >= LAZY_SLOTS:
-        del _lazy[next(iter(_lazy))]  # shortcut: drops the oldest slot, not the least used; fine for one view
-    _lazy[slot] = (args, node)
+    if cached is None and len(slots) >= LAZY_SLOTS:
+        del slots[next(iter(slots))]  # shortcut: drops the oldest slot, not the least used; fine for one view
+    slots[slot] = (args, node)
     return node
 
 

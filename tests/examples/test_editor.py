@@ -15,7 +15,8 @@ def editor(tmp_path):
     (tmp_path / "notes.txt").write_text("notes\nmore notes\n")
     (tmp_path / "blob.bin").write_bytes(b"\0\1\2")
     model, init = commands.start(tmp_path)
-    t = Tester(App(model, update, view, init=init, keys=AppKeys(quit=())), (100, 30), cmds=True)
+    t = Tester(App(model, update, view, init=init, keys=AppKeys(quit=()),
+                      confirm_quit=commands.quit_question), (100, 30), cmds=True)
     return t, tmp_path
 
 

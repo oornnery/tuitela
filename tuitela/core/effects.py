@@ -6,6 +6,7 @@
     return m, focus("draft")                        # the widget over m.draft gets the focus; focus(None) clears it
     return m, focus_back()                          # back to the widget that had it before the last focus(...)
     return m, push(Details(), details_view, on_close=closed)   # a screen above; pop(value) closes it
+    return m, screenshot("report/frame.svg")        # the frame on screen, saved where the app says
     return m, find(["open", "save"], on_pick=run)   # run(m, label)
     return m, pick_theme()                          # preview while browsing
     return m, send(Msg())                           # delivers a message on the next cycle
@@ -19,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from ..render.look import SetLook
@@ -138,7 +140,8 @@ def focus(path: str | None) -> FocusOn:
 
 def focus_back() -> FocusOn:
     """Give the focus back to the widget that had it before the last `focus(...)`: a search field opened with
-    `focus("query")` closes with `focus_back()`, wherever it was opened from."""
+    `focus("query")` closes with `focus_back()`, wherever it was opened from. Each screen remembers its own: a
+    screen opened with `push` starts with none, and `pop` gives the one below its own back."""
     return FocusOn(BACK)
 
 
@@ -176,6 +179,23 @@ def look(*, theme: str | Theme | None = None, border: Border | None = None, soli
         return m, fx.look(tabs="pill", input="box")
     """
     return Send(SetLook(theme, border, solid, colors, tabs, input, progress, spinner, grid, guides, paginator))
+
+
+@dataclass(frozen=True)
+class Screenshot(Effect):
+    """Save the frame on screen to `path` (`screenshot(path)`)."""
+
+    path: str | Path
+
+
+def screenshot(path: str | Path) -> Screenshot:
+    """Save the frame on screen, as drawn before this update, to `path`; the format comes from the suffix: .svg,
+    .ans (ANSI colors) or anything else as plain text. An existing file is replaced. Nothing shows on success (a
+    toast would be in the next screenshot); a failure shows an error toast.
+
+        return m, screenshot(Path("report") / f"step-{m.step}.svg")
+    """
+    return Screenshot(path)
 
 
 def copy(text: str) -> Copy:

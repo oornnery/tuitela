@@ -203,7 +203,7 @@ Where each name of the public API is shown:
 | `Snow` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Spacer` | [Frame](basics.md#frame) |
 | `Span` | [Layout](basics.md#layout) |
-| `Sparkline` | [Components](basics.md#components) · [Charts](visual.md#charts) |
+| `Sparkline` | [Components](basics.md#components) · [Table](data.md#table) · [Charts](visual.md#charts) |
 | `Spinner` | [Charts](visual.md#charts) |
 | `SplitPane` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) |
 | `Stack` | [Alignment](basics.md#alignment) |
@@ -217,7 +217,7 @@ Where each name of the public API is shown:
 | `Task` | [Timers](visual.md#timers) |
 | `Terminal` | [Terminal](app.md#terminal) |
 | `TerminalState` | [Terminal](app.md#terminal) |
-| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Layers](app.md#layers) |
+| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Table](data.md#table) · [Layers](app.md#layers) |
 | `TextArea` | [Fields](input.md#fields) · [Editing](input.md#editing) · [Input extras](input.md#input-extras) |
 | `Theme` | [Themes](app.md#themes) |
 | `ThemePicker` | [Layers](app.md#layers) |

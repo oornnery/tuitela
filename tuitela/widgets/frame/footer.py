@@ -24,18 +24,21 @@ class Help(Node):
 
     With `wrap=False` it stays on one line and shows only the shortcuts that fit whole. `rows=True` puts each
     shortcut on a line of its own, the descriptions aligned: the list of a key menu, in a `Panel` with a title.
+    `muted` pairs are drawn dimmed but stay clickable: `Help()` mutes the app's shortcuts that the focused widget
+    takes as its own keys (a text field types them).
 
         Panel(Help([("f", "Open file picker"), ("w", "Write changes")], rows=True), title="Space")
     """
 
-    __slots__ = ("pairs", "rows", "wrap")
+    __slots__ = ("muted", "pairs", "rows", "wrap")
 
     def __init__(self, pairs: Iterable[tuple[str, str]] | None = None, *, style: StyleLike = None,
-                 wrap: bool = True, rows: bool = False, **layout) -> None:
+                 wrap: bool = True, rows: bool = False, muted: Iterable[tuple[str, str]] = (), **layout) -> None:
         super().__init__(style, **layout)
         self.pairs = None if pairs is None else list(pairs)  # None: read from the App while drawing
         self.wrap = wrap and pairs is not None
         self.rows = rows
+        self.muted = frozenset(muted)
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         if self.pairs is None:
@@ -48,8 +51,8 @@ class Help(Node):
     def render(self, buf: Buffer, rect: Rect) -> None:
         if self.pairs is None:  # a fresh copy with the App's shortcuts: the node itself stays reusable
             hints = buf.ctx.hints if buf.ctx is not None else None
-            shown = hints() if hints is not None else []
-            Help(shown, style=self.style, wrap=False, rows=self.rows).render(buf, rect)
+            shown, typed = hints() if hints is not None else ([], frozenset())
+            Help(shown, style=self.style, wrap=False, rows=self.rows, muted=typed).render(buf, rect)
             return
         super().render(buf, rect)
 
@@ -62,7 +65,8 @@ class Help(Node):
         left = self._key_width()
         for y, (k, desc) in enumerate((self.pairs or ())[: rect.h], rect.y):
             line = Rect(rect.x, y, rect.w, 1)
-            buf.put(rect.x, y, k, (self.style | Style(fg="$primary", bold=True)).cell, line)
+            key_style = Style(fg="$muted") if (k, desc) in self.muted else Style(fg="$primary", bold=True)
+            buf.put(rect.x, y, k, (self.style | key_style).cell, line)
             buf.put(rect.x + left, y, desc, (self.style | Style(fg="$muted")).cell, line)
             buf.regions.append((Press(key_from_label(k)), line))
 
@@ -76,7 +80,7 @@ class Help(Node):
                 break
             if sep:
                 parts.append((sep, "$border"))
-            parts += [(k, "bold $primary"), (f" {desc}", "$muted")]
+            parts += [(k, "$muted" if (k, desc) in self.muted else "bold $primary"), (f" {desc}", "$muted")]
             used += size
         return Text(*parts, style=self.style, wrap=max_w is None)
 

@@ -98,6 +98,7 @@ rows: TableState = TableState(("name", "year"), ROWS)      # in the model
 Table(m.rows, editable=True, zebra=True, on_pick=show, on_sort=sorted_by,
       on_edit=save_cell)        # save_cell(m, (row, column, text))
 Table(m.rows, cursor="cell", grid="full", fixed_columns=1, footer=TOTALS,
-      widths=(12, None))        # show(m, (row, column)); "column": the index
+      widths=(12, None), min_col=6)   # show(m, (row, column)); "column": the index
+row = ("api", Text("up", badge="success"), Sparkline(LOAD))   # node cells
 m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ''', State(), update, searchable=True)

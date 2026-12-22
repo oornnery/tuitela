@@ -2,11 +2,12 @@
 same as with the plain `diff`, and anything that is not such a shift must be a plain diff."""
 
 import asyncio
+import re
 from itertools import pairwise
 
 from vt import Screen
 
-from tuitela import App, Col, Model, Row, Text, Update, Viewport
+from tuitela import App, Col, Log, LogState, Model, Row, Table, Text, Update, Viewport
 from tuitela.core.terminal import HeadlessTerminal
 from tuitela.render.buffer import Buffer, changed_rows, diff, scroll_diff
 from tuitela.render.node import render
@@ -14,6 +15,7 @@ from tuitela.render.style import Style, cell_style
 
 W, H = 40, 12
 SCROLL_REGION = "r\x1b["
+SCROLL_SEQUENCE = re.compile(r"\x1b\[\d*(;\d*)?r|\x1b\[\d+[ST]")  # DECSTBM, CSI S, CSI T
 
 
 def chat(offset: int, width: int = W, height: int = H):
@@ -107,7 +109,7 @@ def test_the_first_frame_and_a_resize_are_full_frames():
     assert scroll_diff(a, b) == diff(a, b)
 
 
-class Log(Model):
+class ChatModel(Model):
     offset: int = 0
 
 
@@ -115,14 +117,14 @@ def test_the_app_scrolls_the_terminal_and_the_screen_is_right():
     update = Update()
 
     @update.key("up")
-    def older(m: Log) -> Log:
+    def older(m: ChatModel) -> ChatModel:
         return m.set(offset=m.offset + 1)
 
     async def script(pilot) -> None:
         for _ in range(4):
             await pilot.press("up")
 
-    app = App(Log(), update, lambda m: chat(m.offset))
+    app = App(ChatModel(), update, lambda m: chat(m.offset))
     term = HeadlessTerminal((W, H))
     asyncio.run(app._main(script, term))
     output = "".join(term.output)
@@ -139,3 +141,27 @@ def test_diff_with_the_changed_rows_given_sends_the_same_bytes():
     frames = [render(chat(offset), W, H) for offset in (0, 1, 1, 4)]
     for prev, cur in pairwise(frames):
         assert diff(prev, cur, changed_rows(prev.chars, prev.styles, cur)) == diff(prev, cur)
+
+
+def newest_on_top(newest: int, rows: int = 10, height: int = 24):
+    """A small table listing the newest job first, under a title and above static text."""
+    jobs = [(str(i), f"job {i}", ("done", "running")[i % 2]) for i in range(newest, newest - rows, -1)]
+    static = [Text(f"static line {i}", style="$muted") for i in range(height - rows - 3)]
+    return Col(Text("Recent jobs", style="bold $primary"), Table(jobs, columns=("id", "name", "status")), *static)
+
+
+def test_a_small_band_shifting_by_one_row_is_a_plain_diff():
+    a, b = render(newest_on_top(20), 80, 24), render(newest_on_top(21), 80, 24)
+    out = scroll_diff(a, b)
+    assert SCROLL_SEQUENCE.search(out) is None
+    assert out == diff(a, b)
+    check_same_screen([a, b])
+
+
+def test_a_log_filling_the_screen_scrolls_the_terminal():
+    log = LogState()
+    for i in range(30):
+        log = log.write(f"line {i} " + "word " * (i % 9))
+    a, b = render(Log(log), 80, 24), render(Log(log.write("one more")), 80, 24)
+    assert SCROLL_REGION in scroll_diff(a, b)
+    check_same_screen([a, b])

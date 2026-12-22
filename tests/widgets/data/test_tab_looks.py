@@ -54,13 +54,13 @@ def test_an_unknown_look_is_refused():
 
 
 def test_a_box_body_joins_the_active_tab():
-    text = render_to_string(Tabs(LABELS, 0, look="box", body=Text("hello")), 20, 5)
+    text = render_to_string(Tabs(LABELS, 0, look="box", body=Text("hello")), 22, 5)
     assert text == (
         "┌─────┐\n"
         "│ One │ Two   Three\n"
-        "│     └────────────┐\n"
-        "│ hello            │\n"
-        "└──────────────────┘"
+        "│     └──────────────┐\n"
+        "│ hello              │\n"
+        "└────────────────────┘"
     )
 
 

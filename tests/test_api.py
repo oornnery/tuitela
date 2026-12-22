@@ -682,3 +682,31 @@ def test_package_loads_names_on_first_use():
 
     missing = [name for name in tuitela.__all__ if getattr(tuitela, name, None) is None]
     assert missing == [] and sorted(dir(tuitela)) == sorted(tuitela.__all__)
+
+
+class Pressed(Model):
+    hits: tuple = ()
+
+
+def press_at(m: Pressed, i: int) -> Pressed:
+    return m.set(hits=m.hits + (i,))
+
+
+def pressed_view(m: Pressed):
+    yield Tabs(("One", "Two", "Two again"), 0, on_change=press_at, id="tabs")
+
+
+def test_tester_click_takes_a_point_or_a_visible_text():
+    t = Tester(App(Pressed(), Update(), pressed_view), (40, 4))
+    t.click((10, 0))  # inside "Two"
+    t.click(text="Two again")
+    t.click(("tabs", 0))
+    assert t.model.hits == (1, 2)
+
+
+def test_tester_click_text_fails_when_absent_or_repeated():
+    t = Tester(App(Pressed(), Update(), pressed_view), (40, 4))
+    with pytest.raises(AssertionError, match="not on screen"):
+        t.click(text="Nope")
+    with pytest.raises(AssertionError, match="2 times"):
+        t.click(text="Two")

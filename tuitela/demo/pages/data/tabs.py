@@ -11,6 +11,7 @@ from ...page import Page
 
 LABELS = ("Summary", "Numbers", "Notes")
 NOTES_TAB = 2
+MANY = tuple(f"File {n}.py" for n in range(1, 13))  # more tabs than the row holds: it scrolls
 LOOKS: tuple[TabsLook, ...] = get_args(TabsLook)
 NOTES = ('look="box" opens the active tab into its page: body= is what goes under the tabs.',
          "The state is an integer in the model: the active tab; on_change sets it.",
@@ -22,6 +23,7 @@ class State(Model):
     note: int = 0
     look: TabsLook = "box"
     vertical: bool = False
+    file: int = 0
 
     @property
     def on_notes(self) -> bool:
@@ -30,6 +32,10 @@ class State(Model):
 
 def set_tab(s: State, tab: int) -> State:
     return s.set(tab=tab)
+
+
+def set_file(s: State, file: int) -> State:
+    return s.set(file=file)
 
 
 def set_note(s: State, note: int) -> State:
@@ -52,6 +58,8 @@ def page(s: State):
 def view(s: State):
     yield Text(f'look="{s.look}"  vertical={s.vertical}  (o: next look · v: vertical)', style="$muted")
     yield Tabs(LABELS, s.tab, on_change=set_tab, body=page(s), look=s.look, vertical=s.vertical)
+    yield Text("More tabs than fit scroll to keep the active one in sight; ‹ › mark the hidden ones:", style="$muted")
+    yield Tabs(MANY, s.file, on_change=set_file, look="line")
 
 
 update = Update()
@@ -76,5 +84,6 @@ PAGE = Page("Tabs", "Data", "Tabs with their page, in three looks or vertical, a
 Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, index)
 Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")  # the page joined
 Tabs(LABELS, m.tab, look="pill")      Tabs(LABELS, m.tab, vertical=True)   # a sidebar
+Tabs(FILES, m.file, on_change=set_file)   # too many to fit: scrolls, ‹ › mark more
 Paginator(m.page, total, on_change=set_page)     # ●○○; kind="numbers": 2/5
 ''', State(), update)

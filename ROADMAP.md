@@ -44,7 +44,7 @@ similar widget already exists, extend it with an option instead of creating anot
   syntax highlighting for 12 languages, copy buttons on code and Markdown, hover highlight and tooltips.
 - **Input and terminal:** mouse with drag, text selection, bracketed paste, dropped files, clipboard, kitty keyboard,
   focus events, full screen or inline, suspend, kitty images, an embedded terminal.
-- **Performance:** diff rendering with synchronized output, terminal scroll regions when content shifts, a 30 fps
+- **Performance:** diff rendering with synchronized output, terminal scroll regions when most of the screen shifts, a 30 fps
   cap under message floods (keys still draw at once), merged wheel bursts, shared merged styles, lazy imports
   (`import tuitela` ~18 ms), `TUITELA_PROFILE=1` frame meter. Large data: `each(items, fn)` and `lazy(fn, ...)`
   reuse unchanged subtrees; `Tree`, `List`, `Table` and `Log` draw only the visible rows (Tree keeps its rows between
@@ -67,47 +67,17 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Next steps
 
-### 1. Try it for real
+### 1. Known limits
 
-- Run the examples and the gallery in real terminals (kitty, WezTerm, iTerm2, GNOME Terminal): scroll regions,
-  kitty keyboard and images, focus events, suspend/resume and the OSC 52 clipboard were tested in tmux and against
-  escape sequences and a VT emulator only.
-- The chat against a real model (OpenRouter), not only the test model.
-
-### 2. Known limits
-
-- Explorer: a burst of arrow keys still builds one frame per key, because `Tree(on_move=...)` changes the model
-  (the preview job) on every step.
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
-  fix it). Undo keeps whole copies, so its depth costs memory on big files.
-- One huge line with `wrap=True` is wrapped as a whole on each frame.
-- `fx.focus_back()` remembers one focus for the whole App, not one per screen.
-- The editor's quit asks with three choices (save all, quit, cancel), so it does not go through `confirm_quit`.
-- The theme and color dialogs read some keys in their update instead of through widgets.
-- `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.
-- The footer keeps listing shortcuts that a focused text field types instead (they stay clickable).
-- Tab inside a `TextArea` indents, so keyboard users leave it with esc (where there is `on_cancel`) or a click.
-- `lazy` slots are module-wide; per-App slots if two Apps run in one process.
+  fix it; it means the text stops being one `str`, across the editor's motions and registers).
+- Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
 
-### 3. Recorded tours (autopilot + recording)
-
-What works today: `App.run(autopilot=script, headless=True)` with a `Pilot` that types, presses, pastes, clicks,
-hovers, drags, scrolls, waits for text and saves screenshots (SVG, ANSI, text), while `record="tour.cast"` writes an
-asciicast of the whole run. What is missing to make a tour you can publish:
-
-- Pacing: a script runs as fast as the app answers, so the recording is instant. Add a human pace (a delay per typed
-  character, a pause after each step) that only applies while recording.
-- A visible pointer: clicks, hovers and drags leave no trace in the recording; draw a pointer and a click ripple.
-- Key captions: show the keys pressed in a corner (optional), so a viewer can follow along.
-- Export: GIF or video from the asciicast (through an external tool when present, never a required dependency).
-- A tour file: the steps as plain data (type, press, click "target", wait for "text", screenshot "name") that a
-  command runs, e.g. `uv run tuitela tour docs/tours/todo.toml`, so docs can be regenerated.
-
-### 4. Windows
+### 2. Windows
 
 - The terminal driver and the embedded terminal on Windows.
 
-### 5. Compiled wheels (mypyc)
+### 3. Compiled wheels (mypyc)
 
 Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
 pure Python until this is decided.

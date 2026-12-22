@@ -27,6 +27,7 @@ from tuitela import (
     look,
     render_to_string,
 )
+from tuitela.render.look import set_defaults
 from tuitela.testing import Tester
 from tuitela.widgets.feedback.spinner import SPINNERS
 
@@ -161,3 +162,10 @@ def test_fx_look_redraws_the_widgets_with_the_new_defaults():
     t.press("p")
     assert (look.tabs, look.progress) == ("pill", "segments") and t.screen() != before
     assert t.screen().rstrip("\n") == render_to_string(Col(*shown_view(Shown())), 30, 4)
+
+
+def test_look_choices_lists_what_each_default_accepts():
+    assert look.choices["tabs"] == ("line", "box", "pill")
+    assert set(look.choices) == {"tabs", "input", "progress", "spinner", "grid", "guides", "paginator"}
+    for name, values in look.choices.items():
+        set_defaults(**{name: values[-1]})  # every listed value is accepted

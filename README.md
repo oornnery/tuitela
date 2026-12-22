@@ -557,18 +557,32 @@ that context in the model while the dialog is open.
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
-| `fx.settings([Setting(...)])` | `on_change(m, change)` on each change, `on_close(m)` |
-| `fx.work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `fx.settings([Setting(...)])`: on/off, `options=` or a number with `minimum=`, `maximum=` | `on_change(m, change)` on each change, `on_close(m)` |
+| `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
 
 Other effects: `fx.toast(message, kind, title, subtitle=)` (a box in the corner, its border in the color of the
 kind, the title on the top border and the subtitle on the bottom one), `fx.copy(text)` (clipboard over OSC 52),
+`fx.screenshot(path)` (the frame on screen to a file: `.svg`, `.ans` or plain text),
 `fx.focus(path)`,
 `fx.focus_back()`, `fx.push(...)`, `fx.pop(value)`, `fx.send(msg)` and `fx.cancel(name)` for a running job.
 
 `work` runs a function or a generator in a thread, or an async function or async generator on the event loop.
 Each `yield` calls `on_progress`. A new job with a running job's name replaces it. A job with no `on_error`
 shows its error in a toast, so a failure is never silent.
+
+Thread jobs share the loop's pool of threads. A job that never ends takes `own_thread=True`, so it does not hold
+one of them, and `stop=True` to be called as `fn(stop=event)`, a `threading.Event` set when the job is cancelled:
+
+```python
+def ping(stop):
+    while not stop.wait(1):  # sleeps 1 s; a cancel wakes it at once
+        yield measure()
+
+
+def start(m):
+    return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
+```
 
 ### Screens and your own dialogs
 
@@ -758,6 +772,7 @@ from tuitela import fx, look
 look.set(theme="nord", border="rounded", solid=True, colors="256")
 look.set(tabs="pill", input="box", grid="full", spinner="arc")  # every Tabs, Input... that does not say
 print(look.theme.name, look.border, look.solid, look.tabs)  # nord rounded True pill
+print(look.choices["tabs"])  # ("line", "box", "pill"): what each of these accepts
 
 
 def go_dark(m: Stopwatch):
@@ -779,7 +794,7 @@ assert t.model.saved == ()
 assert_snapshot(t.app, 60, 12, "snapshots/signup.txt")
 ```
 
-- `press`, `type`, `click(target)`, `scroll`, `paste`, `drag`, `hover`, `resize` and `send(msg)` drive it;
+- `press`, `type`, `click(target)` (an id or key, a point `(x, y)`, or `click(text="Save")`), `scroll`, `paste`, `drag`, `hover`, `resize` and `send(msg)` drive it;
   `batch(*msgs)` applies messages read together, as one terminal read.
 - `t.model`, `t.dialog` (the open dialog's model), `t.screen()`, `t.focus` and `t.toasts` read it.
 - `t.tick()` fires each active `@update.every` timer once; timers do not run on their own.
@@ -800,6 +815,43 @@ async def script(pilot):
 final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
 assert final.count == 2
 ```
+
+A recorded tour: with `record=` and `tour=Tour()` the script runs at a human pace (`Tour(typing=0.08, step=0.6)`),
+and the recording shows the pointer, a ripple on each click and the keys pressed (`pointer=False`,
+`captions=False` turn them off). Without a recording the same script runs at once.
+
+```python
+from pathlib import Path
+
+from tuitela import Tour, cast_to_svg, export_gif
+
+App(Counter(), {"+": inc}, view, record="tour.cast").run(autopilot=script, headless=True, tour=Tour())
+Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an animated SVG, nothing to install
+export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
+```
+
+A tour file keeps the steps as data, so the recording can be made again with one command
+(`uv run tuitela tour docs/tours/todo.toml`, Python 3.11 or newer):
+
+```toml
+app = "../../examples/todo.py:Todos"   # a .py file or a module, and an App or the model's class in it
+size = [60, 16]
+cast = "todo.cast"                     # written beside the file, or in `--out DIR`
+svg = "todo.svg"
+steps = [
+    { click = "draft" },
+    { type = "buy milk" },
+    { press = "enter" },
+    { wait_for = "task added" },
+    { screenshot = "todo-added.svg" },
+]
+
+[tour]
+step = 0.6
+```
+
+Steps: `type`, `press` (a key or a list), `click` and `hover` (an id, or a list such as `["todos", 0]`), `wait_for`,
+`pause` and `screenshot`.
 
 ### Performance
 
@@ -851,14 +903,17 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **App and model**
 
 - `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
-  theme picker, `?` help panel with every active key, `ctrl+p` command palette, screenshot, recording).
+  theme picker, `?` help panel with every active key (`esc` closes it), `ctrl+p` command palette, screenshot, recording).
   `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left.
+  `App(settings="myapp")` keeps the look (theme, border, widget looks) between runs, in the user's config
+  folder, or in the file a `Path` names.
   `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines a screen reader can follow. `run_inline`: a
   small app below the prompt.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
   and undo.
 - `Update`: decorators `key`, `on`, `every`, `fallback` and `mount`.
-- `Quit`, `fx.quit`: end the app (`fx.quit` asks first with `confirm_quit`). `Resize`: the terminal size.
+- `Quit`, `fx.quit`: end the app (`fx.quit` asks first with `confirm_quit`, which
+  returns a question text or a dialog of its own, such as `fx.choose`). `Resize`: the terminal size.
 - Messages: `Key`, `Click`, `Release`, `MouseMove`, `Scroll`, `Paste`, `FocusIn`, `FocusOut`, `SetLook`.
 - Tuple helpers: `set_at`, `insert_at`, `remove_at`, `move` (`by=` steps or `to=` a position), `clamp`, `approach`.
 - Drag and drop: `Drag`, `drag_ghost`, `dropped_paths`, `move_between`.
@@ -885,7 +940,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Input**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` or `"filled"` with a `label=`;
-  `unmask`), `TextArea`.
+  `unmask`), `TextArea` (tab indents; shift+tab always leaves it).
 - `Button` (`link="https://..."`: a focusable link), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation; `kind="multi"` (a tuple of
@@ -897,9 +952,11 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `List`, `ListState` (`multi=True` for checkboxes; `ListGroup` headers and `None` separators, `disabled=`,
   `filter=True`); `Table`, `TableState` (sort, edit, drag rows; `cursor="cell"` or `"column"`, `fixed_columns=`,
-  `fixed_rows=`, `footer=`, `widths=`, `grid="full"`...).
+  `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...; a cell may be a node:
+  `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
-- `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`); `Finder`, `FinderState`,
+- `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`; a row with more tabs than fit
+  scrolls to keep the active one in sight); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` and `Logged` (the `logging` module into a
   `Log`); `Markdown` (`toc=True`: its headings beside it); `Code` (`marks=` in the gutter).
 - `Pretty` (any Python value), `Traceback` (an exception), `Bullets` (•, 1., a., i. lists).
@@ -907,13 +964,15 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Feedback**
 
 - `Progress` (`look="line"` or `"segments"`; `Task` rows with count, rate and ETA), `Spinner` (`kind="arc"`...),
-  `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+  `Gauge`, `Sparkline`, `BarChart` and `LineChart` (`format="{:.0f} ms"` for the values; `LineChart(legend=)`
+  names its series), `Heatmap`.
 - `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 
 **Frame**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Footer()` dims a shortcut whose key the focused widget takes
+  first (a text field types it); a click still runs it.
 
 **Effects**
 
@@ -1057,18 +1116,12 @@ it in use and its sample code.
 
 ## Status
 
-tuitela is young: version 0.0.x, and the API can still change. What exists: the Elm core, automatic wiring
+tuitela is young: version 0.x, and the API can still change. What exists: the Elm core, automatic wiring
 and focus, every widget in the catalog, dialogs, workers, themes, mouse and selection, inline apps, the test
 driver, snapshots and the examples above. What is missing or limited:
 
-- scroll regions, the kitty keyboard and images, focus events, suspend and the OSC 52 clipboard were tested in
-  tmux and against a VT emulator, not yet in kitty, WezTerm, iTerm2 or GNOME Terminal;
-- the Windows console driver needs testing on real Windows terminals, and the embedded `Terminal` runs only on
-  Linux and macOS;
-- typing in a huge file copies its text on each key, and one huge line with `wrap=True` is wrapped on every
-  frame;
-- recorded tours (an autopilot run at a human pace, with a visible pointer, exported as a GIF or video) are
-  planned.
+- the embedded `Terminal` runs only on Linux and macOS;
+- typing in a huge file copies its text on each key.
 
 [ROADMAP.md](ROADMAP.md) has the full list.
 

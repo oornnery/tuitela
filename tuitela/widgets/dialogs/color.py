@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable
 
 from ...core.effects import FocusOn, Pop, Push, answer, dialog, focus
-from ...core.keys import Click, Key, Paste
+from ...core.keys import Click, Paste
 from ...core.state import Field, Model, clamp
 from ...core.update import Update
 from ...layout.overlay import Modal
@@ -21,6 +21,7 @@ from ...render.style import Style
 from ...render.theme import current_theme
 from ..frame.footer import Help
 from ..input.field import Input
+from .keys import Keys, KeyTable
 
 # ---------------------------------------------------------------- color
 
@@ -40,6 +41,9 @@ TONE_STEP = 0.05  # saturation and lightness
 ADJUST = {"h": (-HUE_STEP, 0, 0), "H": (HUE_STEP, 0, 0), "s": (0, -TONE_STEP, 0), "S": (0, TONE_STEP, 0),
           "l": (0, 0, -TONE_STEP), "L": (0, 0, TONE_STEP)}  # key: (hue, saturation, lightness) change
 COLOR_MOVES = {"left": (0, -1), "right": (0, 1), "up": (-1, 0), "down": (1, 0)}
+COLOR_KEYS = KeyTable((*((k, "move", d) for k, d in COLOR_MOVES.items()),
+                       *((k, "adjust", d) for k, d in ADJUST.items()),
+                       ("#", "type"), ("enter", "pick"), (" ", "pick")))
 SWATCH_TAG = "color"  # the click targets of the swatches: (SWATCH_TAG, row, column)
 
 
@@ -125,6 +129,7 @@ class ColorPick(Model):
     col: int = 0
     base: str = ""
     hex: Field | None = None  # the #rrggbb being typed (None: not typing)
+    keys: KeyTable = COLOR_KEYS
 
     @property
     def rows(self) -> tuple[tuple[str, ...], ...]:
@@ -148,13 +153,12 @@ class ColorPick(Model):
         return self.set(base=color.lower(), row=len(self.grid), col=PALETTE_STEPS)
 
 
-def _moved(c: ColorPick, key: Key) -> ColorPick:
-    dr, dc = COLOR_MOVES[key.name]
-    return c.go(c.row + dr, c.col + dc)
+def _moved(c: ColorPick, delta: tuple[int, int]) -> ColorPick:
+    return c.go(c.row + delta[0], c.col + delta[1])
 
 
-def _adjusted(c: ColorPick, key: Key) -> ColorPick:
-    return c.with_base(adjust_color(c.color, *ADJUST[key.name]))
+def _adjusted(c: ColorPick, change: tuple[float, float, float]) -> ColorPick:
+    return c.with_base(adjust_color(c.color, *change))
 
 
 def _start_typing(c: ColorPick) -> tuple[ColorPick, FocusOn]:
@@ -184,10 +188,6 @@ def _clicked(c: ColorPick, click: Click) -> tuple[ColorPick, Pop]:
 
 
 _UPDATE = Update()
-_UPDATE.key(*COLOR_MOVES, unless="typing")(_moved)
-_UPDATE.key(*ADJUST, unless="typing")(_adjusted)
-_UPDATE.key("#", unless="typing")(_start_typing)
-_UPDATE.key("enter", " ", unless="typing")(_picked)
 _UPDATE.on(Paste, unless="typing")(_pasted)
 _UPDATE.on(Click, target=(SWATCH_TAG, int, int))(_clicked)
 
@@ -208,7 +208,7 @@ def _view(c: ColorPick) -> Modal:
             [("←↑↓→", "move"), ("h/H s/S l/L", "hue/sat/light -/+"), ("enter", "pick"), ("esc", "cancel")])
     return Modal(
         _Swatches(c.rows, c.row, c.col, id=SWATCH_TAG),
-        Text(""),
+        Keys(c.keys, on={"move": _moved, "adjust": _adjusted, "type": _start_typing, "pick": _picked}),
         preview,
         _hex_line(c),
         Text(""),

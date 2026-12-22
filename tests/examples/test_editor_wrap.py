@@ -13,7 +13,8 @@ LONG = "word " * 60  # 300 columns: several rows at 100
 def editor(tmp_path) -> Tester:
     (tmp_path / "long.txt").write_text("\n".join([LONG] * 40))
     model, init = commands.start(tmp_path, "long.txt")
-    return Tester(App(model, update, view, init=init, keys=AppKeys(quit=())), (100, 30), cmds=True)
+    return Tester(App(model, update, view, init=init, keys=AppKeys(quit=()),
+                      confirm_quit=commands.quit_question), (100, 30), cmds=True)
 
 
 def thumb_rows(t: Tester) -> int:

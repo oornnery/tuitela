@@ -6,7 +6,7 @@ A value that is not finite (NaN from a 0/0, an infinity) is a gap: it draws noth
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 
 from ...render.buffer import Buffer
@@ -14,8 +14,18 @@ from ...render.node import Node, Rect
 from ...render.style import Style, StyleLike, as_style
 from ...render.text import str_width, truncate
 
+CHART_ROWS = 8
 BLOCKS = "▁▂▃▄▅▆▇█"
 GAP = " "
+VALUE_COLS = 6  # columns kept for a BarChart value, more when its text is wider
+SWATCH = "●"
+LEGEND_GAP = 2  # columns between legend entries
+Format = str | Callable[[float], str]  # "{:.1f} ms" or a named function
+
+
+def shown(value: float, format: Format) -> str:
+    """A value as text: a format string is applied with `str.format`, a function is called."""
+    return format.format(value) if isinstance(format, str) else format(value)
 
 
 def top_of(values: Sequence[float], maximum: float | None) -> float:
@@ -53,15 +63,16 @@ class Sparkline(Node):
 
 
 class BarChart(Node):
-    """Horizontal bars: [("cpu", 0.7), ("mem", 0.4)]."""
+    """Horizontal bars: [("cpu", 0.7), ("mem", 0.4)]. `format` shapes the values: "{:.0%}" or a function."""
 
-    __slots__ = ("items", "maximum")
+    __slots__ = ("format", "items", "maximum")
 
-    def __init__(self, items: Sequence[tuple[str, float]], *, maximum: float | None = None,
+    def __init__(self, items: Sequence[tuple[str, float]], *, maximum: float | None = None, format: Format = "{:g}",
                  style: StyleLike = "$primary", **layout) -> None:
         super().__init__(style, **layout)
         self.items = items
         self.maximum = maximum
+        self.format = format
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return max_w, len(self.items)
@@ -69,7 +80,8 @@ class BarChart(Node):
     def _render(self, buf: Buffer, rect: Rect) -> None:
         label_w = min(max((str_width(k) for k, _ in self.items), default=0), rect.w // 3)
         top = top_of([v for _, v in self.items], self.maximum)
-        bar_w = max(0, rect.w - label_w - 8)
+        texts = [shown(v, self.format) for _, v in self.items]
+        bar_w = max(0, rect.w - label_w - 2 - max([VALUE_COLS, *(str_width(t) for t in texts)]))
         muted = Style(fg="$muted").cell
         for i, (k, v) in enumerate(self.items[: rect.h]):
             y = rect.y + i
@@ -77,7 +89,7 @@ class BarChart(Node):
             eighths = max(0, round(bar_w * 8 * min(1.0, v / top))) if top > 0 and math.isfinite(v) else 0
             bar = "█" * (eighths // 8) + (BLOCKS[eighths % 8 - 1] if eighths % 8 else "")
             x = buf.put(rect.x + label_w + 1, y, bar, self.style.cell, rect)
-            buf.put(x + 1, y, f"{v:g}", muted, rect)
+            buf.put(x + 1, y, texts[i], muted, rect)
 
 # ---------------------------------------------------------------- braille
 
@@ -140,20 +152,24 @@ def _plotted(series: Sequence[float], cols: int, rows: int, lo: float, hi: float
 class LineChart(Node):
     """Line chart with braille dots. Several series, each with its own color.
 
-        LineChart([cpu, memory], colors=("$primary", "$secondary"), labels=True)
+        LineChart([cpu, memory], colors=("$primary", "$secondary"), legend=("cpu", "memory"), format="{:.0f}%")
+
+    `format` shapes the axis labels; `legend` is one name per series, in a row under the chart.
     """
 
-    __slots__ = ("colors", "labels", "maximum", "minimum", "series")
+    __slots__ = ("colors", "format", "labels", "legend", "maximum", "minimum", "series")
 
     def __init__(self, series: Sequence[Sequence[float]], *, colors: Sequence[StyleLike] = ("$primary",),
                  minimum: float | None = None, maximum: float | None = None, labels: bool = True,
-                 **layout) -> None:
+                 format: Format = "{:g}", legend: Sequence[str] = (), **layout) -> None:
         super().__init__(**layout)
         self.series = [list(s) for s in series]
         self.colors = colors
         self.minimum = minimum
         self.maximum = maximum
         self.labels = labels
+        self.format = format
+        self.legend = tuple(legend)
 
     def _range(self) -> tuple[float, float]:
         values = [v for s in self.series for v in s if math.isfinite(v)]
@@ -163,24 +179,35 @@ class LineChart(Node):
 
     def _label_w(self) -> int:
         lo, hi = self._range()
-        return max(len(f"{lo:g}"), len(f"{hi:g}")) + 1 if self.labels else 0
+        return max(str_width(shown(lo, self.format)), str_width(shown(hi, self.format))) + 1 if self.labels else 0
 
     def _measure(self, max_w: int) -> tuple[int, int]:
-        return max_w, 8
+        return max_w, CHART_ROWS + (1 if self.legend else 0)
+
+    def _draw_legend(self, buf: Buffer, rect: Rect, x: int) -> None:
+        muted = Style(fg="$muted").cell
+        for i, name in enumerate(self.legend):
+            x = buf.put(x, rect.y + rect.h - 1, SWATCH, as_style(self.colors[i % len(self.colors)]).cell, rect)
+            x = buf.put(x + 1, rect.y + rect.h - 1, name, muted, rect) + LEGEND_GAP
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         lo, hi = self._range()
         lw = self._label_w()
-        cols = max(1, rect.w - lw)
+        plot_h = rect.h - 1 if self.legend and rect.h > 1 else rect.h
+        if self.legend:
+            self._draw_legend(buf, rect, rect.x + lw)
         if self.labels:
             muted = Style(fg="$muted").cell
-            buf.put(rect.x, rect.y, f"{hi:g}".rjust(lw - 1), muted, rect)
-            buf.put(rect.x, rect.y + rect.h - 1, f"{lo:g}".rjust(lw - 1), muted, rect)
+            buf.put(rect.x, rect.y, shown(hi, self.format).rjust(lw - 1), muted, rect)
+            buf.put(rect.x, rect.y + plot_h - 1, shown(lo, self.format).rjust(lw - 1), muted, rect)
         for i, s in enumerate(self.series):
-            if len(s) < 2:
-                continue
-            cell = as_style(self.colors[i % len(self.colors)]).cell
-            for r, line in enumerate(_plotted(s, cols, rect.h, lo, hi).rows_text()):
-                for c, ch in enumerate(line):
-                    if ch != "⠀":  # an empty cell does not erase the previous series
-                        buf.put(rect.x + lw + c, rect.y + r, ch, cell, rect)
+            if len(s) >= 2:
+                self._draw_series(buf, rect, s, as_style(self.colors[i % len(self.colors)]).cell, (lo, hi, lw, plot_h))
+
+    @staticmethod
+    def _draw_series(buf: Buffer, rect: Rect, s: list[float], cell, scale: tuple[float, float, int, int]) -> None:
+        lo, hi, lw, plot_h = scale
+        for r, line in enumerate(_plotted(s, max(1, rect.w - lw), plot_h, lo, hi).rows_text()):
+            for c, ch in enumerate(line):
+                if ch != "⠀":  # an empty cell does not erase the previous series
+                    buf.put(rect.x + lw + c, rect.y + r, ch, cell, rect)

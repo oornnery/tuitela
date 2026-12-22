@@ -5,6 +5,81 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- `fx.work(fn, stop=True)` calls the job as `fn(stop=event)`, a `threading.Event` set when the job is cancelled: a
+  blocking loop checks `stop.is_set()` or sleeps with `stop.wait(seconds)`, which a cancel wakes at once.
+- `fx.work(fn, own_thread=True)` runs a thread job on a thread of its own. Jobs that never end (a ping per tab)
+  filled the loop's shared pool of threads and short jobs waited behind them.
+- `LineChart(format=)` and `BarChart(format=)`: a format string (`"{:.0f} ms"`) or a function for the axis labels
+  and the bar values. `LineChart(legend=("cpu", "mem"))` draws one name per series in a row under the chart.
+
+- `Table(min_col=6)`: the least width of a measured column, so a value that gains a digit does not move the
+  columns beside it. A width given in `widths=` still wins.
+- `Tabs`: a row with more tabs than fit scrolls to keep the active tab in sight; `‹` and `›` mark the sides
+  where tabs are hidden.
+- `Tester.click((x, y))` clicks a point and `Tester.click(text="Save")` clicks a text on screen (it must be there
+  exactly once).
+- `Setting(key, label, value, minimum=0, maximum=10, increment=1)`: a number in `fx.settings`; ←/→ step it and
+  stop at the ends.
+- `look.choices`: the values each widget default accepts (`look.choices["tabs"]` is `("line", "box", "pill")`),
+  for an app's own settings screen.
+- `fx.screenshot(path)` saves the frame on screen where the app says: `.svg`, `.ans` or plain text, by the
+  suffix. The screenshot key keeps its stamped name.
+- `confirm_quit` may return a dialog (`fx.choose(...)`) instead of a question text; the dialog quits with
+  `raise Quit(model)`. The editor example asks "save all / quit / cancel" through it.
+- `App(settings="myapp")` keeps the look between runs: the theme, the border, the solid look and the widget
+  looks are loaded at start and saved on each `fx.look` or theme pick, in `<config folder>/myapp/look.json`
+  (a `Path` names the file itself). Nothing is written without it; a damaged file is ignored.
+- A `Table` cell may be a node (`Text("up", badge="success")`, `Progress(0.5)`, `Sparkline(values)`), drawn on
+  one line in its column. A `Text` sorts and edits as its plain text, any other node as an empty cell.
+- Recorded tours: `App(..., record="tour.cast").run(autopilot=script, headless=True, tour=Tour())` runs the
+  script at a human pace (`Tour(typing=, step=)`) and records the pointer, a ripple on each click and the keys
+  pressed (`pointer=`, `captions=`). Without a recording the script runs at once.
+- `cast_to_svg(path)` turns an asciicast into an animated SVG (real text, loops, nothing to install);
+  `export_gif(cast, out)` makes a GIF through the external `agg` when it is on PATH.
+- Tour files: `tuitela tour docs/tours/todo.toml` records a tour written as data (the app, the screen size, the
+  pace and the steps: `type`, `press`, `click`, `hover`, `wait_for`, `pause`, `screenshot`) and writes its cast,
+  SVG, GIF and screenshots; `--out DIR` sends them elsewhere. It needs Python 3.11 (`tomllib`). `tuitela` alone
+  still opens the gallery.
+
+### Changed
+- Undo keeps what each edit changed, not a copy of the text: 50 steps on a 36 MB text hold a few KB (they held
+  one step, a whole copy). An undo now costs about what a keystroke costs. `Field.undo_stack` and `redo_stack`
+  hold steps of edits (they held `(text, cursor)` pairs), and `Field.squash(since)` joins the steps pushed since
+  a depth into one.
+- A `TextArea(wrap=True)` with one huge line styles only the rows on screen and wraps an ASCII line by jumping
+  from space to space: a frame over a line of 1M characters went from 72 ms to 3 ms.
+- `Tooltip(show=None)` asks for a frame only when the pointer enters or leaves it, not on every pointer move.
+  A widget of your own gets the same from `buf.ctx.hovered(rect)`.
+- `fx.focus_back()` remembers one focus per screen: a screen opened with `fx.push` starts with none, and
+  `fx.pop` gives the screen below its own back.
+- Each App keeps its own `lazy` slots; two Apps in one process shared them.
+- `Input(label=)` is drawn in every look: `plain`, `underline` and `filled` write it before the text, muted;
+  `box` keeps it as the title.
+- `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of
+  running the `a` shortcut); it stays listed and a click still runs it. `Help(pairs, muted=...)` draws given pairs
+  that way.
+- The terminal scrolls a band of rows only when it covers two thirds of the screen height (a `Viewport` or `Log`
+  filling it). A smaller band that shifts, like a table listing the newest row on top, is a plain diff: the
+  scroll region gained little there and was seen to flicker on every update.
+
+### Fixed
+- A `Menu` built from plain items never drew its open dropdown: the choices worked, but the open menu was
+  invisible. A nested submenu is drawn too.
+- With a text cursor showing, a frame that writes cells hides the cursor first and shows it at the end, and the
+  cursor shape is sent only when it changes. The cursor jumped along the rows being updated on terminals without
+  synchronized output, and never blinked beside a `Spinner` where setting the shape restarts the blink.
+- A keyboard user could not leave a `TextArea` that had no `on_cancel`: shift+tab did nothing there. It now moves
+  the focus to the previous widget (tab still indents), and `Footer()` shows `⇧tab leave` while the text area has
+  the focus.
+- A cancelled generator job delivered one more value: what it produced while the cancel was landing reached
+  `on_progress` after the cancel.
+- `esc` closes the `?` help panel; only `?` did.
+- A `Table` whose state sorts by a column it does not have (the state of a wider table reaching it, as with two
+  tables without `key=` trading places) raised `IndexError`; the sort is not drawn.
+- Explorer example: a burst of arrow keys builds one frame, not one per key (starting a preview no longer changes
+  the model).
+
 ## [0.3.2] - 2026-11-28
 
 ### Fixed

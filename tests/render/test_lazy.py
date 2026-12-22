@@ -75,3 +75,18 @@ def test_a_reused_viewport_still_scrolls():
     assert "profile line 0" in t.screen()
     t.scroll(2)
     assert "profile line 0" not in t.screen() and "profile line 6" in t.screen()
+
+
+def test_two_apps_keep_their_own_slots():
+    part = Counter()
+
+    def view(m):
+        return lazy(part, m.title)
+
+    a = Tester(App(Form(title="a"), Update(), view), size=(10, 1))
+    b = Tester(App(Form(title="b"), Update(), view), size=(10, 1))
+    assert part.calls == 2
+    for t in (a, b, a, b):  # frames of the two apps in turn: each finds its own subtree
+        t.app.frame(t.size)
+    assert part.calls == 2
+    assert a.screen() == "a 0" and b.screen() == "b 0"

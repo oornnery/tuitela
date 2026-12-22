@@ -8,7 +8,8 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from tuitela import Code, Help, ListState, Text, TreeNode, TreeState, file_roots, fx
+from tuitela import Code, Help, ListState, Quit, Text, TreeNode, TreeState, file_roots, fx
+from tuitela.core.state import line_bounds
 from tuitela.core.worker import Work
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
 
@@ -213,17 +214,24 @@ def failed(m: Editor, error: str, *, action: str):
 
 
 def leave(m: Editor, force: bool = False):
-    """Quit; with unsaved changes, ask whether to save them first."""
-    if not m.dirty or force:
-        fx.quit()
+    """Quit; with unsaved changes the App asks first (`quit_question`), unless forced."""
+    if force:
+        raise Quit(m)
+    return m, fx.quit  # a cmd keeps the model, so the question sees what was just written
+
+
+def quit_question(m: Editor):
+    """`App(confirm_quit=...)`: with unsaved changes, ask whether to save them first."""
+    if not m.dirty:
+        return None
     names = ", ".join(b.name for b in m.dirty)
-    return m, fx.choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
+    return fx.choose(f"Unsaved changes in {names}.", [SAVE_AND_QUIT, QUIT_ANYWAY, "Cancel"], title="Quit",
                      on_pick=quit_choice)
 
 
 def quit_choice(m: Editor, choice: str):
     if choice == QUIT_ANYWAY:
-        fx.quit()
+        raise Quit(m)
     if choice == SAVE_AND_QUIT:
         return save_all(m.set(quit_after_write=True))
     return m
@@ -278,15 +286,17 @@ def picked(m: Editor, node: TreeNode):
 
 
 def undo_steps(m: Editor) -> list[tuple[str, int]]:
-    """(label, steps back) of each undo step, newest first, labeled by the first line it changes."""
-    editor = m.current.editor
-    lines = editor.text.split("\n")
+    """(label, steps back) of each undo step, newest first, labeled by the first line it changes (as it was)."""
+    buffer = m.current.editor.buffer
     steps = []
-    for n, (text, _cursor) in enumerate(reversed(editor.buffer.undo_stack[-UNDO_LIMIT:]), start=1):
-        old = text.split("\n")
-        at = next((i for i, (a, b) in enumerate(zip(old, lines, strict=False)) if a != b), min(len(old), len(lines)))
-        sample = (old[at] if at < len(old) else "").strip()[:40]
-        steps.append((f"{n} back · {len(old)} lines · line {at + 1}: {sample}", n))
+    for n in range(1, min(UNDO_LIMIT, len(buffer.undo_stack)) + 1):
+        at = buffer.undo_stack[-1].edits[0].start
+        buffer = buffer.undo()
+        text = buffer.value
+        start, end = line_bounds(text, at)
+        sample = text[start:end].strip()[:40]
+        count, line = text.count("\n") + 1, text.count("\n", 0, at) + 1
+        steps.append((f"{n} back · {count} lines · line {line}: {sample}", n))
     return steps
 
 

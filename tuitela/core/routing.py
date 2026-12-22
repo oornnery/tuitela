@@ -20,7 +20,7 @@ from ..render.geometry import Rect
 from ..render.node import UNSET, Node, RenderContext, Widget, as_node
 from ..widgets.dialogs.ask import confirm
 from .effects import BACK, Pop, Push, split_result
-from .keymap import key_label
+from .keymap import key_from_label, key_label
 from .keys import TAB_KEYS, Click, Key, MouseMove, Paste, Release, Scroll
 from .update import UNHANDLED, Update
 from .wiring import call, get_path, index, set_path
@@ -40,6 +40,7 @@ class Screen:
     focus: Hashable | None
     focus_index: int
     focus_started: bool
+    focus_before: Hashable | None  # where `focus_back()` goes on this screen
     views: dict
     on_close: Callable | None  # of the screen pushed above this one
     token: object  # names this screen in the callbacks it started (`Call.screen`)
@@ -124,6 +125,13 @@ def _add_hint(pairs: list[tuple[str, str]], key: str, what: str) -> None:
     if all(k != label for k, _ in pairs):
         pairs.append((label, what))
 
+def _typed(node: Widget | None, pairs: list[tuple[str, str]]) -> frozenset[tuple[str, str]]:
+    """The shortcuts among `pairs` whose key the focused widget takes before the app (a text field types it)."""
+    if node is None:
+        return frozenset()
+    return frozenset(pair for pair in pairs if node.handles(Key(key_from_label(pair[0]))))
+
+
 class Router:
     """Mixin of `App`: everything about widgets, focus and screens. The App provides `model`, `update`, `view`,
     `_last` (the last frame), `_run(fn, *args)` (call, take the result, False on Quit) and `keys`."""
@@ -132,7 +140,7 @@ class Router:
     update: Callable
     view: Callable
     keys: AppKeys
-    confirm_quit: Callable[[Any], str | None] | None
+    confirm_quit: Callable[[Any], str | Push | None] | None
     _last: Buffer | None
     _drawn: Any
 
@@ -205,12 +213,15 @@ class Router:
 
     def _ask_quit(self) -> bool:
         """Quit now (False: the app stops) or, when `confirm_quit` has a question for the model, ask first (True:
-        the app goes on)."""
+        the app goes on). The question is a text (Quit / Cancel) or a dialog of its own (`fx.choose`), which
+        quits with `raise Quit(model)`."""
         question = None if self.confirm_quit is None else self.confirm_quit(self.base_model())
         if question is None:
             return False
-        self._effect(confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
-                             also=self.keys.quit))
+        if isinstance(question, str):
+            question = confirm(question, title="Quit", yes="Quit", danger=True, on_yes=_quit_confirmed,
+                               also=self.keys.quit)
+        self._effect(question)
         return True
 
     def _run(self, fn: Callable, *args: Any) -> bool:
@@ -371,11 +382,13 @@ class Router:
 
     def _key_taker(self, entry: Any, msg: Any, tab: bool) -> Any:
         """The entry that takes a key: the focused widget or, for a key that is not tab, one around it that
-        handles it (pgup/pgdn scroll the Viewport). `_THE_APP`: a widget given `keeps=("tab",)` that does not
-        use it leaves tab to the app's update. None: nobody takes it."""
+        handles it (pgup/pgdn scroll the Viewport). A multiline text field (TextArea) takes tab to indent, and
+        shift+tab, which it does not use, moves the focus: the way out of it. `_THE_APP`: a widget given
+        `keeps=("tab",)` that does not use it leaves tab to the app's update. None: nobody takes it."""
         node = self._fresh(entry)
         widget_keeps = "tab" in getattr(node, "keeps", ())
-        if (not tab or widget_keeps or "tab" in getattr(node.state, "keeps", ())) and node.handles(msg):
+        kept = widget_keeps or getattr(node, "multiline", False) or "tab" in getattr(node.state, "keeps", ())
+        if (not tab or kept) and node.handles(msg):
             return entry
         if tab:
             return _THE_APP if widget_keeps else None
@@ -452,15 +465,15 @@ class Router:
 
     def _push(self, push: Push) -> None:
         self._screens.append(Screen(self.model, self.update, self.view, self._focus, self._focus_index,
-                                    self._focus_started, self._views, push.on_close, self._token, self._modal,
-                                    self._owner()))
+                                    self._focus_started, self._focus_before, self._views, push.on_close,
+                                    self._token, self._modal, self._owner()))
         self.model, self.view = push.model, push.view
         self.update = push.update if push.update is not None else Update()
         self._token, self._modal = object(), push.modal
         self._focus, self._focus_index, self._focus_started, self._views = None, 0, False, {}
+        self._focus_before = None
         if push.focus is not None:
             self._focus, self._focus_inside = push.focus, True
-        self._focus_before = None  # shortcut: focus_back() stays within a screen; keep one per screen if needed
 
     def _pop(self, value: Any) -> bool:
         if not self._screens:
@@ -468,7 +481,8 @@ class Router:
         below = self._screens.pop()
         self.model, self.update, self.view = below.model, below.update, below.view
         self._focus, self._focus_index, self._focus_started = below.focus, below.focus_index, below.focus_started
-        self._views, self._token, self._modal, self._focus_before = below.views, below.token, below.modal, None
+        self._views, self._token, self._modal = below.views, below.token, below.modal
+        self._focus_before = below.focus_before
         return below.on_close is None or self._deliver(below.opener, below.on_close, value)
 
     def _reply(self, value: Any) -> bool:
@@ -482,8 +496,9 @@ class Router:
 
     # ------------------------------------------------------------ footer
 
-    def _hints(self, ctx: RenderContext) -> list[tuple[str, str]]:
-        """What `Footer()` shows: the active shortcuts, the focused widget's keys, the help and quit keys."""
+    def _hints(self, ctx: RenderContext) -> tuple[list[tuple[str, str]], frozenset[tuple[str, str]]]:
+        """What `Footer()` shows: the active shortcuts, the focused widget's keys, the help and quit keys; and the
+        shortcuts among them that the focused widget takes first, which the footer dims."""
         bindings = getattr(self.update, "bindings", None)
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
@@ -491,15 +506,16 @@ class Router:
             node = self._fresh(entry) if entry is not None else None
         widget = list(node.hints) if node is not None else []
         if not callable(bindings):  # no shortcuts of its own: the App's keys do not join
-            return widget
+            return widget, frozenset()
         pairs = list(bindings(self.model))
         if self.keys.theme:  # the App's own theme key, after the app's shortcuts
             _add_hint(pairs, self.keys.theme, "theme")
+        typed = _typed(node, pairs)  # still shown and clickable, but the key itself goes to the widget
         pairs += widget
         for key, what in self._last_hints():
             if not (node is not None and node.handles(Key(key))):
                 _add_hint(pairs, key, what)
-        return pairs
+        return pairs, typed
 
     def _last_hints(self) -> list[tuple[str, str]]:
         """The quit and help keys, after the focused widget's (none in a dialog); help unless a shortcut has it."""

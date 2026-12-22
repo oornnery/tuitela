@@ -37,6 +37,7 @@ LOOKS = get_args(InputLook)
 LOOK_ROWS = {"plain": 1, "box": 3, "underline": 2, "filled": 1}  # rows an Input takes in each look
 BOX_INSET = (1, 2, 1, 2)  # the border and a space on each side
 FILLED = Style(bg="$surface")
+LEAVE_HINT = ("⇧tab", "leave")  # a TextArea takes tab, so the footer shows the key that always leaves it
 Callback = Callable[..., Any] | None
 
 
@@ -163,8 +164,9 @@ class Input(_FieldWidget):
     (from `tuitela.widgets.input.mask`) gives the typed characters alone.
 
     `look` draws the field in another way: "plain" (the default: the text alone), "box" (its own border, with
-    `label` as the title), "underline" (a line under the text) or "filled" (a `$surface` block). The border and
-    the line are `$primary` while the field has the focus. Left out, the look is the library's (`look.input`).
+    `label` as the title; the other looks write it before the text, muted), "underline" (a line under the text)
+    or "filled" (a `$surface` block). The border and the line are `$primary` while the field has the focus.
+    Left out, the look is the library's (`look.input`).
 
         Input(m.cmd, look="box", label="Shell")     Input(m.name, look="underline")
     """
@@ -214,9 +216,10 @@ class Input(_FieldWidget):
         if self.style.bg is not None:  # the field background covers the whole line, not just behind the letters
             buf.fill(Rect(rect.x, rect.y, rect.w, 1), " ", self.style.cell)
         muted = (self.style | Style(fg="$muted")).cell
-        pre, suf = str_width(self.prefix), str_width(self.suffix)
+        lead = self.prefix if self.look == "box" or not self.label else f"{self.label} {self.prefix}"  # box titles it
+        pre, suf = str_width(lead), str_width(self.suffix)
         if pre:
-            buf.put(rect.x, rect.y, self.prefix, muted, rect)
+            buf.put(rect.x, rect.y, lead, muted, rect)
         if suf and rect.w > pre + suf:
             buf.put(rect.x + rect.w - suf, rect.y, self.suffix, muted, rect)
         inner = Rect(rect.x + pre, rect.y, max(0, rect.w - pre - suf), 1)
@@ -249,15 +252,19 @@ class TextArea(_FieldWidget):
 
     `line_numbers=True` shows line numbers; `language="python"` highlights the syntax
     (see `tuitela.syntax`). Together they make a simple code editor. Each edit calls `on_change(model, text)`,
-    esc `on_cancel(model)`; a multiline field keeps tab (it indents).
+    esc `on_cancel(model)`. Tab indents instead of moving the focus; shift+tab always leaves the text area for
+    the previous widget, and `Footer()` shows it while the text area has the focus.
 
     `wrap=True` soft-wraps long lines at the last space that fits (the text keeps its lines; ↑/↓ still move by
     line); False (default) scrolls sideways to keep the cursor visible.
     """
 
     __slots__ = ("language", "line_numbers", "wrap")
-    multiline = True
-    keeps = ("tab",)  # tab indents instead of moving the focus
+    multiline = True  # the App gives it tab (it indents); shift+tab still moves the focus
+
+    @property
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        return (*super().hints, LEAVE_HINT)
 
     def __init__(self, field: str | Field, *, placeholder: str = "",
                  line_numbers: bool = False, language: str | None = None, wrap: bool = False,
@@ -279,27 +286,29 @@ class TextArea(_FieldWidget):
         width = max(1, max_w - self._gutter(count))
         return max_w, sum(len(wrap_starts(line, width)) for line in self.text.split("\n"))
 
-    def _line(self, line: str, start: int, last: bool, end: int) -> tuple[str, list]:
-        """Text and per-character style of the first `end` characters of a line that starts at `start` in the whole
+    def _line(self, line: str, start: int, last: bool, end: int, begin: int = 0) -> tuple[str, list]:
+        """Text and per-character style of characters `begin` to `end` of a line that starts at `start` in the whole
         text (a long line is styled only as far as it shows)."""
-        cells = self._cells(line, end)
+        cells = self._cells(line, end, begin)
         sel = self.selection
         if end < len(line):
-            line = line[:end]
+            line = line[begin:end]
         elif sel and not last and sel[0] <= start + len(line) < sel[1]:
-            line, cells = line + " ", cells + [self.style.cell]  # a selected line break becomes a space
-        return line, _mark(cells, sel, start, (self.style | SELECTED_TEXT).cell)
+            line, cells = line[begin:] + " ", cells + [self.style.cell]  # a selected line break becomes a space
+        else:
+            line = line[begin:]
+        return line, _mark(cells, sel, start + begin, (self.style | SELECTED_TEXT).cell)
 
-    def _cells(self, line: str, end: int) -> list:
-        """The style of each of the first `end` characters of a line."""
+    def _cells(self, line: str, end: int, begin: int = 0) -> list:
+        """The style of the characters `begin` to `end` of a line."""
         if not self.language:
-            return [self.style.cell] * min(end, len(line))
-        cells: list = []
+            return [self.style.cell] * max(0, min(end, len(line)) - begin)
+        cells: list = []  # shortcut: a highlighted row styles the line up to its end, wide for a row far in a huge line
         for text, st in highlight_line(line, self.language):
             if len(cells) >= end:
                 break
             cells += [(self.style | st).cell] * len(text)
-        return cells[:end]
+        return cells[begin:end]
 
     def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.style.bg is not None:
@@ -336,8 +345,8 @@ class TextArea(_FieldWidget):
                         gutter: int) -> None:
         """Each line as rows of at most the width; the line number on its first row. Only the lines that can be on
         screen with the cursor's row are wrapped: the rows above it, or the first rows of the text.
-        shortcut: a line is wrapped whole, so one huge line (a 1 MB paste with no breaks) costs its length per edit;
-        wrap from the cursor's row instead if that matters."""
+        A line is wrapped whole (`wrap_starts`, cached by line and width, a quick scan for ASCII) but styled only on
+        the rows that show. shortcut: an edit of a huge line wraps it again, its length per edit."""
         width = max(1, rect.w - gutter)
         first = max(0, cur_line - rect.h + 1)  # every line takes a row at least
         lines, starts = _window(index, first, cur_line + rect.h)
@@ -348,10 +357,8 @@ class TextArea(_FieldWidget):
         for y, (i, a, b) in enumerate(rows[top : top + rect.h], start=rect.y):
             if gutter and a == 0:
                 buf.put(rect.x, y, str(first + i + 1).rjust(gutter - 1), num, rect)
-            line = lines[i]
-            text, cells = self._line(line, starts[i], first + i == index.count - 1, len(line))
-            end = len(text) if b == len(line) else b  # the last row keeps a selected line break
-            _put_cells(buf, rect.x + gutter, y, text[a:end], cells[a:end], 0, Rect(rect.x + gutter, y, width, 1))
+            text, cells = self._line(lines[i], starts[i], first + i == index.count - 1, b, a)
+            _put_cells(buf, rect.x + gutter, y, text, cells, 0, Rect(rect.x + gutter, y, width, 1))
         if self.focused:
             _, a, _ = rows[here]
             line = lines[cur_line - first]
@@ -365,6 +372,8 @@ def wrap_starts(line: str, width: int) -> tuple[int, ...]:
     """Where each row of `line` soft-wrapped to `width` columns starts: after the last space that fits, else
     at the character that does not fit. One column stays free for the cursor at the end of a row."""
     room = max(1, width - CURSOR_WIDTH)
+    if line.isascii():  # one column each: jump from row to row instead of looking at every character
+        return _ascii_starts(line, room)
     starts, used, space = [0], 0, -1
     for i, ch in enumerate(line):
         w = char_width(ch)
@@ -376,6 +385,15 @@ def wrap_starts(line: str, width: int) -> tuple[int, ...]:
         used += w
         if ch == " ":
             space = i
+    return tuple(starts)
+
+
+def _ascii_starts(line: str, room: int) -> tuple[int, ...]:
+    starts = [0]
+    while starts[-1] + room < len(line):
+        edge = starts[-1] + room  # the first character that does not fit
+        space = line.rfind(" ", starts[-1], edge)
+        starts.append(space + 1 if space >= 0 else edge)
     return tuple(starts)
 
 

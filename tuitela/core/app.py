@@ -33,11 +33,15 @@ from ..render.meter import profiling
 from ..render.node import Child
 from ..render.options import Border, ToastKind, ToastPlace
 from ..render.record import Recorder
+from ..render.settings import load as load_settings
+from ..render.settings import path as settings_path
+from ..render.settings import save as save_settings
 from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
 from ..widgets.feedback.toast import PLACES
 from .accessible import Linear, wanted
 from .commands import Commands
+from .cues import Clock, Cues
 from .dev import Dev
 from .draw import Drawing, _Stale
 from .effects import (
@@ -49,11 +53,12 @@ from .effects import (
     Push,
     Reply,
     RunProgram,
+    Screenshot,
     Send,
     Toast,
 )
 from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
-from .pilot import Pilot, Stop, Sync
+from .pilot import Pilot, Stop, Sync, Tour
 from .routing import AppKeys, Quit, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
 from .terminal import HeadlessTerminal, open_terminal
@@ -155,9 +160,12 @@ class App(Commands, Dev, Drawing):
 
     `keys=AppKeys(...)` sets the App's own keys: quit (`q` and `ctrl+c` unless a widget or a shortcut takes them),
     the theme picker (`ctrl+t`), the help panel (`?`), the command palette (`ctrl+p`), a screenshot and a recording
-    (off). `confirm_quit=fn(model)` returns a question to ask first, or None to quit at once; it also applies to
-    `fx.quit` and `raise Quit`. `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left",
-    "top" or "bottom"); `toast_bar=True` gives each one a line that runs down with the time it has left.
+    (off). `confirm_quit=fn(model)` returns a question to ask first (a text, or a dialog such as `fx.choose` that
+    quits with `raise Quit(model)`), or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
+    `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left", "top" or "bottom");
+    `toast_bar=True` gives each one a line that runs down with the time it has left.
+    `settings="myapp"` (an app name: the user's config folder) or a `Path` keeps the look between runs: loaded at
+    start, saved on each `fx.look` or theme pick; nothing is written without it.
     `accessible=True` (or TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the
     full-screen frame.
     """
@@ -179,7 +187,7 @@ class App(Commands, Dev, Drawing):
         background: bool = True,
         hot_reload: bool = False,
         keys: AppKeys = AppKeys(),  # noqa: B008  # frozen: one shared default is safe
-        confirm_quit: Callable[[Any], str | None] | None = None,
+        confirm_quit: Callable[[Any], str | Push | None] | None = None,
         record: str | Path | None = None,
         alt_screen: bool = True,
         fps: int = 60,
@@ -191,6 +199,7 @@ class App(Commands, Dev, Drawing):
         toasts: ToastPlace = "bottom-right",
         toast_bar: bool = False,
         accessible: bool | None = None,
+        settings: str | Path | None = None,
     ) -> None:
         self.model = model
         self._set_update(update, view)
@@ -202,6 +211,9 @@ class App(Commands, Dev, Drawing):
         self._init_state()
         self.init = init
         look.set(theme=theme, border=border)  # a shortcut: the look is the library's, not this App's
+        self._settings = settings_path(settings) if settings is not None else None
+        if self._settings:
+            load_settings(self._settings)  # what the user kept wins over `theme` and `border`
         self._set_inline(inline, mouse)
         self.hover = hover
         self.suspend = suspend  # ctrl+z stops the app and gives the shell back (POSIX); fg resumes it
@@ -254,6 +266,8 @@ class App(Commands, Dev, Drawing):
         self._run_cmds = False  # Tester(cmds=True): run cmds and workers inline, to the end
         self._workers: Jobs = {}  # running jobs by name
         self._recorder: Recorder | None = None
+        self._cues: Cues | None = None  # a tour's pointer and captions (`run(tour=...)`)
+        self._clock = Clock()  # the time a tour and its recording follow
         self._size = (0, 0)
         self._waiting: list[asyncio.Future] = []  # pilot markers resolved after the next draw
         self._term: Any = None
@@ -261,15 +275,19 @@ class App(Commands, Dev, Drawing):
         self._flush_timer: asyncio.TimerHandle | None = None  # reads a cut-short sequence (a lone ESC) as is
 
     def run(self, *, autopilot: Callable[[Pilot], Any] | None = None, headless: bool = False,
-            size: tuple[int, int] = (100, 30)) -> Any:
+            size: tuple[int, int] = (100, 30), tour: Tour | None = None) -> Any:
         """Run until Quit or ctrl+c and return the final model.
 
         `autopilot` is an async function that receives a `Pilot` and drives the app (press, click,
         wait_for...); the app quits when it returns. `headless=True` runs without a terminal, with a
-        screen of `size`: for tests and automated workflows.
+        screen of `size`: for tests and automated workflows. `tour=Tour()`: while the app records, the
+        script runs at a human pace, with the pointer and the keys pressed drawn in the recording.
         """
         if headless and autopilot is None:
             raise ValueError("run: headless=True needs an autopilot script, or the app would never end")
+        if tour is not None and autopilot is None:
+            raise ValueError("run: tour= sets the pace of an autopilot script: pass autopilot= too")
+        self._cues = Cues(tour) if tour is not None else None
         try:
             asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
         finally:
@@ -357,11 +375,17 @@ class App(Commands, Dev, Drawing):
                     task.cancel()
             case RunProgram():
                 self._run_program(eff)
+            case Screenshot(path=path):
+                self._screenshot(path)
             case Copy(text=text):
-                self.copied = text
-                if self._term is not None:
-                    payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
-                    self._term.write(f"\x1b]52;c;{payload}\x07")
+                self._copy(text)
+
+    def _copy(self, text: str) -> None:
+        """Keep `text` as `copied` and send it to the terminal clipboard (OSC 52)."""
+        self.copied = text
+        if self._term is not None:
+            payload = base64.b64encode(text.encode("utf-8")).decode("ascii")
+            self._term.write(f"\x1b]52;c;{payload}\x07")
 
     def _run_program(self, eff: RunProgram) -> None:
         """Hand the terminal to a program until it ends, then draw the whole frame again and report its code
@@ -445,9 +469,18 @@ class App(Commands, Dev, Drawing):
             return True
         if isinstance(msg, SetLook):
             msg.apply()
+            self._save_settings()
         self._redraw_before(msg)
         routed = self._route(msg)
         return routed if routed is not None else self._run(self._update, self.model, msg)
+
+    def _save_settings(self) -> None:
+        if not self._settings:
+            return
+        try:
+            save_settings(self._settings)
+        except OSError as e:
+            self.notify(f"Could not save the settings: {e.strerror or e}", "error")
 
     def _internal(self, msg: Any) -> bool | None:
         """The App's own messages (what `_apply` returns for them); None when `msg` is not one of them."""

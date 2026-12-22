@@ -3,6 +3,8 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from tuitela import App, Model, Text, Update, look
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.color import pick_color
@@ -71,3 +73,33 @@ def test_the_theme_picker_undoes_its_preview_on_esc():
     assert look.theme.name != before
     t.press("esc")
     assert look.theme.name == before and t.model.log == () and t.dialog is None
+
+
+def test_a_numeric_setting_steps_within_its_range_and_shows_the_value():
+    items = [Setting("volume", "Volume", 8, minimum=0, maximum=10, increment=2)]
+    t = opener(settings(items, on_change=picked)).press("f1", "right", "right", "left")
+    assert t.model.log == (Change("volume", 10), Change("volume", 8))  # at the maximum, right changes nothing
+    assert "‹ 8 ›" in t.screen()
+    t.press(" ")  # a number has no on/off
+    assert len(t.model.log) == 2
+
+
+def test_a_float_setting_does_not_drift_and_a_bad_range_raises():
+    items = [Setting("gain", "Gain", 0.0, minimum=0.0, maximum=1.0, increment=0.1)]
+    t = opener(settings(items, on_change=picked)).press("f1", *["right"] * 3)
+    assert t.model.log[-1] == Change("gain", 0.3)
+    for minimum, maximum, increment in ((0, None, 1), (5, 1, 1), (0, 3, 0)):
+        with pytest.raises(ValueError):
+            Setting("x", "X", 1, minimum=minimum, maximum=maximum, increment=increment)
+    with pytest.raises(ValueError):
+        Setting("x", "X", 11, minimum=0, maximum=10)
+
+
+def test_the_theme_picker_keys_belong_to_a_widget():
+    t = opener(pick_theme(on_pick=picked)).press("f1")
+    assert t.focus == ("keys",)
+    before = look.theme.name
+    t.press("j", "k")
+    assert look.theme.name == before
+    t.press("enter")
+    assert t.model.log == (before,) and t.dialog is None

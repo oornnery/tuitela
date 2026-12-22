@@ -175,3 +175,72 @@ def test_context_menu_answers_through_callbacks_only():
     assert t.model.ran == ("Delete",) and t.dialog is None
     t.press("f2", "esc")
     assert t.model.ran == ("Delete", "cancelled")
+
+
+class Plain(Model):
+    name: Field = Field()
+    picked: str = ""
+
+
+def plain_pick(m, value):
+    return m.set(picked=str(value))
+
+
+def plain_tester(items, **kw):
+    def view(m):
+        return Col(Menu(items, on_pick=plain_pick, **kw), Input(m.name))
+
+    return Tester(App(Plain(), Update(), view), (40, 10))
+
+
+def test_bar_from_plain_items_draws_the_open_dropdown():
+    t = plain_tester([("File", ["New", "Open"]), ("Edit", ["Copy"])], horizontal=True)
+    assert "New" not in t.screen()
+    t.send(Click(2, 0))
+    assert "New" in t.screen() and "Open" in t.screen() and "Copy" not in t.screen()
+    t.press("down", "enter")
+    assert t.model.picked == "Open"
+    assert "New" not in t.screen()
+
+
+def test_bar_from_plain_items_opens_with_the_keyboard():
+    t = plain_tester([("File", ["New", "Open"]), ("Edit", ["Copy"])], horizontal=True)
+    t.press("enter")
+    assert "New" in t.screen()
+    t.press("right")
+    assert "Copy" in t.screen() and "New" not in t.screen()
+    t.press("esc")
+    assert "Copy" not in t.screen()
+
+
+def test_vertical_menu_from_plain_items_draws_nested_submenus():
+    t = plain_tester(["Top", ("More", ["Inner", ("Deep", ["Bottom"])])])
+    t.press("down", "right")
+    assert "Inner" in t.screen() and "Bottom" not in t.screen()
+    t.press("down", "right")
+    assert "Bottom" in t.screen()
+    t.press("esc")
+    assert "Bottom" not in t.screen() and "Inner" in t.screen()
+    t.press("esc")
+    assert "Inner" not in t.screen()
+
+
+def test_plain_menu_dropdown_shows_a_disabled_item_and_skips_it():
+    t = plain_tester([("File", ["New", MenuItem("Gone", disabled=True), "Last"])], horizontal=True)
+    t.send(Click(2, 0))
+    assert "Gone" in t.screen()
+    t.press("down", "enter")
+    assert t.model.picked == "Last"  # the disabled item is skipped
+
+
+class Held(Model):
+    bar: MenuState = MenuState(items=[("File", ["New", "Open"])], horizontal=True)
+
+
+def test_bar_over_a_menu_state_in_the_model_still_draws_the_dropdown():
+    def view(m):
+        return Menu(m.bar, on_pick=lambda m, v: m)
+
+    t = Tester(App(Held(), Update(), view), (40, 6))
+    t.send(Click(2, 0))
+    assert "New" in t.screen() and "Open" in t.screen()
