@@ -229,7 +229,9 @@ App(Counter(), {"+": inc, "-": dec}, view).run()  # a dict of shortcuts
 ```
 
 - `@update.key(*keys, help=..., when=..., unless=...)` é um atalho. `help` é o rótulo dele no `Footer()`; teclas
-  com o mesmo `help` aparecem numa entrada só (`+/- zoom`).
+  com o mesmo `help` aparecem numa entrada só (`+/- zoom`). O widget focado pega as teclas dele antes (um campo
+  de texto usa ctrl+w para apagar uma palavra); `keep=True` dá a tecla ao atalho:
+  `@update.key("ctrl+w", help="close tab", keep=True)`.
 - `@update.on(MsgType, attr=pattern, when=..., unless=...)` aceita qualquer mensagem.
   `@update.on(Click, target="reset")` roda quando alguém clica no nó desenhado com `id="reset"`.
 - `@update.every(seconds, when=...)` é um timer (veja [Timers](#timers)).
@@ -983,7 +985,7 @@ código.
 **Moldura**
 
 - `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. O `Footer()` esmaece o atalho cuja tecla o widget focado pega
-  antes (um campo de texto a digita); um clique ainda o executa.
+  antes (um campo de texto a digita); um clique ainda o executa. Um atalho com `keep=True` não é esmaecido.
 
 **Efeitos visuais**
 

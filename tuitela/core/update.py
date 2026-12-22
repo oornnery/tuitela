@@ -14,6 +14,9 @@
     @update.key("c", help="clear", when="done")    # `when`/`unless`: a field or property name (truthy),
     def clear(m): ...                              # or a function of the model
 
+    @update.key("ctrl+w", keep=True)               # kept by the app while a text field has the focus
+    def close_tab(m): ...
+
     @update.every(1, when="running")               # a timer, on while `when` holds: tick(m) every second
     def tick(m): ...
 
@@ -91,6 +94,7 @@ class KeyRule:
     when: When | None
     wants_msg: bool
     given: tuple = (None, None)  # the when=/unless= as written: two rules may share a key under other conditions
+    keep: bool = False  # the app runs it even while the focused widget would take the key
 
     @property
     def label(self) -> str:
@@ -251,8 +255,10 @@ class Update:
         return deco
 
     def key(self, *keys: str, help: str | None = None, when: Condition = None,
-            unless: Condition = None) -> Callable[[Handler], Handler]:
-        """Keyboard shortcut. Shows in `help()` when it has `help`. The action receives (model) or (model, key)."""
+            unless: Condition = None, keep: bool = False) -> Callable[[Handler], Handler]:
+        """Keyboard shortcut. Shows in `help()` when it has `help`. The action receives (model) or (model, key).
+        The focused widget takes its keys first (a text field uses ctrl+w to delete a word); `keep=True` gives
+        the key to this shortcut instead, while its condition holds."""
         if not keys:
             raise ValueError("key needs at least one key")
         names = key_names(keys)
@@ -263,7 +269,7 @@ class Update:
         check = condition(when, unless)
 
         def deco(fn: Handler) -> Handler:
-            self._keys.append(KeyRule(names, fn, help, check, arity(fn) >= _MIN_ARGS_WITH_MSG, same))
+            self._keys.append(KeyRule(names, fn, help, check, arity(fn) >= _MIN_ARGS_WITH_MSG, same, keep))
             return fn
 
         return deco
@@ -338,6 +344,12 @@ class Update:
         """True when a shortcut (`key(...)`, here or in a mounted Update) is active for `key` now."""
         return any(rule.accepts(model, key) for rule in self._keys) or any(
             update.has_shortcut(sub, key) for _, _, update, sub in self._active(model))
+
+    def keeps(self, model: Any, key: Key) -> bool:
+        """True when a shortcut given `keep=True` (here or in a mounted Update) is active for `key` now: the App
+        runs it before the focused widget sees the key."""
+        return any(rule.keep and rule.accepts(model, key) for rule in self._keys) or any(
+            update.keeps(sub, key) for _, _, update, sub in self._active(model))
 
     def timers(self, model: Any) -> list[Timer]:
         """The timers active for `model` (the App runs them); a mounted one works on its sub-model."""

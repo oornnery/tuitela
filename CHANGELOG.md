@@ -5,6 +5,12 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-22
+
+### Added
+- `@update.key("ctrl+w", keep=True)`: the app keeps the key while a widget that would take it has the focus (a
+  text field uses ctrl+w, ctrl+a, ctrl+u and others). `Footer()` does not dim a kept shortcut.
+
 ## [0.3.4] - 2026-12-22
 
 ### Fixed

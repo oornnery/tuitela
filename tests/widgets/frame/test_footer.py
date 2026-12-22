@@ -83,3 +83,41 @@ def test_a_dimmed_shortcut_still_runs_when_clicked():
 def test_a_text_only_footer_has_nothing_to_dim():
     t = Tester(App(Notes(), UPDATE, plain), SIZE)
     assert not dimmed(t, "a", "add")
+
+
+# ---------------------------------------------------------------- shortcuts the app keeps
+
+
+def close_tab(m: Notes) -> Notes:
+    """close tab"""
+    return m.set(saved=m.saved + 1)
+
+
+def kept_update() -> Update:
+    update = Update()
+    update.key("ctrl+w", help="close tab", keep=True)(close_tab)
+    update.key("ctrl+u", help="add")(add)
+    return update
+
+
+def test_a_kept_shortcut_runs_while_a_field_that_takes_the_key_has_the_focus():
+    t = Tester(App(Notes(note=Field("one two")), kept_update(), column), SIZE)
+    assert t.focus == ("note",)
+    t.press("ctrl+w")
+    assert t.model.saved == 1 and t.model.note.value == "one two"  # the field did not delete a word
+    t.press("ctrl+u")
+    assert t.model.added == 0 and t.model.note.value == ""  # not kept: the field takes it, as before
+
+
+def test_a_kept_shortcut_is_not_dimmed_in_the_footer():
+    t = Tester(App(Notes(), kept_update(), column), SIZE)
+    assert not dimmed(t, "ctrl+w", "close tab")
+    assert dimmed(t, "ctrl+u", "add")
+
+
+def test_a_kept_shortcut_of_a_mounted_update_is_kept_too():
+    update = Update()
+    update.mount(kept_update())
+    t = Tester(App(Notes(note=Field("one two")), update, column), SIZE)
+    t.press("ctrl+w")
+    assert t.model.saved == 1 and t.model.note.value == "one two"
