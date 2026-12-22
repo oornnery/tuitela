@@ -229,7 +229,9 @@ App(Counter(), {"+": inc, "-": dec}, view).run()  # a dict of shortcuts
 ```
 
 - `@update.key(*keys, help=..., when=..., unless=...)` is a shortcut. `help` is its label in `Footer()`; keys
-  that share a `help` show as one entry (`+/- zoom`).
+  that share a `help` show as one entry (`+/- zoom`). The focused widget takes its keys first (a text field uses
+  ctrl+w to delete a word); `keep=True` gives the key to the shortcut instead:
+  `@update.key("ctrl+w", help="close tab", keep=True)`.
 - `@update.on(MsgType, attr=pattern, when=..., unless=...)` takes any message. `@update.on(Click, target="reset")`
   runs when the node drawn with `id="reset"` is clicked.
 - `@update.every(seconds, when=...)` is a timer (see [Timers](#timers)).
@@ -975,7 +977,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Frame**
 
 - `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Footer()` dims a shortcut whose key the focused widget takes
-  first (a text field types it); a click still runs it.
+  first (a text field types it); a click still runs it. A shortcut given `keep=True` is not dimmed.
 
 **Effects**
 

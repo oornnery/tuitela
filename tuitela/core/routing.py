@@ -370,6 +370,8 @@ class Router:
     def _route_key(self, msg: Any) -> bool | None:
         entry = self._focused()
         name = getattr(msg, "name", None)
+        if entry is not None and self._kept(msg):
+            return None
         taker = self._key_taker(entry, msg, name in TAB_KEYS) if entry is not None else None
         if taker is _THE_APP:
             return None
@@ -379,6 +381,11 @@ class Router:
             self._move_focus(TAB_KEYS[name])
             return True
         return None
+
+    def _kept(self, msg: Any) -> bool:
+        """The key has a shortcut the app keeps (`update.key(..., keep=True)`): the focused widget does not get it."""
+        keeps = getattr(self.update, "keeps", None)
+        return isinstance(msg, Key) and callable(keeps) and keeps(self.model, msg)
 
     def _key_taker(self, entry: Any, msg: Any, tab: bool) -> Any:
         """The entry that takes a key: the focused widget or, for a key that is not tab, one around it that
@@ -510,7 +517,8 @@ class Router:
         pairs = list(bindings(self.model))
         if self.keys.theme:  # the App's own theme key, after the app's shortcuts
             _add_hint(pairs, self.keys.theme, "theme")
-        typed = _typed(node, pairs)  # still shown and clickable, but the key itself goes to the widget
+        typed = frozenset(pair for pair in _typed(node, pairs)  # shown and clickable, but the widget gets the key
+                          if not self._kept(Key(key_from_label(pair[0]))))
         pairs += widget
         for key, what in self._last_hints():
             if not (node is not None and node.handles(Key(key))):
