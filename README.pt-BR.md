@@ -820,6 +820,20 @@ final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
 assert final.count == 2
 ```
 
+Um tour gravado: com `record=` e `tour=Tour()` o script roda em ritmo humano (`Tour(typing=0.08, step=0.6)`), e a
+gravação mostra o ponteiro, uma ondulação a cada clique e as teclas pressionadas (`pointer=False` e
+`captions=False` desligam). Sem gravação o mesmo script roda de uma vez.
+
+```python
+from pathlib import Path
+
+from tuitela import Tour, cast_to_svg, export_gif
+
+App(Counter(), {"+": inc}, view, record="tour.cast").run(autopilot=script, headless=True, tour=Tour())
+Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an animated SVG, nothing to install
+export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
+```
+
 ### Desempenho
 
 Só as células que mudaram são escritas, dentro de uma atualização sincronizada. Quando uma faixa de linhas
@@ -1096,8 +1110,7 @@ snapshots e os exemplos acima. O que falta ou tem limites:
 
 - o `Terminal` embutido só roda no Linux e no macOS;
 - digitar num arquivo enorme copia o texto a cada tecla;
-- tours gravados (uma execução do autopilot em ritmo humano, com ponteiro visível, exportada como GIF ou vídeo)
-  estão nos planos.
+- um arquivo de tour (os passos de um tour gravado como dados, rodados por um comando) está nos planos.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.
 

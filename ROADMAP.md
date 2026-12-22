@@ -75,15 +75,10 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ### 2. Recorded tours (autopilot + recording)
 
-What works today: `App.run(autopilot=script, headless=True)` with a `Pilot` that types, presses, pastes, clicks,
-hovers, drags, scrolls, waits for text and saves screenshots (SVG, ANSI, text), while `record="tour.cast"` writes an
-asciicast of the whole run. What is missing to make a tour you can publish:
+What works today: `App.run(autopilot=script, headless=True, tour=Tour())` with `record="tour.cast"` runs a `Pilot`
+script at a human pace and records it with the pointer, a click ripple and the keys pressed; `cast_to_svg` turns
+the cast into an animated SVG and `export_gif` hands it to `agg`. What is missing to make a tour you can publish:
 
-- Pacing: a script runs as fast as the app answers, so the recording is instant. Add a human pace (a delay per typed
-  character, a pause after each step) that only applies while recording.
-- A visible pointer: clicks, hovers and drags leave no trace in the recording; draw a pointer and a click ripple.
-- Key captions: show the keys pressed in a corner (optional), so a viewer can follow along.
-- Export: GIF or video from the asciicast (through an external tool when present, never a required dependency).
 - A tour file: the steps as plain data (type, press, click "target", wait for "text", screenshot "name") that a
   command runs, e.g. `uv run tuitela tour docs/tours/todo.toml`, so docs can be regenerated.
 

@@ -25,6 +25,7 @@ from ..render.style import BOLD, CellStyle, cell_style, color_mode, default_bord
 from ..render.theme import current_theme
 from ..widgets.feedback.toast import PLACES, Toasts
 from .accessible import Linear
+from .cues import Clock, Cues
 from .effects import Call, Toast
 from .keys import Key
 from .routing import Behind
@@ -121,6 +122,8 @@ class Drawing:
     _views: dict
     _pointer: tuple[int, int] | None
     _recorder: Recorder | None
+    _cues: Cues | None
+    _clock: Clock
     _waiting: list[asyncio.Future]
     _size: tuple[int, int]
 
@@ -230,10 +233,12 @@ class Drawing:
         buf = self.frame(size)
         if self._pixels_left(buf):
             prev = None  # sixel and iTerm2 pixels cannot be deleted: writing every cell again covers them
+        shown = buf
         if self._linear is not None:
             out = self._linear.frame(prev, buf, self._focus, self._toasts)
         else:
-            out = self._output(prev, buf)
+            shown = self._cued(buf)
+            out = self._output(prev, shown)
         meter = self._meter
         if meter is not None:
             meter.lap("diff")
@@ -248,7 +253,13 @@ class Drawing:
         self._schedule_refresh(buf.refresh)
         self._schedule_blink(buf.cursor is not None)
         self._release_waiting()
-        return buf
+        return shown
+
+    def _cued(self, buf: Buffer) -> Buffer:
+        """While a tour records, the frame written out carries its pointer and captions (`cues.py`); the
+        terminal shows them too, as the cast is what the terminal gets. `_last` keeps the app alone."""
+        cues = self._cues
+        return buf if cues is None or self._recorder is None else cues.drawn(buf, self._clock.now())
 
     def _output(self, prev: Buffer | None, buf: Buffer) -> str:
         """What to write for the full-screen (or inline) frame `buf`, drawn after `prev`."""

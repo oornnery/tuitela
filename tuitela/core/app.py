@@ -41,6 +41,7 @@ from ..widgets.dialogs.theme import pick_theme
 from ..widgets.feedback.toast import PLACES
 from .accessible import Linear, wanted
 from .commands import Commands
+from .cues import Clock, Cues
 from .dev import Dev
 from .draw import Drawing, _Stale
 from .effects import (
@@ -57,7 +58,7 @@ from .effects import (
     Toast,
 )
 from .keys import ESC_DELAY, Click, Copies, Key, KeyParser, MouseMove, Paste, Press, Release, Scroll
-from .pilot import Pilot, Stop, Sync
+from .pilot import Pilot, Stop, Sync, Tour
 from .routing import AppKeys, Quit, quit
 from .selection import CLICK_SERIES_SECONDS, SERIES_LENGTH, MouseSelection, select_step
 from .terminal import HeadlessTerminal, open_terminal
@@ -265,6 +266,8 @@ class App(Commands, Dev, Drawing):
         self._run_cmds = False  # Tester(cmds=True): run cmds and workers inline, to the end
         self._workers: Jobs = {}  # running jobs by name
         self._recorder: Recorder | None = None
+        self._cues: Cues | None = None  # a tour's pointer and captions (`run(tour=...)`)
+        self._clock = Clock()  # the time a tour and its recording follow
         self._size = (0, 0)
         self._waiting: list[asyncio.Future] = []  # pilot markers resolved after the next draw
         self._term: Any = None
@@ -272,15 +275,19 @@ class App(Commands, Dev, Drawing):
         self._flush_timer: asyncio.TimerHandle | None = None  # reads a cut-short sequence (a lone ESC) as is
 
     def run(self, *, autopilot: Callable[[Pilot], Any] | None = None, headless: bool = False,
-            size: tuple[int, int] = (100, 30)) -> Any:
+            size: tuple[int, int] = (100, 30), tour: Tour | None = None) -> Any:
         """Run until Quit or ctrl+c and return the final model.
 
         `autopilot` is an async function that receives a `Pilot` and drives the app (press, click,
         wait_for...); the app quits when it returns. `headless=True` runs without a terminal, with a
-        screen of `size`: for tests and automated workflows.
+        screen of `size`: for tests and automated workflows. `tour=Tour()`: while the app records, the
+        script runs at a human pace, with the pointer and the keys pressed drawn in the recording.
         """
         if headless and autopilot is None:
             raise ValueError("run: headless=True needs an autopilot script, or the app would never end")
+        if tour is not None and autopilot is None:
+            raise ValueError("run: tour= sets the pace of an autopilot script: pass autopilot= too")
+        self._cues = Cues(tour) if tour is not None else None
         try:
             asyncio.run(self._main(autopilot, HeadlessTerminal(size) if headless else None))
         finally:

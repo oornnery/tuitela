@@ -15,6 +15,7 @@ from ..render.buffer import Buffer, diff
 from ..render.export import save_frame
 from ..render.options import ToastKind
 from ..render.record import Recorder
+from .cues import Clock
 
 RELOAD_POLL = 0.5  # seconds between two checks of the app's file
 
@@ -33,6 +34,7 @@ class Dev:
     _last: Buffer | None
     _size: tuple[int, int]
     _recorder: Recorder | None
+    _clock: Clock
 
     def notify(self, message: str, kind: ToastKind = "info", title: str | None = None) -> None:
         raise NotImplementedError
@@ -64,7 +66,7 @@ class Dev:
 
     def _start_recording(self, path: str | Path) -> None:
         try:
-            self._recorder = Recorder(path, self._size)
+            self._recorder = Recorder(path, self._size, self._clock.now)
         except OSError as e:
             self.notify(f"could not record: {e}", "error", "Recording")
             return

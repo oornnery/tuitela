@@ -32,6 +32,11 @@ change in any minor version.
   (a `Path` names the file itself). Nothing is written without it; a damaged file is ignored.
 - A `Table` cell may be a node (`Text("up", badge="success")`, `Progress(0.5)`, `Sparkline(values)`), drawn on
   one line in its column. A `Text` sorts and edits as its plain text, any other node as an empty cell.
+- Recorded tours: `App(..., record="tour.cast").run(autopilot=script, headless=True, tour=Tour())` runs the
+  script at a human pace (`Tour(typing=, step=)`) and records the pointer, a ripple on each click and the keys
+  pressed (`pointer=`, `captions=`). Without a recording the script runs at once.
+- `cast_to_svg(path)` turns an asciicast into an animated SVG (real text, loops, nothing to install);
+  `export_gif(cast, out)` makes a GIF through the external `agg` when it is on PATH.
 
 ### Changed
 - Undo keeps what each edit changed, not a copy of the text: 50 steps on a 36 MB text hold a few KB (they held

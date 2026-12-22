@@ -16,7 +16,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .core.drag import Drag, drag_ghost, dropped_paths, move_between
     from .core.effects import Toast
     from .core.keys import Click, FocusIn, FocusOut, Key, MouseMove, Paste, Release, Scroll
-    from .core.pilot import Pilot
+    from .core.pilot import Pilot, Tour
     from .core.routing import AppKeys
     from .core.state import Field, Model, approach, clamp, insert_at, move, remove_at, set_at
     from .core.update import Update
@@ -40,6 +40,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .layout.stack import Align, Center, Spacer, Wrap
     from .layout.viewport import Viewport
     from .render.anim import Spring, Tween, blend, gradient, pulse
+    from .render.cast import cast_to_svg, export_gif
     from .render.export import save_frame
     from .render.look import SetLook, look
     from .render.markup import markup
@@ -143,6 +144,7 @@ _SOURCES = {
     "Release": "core.keys",
     "Scroll": "core.keys",
     "Pilot": "core.pilot",
+    "Tour": "core.pilot",
     "approach": "core.state",
     "clamp": "core.state",
     "Field": "core.state",
@@ -197,6 +199,8 @@ _SOURCES = {
     "gradient": "render.anim",
     "pulse": "render.anim",
     "Tween": "render.anim",
+    "cast_to_svg": "render.cast",
+    "export_gif": "render.cast",
     "save_frame": "render.export",
     "markup": "render.markup",
     "render": "render.node",
@@ -412,6 +416,7 @@ __all__ = [
     "Toast",
     "Toasts",
     "Tooltip",
+    "Tour",
     "Traceback",
     "Tree",
     "TreeNode",
@@ -424,10 +429,12 @@ __all__ = [
     "approach",
     "ast_tree",
     "blend",
+    "cast_to_svg",
     "clamp",
     "drag_ghost",
     "dropped_paths",
     "each",
+    "export_gif",
     "file_roots",
     "format_duration",
     "fuzzy_filter",

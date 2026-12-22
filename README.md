@@ -816,6 +816,20 @@ final = App(Counter(), {"+": inc}, view).run(autopilot=script, headless=True)
 assert final.count == 2
 ```
 
+A recorded tour: with `record=` and `tour=Tour()` the script runs at a human pace (`Tour(typing=0.08, step=0.6)`),
+and the recording shows the pointer, a ripple on each click and the keys pressed (`pointer=False`,
+`captions=False` turn them off). Without a recording the same script runs at once.
+
+```python
+from pathlib import Path
+
+from tuitela import Tour, cast_to_svg, export_gif
+
+App(Counter(), {"+": inc}, view, record="tour.cast").run(autopilot=script, headless=True, tour=Tour())
+Path("tour.svg").write_text(cast_to_svg("tour.cast"), encoding="utf-8")  # an animated SVG, nothing to install
+export_gif("tour.cast", "tour.gif")  # a GIF, through the external `agg` when it is on PATH
+```
+
 ### Performance
 
 Only the cells that changed are written, inside one synchronized update. When a band of rows scrolls, the
@@ -1085,8 +1099,7 @@ driver, snapshots and the examples above. What is missing or limited:
 
 - the embedded `Terminal` runs only on Linux and macOS;
 - typing in a huge file copies its text on each key;
-- recorded tours (an autopilot run at a human pace, with a visible pointer, exported as a GIF or video) are
-  planned.
+- a tour file (the steps of a recorded tour as plain data, run by a command) is planned.
 
 [ROADMAP.md](ROADMAP.md) has the full list.
 
