@@ -873,6 +873,8 @@ código.
 - `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
   seletor de temas, painel de ajuda `?` com todas as teclas ativas (`esc` fecha), paleta de comandos `ctrl+p`, captura de tela,
   gravação). `App(toasts="top-right", toast_bar=True)`: onde os toasts aparecem e uma barra do tempo que falta.
+  `App(settings="myapp")` guarda o visual (tema, borda, looks dos widgets) entre execuções, na pasta de
+  configuração do usuário, ou no arquivo que um `Path` indicar.
   `App(accessible=True)` (ou `TUITELA_ACCESSIBLE=1`): linhas simples que um leitor de tela acompanha.
   `run_inline`: um app pequeno logo abaixo do prompt.
 - `Model`: base do estado (uma dataclass congelada com `.set`). `Field`: texto editável com cursor, seleção e
@@ -921,7 +923,8 @@ código.
 
 - `List`, `ListState` (`multi=True` para caixas de seleção; cabeçalhos `ListGroup` e separadores `None`,
   `disabled=`, `filter=True`); `Table`, `TableState` (ordena, edita, arrasta linhas; `cursor="cell"` ou
-  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...).
+  `"column"`, `fixed_columns=`, `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...; uma célula pode
+  ser um nó: `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
 - `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`; uma linha com mais abas do que
   cabem rola para manter a ativa à vista); `Finder`, `FinderState`,

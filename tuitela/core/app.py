@@ -33,6 +33,9 @@ from ..render.meter import profiling
 from ..render.node import Child
 from ..render.options import Border, ToastKind, ToastPlace
 from ..render.record import Recorder
+from ..render.settings import load as load_settings
+from ..render.settings import path as settings_path
+from ..render.settings import save as save_settings
 from ..render.theme import Theme
 from ..widgets.dialogs.theme import pick_theme
 from ..widgets.feedback.toast import PLACES
@@ -160,6 +163,8 @@ class App(Commands, Dev, Drawing):
     quits with `raise Quit(model)`), or None to quit at once; it also applies to `fx.quit` and `raise Quit`.
     `toasts` places the toasts ("bottom-right", "top-right", "top-left", "bottom-left", "top" or "bottom");
     `toast_bar=True` gives each one a line that runs down with the time it has left.
+    `settings="myapp"` (an app name: the user's config folder) or a `Path` keeps the look between runs: loaded at
+    start, saved on each `fx.look` or theme pick; nothing is written without it.
     `accessible=True` (or TUITELA_ACCESSIBLE=1) writes plain lines a screen reader follows instead of the
     full-screen frame.
     """
@@ -193,6 +198,7 @@ class App(Commands, Dev, Drawing):
         toasts: ToastPlace = "bottom-right",
         toast_bar: bool = False,
         accessible: bool | None = None,
+        settings: str | Path | None = None,
     ) -> None:
         self.model = model
         self._set_update(update, view)
@@ -204,6 +210,9 @@ class App(Commands, Dev, Drawing):
         self._init_state()
         self.init = init
         look.set(theme=theme, border=border)  # a shortcut: the look is the library's, not this App's
+        self._settings = settings_path(settings) if settings is not None else None
+        if self._settings:
+            load_settings(self._settings)  # what the user kept wins over `theme` and `border`
         self._set_inline(inline, mouse)
         self.hover = hover
         self.suspend = suspend  # ctrl+z stops the app and gives the shell back (POSIX); fg resumes it
@@ -453,9 +462,18 @@ class App(Commands, Dev, Drawing):
             return True
         if isinstance(msg, SetLook):
             msg.apply()
+            self._save_settings()
         self._redraw_before(msg)
         routed = self._route(msg)
         return routed if routed is not None else self._run(self._update, self.model, msg)
+
+    def _save_settings(self) -> None:
+        if not self._settings:
+            return
+        try:
+            save_settings(self._settings)
+        except OSError as e:
+            self.notify(f"Could not save the settings: {e.strerror or e}", "error")
 
     def _internal(self, msg: Any) -> bool | None:
         """The App's own messages (what `_apply` returns for them); None when `msg` is not one of them."""

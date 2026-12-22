@@ -27,6 +27,11 @@ change in any minor version.
   suffix. The screenshot key keeps its stamped name.
 - `confirm_quit` may return a dialog (`fx.choose(...)`) instead of a question text; the dialog quits with
   `raise Quit(model)`. The editor example asks "save all / quit / cancel" through it.
+- `App(settings="myapp")` keeps the look between runs: the theme, the border, the solid look and the widget
+  looks are loaded at start and saved on each `fx.look` or theme pick, in `<config folder>/myapp/look.json`
+  (a `Path` names the file itself). Nothing is written without it; a damaged file is ignored.
+- A `Table` cell may be a node (`Text("up", badge="success")`, `Progress(0.5)`, `Sparkline(values)`), drawn on
+  one line in its column. A `Text` sorts and edits as its plain text, any other node as an empty cell.
 
 ### Changed
 - Undo keeps what each edit changed, not a copy of the text: 50 steps on a 36 MB text hold a few KB (they held

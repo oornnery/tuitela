@@ -36,10 +36,11 @@ Table(m.rows, editable=True, zebra=True, on_pick=show, on_sort=sorted_by,
       on_edit=save_cell)        # save_cell(m, (row, column, text))
 Table(m.rows, cursor="cell", grid="full", fixed_columns=1, footer=TOTALS,
       widths=(12, None), min_col=6)   # show(m, (row, column)); "column": the index
+row = ("api", Text("up", badge="success"), Sparkline(LOAD))   # node cells
 m.rows.current    m.rows.sort_by(1)    m.rows.with_rows(new_rows)
 ```
 
-Names in the sample: `Table`, `TableState`.
+Names in the sample: `Sparkline`, `Table`, `TableState`, `Text`.
 
 The whole page: [tuitela/demo/pages/data/table.py](../tuitela/demo/pages/data/table.py).
 

@@ -868,6 +868,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
   theme picker, `?` help panel with every active key (`esc` closes it), `ctrl+p` command palette, screenshot, recording).
   `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left.
+  `App(settings="myapp")` keeps the look (theme, border, widget looks) between runs, in the user's config
+  folder, or in the file a `Path` names.
   `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines a screen reader can follow. `run_inline`: a
   small app below the prompt.
 - `Model`: base of the state (a frozen dataclass with `.set`). `Field`: editable text with cursor, selection
@@ -913,7 +915,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 - `List`, `ListState` (`multi=True` for checkboxes; `ListGroup` headers and `None` separators, `disabled=`,
   `filter=True`); `Table`, `TableState` (sort, edit, drag rows; `cursor="cell"` or `"column"`, `fixed_columns=`,
-  `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...).
+  `fixed_rows=`, `footer=`, `widths=`, `min_col=`, `grid="full"`...; a cell may be a node:
+  `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), with `file_roots`, `json_tree` and `ast_tree`.
 - `Tabs` (`body=` the active tab's page, `look="box"` or `"pill"`, `vertical=True`; a row with more tabs than fit
   scrolls to keep the active one in sight); `Finder`, `FinderState`,

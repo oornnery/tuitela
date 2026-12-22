@@ -26,7 +26,7 @@ from ...core.keys import PICK_KEYS, SIDE_STEPS, Click, MouseMove, Paste, Release
 from ...core.state import Field, Model, clamp
 from ...render.buffer import Buffer, CellStyle
 from ...render.look import defaults
-from ...render.node import UNSET, Node, Rect, Widget, split_events
+from ...render.node import UNSET, Node, Rect, Text, Widget, split_events
 from ...render.options import Border, TableCursor, TableGrid
 from ...render.style import BORDERS, UNDERLINE, Style, StyleLike, as_style, default_border
 from ...render.text import str_width, truncate
@@ -73,7 +73,12 @@ def _is_number(value: Any) -> bool:
 
 
 def _text(cell: Any) -> str:
-    return cell if isinstance(cell, str) else "" if cell is None else str(cell)
+    """A cell as text: a `Text` node is its plain text, any other node is empty (it sorts and edits as nothing)."""
+    if cell.__class__ is str:
+        return cell
+    if isinstance(cell, Text):
+        return cell.plain
+    return "" if cell is None or isinstance(cell, Node) else str(cell)
 
 
 def _sort_key(cell: Any) -> tuple[int, float, str]:
@@ -105,7 +110,7 @@ def _records(records: Sequence[Any], columns: Sequence[str] | None) -> tuple[lis
         raise TypeError("Table.from_records: each record must be a dict or a dataclass")
     names = list(columns) if columns is not None else list(dicts[0]) if dicts else []
     align = ["right" if dicts and all(_is_number(r.get(c)) for r in dicts) else "left" for c in names]
-    rows = tuple(tuple(_text(r.get(c)) for c in names) for r in dicts)
+    rows = tuple(tuple(v if isinstance(v, Node) else _text(v) for v in (r.get(c) for c in names)) for r in dicts)
     return names, rows, align
 
 
@@ -282,6 +287,12 @@ class Table(Widget):
     not move its neighbours. `grid`: "header" (a line under the header), "none", "lines" (also between the rows),
     "full" (every cell boxed, with the characters of `look.border`) or "rounded"; left out, the library's
     (`look.grid`, "header" unless set).
+
+    A cell may be a node: `Text("up", badge="success")`, `Progress(0.5)`, `Sparkline(values)`. It is drawn on one
+    line, cut to its column and placed by `align`, over the row's style (the marked row's background shows through).
+    The column is as wide as its widest node (at most 40, measured with the other cells on the first 500 rows). It
+    sorts and edits as text: a `Text` as its plain text (a badge counts its spaces), any other node as an empty
+    cell; editing starts from that text and saving puts a plain string in the cell.
     """
 
     __slots__ = ("_limits", "align", "columns", "cursor", "editable", "empty", "fixed_columns", "fixed_rows",
@@ -513,7 +524,7 @@ class Table(Widget):
         """The width of each column: the one given in `widths`, else the measured one (the footer counts)."""
         measured = [max(w, self.min_col) for w in self._widths()]
         if self.footer is not None:
-            measured = [max(w or 0, str_width(_text(cell))) for w, cell in zip_longest(measured, self.footer)]
+            measured = [max(w or 0, _cell_width(cell)) for w, cell in zip_longest(measured, self.footer)]
         if self.sizes is None:
             return measured
         return [w if w is not None else m for w, m in zip(self.sizes, measured, strict=False)]
@@ -620,12 +631,24 @@ class Table(Widget):
             if marked is not None and column == marked[0]:
                 style = marked[1]
                 buf.fill(Rect(x, y, min(w, max(0, line.x + line.w - x)), 1), " ", style)
-            text = truncate(_text(cells[column] if column < len(cells) else None), w)  # fewer cells are accepted
+            cell = cells[column] if column < len(cells) else None  # fewer cells are accepted
+            if isinstance(cell, Node):
+                self._node(buf, cell, x, y, w, column, line)
+                continue
+            text = truncate(_text(cell), w)
             buf.put(x + self._indent(column, w - str_width(text)), y, text, style, line)
         if placed.stops:
             bar = _bar(cs, (self.style | BORDER_STYLE).cell[0])
             for stop in placed.stops:
                 buf.put(stop, y, BORDERS[placed.border][BAR], bar, line)
+
+    def _node(self, buf: Buffer, node: Node, x: int, y: int, w: int, column: int, line: Rect) -> None:
+        """A node cell: one line, cut to its column, placed by the column's alignment. It draws over the row's
+        style, so the marked row's background stays under it."""
+        room = max(0, min(w, line.x + line.w - x))
+        used = min(room, node.measure(room)[0]) if room else 0
+        if used:
+            node.render(buf, Rect(x + self._indent(column, w - used), y, used, 1))
 
     def _indent(self, column: int, free: int) -> int:
         """Where the text of a cell starts, by the alignment of its column, given the `free` room of the cell."""
@@ -733,8 +756,17 @@ def _bar(cs: CellStyle, fg: Any) -> CellStyle:
     return fg, cs[1], 0, None
 
 
+def _cell_width(cell: Any) -> int:
+    """Columns of one cell: a node measures itself (at most MAX_CELL_WIDTH), the rest is text."""
+    if isinstance(cell, Node):
+        return min(MAX_CELL_WIDTH, cell.measure(MAX_CELL_WIDTH)[0])
+    return str_width(_text(cell))
+
+
 def _column_width(cells: tuple) -> int:
     """Columns of the widest cell, at most MAX_CELL_WIDTH."""
+    if any(issubclass(k, Node) for k in set(map(type, cells))):
+        return min(MAX_CELL_WIDTH, max(map(_cell_width, cells)))
     texts = list(map(_text, cells))
     widths = map(len, texts) if all(map(str.isascii, texts)) else map(_wide_width, texts)
     return min(MAX_CELL_WIDTH, max(widths))
