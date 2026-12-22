@@ -187,7 +187,7 @@ The whole page: [tuitela/demo/pages/app/workers.py](../tuitela/demo/pages/app/wo
 
 ## Terminal
 
-Terminal: your shell in a panel (POSIX). Every key goes to the shell; f6 goes back to the menu.
+Terminal: your shell in a panel. Every key goes to the shell; f6 goes back to the menu.
 
 ![Terminal](images/terminal-demo.gif)
 

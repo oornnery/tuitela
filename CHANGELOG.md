@@ -5,6 +5,12 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-22
+
+### Added
+- The embedded `Terminal` runs on Windows (Windows 10 1809 or newer): the child process is attached to a pseudo-console (ConPTY)
+  through `ctypes`, with no new dependency. With no program given it runs `COMSPEC` (`cmd.exe`).
+
 ## [0.3.5] - 2026-12-22
 
 ### Added

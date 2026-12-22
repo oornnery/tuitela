@@ -73,11 +73,7 @@ similar widget already exists, extend it with an option instead of creating anot
   fix it; it means the text stops being one `str`, across the editor's motions and registers).
 - Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
 
-### 2. Windows
-
-- The terminal driver and the embedded terminal on Windows.
-
-### 3. Compiled wheels (mypyc)
+### 2. Compiled wheels (mypyc)
 
 Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
 pure Python until this is decided.
