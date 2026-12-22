@@ -70,8 +70,8 @@ similar widget already exists, extend it with an option instead of creating anot
 ### 1. Known limits
 
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
-  fix it). Undo keeps whole copies, so its depth costs memory on big files.
-- One huge line with `wrap=True` is wrapped as a whole on each frame.
+  fix it; it means the text stops being one `str`, across the editor's motions and registers).
+- Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
 
 ### 2. Recorded tours (autopilot + recording)
 

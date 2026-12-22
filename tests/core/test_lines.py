@@ -87,11 +87,11 @@ def test_field_edits_keep_an_indexed_text_indexed(small_blocks):
         assert_matches(lines_of(field.value), field.value)
 
 
-def test_undo_keeps_fewer_steps_of_a_big_text(monkeypatch):
+def test_undo_keeps_fewer_steps_of_huge_edits(monkeypatch):
     monkeypatch.setattr(state, "HISTORY_CHARS", 100)
     field = Field("x" * 30, multiline=True)
     for _ in range(10):
-        field = field.paste("\n")
-    assert [len(text) for text, _ in field.undo_stack] == [38, 39]  # the newest steps within 100 characters
-    huge = Field("y" * 500).paste("z")
+        field = field.paste("y" * 30)
+    assert [step.size for step in field.undo_stack] == [30, 30, 30]  # the newest steps within 100 characters
+    huge = Field("y" * 500).clear()
     assert len(huge.undo_stack) == 1  # the last step always stays, however big

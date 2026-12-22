@@ -300,8 +300,7 @@ class ModalEditorState(Model):
     def _collapse(self, depth: int) -> ModalEditorState:
         """The undo steps pushed since `depth` become one (a change undoes at once).
         shortcut: at the history limit (200 steps) the old steps shift and the change stays split; fine for edits."""
-        stack = self.buffer.undo_stack
-        return self.set(buffer=self.buffer.set(undo_stack=stack[: depth + 1])) if len(stack) > depth + 1 else self
+        return self.set(buffer=self.buffer.squash(depth))
 
     def _normal_key(self, name: str) -> ModalEditorState:
         keys = (*self.pending, name)

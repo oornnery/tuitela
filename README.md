@@ -1081,8 +1081,7 @@ and focus, every widget in the catalog, dialogs, workers, themes, mouse and sele
 driver, snapshots and the examples above. What is missing or limited:
 
 - the embedded `Terminal` runs only on Linux and macOS;
-- typing in a huge file copies its text on each key, and one huge line with `wrap=True` is wrapped on every
-  frame;
+- typing in a huge file copies its text on each key;
 - recorded tours (an autopilot run at a human pace, with a visible pointer, exported as a GIF or video) are
   planned.
 

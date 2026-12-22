@@ -29,6 +29,12 @@ change in any minor version.
   `raise Quit(model)`. The editor example asks "save all / quit / cancel" through it.
 
 ### Changed
+- Undo keeps what each edit changed, not a copy of the text: 50 steps on a 36 MB text hold a few KB (they held
+  one step, a whole copy). An undo now costs about what a keystroke costs. `Field.undo_stack` and `redo_stack`
+  hold steps of edits (they held `(text, cursor)` pairs), and `Field.squash(since)` joins the steps pushed since
+  a depth into one.
+- A `TextArea(wrap=True)` with one huge line styles only the rows on screen and wraps an ASCII line by jumping
+  from space to space: a frame over a line of 1M characters went from 72 ms to 3 ms.
 - `Tooltip(show=None)` asks for a frame only when the pointer enters or leaves it, not on every pointer move.
   A widget of your own gets the same from `buf.ctx.hovered(rect)`.
 - `fx.focus_back()` remembers one focus per screen: a screen opened with `fx.push` starts with none, and

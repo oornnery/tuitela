@@ -9,7 +9,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import accumulate, pairwise
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from .keys import Paste
 
@@ -99,7 +99,8 @@ def move(items: tuple[T, ...], i: int, *, by: int | None = None, to: int | None 
 # ---------------------------------------------------------------- widget state
 
 HISTORY_LIMIT = 200  # undo steps kept per field
-HISTORY_CHARS = 1 << 26  # characters the undo steps of a field may hold (each step keeps the whole text)
+HISTORY_CHARS = 1 << 26  # characters the undo steps of a field may hold (removed plus inserted text)
+SAME_BLOCK = 4096  # characters compared at once while looking for the part of a new text that did not change
 TAB = "    "  # tab in a multiline field
 _MOVES = frozenset({"left", "right", "home", "end", "ctrl+e", "ctrl+left", "ctrl+right"})
 _VERTICAL = frozenset({"up", "down"})
@@ -235,6 +236,36 @@ def _keep(lines: Lines) -> Lines:
     return lines
 
 
+def _spliced(value: str, start: int, end: int, text: str) -> str:
+    """`value` with [start, end) replaced by `text`. An indexed big text (an editor's) gets its line index carried
+    over to the new text cheaply."""
+    out = value[:start] + text + value[end:]
+    indexed = _lines.get(id(value))
+    if indexed is not None:
+        _keep(indexed.edited(start, end, text, out))
+    return out
+
+
+class Edit(NamedTuple):
+    """One change to a `Field`'s text: at `start`, `removed` became `inserted`."""
+
+    start: int
+    removed: str
+    inserted: str
+
+
+class Step(NamedTuple):
+    """One undo (or redo) step: its edits in the order they were made, and where the cursor goes back to. Steps
+    keep only what changed, so undo depth costs the size of the edits, not of the text."""
+
+    edits: tuple[Edit, ...]
+    cursor: int
+
+    @property
+    def size(self) -> int:
+        return sum(len(e.removed) + len(e.inserted) for e in self.edits)
+
+
 class Field(Model):
     """Editable text with cursor, selection and undo. `multiline=True` for TextArea.
 
@@ -257,8 +288,8 @@ class Field(Model):
     max_length: int | None = None
     allowed: str | None = None  # regex of ONE accepted character, e.g. r"[0-9]" (digits only)
     anchor: int | None = None  # the other end of the selection (None: nothing selected)
-    undo_stack: tuple[tuple[str, int], ...] = field(default=(), compare=False, repr=False)
-    redo_stack: tuple[tuple[str, int], ...] = field(default=(), compare=False, repr=False)
+    undo_stack: tuple[Step, ...] = field(default=(), compare=False, repr=False)
+    redo_stack: tuple[Step, ...] = field(default=(), compare=False, repr=False)
     typing: bool = field(default=False, compare=False, repr=False)  # consecutive letters become a single step
 
     def __post_init__(self) -> None:
@@ -304,8 +335,11 @@ class Field(Model):
         return self._splice(0, len(self.value), "")
 
     def set_text(self, text: str, cursor: int = -1) -> Field:
-        """Replace the whole text (undoable); cursor -1 goes to the end."""
-        changed = self._splice(0, len(self.value), text)
+        """Replace the whole text (undoable); cursor -1 goes to the end. Undo keeps only the part that changed."""
+        old = self.value
+        head = _same_start(old, text)
+        tail = _same_end(old, text, min(len(old), len(text)) - head)
+        changed = self._splice(head, len(old) - tail, text[head : len(text) - tail])
         return changed.set(cursor=len(text) if cursor < 0 else clamp(cursor, 0, len(text)))
 
     def paste(self, text: str) -> Field:
@@ -322,16 +356,30 @@ class Field(Model):
     def undo(self) -> Field:
         if not self.undo_stack:
             return self
-        value, cursor = self.undo_stack[-1]
-        return self.set(value=value, cursor=cursor, anchor=None, undo_stack=self.undo_stack[:-1],
-                        redo_stack=self.redo_stack + ((self.value, self.cursor),), typing=False)
+        step = self.undo_stack[-1]
+        back = step._replace(cursor=self.cursor)  # redo comes back here
+        return self.set(value=_replayed(self.value, step.edits, back=True), cursor=step.cursor, anchor=None,
+                        undo_stack=self.undo_stack[:-1], redo_stack=(*self.redo_stack, back), typing=False)
 
     def redo(self) -> Field:
         if not self.redo_stack:
             return self
-        value, cursor = self.redo_stack[-1]
-        return self.set(value=value, cursor=cursor, anchor=None, redo_stack=self.redo_stack[:-1],
-                        undo_stack=self.undo_stack + ((self.value, self.cursor),), typing=False)
+        step = self.redo_stack[-1]
+        back = step._replace(cursor=self.cursor)  # undo comes back here
+        return self.set(value=_replayed(self.value, step.edits, back=False), cursor=step.cursor, anchor=None,
+                        redo_stack=self.redo_stack[:-1], undo_stack=(*self.undo_stack, back), typing=False)
+
+    def squash(self, since: int) -> Field:
+        """The undo steps pushed since the history had `since` steps become one, so a change made of several edits
+        undoes at once (the modal editor's `c`, an insert session)."""
+        steps = self.undo_stack
+        if len(steps) <= since + 1:
+            return self
+        edits = steps[since].edits
+        for step in steps[since + 1 :]:
+            for edit in step.edits:
+                edits = _joined(edits, edit)
+        return self.set(undo_stack=(*steps[:since], steps[since]._replace(edits=edits)))
 
     def find(self, text: str, *, backwards: bool = False) -> Field:
         """Select the next occurrence of `text` after the cursor (or before, with `backwards`),
@@ -378,16 +426,15 @@ class Field(Model):
         return self.selection or (self.cursor, self.cursor)
 
     def _splice(self, start: int, end: int, text: str, *, merge: bool = False) -> Field:
-        """Replace value[start:end] with `text`, keeping the previous state for undo."""
-        value = self.value[:start] + text + self.value[end:]
+        """Replace value[start:end] with `text`, keeping the edit for undo (`merge`: in the last step, when it
+        continues that step's last edit)."""
         cursor = start + len(text)
-        if value == self.value:
+        removed = self.value[start:end]
+        if removed == text:
             return self.set(cursor=cursor, anchor=None, typing=False)
-        indexed = _lines.get(id(self.value))
-        if indexed is not None:  # a big text being edited (an editor): keep its line index up to date cheaply
-            _keep(indexed.edited(start, end, text, value))
-        undo = self.undo_stack if merge else _history((*self.undo_stack, (self.value, self.cursor)))
-        return self.set(value=value, cursor=cursor, anchor=None, undo_stack=undo, redo_stack=(), typing=False)
+        undo = _pushed(self.undo_stack, Edit(start, removed, text), self.cursor, merge=merge)
+        return self.set(value=_spliced(self.value, start, end, text), cursor=cursor, anchor=None, undo_stack=undo,
+                        redo_stack=(), typing=False)
 
     def _fits(self, text: str) -> bool:
         """`text` may replace the selection: every character is allowed and the value stays within max_length."""
@@ -467,16 +514,73 @@ class Field(Model):
         return self
 
 
-def _history(steps: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
-    """The newest undo steps within HISTORY_LIMIT and HISTORY_CHARS (the newest one always stays): a big text
-    keeps fewer steps."""
+def _pushed(steps: tuple[Step, ...], edit: Edit, cursor: int, *, merge: bool) -> tuple[Step, ...]:
+    """The undo steps with `edit` added: with `merge`, into the last step when it continues that step's last edit
+    (the word being typed); otherwise as a new step that goes back to `cursor`."""
+    if merge and steps:
+        edits = _joined(steps[-1].edits, edit)
+        if len(edits) == len(steps[-1].edits):
+            return (*steps[:-1], steps[-1]._replace(edits=edits))
+    return _history((*steps, Step((edit,), cursor)))
+
+
+def _history(steps: tuple[Step, ...]) -> tuple[Step, ...]:
+    """The newest undo steps within HISTORY_LIMIT and HISTORY_CHARS (the newest one always stays): huge edits
+    keep fewer steps."""
     steps = steps[-HISTORY_LIMIT:]
     size = 0
     for i in range(len(steps) - 1, -1, -1):
-        size += len(steps[i][0])
+        size += steps[i].size
         if size > HISTORY_CHARS and i < len(steps) - 1:
             return steps[i + 1 :]
     return steps
+
+
+def _joined(edits: tuple[Edit, ...], edit: Edit) -> tuple[Edit, ...]:
+    """`edits` followed by `edit`, made on the text they left. When `edit` touches the span the last edit inserted,
+    the two become one edit; apart, they stay two."""
+    s1, r1, i1 = edits[-1]
+    s2, r2, i2 = edit
+    e1, f2 = s1 + len(i1), s2 + len(r2)  # the span the last edit inserted, the span `edit` removes
+    if s2 > e1 or f2 < s1:
+        return (*edits, edit)
+    lo = min(s1, s2)
+    left = r2[: s1 - lo]  # what `edit` removed before the last edit's span, and after it
+    right = r2[e1 - s2 :] if f2 > e1 else ""
+    middle = left + i1 + right  # the text the two edits cover, between them
+    return (*edits[:-1], Edit(lo, left + r1 + right, middle[: s2 - lo] + i2 + middle[f2 - lo :]))
+
+
+def _replayed(value: str, edits: tuple[Edit, ...], *, back: bool) -> str:
+    """`value` with `edits` made again, or undone (the last one first) with `back`."""
+    for start, removed, inserted in reversed(edits) if back else edits:
+        old, new = (inserted, removed) if back else (removed, inserted)
+        value = _spliced(value, start, start + len(old), new)
+    return value
+
+
+def _same_start(a: str, b: str) -> int:
+    """How many characters `a` and `b` share at their start (compared a block at a time, in C)."""
+    most, i = min(len(a), len(b)), 0
+    while i < most and a[i : i + SAME_BLOCK] == b[i : i + SAME_BLOCK]:
+        i += SAME_BLOCK
+    i = min(i, most)
+    while i < most and a[i] == b[i]:
+        i += 1
+    return i
+
+
+def _same_end(a: str, b: str, most: int) -> int:
+    """How many characters, at most `most`, `a` and `b` share at their end."""
+    i = 0
+    while i < most:
+        n = min(SAME_BLOCK, most - i)
+        if a[len(a) - i - n : len(a) - i] != b[len(b) - i - n : len(b) - i]:
+            break
+        i += n
+    while i < most and a[-i - 1] == b[-i - 1]:
+        i += 1
+    return i
 
 
 def approach(value: float, target: float, rate: float = 0.2, epsilon: float = 0.001) -> float:

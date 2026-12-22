@@ -1092,8 +1092,7 @@ foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleçã
 snapshots e os exemplos acima. O que falta ou tem limites:
 
 - o `Terminal` embutido só roda no Linux e no macOS;
-- digitar num arquivo enorme copia o texto a cada tecla, e uma linha enorme com `wrap=True` é quebrada a cada
-  frame;
+- digitar num arquivo enorme copia o texto a cada tecla;
 - tours gravados (uma execução do autopilot em ritmo humano, com ponteiro visível, exportada como GIF ou vídeo)
   estão nos planos.
 
