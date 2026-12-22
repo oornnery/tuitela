@@ -9,8 +9,16 @@ change in any minor version.
 - `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of
   running the `a` shortcut); it stays listed and a click still runs it. `Help(pairs, muted=...)` draws given pairs
   that way.
+- The terminal scrolls a band of rows only when it covers two thirds of the screen height (a `Viewport` or `Log`
+  filling it). A smaller band that shifts, like a table listing the newest row on top, is a plain diff: the
+  scroll region gained little there and was seen to flicker on every update.
 
 ### Fixed
+- A `Menu` built from plain items never drew its open dropdown: the choices worked, but the open menu was
+  invisible. A nested submenu is drawn too.
+- With a text cursor showing, a frame that writes cells hides the cursor first and shows it at the end, and the
+  cursor shape is sent only when it changes. The cursor jumped along the rows being updated on terminals without
+  synchronized output, and never blinked beside a `Spinner` where setting the shape restarts the blink.
 - A keyboard user could not leave a `TextArea` that had no `on_cancel`: shift+tab did nothing there. It now moves
   the focus to the previous widget (tab still indents), and `Footer()` shows `⇧tab leave` while the text area has
   the focus.

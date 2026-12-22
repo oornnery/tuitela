@@ -22,6 +22,11 @@ SHADE = 0.5  # how much `shade` darkens by default (0 nothing, 1 black)
 SHADOW = 0.6  # shadow of modals and dropdowns
 LINK_OPEN, LINK_CLOSE = "\x1b]8;;{}\x1b\\", "\x1b]8;;\x1b\\"
 SCROLL_MIN_ROWS = 4  # rows a shift must explain before `scroll_diff` asks the terminal to scroll
+# share of the screen height the moved band must cover before `scroll_diff` scrolls it. Measured on 80x24 to
+# 200x60: a Viewport or Log filling the screen (band 22/24, 57/60) sends 2-20x fewer bytes and draws faster; a
+# 6- to 20-row table or list (band 6/60 to 20/40) gains little, often loses (zebra stripes rewrite every row
+# anyway) and was seen to flicker on every update
+SCROLL_MIN_BAND = 2 / 3
 SCROLL_PROBES = 4  # changed rows looked up in the previous frame: at 1/4, 2/4 and 3/4 of them
 CONTROL_PICTURES, DEL_PICTURE, C1_PICTURE = 0x2400, 0x2421, 0xFFFD  # "␛", "␡" and "�"
 # control characters drawn as visible cells: raw, untrusted text could set the title or the clipboard, clear the
@@ -426,7 +431,8 @@ def _nearest_first(y: int, h: int):
 
 def find_shift(prev: Buffer, cur: Buffer, rows: list[int]) -> tuple[int, int, int] | None:
     """(top, bottom, k): rows top..bottom-1 of `prev` moved up by k (down when k < 0) to make at least
-    SCROLL_MIN_ROWS of the changed `rows` of `cur` (by their text). None when no shift does."""
+    SCROLL_MIN_ROWS of the changed `rows` of `cur` (by their text), in a band at least SCROLL_MIN_BAND of the
+    screen high. None when no shift does."""
     if len(rows) < SCROLL_MIN_ROWS:
         return None
     w, h, pc, cc = cur.w, cur.h, prev.chars, cur.chars
@@ -445,12 +451,19 @@ def find_shift(prev: Buffer, cur: Buffer, rows: list[int]) -> tuple[int, int, in
             continue
         k = py - y
         moved = [r for r in rows if 0 <= r + k < h and pc[(r + k) * w:(r + k) * w + w] == cc[r * w:r * w + w]]
-        if len(moved) < SCROLL_MIN_ROWS:
-            continue
-        if k > 0:
-            return moved[0], moved[-1] + 1 + k, k
-        return moved[0] + k, moved[-1] + 1, k
+        shift = _band(moved, k, h)
+        if shift is not None:
+            return shift
     return None
+
+
+def _band(moved: list[int], k: int, h: int) -> tuple[int, int, int] | None:
+    """(top, bottom, k) for the rows `moved` that came k rows from below (above when k < 0) on a screen h rows
+    high; None when they are too few or the band too small to be worth a terminal scroll."""
+    if len(moved) < SCROLL_MIN_ROWS:
+        return None
+    top, bottom = (moved[0], moved[-1] + 1 + k) if k > 0 else (moved[0] + k, moved[-1] + 1)
+    return (top, bottom, k) if bottom - top >= h * SCROLL_MIN_BAND else None
 
 
 def shifted(prev: Buffer, top: int, bottom: int, k: int) -> Buffer:

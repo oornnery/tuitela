@@ -243,27 +243,33 @@ class Menu(Widget):
     `(tag, index, index, ...)`, where the tag is the `id` if given, else the widget.
     """
 
-    __slots__ = ("horizontal", "items", "path", "selected", "sub")
+    __slots__ = ("horizontal", "items", "path")
     own_targets = True
     default_focus = True  # drawn without an App, the marked item is lit
 
     def __init__(self, items: Sequence[ItemLike] | MenuState, selected: int = 0, *, horizontal: bool = False,
                  on_pick: Callable | None = None, value: Any = UNSET, key: Hashable | None = None,
                  style: StyleLike = None, **layout) -> None:
-        self.sub = None
         names: Sequence[ItemLike]
         if isinstance(items, MenuState):
             state = items
-            names, selected, horizontal, self.sub = items.items, items.index, items.horizontal, items.sub
+            names, horizontal = items.items, items.horizontal
         else:  # plain items: the App keeps the marked item and the open submenu, as it does for a List
             names = items
             state = MenuState(items=tuple(names), index=selected, horizontal=horizontal)
         super().__init__(style, state=state, key=key, value=value, on={"pick": on_pick},
                          **layout)
         self.items = tuple(menu_item(i) for i in names)
-        self.selected = selected
         self.horizontal = horizontal
         self.path: tuple[int, ...] = ()  # indices of the parent menus (filled in submenus)
+
+    @property
+    def selected(self) -> int:
+        return self.state.index  # from the state the App wired, so a kept state draws too
+
+    @property
+    def sub(self) -> MenuState | None:
+        return self.state.sub
 
     def handles(self, msg: Any) -> bool:
         state = self.state
@@ -296,13 +302,14 @@ class Menu(Widget):
 
     def _float_sub(self, buf: Buffer, sub: MenuState, x: int, y: int, left: int | None = None) -> None:
         """Submenu box at (x, y); when it does not fit on the right, it ends at column `left` instead."""
-        child = Menu(sub.items, sub.index, style=self.style, id=self._tag())
-        child.sub, child.path = sub.sub, (*self.path, self.selected)
+        child = Menu(sub, style=self.style, id=self._tag())
+        child.path = (*self.path, self.selected)
         box = Box(child, border=True, border_style="$primary", style=Style(fg="$fg", bg="$surface"))
         w, h = box.measure(buf.w)
         if x + w > buf.w and left is not None and left - w >= 0:
             x = left - w
         buf.float(box, Rect(x, y, w, h))
+
     def _render(self, buf: Buffer, rect: Rect) -> None:
         if self.horizontal:
             self._bar(buf, rect)

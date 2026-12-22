@@ -56,14 +56,17 @@ def _up(n: int) -> str:
     return f"\x1b[{n}A" if n > 0 else ""
 
 
-def _cursor_seq(cursor: tuple) -> str:
-    """Move the terminal cursor to `cursor` ((x, y) or (x, y, shape)) and show it."""
+def _cursor_seq(cursor: tuple, shaped: str | None = None) -> str:
+    """Move the terminal cursor to `cursor` ((x, y) or (x, y, shape)) and show it. The shape (DECSCUSR) goes
+    out only when it differs from `shaped`, the one already set: a terminal may restart its blink on it."""
     x, y, *shape = cursor
+    move = f"\x1b[{y + 1};{x + 1}H"
     if not shape:
-        return f"\x1b[{y + 1};{x + 1}H{SHOW_CURSOR}"
+        return move + SHOW_CURSOR
     if shape[0] not in CURSOR_SHAPES:
         raise ValueError(f"cursor shape must be one of {', '.join(CURSOR_SHAPES)} (got {shape[0]!r})")
-    return f"\x1b[{y + 1};{x + 1}H\x1b[{CURSOR_SHAPES[shape[0]]} q{SHOW_CURSOR}"
+    set_shape = "" if shape[0] == shaped else f"\x1b[{CURSOR_SHAPES[shape[0]]} q"
+    return move + set_shape + SHOW_CURSOR
 
 
 def _draw_tip(buf: Buffer, text: str, x: int, y: int) -> None:
@@ -139,7 +142,7 @@ class Drawing:
         self._pointer_read = False  # the last frame read where the mouse is: a mouse move must draw again
         self._refresh: asyncio.TimerHandle | None = None  # pending redraw asked by a clock
         self._cursor: tuple | None = None  # terminal cursor shown after the last frame (None: hidden)
-        self._shaped = False  # a cursor shape was set: reset it on exit
+        self._shaped: str | None = None  # the cursor shape set (None: none): reset it on exit
         self._real_cursor = False  # a real terminal shows its own (blinking) cursor: fields draw none
         self._typed = 0.0  # clock of the last key, paste or click: a drawn cursor blinks from it
         self._blink: asyncio.TimerHandle | None = None  # next half-blink of a drawn cursor
@@ -240,6 +243,8 @@ class Drawing:
         full = prev is None or (prev.w, prev.h) != (buf.w, buf.h)
         # inline, the frame's rows are relative to the prompt: a scroll region would land elsewhere
         out = diff(prev, buf) if self.inline else scroll_diff(prev, buf)
+        if out and self._cursor is not None:  # cells written under a visible cursor would make it jump about
+            out = HIDE_CURSOR + out
         out += self._after_frame(buf, full, bool(out))
         if out and self._recorder is not None:  # with the cursor: a real terminal draws no cursor cell
             self._recorder.write(out)
@@ -263,10 +268,10 @@ class Drawing:
             self._overlays = overlays
         cursor = buf.cursor
         if cursor is not None and (cursor != self._cursor or moved or out):
-            out.append(_cursor_seq(cursor))
-            self._shaped = self._shaped or len(cursor) > 2
-        elif cursor is None and self._cursor is not None:
-            out.append(HIDE_CURSOR)
+            out.append(_cursor_seq(cursor, self._shaped))
+            self._shaped = cursor[2] if len(cursor) > 2 else self._shaped
+        elif cursor is None and self._cursor is not None and not moved:
+            out.append(HIDE_CURSOR)  # with cells written, the frame already starts hidden
         self._cursor = cursor
         return "".join(out)
 
@@ -295,7 +300,7 @@ class Drawing:
             out += _down(self._rows - 1 - self._row) + "\r\n"
         if out:
             term.write(out)
-        self._shaped, self._cursor, self._overlays, self._rows, self._row = False, None, (), 0, 0
+        self._shaped, self._cursor, self._overlays, self._rows, self._row = None, None, (), 0, 0
 
     def _suspended(self, term, msg: Any) -> bool:
         """ctrl+z: hand the terminal to the shell until the process is resumed. True when it happened."""

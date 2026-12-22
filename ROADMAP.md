@@ -44,7 +44,7 @@ similar widget already exists, extend it with an option instead of creating anot
   syntax highlighting for 12 languages, copy buttons on code and Markdown, hover highlight and tooltips.
 - **Input and terminal:** mouse with drag, text selection, bracketed paste, dropped files, clipboard, kitty keyboard,
   focus events, full screen or inline, suspend, kitty images, an embedded terminal.
-- **Performance:** diff rendering with synchronized output, terminal scroll regions when content shifts, a 30 fps
+- **Performance:** diff rendering with synchronized output, terminal scroll regions when most of the screen shifts, a 30 fps
   cap under message floods (keys still draw at once), merged wheel bursts, shared merged styles, lazy imports
   (`import tuitela` ~18 ms), `TUITELA_PROFILE=1` frame meter. Large data: `each(items, fn)` and `lazy(fn, ...)`
   reuse unchanged subtrees; `Tree`, `List`, `Table` and `Log` draw only the visible rows (Tree keeps its rows between
