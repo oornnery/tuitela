@@ -14,6 +14,7 @@ from .app import (
     screens,
     selection,
     settings,
+    shell,
     terminal,
     themes,
     tools,
@@ -61,6 +62,7 @@ PAGES = tuple(m.PAGE for m in (
     charts, options, graphics, diagrams, nodes, timers, animations, effects, variants, logo, bigtext, widgets,  # Visual
     dashboard,
     dialogs, settings, screens, scope, layers, dragdrop, selection, loading, overlay, workers, terminal, tools,  # App
+    shell,
     themes,
     log, events,
 ))

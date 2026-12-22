@@ -1,7 +1,7 @@
 """The App pages of the gallery that run on their own, without the shell around them."""
 
 from tuitela import App, AppKeys, look
-from tuitela.demo.pages.app import layers, tools
+from tuitela.demo.pages.app import layers, shell, tools
 from tuitela.demo.pages.basics import frame
 from tuitela.testing import Tester
 
@@ -92,3 +92,33 @@ def test_esc_closes_each_layer_in_the_gallery_and_the_focus_goes_back():
         assert t.app.model.states[section].over == layer
         t.press("esc")
         assert t.app.model.states[section].over == "" and t.focus == ("states", section, layer)
+
+
+def test_shell_header_has_its_slots_and_the_sidebar_pins_items_at_the_bottom(open_page):
+    t = open_page(shell.PAGE)
+    lines = t.screen().split("\n")
+    bar = next(line for line in lines if "Engine active" in line)
+    assert bar.index("◧ ← → Home") < bar.index("Search or call") < bar.index("ctrl+k") < bar.index("● Engine active")
+    rows = [y for y, line in enumerate(lines) if "Contacts" in line or "Settings" in line]
+    assert rows[1] - rows[0] > 1  # free rows between the places and the pinned items
+
+
+def test_shell_places_open_and_back_and_forward_walk_the_trail(open_page):
+    t = open_page(shell.PAGE)
+    t.click(text="History").press("enter")  # a click marks the row, enter opens it
+    assert "trail: Home › History" in t.screen()
+    t.click(text="←")
+    assert "trail: Home › History" not in t.screen() and "trail: Home" in t.screen()
+    t.click(text="→")
+    assert "trail: Home › History" in t.screen()
+
+
+def test_shell_search_key_is_kept_while_the_field_has_the_focus_and_the_bell_clears(open_page):
+    t = open_page(shell.PAGE)
+    t.press("ctrl+k").type("ana")
+    assert "search: ana" in t.screen()
+    t.press("ctrl+b")  # kept too: the field does not take it
+    assert "Platform" not in t.screen()
+    assert "♪ 2" in t.screen()
+    t.click(text="♪ 2")
+    assert "♪ 2" not in t.screen()

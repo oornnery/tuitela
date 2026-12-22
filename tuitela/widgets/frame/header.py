@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from ...layout.box import Box
@@ -40,37 +41,57 @@ class Clock(Node):
         buf.refresh = step if buf.refresh is None else min(buf.refresh, step)
 
 
+def _items(given: Any) -> list[Node]:
+    """A slot as nodes with a space between them: one node, one text (muted), or several of either."""
+    if given is None:
+        return []
+    several = isinstance(given, Sequence) and not isinstance(given, str)
+    nodes = [g if isinstance(g, Node) else Text(str(g), style="$muted", wrap=False) for g in (given if several
+                                                                                           else (given,))]
+    return [part for node in nodes for part in (Text(" "), node)][1:]
+
+
 class Header(Component):
-    """Standard header: [spinner] title · subtitle ............ right  clock.
+    """Standard header: [spinner] left  title · subtitle ..... center ..... right  clock.
 
         Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)
+        Header("Home", left=(back, forward), center=search, right=(Text("online", badge="success"), bell, theme))
 
-    `busy=True` shows a spinner that turns by itself; `clock=True` shows the current time (or pass a format,
-    e.g. `clock="%H:%M"`). `solid=True` draws a bar from edge to edge (`$surface`) with the title as a block.
+    `left`, `center` and `right` each take a node, a text, or several: buttons to go back, a search field (give
+    it a `width`), a status and actions. `busy=True` shows a spinner that turns by itself; `clock=True` shows
+    the current time (or pass a format, e.g. `clock="%H:%M"`). `solid=True` draws a bar from edge to edge
+    (`$surface`) with the title as a block.
     """
 
-    __slots__ = ("busy", "clock", "right", "solid", "subtitle", "title")
+    __slots__ = ("busy", "center", "clock", "left", "right", "solid", "subtitle", "title")
 
-    def __init__(self, title: str, subtitle: str | None = None, *, right: Any = None, busy: bool = False,
-                 clock: bool | str = False, solid: bool | None = None, **layout) -> None:
+    def __init__(self, title: str, subtitle: str | None = None, *, left: Any = None, center: Any = None,
+                 right: Any = None, busy: bool = False, clock: bool | str = False, solid: bool | None = None,
+                 **layout) -> None:
         super().__init__(**layout)
         self.solid = is_solid(solid)
         self.busy = busy
         self.clock = clock
         self.title = title
         self.subtitle = subtitle
+        self.left = left
+        self.center = center
         self.right = right
 
     def build(self) -> Node:
         parts: list = []
         if self.busy:
             parts += [Spinner(), Text(" ")]
+        left = _items(self.left)
+        if left:
+            parts += [*left, Text(" ")]
         title = (f" {self.title} ", "bold $bg on $primary") if self.solid else (self.title, "bold $primary")
         parts.append(Text(title, (f" · {self.subtitle}" if self.subtitle else "", "$muted"), wrap=False))
+        center = _items(self.center)
+        if center:
+            parts += [Spacer(), Text("  "), *center]
         parts += [Spacer(), Text("  ")]  # the right side never touches the title, however narrow
-        if self.right is not None:
-            right = self.right
-            parts.append(right if isinstance(right, Node) else Text(str(right), style="$muted", wrap=False))
+        parts += _items(self.right)
         if self.clock:
             parts += [Text("  "), Clock(self.clock) if isinstance(self.clock, str) else Clock()]
         return Box(Row(*parts), style="on $surface") if self.solid else Row(*parts)

@@ -976,7 +976,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Frame**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Footer()` dims a shortcut whose key the focused widget takes
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Header(title, left=, center=, right=)` takes a node, a
+  text or several in each place: buttons to go back, a search field, a status and actions. `Footer()` dims a shortcut whose key the focused widget takes
   first (a text field types it); a click still runs it. A shortcut given `keep=True` is not dimmed.
 
 **Effects**
