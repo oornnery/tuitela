@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-22
+
 ### Added
 - `fx.work(fn, stop=True)` calls the job as `fn(stop=event)`, a `threading.Event` set when the job is cancelled: a
   blocking loop checks `stop.is_set()` or sleeps with `stop.wait(seconds)`, which a cancel wakes at once.

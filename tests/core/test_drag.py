@@ -180,6 +180,38 @@ def test_tab_reorder_through_app():
     assert t.model.labels == ("b", "c", "a")
 
 
+class Scrolled(Model):
+    labels: tuple = tuple(f"tab{i}" for i in range(10))
+    drag: Drag = Drag(accepts=("tabs",))
+
+
+def drag_scrolled(m: Scrolled, msg):
+    if not m.drag.handles(msg):
+        return None
+    drag = m.drag.handle(msg)
+    if drag.dropped is None:
+        return m.set(drag=drag)
+    (_, i), (_, j) = drag.dropped
+    return m.set(drag=drag, labels=move(m.labels, i, to=j)[0])
+
+
+def scrolled_view(m: Scrolled):
+    return Tabs(m.labels, 8, drag=m.drag, id="tabs")  # 30 columns: the first tabs are scrolled out of sight
+
+
+def test_a_drag_on_scrolled_tabs_moves_the_tabs_under_the_pointer():
+    update = Update()
+    update.on((Click, MouseMove, Release))(drag_scrolled)
+    t = Tester(App(Scrolled(), update, scrolled_view), size=(30, 3))
+    line = t.screen().splitlines()[0]
+    assert line.startswith("‹") and "tab0" not in line
+    source, target = line.index("tab6"), line.index("tab8")
+    t.send(Click(source, 0)).send(MouseMove(target, 0, "left"))
+    assert "┃" in t.screen().splitlines()[0]  # the drop bar, on the tab drawn there
+    t.send(Release(target, 0))
+    assert t.model.labels[6:9] == ("tab7", "tab8", "tab6")
+
+
 def test_drag_ghost_follows_pointer_and_hides_when_idle():
     assert drag_ghost(Drag(), "x") is None
     drag = Drag(accepts=("l",)).handle(Click(0, 0, target=("l", 0))).handle(MouseMove(3, 1, "left", target=None))
