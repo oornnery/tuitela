@@ -105,6 +105,33 @@ def test_a_cancel_wakes_a_job_waiting_on_its_stop_event_and_its_thread_ends():
     assert time.monotonic() - began < LONG / 2
 
 
+def test_the_app_waits_for_an_own_thread_to_clean_up_as_it_ends():
+    cleaned: list[bool] = []
+
+    def tidy(stop: threading.Event):
+        try:
+            stop.wait(LONG)
+            yield
+        finally:
+            time.sleep(STEP * 5)  # closing a socket, writing a file
+            cleaned.append(True)
+
+    def start(m: Board):
+        return m, fx.work(tidy, name="tidy", own_thread=True, stop=True)
+
+    update = Update()
+    update.key("s")(start)
+
+    async def script(p):
+        await p.press("s")
+        await p.pause(STEP * 5)
+
+    began = time.monotonic()
+    run(update, script)
+    assert cleaned == [True]  # at once: the App joined the thread before `run` returned
+    assert time.monotonic() - began < LONG / 2
+
+
 def test_own_thread_is_refused_for_an_async_job():
     async def fetch():
         return 1

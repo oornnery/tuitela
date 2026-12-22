@@ -587,6 +587,9 @@ def start(m):
     return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
 ```
 
+Quando o app termina, todos os jobs recebem o aviso de parar e os que têm thread própria ganham meio segundo para
+terminar, de modo que o `finally` do job roda.
+
 ### Telas e seus próprios diálogos
 
 `fx.push(model, view, update=None, on_close=fn)` abre uma tela com modelo, view e update próprios. `fx.pop(value)`

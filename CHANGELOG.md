@@ -5,6 +5,12 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-22
+
+### Fixed
+- As the App ends, every job is told to stop and the jobs on threads of their own (`fx.work(fn, own_thread=True)`)
+  get half a second to finish. The process could exit in the middle of a job's `finally`.
+
 ## [0.3.3] - 2026-12-22
 
 ### Added

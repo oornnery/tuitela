@@ -17,7 +17,8 @@ once that screen is closed.
 Thread jobs share the loop's pool of threads; a job that never ends (a ping, a watch per tab) takes
 `own_thread=True` so it does not hold one of them. With `stop=True` the job is called as `fn(stop=event)`, a
 `threading.Event` set on cancel: a blocking loop checks `stop.is_set()`, or waits with `stop.wait(seconds)`, which a
-cancel wakes at once:
+cancel wakes at once (as the App ends, every job is told to stop and the ones on threads of their own get
+`JOIN_SECONDS` to finish):
 
     def ping(stop):
         while not stop.wait(1):
@@ -31,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import threading
+import time
 from collections.abc import Callable, Hashable
 from concurrent.futures import Future
 from dataclasses import dataclass
@@ -40,7 +42,16 @@ from typing import Any
 from ..render.node import UNSET
 from .effects import Call, Effect, Toast, toast
 
-Jobs = dict[Any, list[tuple[asyncio.Task, threading.Event]]]  # the App's running jobs by name
+JOIN_SECONDS = 0.5  # how long the App waits, as it ends, for the jobs on threads of their own
+
+
+class Stop(threading.Event):
+    """A job's stop event; `thread` is the thread of its own the job runs on, when it has one."""
+
+    thread: threading.Thread | None = None
+
+
+Jobs = dict[Any, list[tuple[asyncio.Task, Stop]]]  # the App's running jobs by name
 
 
 @dataclass(frozen=True)
@@ -112,7 +123,7 @@ def _drain(fn: Callable[[], Any], stop: threading.Event, emit: Callable[[Any], A
     return None
 
 
-async def _own_thread(fn: Callable[[], Any], stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
+async def _own_thread(fn: Callable[[], Any], stop: Stop, emit: Callable[[Any], Any]) -> Any:
     """`_drain` on a thread of its own, out of the loop's shared pool."""
     future: Future = Future()
 
@@ -124,13 +135,14 @@ async def _own_thread(fn: Callable[[], Any], stop: threading.Event, emit: Callab
         except BaseException as e:  # noqa: BLE001 - goes to the awaiting task, as an executor does
             future.set_exception(e)
 
-    # daemon, not joined: a cancel sets `stop`, so a job that yields or waits on it ends by itself, but one stuck in
-    # a blocking call must not keep the app from exiting (joining would also block the loop or delay on_cancel)
-    threading.Thread(target=target, name="tuitela-work", daemon=True).start()
+    # daemon, not joined on a cancel: `stop` is set, so a job that yields or waits on it ends by itself, and one
+    # stuck in a blocking call must not hold the loop or the app's exit (`end_jobs` waits a moment as the App ends)
+    stop.thread = threading.Thread(target=target, name="tuitela-work", daemon=True)
+    stop.thread.start()
     return await asyncio.wrap_future(future)
 
 
-async def run_job(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
+async def run_job(job: Work, stop: Stop, emit: Callable[[Any], Any]) -> Any:
     """Run the job to the end and return its result. `emit(value)` gets each `yield`; it must be safe to call
     from another thread."""
     fn: Callable[[], Any] = partial(job.fn, stop=stop) if job.stop else job.fn
@@ -149,7 +161,7 @@ def run_job_now(job: Work, screen: Any = None) -> list[Call]:
     """Run the job to the end without an event loop (used by the Tester) and return its callback calls."""
     progress: list[Any] = []
     try:
-        result = asyncio.run(run_job(job, threading.Event(), progress.append))
+        result = asyncio.run(run_job(job, Stop(), progress.append))
     except Exception as e:  # noqa: BLE001 - a job's error of any type goes to on_error
         end = callback(job.on_error, failure(e), screen)
     else:
@@ -161,7 +173,7 @@ def start_job(job: Work, jobs: Jobs, deliver: Callable[[list[Call]], Any], scree
     """Start `job` on the running loop and register it in `jobs`; its callbacks are delivered as calls for the App's
     `screen`. A job replaced by a newer one of the same name ends quietly; a cancelled one calls `on_cancel`."""
     loop = asyncio.get_running_loop()
-    stop = threading.Event()
+    stop = Stop()
     if job.exclusive:
         for old, old_stop in jobs.pop(job.name, ()):
             old_stop.set()
@@ -199,3 +211,16 @@ def start_job(job: Work, jobs: Jobs, deliver: Callable[[list[Call]], Any], scree
     jobs[job.name] = [*jobs.get(job.name, ()), entry]
     task.add_done_callback(ended)
     return task
+
+
+def end_jobs(jobs: Jobs, timeout: float = JOIN_SECONDS) -> None:
+    """As the App ends: tell every job to stop and give the ones on threads of their own `timeout` seconds in all
+    to finish, so a job's `finally` runs (the loop waits for its pool the same way). A thread stuck in a blocking
+    call is left behind; it is a daemon."""
+    stops = [stop for running in jobs.values() for _, stop in running]
+    for stop in stops:
+        stop.set()
+    deadline = time.monotonic() + timeout
+    for stop in stops:
+        if stop.thread is not None:
+            stop.thread.join(max(0.0, deadline - time.monotonic()))
