@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from tuitela.core.cues import Clock
 from tuitela.core.tours import TourError, build_app, read_tour, run_tour
 
 TODO_TOUR = Path(__file__).parents[2] / "docs" / "tours" / "todo.toml"
+needs_toml = pytest.mark.skipif(sys.version_info < (3, 11), reason="tour files are read with tomllib (3.11)")
 APP = """
 from tuitela import App, Col, Key, Model, Text, Update
 
@@ -64,6 +66,7 @@ def played(path: Path, out: Path | None = None):
     return tour, run_tour(tour, app), app._clock
 
 
+@needs_toml
 def test_the_todo_tour_checks_clears_and_adds_and_writes_its_files(tmp_path):
     tour, final, clock = played(TODO_TOUR, tmp_path)
     assert [t.title for t in final.todos.items] == ["buy milk"] and final.done == 0
@@ -80,6 +83,7 @@ def test_the_todo_tour_checks_clears_and_adds_and_writes_its_files(tmp_path):
     assert "task added" in (tmp_path / "todo-added.svg").read_text(encoding="utf-8")
 
 
+@needs_toml
 def test_steps_are_read_as_data_and_targets_become_tuples(tmp_path):
     steps = ('{ press = "a" }, { press = ["b", "c"] }, { click = ["go", 1] }, { hover = "go" }, { pause = 0.5 }, '
              '{ wait_for = "-" }, { screenshot = "shots/one.txt" }')
@@ -90,6 +94,7 @@ def test_steps_are_read_as_data_and_targets_become_tuples(tmp_path):
     assert tour.size == (30, 4) and tour.pace.step == 0.1 and not tour.pace.pointer
 
 
+@needs_toml
 def test_a_module_function_returning_an_app_runs_and_a_missing_target_names_its_step(tmp_path):
     _, final, _ = played(write_tour(tmp_path, "", '{ type = "hi" }, { click = ["go", 1] }'))
     assert final.text == "hi" and (tmp_path / "notes.cast").exists()
@@ -97,6 +102,7 @@ def test_a_module_function_returning_an_app_runs_and_a_missing_target_names_its_
         played(write_tour(tmp_path, "", '{ type = "hi" }, { click = ["go", 2] }'))
 
 
+@needs_toml
 def test_the_app_can_be_a_module_on_the_import_path(tmp_path, monkeypatch):
     write_tour(tmp_path, "")
     monkeypatch.syspath_prepend(str(tmp_path))
@@ -106,6 +112,7 @@ def test_the_app_can_be_a_module_on_the_import_path(tmp_path, monkeypatch):
     assert final.text == "ok"
 
 
+@needs_toml
 @pytest.mark.parametrize(("body", "steps", "message"), [
     ("", '{ type = "hi" }, { jump = 1 }', "step 2: unknown step 'jump'"),
     ("", '{ type = "hi", press = "a" }', "step 1: a step is a table with one key"),
@@ -128,6 +135,7 @@ def test_a_bad_tour_file_fails_with_a_message_that_names_the_place(tmp_path, bod
         read_tour(write_tour(tmp_path, body, steps or '{ type = "hi" }'))
 
 
+@needs_toml
 def test_missing_keys_bad_toml_and_a_missing_app_fail_clearly(tmp_path):
     (tmp_path / "a.toml").write_text('cast = "a.cast"\nsteps = []\n', encoding="utf-8")
     with pytest.raises(TourError, match="missing key 'app'"):
