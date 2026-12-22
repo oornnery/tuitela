@@ -560,7 +560,7 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
 | `fx.settings([Setting(...)])` | `on_change(m, change)` a cada mudança, `on_close(m)` |
-| `fx.work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: entrega o terminal a um programa (um editor, um pager) | `on_done(m, returncode)` |
 
 Outros efeitos: `fx.toast(message, kind, title, subtitle=)` (uma caixa no canto, com a borda na cor do tipo, o
@@ -571,6 +571,20 @@ título na borda de cima e o subtítulo na de baixo), `fx.copy(text)` (área de 
 `work` roda uma função ou um gerador numa thread, ou uma função async ou um gerador async no event loop. Cada
 `yield` chama `on_progress`. Um job novo com o nome de um que está rodando toma o lugar dele. Um job sem
 `on_error` mostra o erro num toast, então nenhuma falha passa em silêncio.
+
+Jobs de thread dividem o pool de threads do loop. Um job que nunca termina leva `own_thread=True`, para não
+ocupar uma delas, e `stop=True` para ser chamado como `fn(stop=event)`, um `threading.Event` ligado quando o job é
+cancelado:
+
+```python
+def ping(stop):
+    while not stop.wait(1):  # sleeps 1 s; a cancel wakes it at once
+        yield measure()
+
+
+def start(m):
+    return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
+```
 
 ### Telas e seus próprios diálogos
 
@@ -914,7 +928,8 @@ código.
 **Feedback**
 
 - `Progress` (`look="line"` ou `"segments"`; linhas de `Task` com contagem, velocidade e ETA), `Spinner`
-  (`kind="arc"`...), `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+  (`kind="arc"`...), `Gauge`, `Sparkline`, `BarChart` e `LineChart` (`format="{:.0f} ms"` para os
+  valores; `LineChart(legend=)` dá nome às séries), `Heatmap`.
 - `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 

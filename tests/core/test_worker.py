@@ -2,7 +2,7 @@
 
 import threading
 
-from tuitela.core.worker import _drain, work
+from tuitela.core.worker import _drain
 
 
 def test_value_produced_while_cancelling_is_not_emitted() -> None:
@@ -19,7 +19,7 @@ def test_value_produced_while_cancelling_is_not_emitted() -> None:
             closed.append(True)
 
     emitted: list[int] = []
-    assert _drain(work(job), stop, emitted.append) is None
+    assert _drain(job, stop, emitted.append) is None
     assert emitted == [1]
     assert closed == [True]
 
@@ -30,5 +30,5 @@ def test_generator_return_value_survives() -> None:
         return "done"
 
     emitted: list[int] = []
-    assert _drain(work(job), threading.Event(), emitted.append) == "done"
+    assert _drain(job, threading.Event(), emitted.append) == "done"
     assert emitted == [1]

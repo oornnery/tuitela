@@ -558,7 +558,7 @@ that context in the model while the dialog is open.
 | `fx.pick_color(initial)` | `on_pick(m, "#rrggbb")`, `on_cancel(m)` |
 | `fx.pick_theme()` | `on_pick(m, name)`, `on_cancel(m)` |
 | `fx.settings([Setting(...)])` | `on_change(m, change)` on each change, `on_close(m)` |
-| `fx.work(fn, name=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
+| `fx.work(fn, name=, own_thread=, stop=)` | `on_done(m, result)`, `on_progress(m, value)`, `on_error(m, "Type: message")`, `on_cancel(m)` |
 | `fx.run(argv)`: hands the terminal to a program (an editor, a pager) | `on_done(m, returncode)` |
 
 Other effects: `fx.toast(message, kind, title, subtitle=)` (a box in the corner, its border in the color of the
@@ -569,6 +569,19 @@ kind, the title on the top border and the subtitle on the bottom one), `fx.copy(
 `work` runs a function or a generator in a thread, or an async function or async generator on the event loop.
 Each `yield` calls `on_progress`. A new job with a running job's name replaces it. A job with no `on_error`
 shows its error in a toast, so a failure is never silent.
+
+Thread jobs share the loop's pool of threads. A job that never ends takes `own_thread=True`, so it does not hold
+one of them, and `stop=True` to be called as `fn(stop=event)`, a `threading.Event` set when the job is cancelled:
+
+```python
+def ping(stop):
+    while not stop.wait(1):  # sleeps 1 s; a cancel wakes it at once
+        yield measure()
+
+
+def start(m):
+    return m, fx.work(ping, name="ping", own_thread=True, stop=True, on_progress=pinged)
+```
 
 ### Screens and your own dialogs
 
@@ -907,7 +920,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Feedback**
 
 - `Progress` (`look="line"` or `"segments"`; `Task` rows with count, rate and ETA), `Spinner` (`kind="arc"`...),
-  `Gauge`, `Sparkline`, `BarChart`, `LineChart`, `Heatmap`.
+  `Gauge`, `Sparkline`, `BarChart` and `LineChart` (`format="{:.0f} ms"` for the values; `LineChart(legend=)`
+  names its series), `Heatmap`.
 - `BigText`, `Shimmer`, `Diff` (`side_by_side=True`), `Paginator`, `Stepper`.
 - `Timer`, `TimerState`, `format_duration`; `FrameMeter`.
 

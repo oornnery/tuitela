@@ -16,7 +16,7 @@ Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success
 Progress(0.45, stack=((0.25, "$warning"), (0.1, "$secondary")))   # used, cache, free
 Progress(0.6, look="line")    Progress(0.6, look="segments")   # look="bar" by default
 @update.every(0.08)        # new data; approach(m.value, target) eases toward it
-Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
+Sparkline(values, maximum=1)   BarChart([("mon", 40)], format="{:.0f}%")   Spinner()
 Spinner(kind="arc")   # also "line", "circle", "bounce", "grow", "pulse", "clock"
 ```
 
@@ -35,7 +35,7 @@ labels, a Plot with its own limits and no legend, the three modes of a Canvas; a
 Heatmap(grid, colors=("$surface", "$primary"))       # from the least to the most
 Plot("zoom", xlim=(2, 6), ylim=(-0.5, 1.2), legend=False).line(xs, ys)
 Canvas(18, 3, mode="block").fill_rect(0, 0, 6, 6, "$success")    # "braille", "char"
-LineChart([cpu], labels=False)      Image(bitmap, protocol="auto")   # pixels on kitty
+LineChart([a, b], legend=("a", "b"), format="{:.0f}%")  Image(bitmap, protocol="auto")
 ```
 
 Names in the sample: `Canvas`, `Heatmap`, `Image`, `LineChart`, `Plot`.

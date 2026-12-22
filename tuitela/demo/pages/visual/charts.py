@@ -53,7 +53,7 @@ def view(s: State):
         yield Row(label("Sparkline"), Sparkline(wave(s.t), maximum=1, style="$secondary", grow=1))
         yield Row(label("Spinner (k)"), Spinner(kind=s.spinner), Text(f'  kind="{s.spinner}"', style="$muted"))
         with Panel(title="BarChart"):
-            yield BarChart(bars, maximum=100, style="$success")
+            yield BarChart(bars, maximum=100, format="{:.0f}%", style="$success")
 
 
 update = Update()
@@ -84,6 +84,6 @@ Progress(m.value, label=True)      Progress(0.8, gradient=("$primary", "$success
 Progress(0.45, stack=((0.25, "$warning"), (0.1, "$secondary")))   # used, cache, free
 Progress(0.6, look="line")    Progress(0.6, look="segments")   # look="bar" by default
 @update.every(0.08)        # new data; approach(m.value, target) eases toward it
-Sparkline(values, maximum=1)   BarChart([("mon", 40), ("tue", 72)])   Spinner()
+Sparkline(values, maximum=1)   BarChart([("mon", 40)], format="{:.0f}%")   Spinner()
 Spinner(kind="arc")   # also "line", "circle", "bounce", "grow", "pulse", "clock"
 ''', State(), update)

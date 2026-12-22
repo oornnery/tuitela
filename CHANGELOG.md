@@ -5,6 +5,14 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- `fx.work(fn, stop=True)` calls the job as `fn(stop=event)`, a `threading.Event` set when the job is cancelled: a
+  blocking loop checks `stop.is_set()` or sleeps with `stop.wait(seconds)`, which a cancel wakes at once.
+- `fx.work(fn, own_thread=True)` runs a thread job on a thread of its own. Jobs that never end (a ping per tab)
+  filled the loop's shared pool of threads and short jobs waited behind them.
+- `LineChart(format=)` and `BarChart(format=)`: a format string (`"{:.0f} ms"`) or a function for the axis labels
+  and the bar values. `LineChart(legend=("cpu", "mem"))` draws one name per series in a row under the chart.
+
 ### Changed
 - `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of
   running the `a` shortcut); it stays listed and a click still runs it. `Help(pairs, muted=...)` draws given pairs
