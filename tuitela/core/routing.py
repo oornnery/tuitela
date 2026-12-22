@@ -20,7 +20,7 @@ from ..render.geometry import Rect
 from ..render.node import UNSET, Node, RenderContext, Widget, as_node
 from ..widgets.dialogs.ask import confirm
 from .effects import BACK, Pop, Push, split_result
-from .keymap import key_label
+from .keymap import key_from_label, key_label
 from .keys import TAB_KEYS, Click, Key, MouseMove, Paste, Release, Scroll
 from .update import UNHANDLED, Update
 from .wiring import call, get_path, index, set_path
@@ -123,6 +123,13 @@ def _add_hint(pairs: list[tuple[str, str]], key: str, what: str) -> None:
     label = key_label((key,))
     if all(k != label for k, _ in pairs):
         pairs.append((label, what))
+
+def _typed(node: Widget | None, pairs: list[tuple[str, str]]) -> frozenset[tuple[str, str]]:
+    """The shortcuts among `pairs` whose key the focused widget takes before the app (a text field types it)."""
+    if node is None:
+        return frozenset()
+    return frozenset(pair for pair in pairs if node.handles(Key(key_from_label(pair[0]))))
+
 
 class Router:
     """Mixin of `App`: everything about widgets, focus and screens. The App provides `model`, `update`, `view`,
@@ -371,11 +378,13 @@ class Router:
 
     def _key_taker(self, entry: Any, msg: Any, tab: bool) -> Any:
         """The entry that takes a key: the focused widget or, for a key that is not tab, one around it that
-        handles it (pgup/pgdn scroll the Viewport). `_THE_APP`: a widget given `keeps=("tab",)` that does not
-        use it leaves tab to the app's update. None: nobody takes it."""
+        handles it (pgup/pgdn scroll the Viewport). A multiline text field (TextArea) takes tab to indent, and
+        shift+tab, which it does not use, moves the focus: the way out of it. `_THE_APP`: a widget given
+        `keeps=("tab",)` that does not use it leaves tab to the app's update. None: nobody takes it."""
         node = self._fresh(entry)
         widget_keeps = "tab" in getattr(node, "keeps", ())
-        if (not tab or widget_keeps or "tab" in getattr(node.state, "keeps", ())) and node.handles(msg):
+        kept = widget_keeps or getattr(node, "multiline", False) or "tab" in getattr(node.state, "keeps", ())
+        if (not tab or kept) and node.handles(msg):
             return entry
         if tab:
             return _THE_APP if widget_keeps else None
@@ -482,8 +491,9 @@ class Router:
 
     # ------------------------------------------------------------ footer
 
-    def _hints(self, ctx: RenderContext) -> list[tuple[str, str]]:
-        """What `Footer()` shows: the active shortcuts, the focused widget's keys, the help and quit keys."""
+    def _hints(self, ctx: RenderContext) -> tuple[list[tuple[str, str]], frozenset[tuple[str, str]]]:
+        """What `Footer()` shows: the active shortcuts, the focused widget's keys, the help and quit keys; and the
+        shortcuts among them that the focused widget takes first, which the footer dims."""
         bindings = getattr(self.update, "bindings", None)
         node = ctx.focused
         if node is None:  # not drawn yet in this frame (the footer is above it): the one of the last frame
@@ -491,15 +501,16 @@ class Router:
             node = self._fresh(entry) if entry is not None else None
         widget = list(node.hints) if node is not None else []
         if not callable(bindings):  # no shortcuts of its own: the App's keys do not join
-            return widget
+            return widget, frozenset()
         pairs = list(bindings(self.model))
         if self.keys.theme:  # the App's own theme key, after the app's shortcuts
             _add_hint(pairs, self.keys.theme, "theme")
+        typed = _typed(node, pairs)  # still shown and clickable, but the key itself goes to the widget
         pairs += widget
         for key, what in self._last_hints():
             if not (node is not None and node.handles(Key(key))):
                 _add_hint(pairs, key, what)
-        return pairs
+        return pairs, typed
 
     def _last_hints(self) -> list[tuple[str, str]]:
         """The quit and help keys, after the focused widget's (none in a dialog); help unless a shortcut has it."""

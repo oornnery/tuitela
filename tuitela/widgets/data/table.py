@@ -483,7 +483,9 @@ class Table(Widget):
         out = list(self.columns)
         if self.sorted_by is not None:
             c, desc = self.sorted_by
-            out[c] = f"{out[c]} {'▼' if desc else '▲'}"
+            if c >= len(out):  # a sort kept from a wider table: `_order` ignores it too
+                return out
+            out[c] =f"{out[c]} {'▼' if desc else '▲'}"
         return out
 
     def _widths(self) -> list[int]:

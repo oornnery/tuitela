@@ -85,7 +85,10 @@ def _drain(job: Work, stop: threading.Event, emit: Callable[[Any], Any]) -> Any:
         return result
     try:
         while not stop.is_set():
-            emit(next(result))
+            value = next(result)
+            if stop.is_set():  # cancelled while it produced this one: drop it
+                break
+            emit(value)
     except StopIteration as done:
         return done.value
     result.close()

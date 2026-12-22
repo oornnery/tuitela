@@ -851,7 +851,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **App and model**
 
 - `App`: runs a model, an update and a view; `run()` returns the final model. `AppKeys`: its own keys (quit,
-  theme picker, `?` help panel with every active key, `ctrl+p` command palette, screenshot, recording).
+  theme picker, `?` help panel with every active key (`esc` closes it), `ctrl+p` command palette, screenshot, recording).
   `App(toasts="top-right", toast_bar=True)`: where toasts show and a bar of their time left.
   `App(accessible=True)` (or `TUITELA_ACCESSIBLE=1`): plain lines a screen reader can follow. `run_inline`: a
   small app below the prompt.
@@ -885,7 +885,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Input**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` or `"filled"` with a `label=`;
-  `unmask`), `TextArea`.
+  `unmask`), `TextArea` (tab indents; shift+tab always leaves it).
 - `Button` (`link="https://..."`: a focusable link), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation; `kind="multi"` (a tuple of
@@ -913,7 +913,8 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 
 **Frame**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Footer()` dims a shortcut whose key the focused widget takes
+  first (a text field types it); a click still runs it.
 
 **Effects**
 

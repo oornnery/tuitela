@@ -22,6 +22,7 @@ from .style import EMPTY, Style, StyleLike, as_style
 from .text import fit, str_width, wrap_ranges
 
 Width = Union[int, str, None]  # columns or a percentage of the available width ("50%")
+Hints = tuple[list[tuple[str, str]], frozenset[tuple[str, str]]]  # the shortcuts to show, those to show dimmed
 TEXT_LAYOUT_CACHE = 4096  # (text, width) pairs whose line breaks are kept between frames
 
 
@@ -172,17 +173,18 @@ FRAME_COUNT = ("#", "frames")  # key of the frame counter in the views
 class RenderContext:
     """What the App tells the widgets while it draws: which widget has the focus, where each state lives in the
     model (`paths`: id(state) -> path), the view state the App keeps for widgets (`views`: key -> state), the
-    App's clock (`now`, monotonic seconds), the shortcuts to show (`hints()`), the callbacks widgets report
-    while drawing (`calls`: a timer that ran out, an animation that ended), which the App runs after the frame,
-    and where the mouse pointer is (`pointer`: (x, y) or None, for widgets that react to hovering, like `Tooltip`).
-    Reading `pointer` sets `pointer_read`: the App draws again when the mouse moves only if the frame read it."""
+    App's clock (`now`, monotonic seconds), the shortcuts to show (`hints()`: all, and those the focused widget
+    takes first), the callbacks widgets report while drawing (`calls`: a timer that ran out, an animation that
+    ended), which the App runs after the frame, and where the mouse pointer is (`pointer`: (x, y) or None, for
+    widgets that react to hovering, like `Tooltip`). Reading `pointer` sets `pointer_read`: the App draws again when
+    the mouse moves only if the frame read it."""
 
     __slots__ = ("_pointer", "calls", "count", "cursor_on", "focus", "focused", "frame", "hints", "meter", "now",
                  "paths", "pointer_read", "real_cursor", "scope", "views")
     active: RenderContext | None = None  # the context of the frame being drawn (`measure` has no Buffer to ask)
 
     def __init__(self, paths: dict[int, tuple], focus: Hashable | None = None, *, views: dict | None = None,
-                 now: float = 0.0, hints: Callable[[], list[tuple[str, str]]] | None = None,
+                 now: float = 0.0, hints: Callable[[], Hints] | None = None,
                  pointer: tuple[int, int] | None = None) -> None:
         self.paths = paths
         self._pointer = pointer

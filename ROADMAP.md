@@ -76,8 +76,6 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ### 2. Known limits
 
-- Explorer: a burst of arrow keys still builds one frame per key, because `Tree(on_move=...)` changes the model
-  (the preview job) on every step.
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
   fix it). Undo keeps whole copies, so its depth costs memory on big files.
 - One huge line with `wrap=True` is wrapped as a whole on each frame.
@@ -85,8 +83,6 @@ similar widget already exists, extend it with an option instead of creating anot
 - The editor's quit asks with three choices (save all, quit, cancel), so it does not go through `confirm_quit`.
 - The theme and color dialogs read some keys in their update instead of through widgets.
 - `Tooltip(show=None)` asks for a frame on every pointer move to know whether it is hovered.
-- The footer keeps listing shortcuts that a focused text field types instead (they stay clickable).
-- Tab inside a `TextArea` indents, so keyboard users leave it with esc (where there is `on_cancel`) or a click.
 - `lazy` slots are module-wide; per-App slots if two Apps run in one process.
 
 ### 3. Recorded tours (autopilot + recording)

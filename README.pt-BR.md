@@ -855,7 +855,7 @@ código.
 **App e modelo**
 
 - `App`: roda um modelo, um update e uma view; `run()` devolve o modelo final. `AppKeys`: as teclas dele (sair,
-  seletor de temas, painel de ajuda `?` com todas as teclas ativas, paleta de comandos `ctrl+p`, captura de tela,
+  seletor de temas, painel de ajuda `?` com todas as teclas ativas (`esc` fecha), paleta de comandos `ctrl+p`, captura de tela,
   gravação). `App(toasts="top-right", toast_bar=True)`: onde os toasts aparecem e uma barra do tempo que falta.
   `App(accessible=True)` (ou `TUITELA_ACCESSIBLE=1`): linhas simples que um leitor de tela acompanha.
   `run_inline`: um app pequeno logo abaixo do prompt.
@@ -892,7 +892,7 @@ código.
 **Entrada**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
-  `unmask`), `TextArea`.
+  `unmask`), `TextArea` (tab indenta; shift+tab sempre sai dele).
 - `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
@@ -920,7 +920,8 @@ código.
 
 **Moldura**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`.
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. O `Footer()` esmaece o atalho cuja tecla o widget focado pega
+  antes (um campo de texto a digita); um clique ainda o executa.
 
 **Efeitos visuais**
 

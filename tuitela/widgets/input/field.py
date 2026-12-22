@@ -37,6 +37,7 @@ LOOKS = get_args(InputLook)
 LOOK_ROWS = {"plain": 1, "box": 3, "underline": 2, "filled": 1}  # rows an Input takes in each look
 BOX_INSET = (1, 2, 1, 2)  # the border and a space on each side
 FILLED = Style(bg="$surface")
+LEAVE_HINT = ("⇧tab", "leave")  # a TextArea takes tab, so the footer shows the key that always leaves it
 Callback = Callable[..., Any] | None
 
 
@@ -249,15 +250,19 @@ class TextArea(_FieldWidget):
 
     `line_numbers=True` shows line numbers; `language="python"` highlights the syntax
     (see `tuitela.syntax`). Together they make a simple code editor. Each edit calls `on_change(model, text)`,
-    esc `on_cancel(model)`; a multiline field keeps tab (it indents).
+    esc `on_cancel(model)`. Tab indents instead of moving the focus; shift+tab always leaves the text area for
+    the previous widget, and `Footer()` shows it while the text area has the focus.
 
     `wrap=True` soft-wraps long lines at the last space that fits (the text keeps its lines; ↑/↓ still move by
     line); False (default) scrolls sideways to keep the cursor visible.
     """
 
     __slots__ = ("language", "line_numbers", "wrap")
-    multiline = True
-    keeps = ("tab",)  # tab indents instead of moving the focus
+    multiline = True  # the App gives it tab (it indents); shift+tab still moves the focus
+
+    @property
+    def hints(self) -> tuple[tuple[str, str], ...]:
+        return (*super().hints, LEAVE_HINT)
 
     def __init__(self, field: str | Field, *, placeholder: str = "",
                  line_numbers: bool = False, language: str | None = None, wrap: bool = False,

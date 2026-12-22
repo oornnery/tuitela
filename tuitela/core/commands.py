@@ -26,6 +26,7 @@ PALETTE_TITLE = "Commands"
 APP_GROUP = "App"  # the group of the App's own keys
 SHORTCUTS_GROUP = "Shortcuts"  # the group of the app's shortcuts
 PANEL_MARGIN = (0, 1, 1, 0)  # top, right, bottom, left: the footer's row stays in sight
+CLOSE_KEY = "esc"  # closes the help panel
 GROUP_GAP = 1  # rows between the groups of the panel
 
 Group = tuple[str, list[tuple[str, str]]]
@@ -40,7 +41,11 @@ class Commands(Router):
     # ------------------------------------------------------------ keys
 
     def _update(self, model: Any, msg: Any) -> Any:
-        """The help and palette keys reach the app's update first; the App takes them when it leaves them."""
+        """The help and palette keys reach the app's update first; the App takes them when it leaves them. With
+        the panel open, esc closes it before the app's own esc: the panel is what the user sees on top."""
+        if self._help and not self._modal and isinstance(msg, Key) and msg.name == CLOSE_KEY:
+            self._help = False
+            return model
         if self._modal or not isinstance(msg, Key) or msg.name not in self.keys.commands():
             return super()._update(model, msg)
         if not isinstance(self.update, Update):  # a plain function: no way to know what it takes, so it keeps all

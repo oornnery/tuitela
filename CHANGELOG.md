@@ -5,6 +5,23 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Changed
+- `Footer()` dims an app shortcut while the focused widget takes its key first (a text field types `a` instead of
+  running the `a` shortcut); it stays listed and a click still runs it. `Help(pairs, muted=...)` draws given pairs
+  that way.
+
+### Fixed
+- A keyboard user could not leave a `TextArea` that had no `on_cancel`: shift+tab did nothing there. It now moves
+  the focus to the previous widget (tab still indents), and `Footer()` shows `⇧tab leave` while the text area has
+  the focus.
+- A cancelled generator job delivered one more value: what it produced while the cancel was landing reached
+  `on_progress` after the cancel.
+- `esc` closes the `?` help panel; only `?` did.
+- A `Table` whose state sorts by a column it does not have (the state of a wider table reaching it, as with two
+  tables without `key=` trading places) raised `IndexError`; the sort is not drawn.
+- Explorer example: a burst of arrow keys builds one frame, not one per key (starting a preview no longer changes
+  the model).
+
 ## [0.3.2] - 2026-11-28
 
 ### Fixed

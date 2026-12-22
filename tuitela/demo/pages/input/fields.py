@@ -1,6 +1,7 @@
 """Fields: variations of Input and TextArea, a masked Input, a code editor with highlighting, a TextArea whose line
 numbers f3 switches and one Input whose look f2 switches (plain, its own box with a label, a line under it, a
-filled block). The page keys are function keys: letters go into the focused field."""
+filled block). In a TextArea tab indents and shift+tab leaves it. The page keys are function keys: letters go
+into the focused field."""
 
 from __future__ import annotations
 
@@ -95,7 +96,7 @@ def view(s: State):
 PAGE = Page("Fields", "Input", "variations of Input and TextArea, a masked input and a code editor", view, '''
 Input(m.text, placeholder="type something…")    Input(m.password, password=True)
 Input(m.phone, mask="(00) 00000-0000")    unmask(m.phone.value, MASK)  # "11987654321"
-TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, esc: leave
+TextArea(m.notes, line_numbers=True, on_cancel=leave)  # tab indents, ⇧tab/esc: leave
 TextArea(m.code, language="python", line_numbers=True)   # editor with highlighting
 Input(m.cmd, look="box", label="Shell")    # "plain" (default), "underline", "filled"
 ''', State(), update)

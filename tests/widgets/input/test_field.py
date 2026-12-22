@@ -2,11 +2,12 @@
 
 import pytest
 
-from tuitela import Col, Field, Input, Key, Paste, Style, Text, TextArea, Viewport
+from tuitela import App, Button, Col, Field, Footer, Input, Key, Model, Paste, Style, Text, TextArea, Update, Viewport
 from tuitela.core.keys import KeyParser
 from tuitela.core.state import HISTORY_LIMIT
 from tuitela.render.node import render
 from tuitela.render.style import REVERSE
+from tuitela.testing import Tester
 from tuitela.widgets.common import SELECTED_TEXT
 
 
@@ -264,3 +265,50 @@ def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor(
     at_end = render(TextArea(Field(text, cursor=24, multiline=True), wrap=True).pin(True), 10, 2)
     assert at_end.lines()[1].startswith("long") and (at_end.cursor or ())[:2] == (4, 1)  # scrolled to the cursor's row
     assert render(TextArea(Field(text, multiline=True)).pin(True), 10, 2).lines()[0] == "hello worl"
+
+
+# ---------------------------------------------------------------- leaving a TextArea with the keyboard
+
+
+class Note(Model):
+    title: Field = Field()
+    body: Field = Field()  # a single-line Field: the TextArea still edits it as multiline
+    left: int = 0
+
+
+def cancel_note(m: Note) -> Note:
+    return m.set(left=m.left + 1)
+
+
+def press_ok(m: Note) -> Note:
+    return m
+
+
+def note_view(m: Note):
+    return Col(Input(m.title), TextArea(m.body, height=2), Button("ok", on_click=press_ok), Footer())
+
+
+def cancelable_view(m: Note):
+    return Col(Input(m.title), TextArea(m.body, height=2, on_cancel=cancel_note), Footer())
+
+
+@pytest.mark.parametrize("body", [Field(), Field(multiline=True)])
+def test_shift_tab_leaves_a_text_area_where_tab_indents(body: Field):
+    t = Tester(App(Note(body=body), Update(), note_view), (40, 6)).press("tab")
+    assert t.focus == ("body",)
+    t.press("tab")
+    assert t.model.body.value == "    " and t.focus == ("body",)
+    t.press("shift+tab")
+    assert t.focus == ("title",) and t.model.body.value == "    "
+
+
+def test_the_footer_shows_how_to_leave_a_text_area_while_it_has_the_focus():
+    t = Tester(App(Note(), Update(), note_view), (40, 6))
+    assert "⇧tab leave" not in t.screen()
+    t.press("tab")
+    assert "⇧tab leave" in t.screen()
+
+
+def test_esc_still_cancels_a_text_area_with_on_cancel():
+    t = Tester(App(Note(), Update(), cancelable_view), (40, 6)).press("tab", "esc")
+    assert t.model.left == 1 and t.focus == ("body",)

@@ -144,3 +144,22 @@ def test_an_app_without_shortcuts_still_lists_the_widget_keys():
     t = Tester(App(Notes(), view), (80, 16)).press("?")
     assert "select" in t.screen()
 
+
+
+def test_esc_closes_the_help_panel():
+    t = app_tester().press("?")
+    assert "─ Keys ─" in t.screen()
+    assert "─ Keys ─" not in t.press("esc").screen()
+
+
+def test_esc_closes_the_help_panel_before_the_apps_own_esc_shortcut():
+    own = Update()
+    own.key("esc")(reset)
+    t = Tester(App(Notes(count=3), own, view), (80, 16)).press("?", "esc")
+    assert "─ Keys ─" not in t.screen() and t.model.count == 3
+    assert t.press("esc").model.count == 0  # the panel is closed: esc is the app's again
+
+
+def test_the_help_key_still_toggles_the_panel():
+    t = app_tester().press("?", "?")
+    assert "─ Keys ─" not in t.screen()

@@ -4,6 +4,7 @@ import pytest
 
 from tuitela import (
     Table,
+    TableState,
     render_to_string,
 )
 
@@ -24,3 +25,9 @@ def test_table_from_records_aligns_numbers_and_from_csv_reads_header(tmp_path):
         Table([], columns=["a", "b"], align=["middle", "left"])
     with pytest.raises(TypeError, match="dict"):
         Table.from_records([("a", 1)])
+
+
+def test_a_sort_on_a_column_the_table_does_not_have_is_not_drawn():
+    # the state of a wider table reaching this one (two tables without `key=` trading places) must not crash
+    state = TableState(("name", "age"), (("ana", 30),), sort=(7, False))
+    assert "▲" not in render_to_string(Table(state), 30, 4)

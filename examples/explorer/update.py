@@ -26,14 +26,16 @@ update = Update()
 
 def previewed(result):
     """An action's result (a model, or (model, cmds)), plus the job that previews the marked entry when that changed:
-    the mark moved (the tree calls it from `on_move`), the listing changed, or the entry itself did."""
+    the mark moved (the tree calls it from `on_move`), the listing changed, or the entry itself did. The model stays
+    as it is (the view shows "loading…" while the preview is stale): a burst of arrow keys then builds one frame."""
     m, cmd = result if isinstance(result, tuple) else (result, [])
     if not m.preview_stale:
         return result
     stamp = m.stamp
     job = partial(stamped_preview, stamp, m.root, m.path, m.hidden)  # in a job: reading files never blocks the view
-    preview = fx.work(job, name="preview", on_done=preview_built, on_error=preview_failed)  # a new one replaces it
-    return m.set(preview=None, previewed=stamp), [*(cmd if isinstance(cmd, list) else [cmd]), preview]
+    failed = partial(preview_failed, stamp=stamp)
+    preview = fx.work(job, name="preview", on_done=preview_built, on_error=failed)  # a new one replaces it
+    return m, [*(cmd if isinstance(cmd, list) else [cmd]), preview]
 
 
 def stamped_preview(stamp: tuple, root: Path, path: Path, hidden: bool) -> tuple:
@@ -42,11 +44,11 @@ def stamped_preview(stamp: tuple, root: Path, path: Path, hidden: bool) -> tuple
 
 def preview_built(m: Explorer, result: tuple) -> Explorer:
     stamp, node = result
-    return m.set(preview=node) if stamp == m.previewed else m  # the mark moved on meanwhile
+    return m.set(preview=node, previewed=stamp) if stamp == m.stamp else m  # the mark moved on meanwhile
 
 
-def preview_failed(m: Explorer, error: str) -> Explorer:
-    return m.set(preview=message(f"no preview: {error}", "$error"))
+def preview_failed(m: Explorer, error: str, *, stamp: tuple) -> Explorer:
+    return preview_built(m, (stamp, message(f"no preview: {error}", "$error")))
 
 
 # ---------------------------------------------------------------- search
