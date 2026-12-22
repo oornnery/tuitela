@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import ctypes
 import os
 import re
@@ -175,3 +176,13 @@ def test_a_program_that_does_not_exist_raises():
     with pytest.raises(FileNotFoundError):
         proc.spawn(["nonexistent-program.exe"])
     assert not proc.started and proc.read() is None
+
+
+def test_a_process_not_started_copies_as_a_new_one():
+    # a Model copies its defaults (a terminal state holds a process): locks and queues cannot be copied
+    first = WindowsPty()
+    second = copy.deepcopy(first)
+    assert second is not first and not second.started
+    first.pid = 1
+    with pytest.raises(TypeError, match="cannot be copied"):
+        copy.deepcopy(first)

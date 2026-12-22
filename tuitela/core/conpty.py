@@ -237,6 +237,13 @@ class WindowsPty:
         self._input: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()  # None: the writer ends
         self._notify: Callable[[], object] | None = None
 
+    def __deepcopy__(self, memo: dict) -> WindowsPty:
+        """A `Model` copies its defaults for each instance: a process not started yet copies as a new one (its
+        lock and queues cannot be copied)."""
+        if self.started:
+            raise TypeError("a started PtyProcess cannot be copied")
+        return type(self)()
+
     @property
     def started(self) -> bool:
         return self.pid is not None
