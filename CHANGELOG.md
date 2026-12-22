@@ -5,6 +5,14 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-22
+
+### Added
+- `Header(title, left=, center=, right=)`: nodes before the title, in the middle and at the right. Each place takes
+  a node, a text or several (buttons to go back, a search field, a status and actions).
+- The Shell page of the gallery: a header with slots, a search field with its key at the end
+  (`Input(prefix=, suffix="ctrl+k")`), a status, a sidebar with grouped places and items pinned at the bottom.
+
 ## [0.3.6] - 2026-12-22
 
 ### Added

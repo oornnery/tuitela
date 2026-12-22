@@ -984,7 +984,8 @@ código.
 
 **Moldura**
 
-- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. O `Footer()` esmaece o atalho cuja tecla o widget focado pega
+- `Header`, `Clock`, `Footer`, `Help`, `Breadcrumbs`. `Header(title, left=, center=, right=)` aceita um nó, um
+  texto ou vários em cada lugar: botões de voltar, um campo de busca, um estado e ações. O `Footer()` esmaece o atalho cuja tecla o widget focado pega
   antes (um campo de texto a digita); um clique ainda o executa. Um atalho com `keep=True` não é esmaecido.
 
 **Efeitos visuais**

@@ -116,10 +116,10 @@ Where each name of the public API is shown:
 | `Center` | [Layout extras](basics.md#layout-extras) |
 | `Checkbox` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Click` | [Events](app.md#events) |
-| `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) |
+| `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Shell](app.md#shell) |
 | `Clock` | [Frame](basics.md#frame) |
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
-| `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) |
+| `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Shell](app.md#shell) |
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
 | `Diagram` | [Diagrams](visual.md#diagrams) |
 | `Diff` | [Code](data.md#code) · [Widgets+](visual.md#widgets) |
@@ -146,11 +146,11 @@ Where each name of the public API is shown:
 | `GraphNode` | [Diagrams](visual.md#diagrams) |
 | `GraphView` | [Diagrams](visual.md#diagrams) |
 | `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
-| `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
+| `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) · [Shell](app.md#shell) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
 | `Help` | [Frame](basics.md#frame) · [Layers](app.md#layers) |
 | `Image` | [Files](data.md#files) · [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
-| `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) |
+| `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) · [Shell](app.md#shell) |
 | `json_tree` | [JSON](data.md#json) |
 | `Key` | [Events](app.md#events) |
 | `KeyValueEditor` | [Key-value](input.md#key-value) |
@@ -158,8 +158,8 @@ Where each name of the public API is shown:
 | `KeyValueState` | [Key-value](input.md#key-value) |
 | `Layers` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) · [Drag and drop](app.md#drag-and-drop) |
 | `LineChart` | [Chart options](visual.md#chart-options) · [Widgets+](visual.md#widgets) |
-| `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) |
-| `ListGroup` | [Lists](data.md#lists) |
+| `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) · [Shell](app.md#shell) |
+| `ListGroup` | [Lists](data.md#lists) · [Shell](app.md#shell) |
 | `Log` | [Log view](data.md#log-view) · [Live log](app.md#live-log) |
 | `LogHandler` | [Log view](data.md#log-view) |
 | `Logo` | [Effect variants](visual.md#effect-variants) · [Logo](visual.md#logo) |
@@ -201,7 +201,7 @@ Where each name of the public API is shown:
 | `Shimmer` | [JSON](data.md#json) · [Effect variants](visual.md#effect-variants) |
 | `Slider` | [Looks](basics.md#looks) · [Controls](input.md#controls) |
 | `Snow` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
-| `Spacer` | [Frame](basics.md#frame) |
+| `Spacer` | [Frame](basics.md#frame) · [Shell](app.md#shell) |
 | `Span` | [Layout](basics.md#layout) |
 | `Sparkline` | [Components](basics.md#components) · [Table](data.md#table) · [Charts](visual.md#charts) |
 | `Spinner` | [Charts](visual.md#charts) |
@@ -217,7 +217,7 @@ Where each name of the public API is shown:
 | `Task` | [Timers](visual.md#timers) |
 | `Terminal` | [Terminal](app.md#terminal) |
 | `TerminalState` | [Terminal](app.md#terminal) |
-| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Table](data.md#table) · [Layers](app.md#layers) |
+| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Table](data.md#table) · [Layers](app.md#layers) · [Shell](app.md#shell) |
 | `TextArea` | [Fields](input.md#fields) · [Editing](input.md#editing) · [Input extras](input.md#input-extras) |
 | `Theme` | [Themes](app.md#themes) |
 | `ThemePicker` | [Layers](app.md#layers) |

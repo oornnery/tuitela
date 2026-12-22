@@ -224,6 +224,31 @@ Names in the sample: `App`, `AppKeys`, `FrameMeter`, `Header`, `run_inline`, `sa
 
 The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tools.py).
 
+## Shell
+
+Shell: the frame of a desktop-like app. A Header with buttons before the title, a search field in the middle
+and a status and actions at the right; a sidebar with grouped places and items pinned at its bottom.
+
+![Shell](images/pages/app-shell.svg)
+
+```python
+Header("Home", left=(back, forward), center=find, right=(status, bell))
+back = Clickable(Text("←"), on_click=go_back, tip="back")       # a button of one cell
+find = Input(m.query, prefix="⌕ ", placeholder="Search…", suffix="ctrl+k", width=28)
+status = Text(("● ", "$success"), "Engine active")              # a dot, then a label
+Text("3 new", badge="primary")                                  # a chip of the color
+
+@update.key("ctrl+k", help="search", keep=True)    # kept while a field has the focus
+def focus_search(m): return m, fx.focus("query")
+
+places = List((ListGroup("Platform"), "Home", "History"), on_pick=open_place)
+Col(places, Spacer(), List(("Settings", "Shortcuts")))          # pinned at the bottom
+```
+
+Names in the sample: `Clickable`, `Col`, `Header`, `Input`, `List`, `ListGroup`, `Spacer`, `Text`.
+
+The whole page: [tuitela/demo/pages/app/shell.py](../tuitela/demo/pages/app/shell.py).
+
 ## Themes
 
 Themes: the palettes that ship with the library and the picker with preview; the App's own keys (AppKeys),
