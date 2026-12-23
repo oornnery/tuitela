@@ -25,6 +25,7 @@ change in any minor version.
   field; the header shows the mode and the thinking level; Sonnet and Opus are the 5.6 ones.
 
 ### Fixed
+- Thousands of edits made while the app keeps the first model no longer print a `RecursionError` when it goes away.
 - `Viewport(anchor="bottom")`: `pgup`, `pgdn`, `home` and `end` go the way they say; they were swapped.
 - Chat: with tools running side by side, each result goes under its own call; it went under the latest one.
 - Chat: a resumed conversation keeps the full results of its tools, and an `@` file shows its right line count.

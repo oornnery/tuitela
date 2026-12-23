@@ -27,6 +27,7 @@ _ROWS = frozenset((tuple,))
 # id(model) -> (weak ref to it, the model `set_path` put in its place): a callback bound to a sub-model follows
 # the App's own edits to it (`find`). An entry lives as long as the replaced model does.
 _successors: dict[int, tuple[weakref.ref, Any]] = {}
+_dying: list[Any] = []  # entries of `_successors` on their way out
 
 
 def is_state(obj: Any) -> bool:
@@ -131,10 +132,18 @@ def _places(obj: Any, path: Path) -> Iterator[tuple[Any, Path]]:
                 yield from _places(value, (*path, name))
 
 
-def _forget(successors: dict[int, Any], key: int, _gone: Any) -> None:
-    """The model `key` died. The table comes as an argument: at interpreter exit this module's globals are
-    already None when the last models die."""
-    successors.pop(key, None)
+def _forget(successors: dict[int, Any], dying: list[Any], key: int, _gone: Any) -> None:
+    """The model `key` died. The table and the list come as arguments: at interpreter exit this module's globals are
+    already None when the last models die. Its successor may die with the entry, and the next one with it, so the
+    entries wait in `dying` and go one at a time: thousands of edits in a row would not fit in the call stack."""
+    entry = successors.pop(key, None)
+    dying.append(entry)
+    first = dying[0] is entry
+    del entry  # this frame must not be the one that keeps it
+    if first:
+        while dying:
+            dying[0] = None  # may add the next one
+            del dying[0]
 
 
 def _succeed(old: Any, new: Any) -> None:
@@ -142,7 +151,7 @@ def _succeed(old: Any, new: Any) -> None:
         return
     key = id(old)
     with suppress(TypeError):  # a model that cannot be weakly referenced (__slots__) has no lineage
-        _successors[key] = (weakref.ref(old, partial(_forget, _successors, key)), new)
+        _successors[key] = (weakref.ref(old, partial(_forget, _successors, _dying, key)), new)
 
 
 def _lineage(obj: Any) -> set[int]:
