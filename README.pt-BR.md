@@ -562,7 +562,7 @@ estacione esse contexto no modelo enquanto o diálogo está aberto.
 | `fx.prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
 | `fx.choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
 | `fx.alert(*body, title=)` | `on_close(m)` |
-| `fx.find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
+| `fx.find(items, preview=)`: itens são `str`, `(text, value)` ou `(text, value, note)`; `ListGroup(label)` põe um cabeçalho sobre eles | `on_pick(m, value)`, `on_cancel(m)` |
 | `fx.menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
 | `fx.pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
@@ -1129,9 +1129,10 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 ## O demo
 
 `uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 64 páginas: cada widget e
-suas opções, ao vivo, ao lado do código que o desenha. `ctrl+p` busca as páginas, `ctrl+t` troca o tema e `f12`
-salva um SVG da tela. A [referência](docs/README.md#reference) (em inglês) traz cada página com uma animação dela
-em uso e o código de exemplo.
+suas opções, ao vivo, ao lado do código que o desenha. O campo de busca (`ctrl+p`) acha uma página ou um
+comando, `ctrl+b` esconde o menu, `ctrl+t` troca o tema e `f12` salva um SVG da tela. A
+[referência](docs/README.md#reference) (em inglês) traz cada página com uma animação dela em uso e o código de
+exemplo.
 
 | | |
 |---|---|

@@ -13,7 +13,6 @@ List(m.food, filter=True)                                               # typing
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
-from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from ...core.drag import DRAGGED, DROP, DROP_MARKER, Drag, drop_index
@@ -24,19 +23,8 @@ from ...render.geometry import first_shown
 from ...render.node import UNSET, Node, Rect, Text, Widget
 from ...render.style import Style, StyleLike, as_style
 from ...render.text import str_width
-from ..common import SELECTED, empty_node
+from ..common import GROUP_STYLE, SELECTED, ListGroup, empty_node
 from .finder import fuzzy_filter
-
-
-@dataclass(frozen=True, slots=True)
-class ListGroup:
-    """A header among the items of a `List`: drawn in bold, never marked or picked. `None` among the items is a
-    separator line, as in a `Menu`.
-
-        List((ListGroup("Fruits"), "apple", "pear", None, ListGroup("Roots"), "carrot"))
-    """
-
-    label: str
 
 
 def divider(item: Any) -> bool:
@@ -375,7 +363,6 @@ WIDTH_CACHE = 16
 # (id(items), id(render), query) -> (items, render, what the filter shows): typing a letter ranks the items once
 _MATCHES: dict[tuple, tuple[tuple, Any, Shown]] = {}
 MATCH_CACHE = 16
-GROUP_STYLE = Style(fg="$muted", bold=True)
 MUTED = Style(fg="$muted")
 RULE_STYLE = Style(fg="$border")
 RULE = "─"

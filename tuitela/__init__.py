@@ -52,7 +52,7 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .widgets.data.bullets import Bullets
     from .widgets.data.finder import Finder, FinderState, fuzzy_filter, fuzzy_match
     from .widgets.data.json import json_tree
-    from .widgets.data.list import List, ListGroup, ListState
+    from .widgets.data.list import List, ListState
     from .widgets.data.log import Log, Logged, LogHandler, LogState
     from .widgets.data.markdown import Markdown
     from .widgets.data.pretty import Pretty, Traceback
@@ -101,7 +101,7 @@ _SOURCES = {
     "Spring": "render.anim",
     "LogHandler": "widgets.data.log",
     "Logged": "widgets.data.log",
-    "ListGroup": "widgets.data.list",
+    "ListGroup": "widgets.common",
     "Bullets": "widgets.data.bullets",
     "Pretty": "widgets.data.pretty",
     "Traceback": "widgets.data.pretty",

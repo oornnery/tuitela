@@ -1,4 +1,4 @@
-"""The demo shell: sidebar, search, command palette, and the open page mounted on its own state.
+"""The demo shell: header, sidebar, search, command palette, and the open page mounted on its own state.
 
 Each page has its own state and Update (see `page.py`); the shell keeps the states in a tuple, draws the open
 page inside a `Scope` and mounts its Update (`update.mount`): the page's keys, timers and footer hints work on
@@ -16,6 +16,7 @@ from .. import (
     Box,
     Change,
     Click,
+    Clickable,
     Col,
     Dock,
     Field,
@@ -24,12 +25,15 @@ from .. import (
     Header,
     Input,
     Key,
+    ListGroup,
     Model,
     Panel,
     Resize,
     Row,
+    Rule,
     Scroll,
     Setting,
+    Spacer,
     SplitPane,
     Text,
     Update,
@@ -47,11 +51,13 @@ from ..widget import Node
 from .page import GROUPS, Blank, Page, Searched, code_box
 from .pages import PAGES
 
-SIDEBAR_RATIO = 0.18  # share of the width the menu starts with
+SIDEBAR_RATIO = 0.2  # share of the width the menu starts with
 SIDEBAR_LIMITS = (0.12, 0.3)  # how far its divider goes: the menu never takes the room of the page
-NARROW_RATIO = 0.3  # the same below WIDE columns, where 18% would cut the page names
+NARROW_RATIO = 0.3  # the same below WIDE columns, where that would cut the page names
 NARROW_LIMITS = (0.2, 0.45)
 WIDE = 110
+SEARCH = 28  # columns of the search field in the header
+PINNED_ROWS = 28  # terminal rows from which the menu keeps its actions at the bottom
 CODE_ROWS = 32  # terminal rows from which each page shows its code
 FOCUS_KEY = "f6"  # switches between the menu and the page from anywhere
 WHEEL_ROWS = 3  # menu lines per wheel step
@@ -86,6 +92,9 @@ class Demo(Model):
     searching: bool = False
     query: Field = Field()
     rows: int = 0  # the terminal's height
+    sidebar: bool = True
+    behind: tuple[int, ...] = ()  # the pages opened before this one, the last one at the end
+    ahead: tuple[int, ...] = ()  # the pages `back` left, the next one at the end
 
     @property
     def page(self) -> Page:
@@ -108,12 +117,42 @@ class Demo(Model):
     def searchable(self) -> bool:
         return self.page.searchable
 
-    def go(self, section: int) -> Demo:
+    def walk(self, section: int) -> Demo:
+        """Another page in place of this one: moving through the menu leaves no trail."""
         return self.set(section=section % len(PAGES), searching=False, query=self.query.clear())
+
+    def go(self, section: int) -> Demo:
+        """Open a page; `back` returns to this one."""
+        if section == self.section:
+            return self
+        return self.walk(section).set(behind=(*self.behind, self.section), ahead=())
 
 
 update = Update()
 menu = Update()  # the gallery's own keys: from the menu, or from the page when it does not use them
+
+
+# ---------------------------------------------------------------- history and sidebar
+
+
+@menu.key("alt+left")
+def back(m: Demo) -> Demo:
+    if not m.behind:
+        return m
+    return m.walk(m.behind[-1]).set(behind=m.behind[:-1], ahead=(*m.ahead, m.section))
+
+
+@menu.key("alt+right")
+def forward(m: Demo) -> Demo:
+    if not m.ahead:
+        return m
+    return m.walk(m.ahead[-1]).set(behind=(*m.behind, m.section), ahead=m.ahead[:-1])
+
+
+@menu.key("ctrl+b")
+def toggle_sidebar(m: Demo):
+    """Hide the menu, and the page gets the focus; or show it, with the focus."""
+    return enter_page(m.set(sidebar=False)) if m.sidebar else to_menu(m)
 
 
 # ---------------------------------------------------------------- palette, help and quit
@@ -126,7 +165,8 @@ def help_dialog():
         Text("  tab walks through the widgets · clicking the menu or the components works too", style="$muted"),
         Text(""),
         markup("[bold]Anywhere[/]"),
-        Text("  ctrl+p command palette · ctrl+t theme (with preview)", style="$muted"),
+        Text("  ctrl+p finds a page or a command · ctrl+t theme (with preview)", style="$muted"),
+        Text("  ctrl+b hides the menu · alt+← and alt+→ go back and forward", style="$muted"),
         Text(f"  {LOOK_KEY} the look: theme, borders, solid, tabs, inputs, tables...", style="$muted"),
         Text("  / searches on the Lists and Table pages · f12 saves an SVG of the screen", style="$muted"),
         Text("  ? this help · q quits (asks first)", style="$muted"),
@@ -135,17 +175,18 @@ def help_dialog():
     )
 
 
-def go_to(m: Demo, label: str):
-    for i, p in enumerate(PAGES):
-        if label == f"go to {p.name}":
-            return enter_page(m.go(i))
-    return menu(m, Key(ACTIONS[label]))
+def run(m: Demo, picked: int | str):
+    """What was picked in the palette: a page (its index) or an action (its key)."""
+    return enter_page(m.go(picked)) if isinstance(picked, int) else menu(m, Key(picked))
 
 
 @menu.key("ctrl+p", help="commands")
 def open_palette(m: Demo):
-    items = [(f"go to {p.name}", f"go to {p.name}", f"{p.group} · {p.about}") for p in PAGES]
-    return m, fx.find(items + [(a, a, f"shortcut {k}") for a, k in ACTIONS.items()], title="Commands", on_pick=go_to)
+    items: list[Any] = []
+    for group in GROUPS:
+        items += [ListGroup(group), *((p.name, i, p.about) for i, p in enumerate(PAGES) if p.group == group)]
+    items += [ListGroup("Actions"), *((name, key, key) for name, key in ACTIONS.items())]
+    return m, fx.find(items, title="Commands", on_pick=run)
 
 
 @menu.key("/", help="search", when="searchable")
@@ -178,7 +219,8 @@ def look_changed(m: Demo, change: Change):
 
 menu.key("q", help="quit")(fx.quit)  # asks first
 menu.key("ctrl+c")(fx.quit)
-ACTIONS = {"change theme": "t", "look settings": LOOK_KEY, "help": "?", "quit": "q"}
+ACTIONS = {"Theme": "t", "Look": LOOK_KEY, "Toggle the menu": "ctrl+b", "Help": "?", "Quit": "q"}
+PINNED = ("Theme", "Look", "Help")  # the actions at the bottom of the menu
 
 
 def quit_question(_m: Demo) -> str:
@@ -218,7 +260,7 @@ def resized(m: Demo, msg: Resize) -> Demo:
 
 @update.key(FOCUS_KEY, help="menu")
 def to_menu(m: Demo):
-    return m.set(searching=False), fx.focus(MENU)
+    return m.set(searching=False, sidebar=True), fx.focus(MENU)
 
 
 update.mount(Demo.path, Demo.page_update)  # the open page: its keys, timers and footer hints on its state
@@ -226,7 +268,7 @@ update.mount(menu)
 
 
 @update.fallback
-def back(m: Demo, msg: Any):
+def leave_page(m: Demo, msg: Any):
     """A key nobody used: esc, ← and h go back to the menu."""
     return to_menu(m) if isinstance(msg, Key) and msg.name in BACK_KEYS else None
 
@@ -263,14 +305,15 @@ class MenuScroll(Model):
 
 
 class Sidebar(Widget):
-    """The pages grouped by category: ↑/↓ or a click change the page (`on_change(model, section)`), enter
-    opens it (`on_open`), other keys go to `on_key(model, key)`. Each row is the click target ("nav", index)."""
+    """The pages grouped by category: ↑/↓ change the page (`on_change(model, section)`), a click goes to one
+    (`on_pick`), enter opens it (`on_open`), other keys go to `on_key(model, key)`. Each row is the
+    click target ("nav", index)."""
 
     __slots__ = ("section",)
 
-    def __init__(self, section: int, *, on_change=None, on_open=None, on_key=None, **layout) -> None:
-        super().__init__(state=MenuScroll(), key=MENU, on={"change": on_change, "open": on_open, "key": on_key},
-                         **layout)
+    def __init__(self, section: int, *, on_change=None, on_pick=None, on_open=None, on_key=None, **layout) -> None:
+        events = {"change": on_change, "pick": on_pick, "open": on_open, "key": on_key}
+        super().__init__(state=MenuScroll(), key=MENU, on=events, **layout)
         self.section = section
 
     def handles(self, msg: Any) -> bool:
@@ -283,7 +326,7 @@ class Sidebar(Widget):
             start = sidebar_offset(self.section) if self.state.offset is None else self.state.offset
             return MenuScroll(clamp(start + msg.delta * WHEEL_ROWS, 0, SIDEBAR_ROWS - 1)), ()
         if isinstance(msg, Click):
-            return MenuScroll(), (("change", msg.target[1]),)
+            return MenuScroll(), (("pick", msg.target[1]),)
         if msg.name in MENU_STEPS:
             return MenuScroll(), (("change", (self.section + MENU_STEPS[msg.name]) % len(PAGES)),)
         return self.state, ((("open", self.section),) if msg.name in OPEN_KEYS else (("key", msg),))
@@ -328,17 +371,45 @@ def page_view(m: Demo):
             yield code_box(p.code)
 
 
+def sidebar(m: Demo) -> Panel:
+    """The pages, and the pinned actions under them when the terminal has the rows."""
+    pages = Sidebar(m.section, on_change=Demo.walk, on_pick=Demo.go, on_open=enter_page, on_key=menu, grow=1)
+    if m.rows < PINNED_ROWS:
+        return Panel(pages)
+    actions = (Clickable(Row(Text(f" {name}"), Spacer(), Text(f"{ACTIONS[name]} ", style="$muted")), on_click=run,
+                         value=ACTIONS[name], key=("pinned", name)) for name in PINNED)
+    return Panel(Col(pages, Rule(), *actions))
+
+
 def shell(m: Demo, ratio: float, limits: tuple[float, float]) -> SplitPane:
     """The menu and the page. Each width keeps its own divider, so the menu stays readable on a narrow terminal."""
-    sidebar = Panel(Sidebar(m.section, on_change=Demo.go, on_open=enter_page, on_key=menu), title="tuitela")
-    return SplitPane(Box(sidebar, padding=(0, 1, 0, 0)), Box(page_view(m), padding=(0, 0, 0, 1)),
+    return SplitPane(Box(sidebar(m), padding=(0, 1, 0, 0)), Box(page_view(m), padding=(0, 0, 0, 1)),
                      ratio=ratio, minimum=limits[0], maximum=limits[1], key=("shell", ratio))
 
 
+def button(label: str, on_click: Any, tip: str, on: bool = True) -> Clickable:
+    """A button of one cell in the header, muted when it has nothing to do."""
+    return Clickable(Text(label, style=None if on else "$muted"), on_click=on_click, tip=tip, key=label)
+
+
+def header(m: Demo) -> Header:
+    """The header: the menu and history buttons, the search field (it opens the palette) and the theme."""
+    field = Box(Row(Text("⌕ Search…", style="$muted"), Spacer(), Text("ctrl+p", style="$muted")), padding=(0, 1),
+                width=SEARCH, style="on $surface")
+    return Header("tuitela", busy=True, clock=True, center=Clickable(field, on_click=open_palette, key="search"),
+                  left=(button("◧", toggle_sidebar, "menu (ctrl+b)"),
+                        button("←", back, "back (alt+left)", bool(m.behind)),
+                        button("→", forward, "forward (alt+right)", bool(m.ahead))),
+                  right=Clickable(Text(look.theme.name, style="$muted", wrap=False), on_click=theme,
+                                  tip="theme (ctrl+t)"))
+
+
 def view(m: Demo):
-    header = Header("tuitela", "component gallery", right=look.theme.name, busy=True, clock=True)
     footer = Footer(None, f"{m.section + 1}/{len(PAGES)}")
-    with Box(padding=(1, 2), grow=1), Dock(top=header, bottom=footer, gap=1):
+    with Box(padding=(1, 2), grow=1), Dock(top=header(m), bottom=footer, gap=1):
+        if not m.sidebar:
+            yield page_view(m)
+            return
         yield Fit({0: partial(shell, m, NARROW_RATIO, NARROW_LIMITS),
                    WIDE: partial(shell, m, SIDEBAR_RATIO, SIDEBAR_LIMITS)})
 

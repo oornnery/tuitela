@@ -9,6 +9,13 @@ change in any minor version.
 - A skill for AI coding agents that write apps with tuitela, in `skills/tuitela/`: which widget, layout or effect to
   use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add oornnery/tuitela`.
 
+- `Finder` and `fx.find`: `ListGroup` headers among the items, as in a `List`. They show until something is typed.
+
+### Changed
+- Gallery: it uses the frame of the Shell page. The header has a search field that opens the commands (`ctrl+p`), with
+  the pages in their groups, and buttons to go back and forward (`alt+left`, `alt+right`) and to hide the menu
+  (`ctrl+b`). Theme, Look and Help are pinned under the menu.
+
 ### Fixed
 - Gallery: with the focus on the menu, the footer no longer dims `q`, `ctrl+p` and `ctrl+t`, which work from there.
 
