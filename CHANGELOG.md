@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-23
+
 ### Added
 - `SequenceView(compact=True)`: a step per row, with the text in the arrow, the participants without boxes and the
   ladder across the whole width. Long texts are cut with `…`.
