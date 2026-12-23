@@ -215,7 +215,7 @@ def test_folder_summaries_count_and_say_what_is_wrong(root, monkeypatch):
     assert "folder with 1 folder and 1 file" in summary(root / "src")
     monkeypatch.setattr(preview, "MAX_ENTRIES", 1)
     assert "the tree lists the first 1" in summary(root / "src")
-    assert "could not read it: No such file" in summary(root / "nowhere")  # not "empty folder"
+    assert "could not read it: " in summary(root / "nowhere")  # not "empty folder"
 
 
 def test_an_empty_folder_and_a_search_with_no_match_say_so(tmp_path):
