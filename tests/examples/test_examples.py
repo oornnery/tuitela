@@ -43,6 +43,31 @@ def test_pomodoro_counts_down_and_switches_to_break():
     assert not t.running
 
 
+def test_pomodoro_takes_a_long_break_after_the_fourth_cycle_and_skips_breaks():
+    p = load("pomodoro")
+    t = Tester(App(p.Pomodoro(), p.update, p.view), (120, 40))  # room for the toast beside the dots
+    for cycle in range(1, p.ROUND + 1):
+        t.press(" ")
+        t.app.model = t.model.set(left=1)
+        t.tick()
+        long = cycle == p.ROUND
+        assert t.model.left == 60 * (p.LONG_PAUSE_MINUTES if long else p.PAUSE_MINUTES)
+        assert ("long break" in t.screen()) is long and t.screen().count("●") == cycle
+        t.press("s")
+        assert not t.model.resting and not t.model.running and t.model.left == 25 * 60
+
+
+def test_pomodoro_length_changes_only_before_the_clock_starts():
+    p = load("pomodoro")
+    t = Tester(App(p.Pomodoro(), p.update, p.view), (80, 24))
+    assert "length" in t.screen()
+    t.press(" ").tick()
+    t.press(" ", "left")  # paused in the middle: the time already counted stays
+    assert t.model.minutes == 25 and t.model.left == 25 * 60 - 1 and "length" not in t.screen()
+    t.press("r")
+    assert t.model.left == 25 * 60 and "length" in t.screen()
+
+
 def test_counter_keys_buttons_and_footer():
     c = load("counter")
     t = Tester(App(c.Counter(), {"+": c.inc, "-": c.dec}, c.view), (60, 12))

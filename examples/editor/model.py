@@ -8,7 +8,7 @@ from pathlib import Path
 from tuitela import ListState, Model, TreeState
 from tuitela.widgets.editor.modal import ModalEditorState, feed
 
-CHROME_ROWS = 3  # the header and the tab line (2) over the editor; its status line is the last one
+CHROME_ROWS = 4  # the header and the tab line (2) over the text, the status line under it
 RESULTS_ROWS = 8  # height of the search results panel (with its border)
 
 
@@ -23,6 +23,7 @@ class Hit(Model):
 class Buffer(Model):
     editor: ModalEditorState
     path: Path | None = None
+    stamp: tuple[int, int] | None = None  # of the file when it was last read or written
 
     @property
     def name(self) -> str:
@@ -47,7 +48,7 @@ class Editor(Model):
     root: Path = Path.cwd()
     buffers: tuple[Buffer, ...] = (Buffer(mapped(ModalEditorState())),)
     active: int = 0
-    files: tuple[str, ...] = ()  # the project index for the finder and the search
+    files: tuple[str, ...] | None = None  # the project index for the finder and the search (None: not ready yet)
     height: int = 24  # terminal rows (from Resize)
     tree: TreeState | None = None  # the file tree, while the sidebar is open
     hits: ListState = ListState()  # results of the project search
@@ -56,6 +57,7 @@ class Editor(Model):
     relative: bool = False  # relative line numbers
     wrap: bool = False  # long lines soft-wrap instead of scrolling sideways
     quit_after_write: bool = False
+    confined: bool = False  # opens and writes only inside `root`, links followed (the chat example)
     overwrite: str = ""  # the existing file `:w <path>` asked to replace
 
     @property

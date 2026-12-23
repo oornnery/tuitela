@@ -181,3 +181,8 @@ def test_demo_page_filters_previews_and_opens():
     assert "def finder" in t.screen() or "Notes about" in t.screen()  # the preview of the marked file
     t.press("esc")
     assert t.model.files.query.value == ""
+
+
+def test_a_path_typed_whole_comes_before_the_ones_that_only_have_its_letters():
+    paths = ("src/widgets/__init__.py", "src/widgets/data/__init__.py", "src/widget.py")
+    assert rank("src/widget.py", paths, paths, range(len(paths)))[0] == 2

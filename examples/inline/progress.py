@@ -41,4 +41,5 @@ def view(m: Job):
 
 
 def demo() -> None:
-    print(f"downloaded: {run_inline(Job(), Update(), view, init=fetch()).result}")
+    result = run_inline(Job(), Update(), view, init=fetch()).result
+    print("download stopped" if result is None else f"downloaded: {result}")

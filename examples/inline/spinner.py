@@ -42,4 +42,4 @@ def view(m: Build):
 
 def demo() -> None:
     final = run_inline(Build(), Update(), view, init=start())
-    print(f"artifact: {final.result}" if final.result else f"error: {final.error}")
+    print(f"artifact: {final.result}" if final.result else f"no artifact: {final.error or 'stopped'}")

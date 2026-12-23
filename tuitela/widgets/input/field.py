@@ -255,8 +255,9 @@ class TextArea(_FieldWidget):
 
     `line_numbers=True` shows line numbers; `language="python"` highlights the syntax
     (see `tuitela.syntax`). Together they make a simple code editor. Each edit calls `on_change(model, text)`,
-    esc `on_cancel(model)`. Tab indents instead of moving the focus; shift+tab always leaves the text area for
-    the previous widget, and `Footer()` shows it while the text area has the focus.
+    esc `on_cancel(model)`. Enter keeps the indentation of the line. Tab indents instead of moving the focus;
+    shift+tab always leaves the text area for the previous widget, and `Footer()` shows it while the text area has
+    the focus.
 
     `wrap=True` soft-wraps long lines at the last space that fits (the text keeps its lines; ↑/↓ still move by
     line); False (default) scrolls sideways to keep the cursor visible.

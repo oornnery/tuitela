@@ -61,7 +61,7 @@ similar widget already exists, extend it with an option instead of creating anot
 - **Automation:** the pilot, `Tester` (runs timers and animation callbacks like the App), snapshots, asciicast
   recording, SVG/ANSI/text capture.
 - **Examples:** todo, counter, pomodoro, countdown, explorer, monitor, pipeline, editor, terminal, mux, inline,
-  stress, chat.
+  stress, chat, snake, merge, blocks.
 - **Demo:** 64 pages covering every widget and its options, with a fuzz test over all of them; at 80x24 the menu
   keeps its names readable and pages leave out their code box.
 

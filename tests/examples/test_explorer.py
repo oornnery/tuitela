@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tuitela import App, Click
+from tuitela import App, Click, render_to_string
 from tuitela.core.effects import Call
 from tuitela.core.keys import Press
 from tuitela.testing import Tester
@@ -162,9 +162,8 @@ def png(width: int, height: int, rgb: bytes) -> bytes:
 
 
 def test_moving_the_mark_builds_the_preview_with_no_timer(t):
-    assert explorer_update.update.timers(t.model) == []  # nothing polls for the mark
     first = t.model.previewed
-    t.press("down")
+    t.press("down")  # and no tick: the timer that watches the disk has no part in it
     assert t.model.previewed != first and t.model.preview is not None and not t.model.preview_stale
 
 
@@ -195,7 +194,56 @@ def test_info_line_and_folder_size_measured_in_a_job(root, t):
     mark(t, "src").press("S")
     assert t.model.sizing is None and t.model.size_of("src") == len("print('hi')\n") + len("NEEDLE = 1\n")
     assert "folder  23 B" in t.screen()
-    assert explorer_update.update.bindings(mark(t, "README.md").model).count(("S", "size")) == 0  # folders only
+    keys = explorer_update.update.bindings(mark(t, "README.md").model)
+    assert ("S", "measure the folder") not in keys  # folders only
+
+
+def test_the_date_and_the_keys_that_matter_show_at_60_columns(root):
+    t = mark(open_explorer(root, 60), "src/main.py")
+    screen, info = t.screen(), files.info(t.model.path)
+    assert info is not None and info.modified in screen and "/ search" in screen
+    assert screen.rstrip().endswith("? help · q quit")
+    t.press("/")
+    assert "enter keep the results · esc clear" in t.screen()
+
+
+def test_folder_summaries_count_and_say_what_is_wrong(root, monkeypatch):
+    def summary(path: Path) -> str:
+        return render_to_string(preview.folder_summary(path, False), 80, 1)
+
+    assert "folder with 1 folder and 1 file" in summary(root / "src")
+    monkeypatch.setattr(preview, "MAX_ENTRIES", 1)
+    assert "the tree lists the first 1" in summary(root / "src")
+    assert "could not read it: " in summary(root / "nowhere")  # not "empty folder"
+
+
+def test_an_empty_folder_and_a_search_with_no_match_say_so(tmp_path):
+    t = open_explorer(tmp_path)
+    assert "empty: n adds a file" in t.screen()
+    t.press("n").type("first.txt").press("enter")
+    t.press("/").type("zzz")
+    assert "no file matches" in t.screen()
+
+
+def test_f5_shows_what_another_program_changed(root, t):
+    mark(t, "src")
+    (root / "added.txt").write_text("x")
+    assert "added.txt" not in t.screen()
+    t.press("f5")
+    assert "added.txt" in t.screen() and t.model.tree.current.key == "src"
+
+
+def test_reading_the_folders_again_keeps_a_search_working(root, t):
+    t.press("/").type("nee")
+    (root / "needless.txt").write_text("x")
+    t.press("f5")
+    assert "needless.txt" in tree_text(t) and t.model.files is not None
+    t.press("enter", "down", "down", "down")
+    marked = t.model.tree.current.key
+    t.press("f5")
+    assert t.model.shown is not None and t.model.tree.current.key == marked == "src/deep/deeper/needle.py"
+    t.press("/").type("dle.")
+    assert "needle.py" in tree_text(t) and "needless.txt" not in tree_text(t)
 
 
 def tree_columns(t: Tester) -> int:

@@ -1,4 +1,4 @@
-"""A yes/no question: y, n, ←/→ and enter, or a click on a button."""
+"""A yes/no question: y, n, ←/→ and enter, or a click on a button. Leaving it (esc, q, ctrl+c) is a no."""
 
 from tuitela import Button, Model, Quit, Row, Text, Update, fx, markup, run_inline
 
@@ -16,7 +16,7 @@ def yes(m: Confirm) -> Confirm:
     raise Quit(m.set(answer=True))
 
 
-@update.key("n", "esc")
+@update.key("n", "esc", "q", "ctrl+c")
 def no(m: Confirm) -> Confirm:
     raise Quit(m.set(answer=False))
 
@@ -48,4 +48,4 @@ def ask(question: str) -> bool | None:
 
 
 def demo() -> None:
-    print(f"answer: {ask('Install the extras?')}")
+    print("installing" if ask("Install the extras?") else "not installing")

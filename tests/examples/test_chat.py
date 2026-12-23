@@ -1,6 +1,8 @@
 import asyncio
+import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -10,10 +12,11 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
-from chat.ui import commands, intro, mentions
+from chat.ui import commands, intro, mentions, tool_text
 from chat.ui import view as chat_view
+from chat.ui.requests import answer
 from chat.ui.state import Chat, Entry
-from chat.ui.update import answer, update
+from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.test import TestModel
@@ -28,13 +31,12 @@ from tuitela.widget import Copies
 def no_disk_writes(tmp_path, monkeypatch):
     """No writing to the real ~/.local/state during the tests."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    # the header and the side panel show the folder and the branch: fix them so the screen does not depend
-    # on where the tests run (a long folder name pushes text out of the header)
-    monkeypatch.setattr(chat_view, "ROOT", Path("/work/project"))
-    monkeypatch.setattr(chat_view, "BRANCH", "main")
 
 
 def make_tester(**kw):
+    # the header and the side panel show the folder and the branch: fixed, so the screen does not depend on where
+    # the tests run (a long folder name pushes text out of the header)
+    kw: dict[str, Any] = {"root": Path("/work/project"), "branch": "main", **kw}
     app = App(Chat(**kw), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
     return Tester(app, (100, 32))
 
@@ -93,8 +95,7 @@ def test_command_asks_and_denial_reaches_the_model():
 
 def test_dont_ask_again_is_remembered_for_the_conversation(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # TestModel writes to a file "a" in the workspace folder
-    monkeypatch.setattr(build, "ROOT", tmp_path)
-    m = Chat(model=TestModel(call_tools=["write_file"]))
+    m = Chat(root=tmp_path, model=TestModel(call_tools=["write_file"]))
     m, stream = send(m, "write")
     m, asked = drive(m, stream, [ALWAYS])
     assert len(asked) == 1 and m.remembered  # the harness stored the approval in our set
@@ -128,6 +129,79 @@ def test_ask_user_question_becomes_a_choice_dialog():
     assert asyncio.run(go()) == ("green",)
 
 
+def test_question_with_several_answers_becomes_a_checklist():
+    async def go(*keys):
+        bridge = Bridge(run=1)
+        request = AskUserRequest(questions=(Question(header="Extras", question="Which extras?", multi_select=True,
+                                                     options=(QuestionOption(label="docs", description="the site"),
+                                                              QuestionOption(label="tests"),
+                                                              QuestionOption(label="ci"))),), id="q1")
+        task = asyncio.ensure_future(bridge.answer(request))
+        t = make_tester(run=1)
+        t.send(await bridge.queue.get())
+        assert "Which extras?" in t.screen() and "the site" in t.screen()  # what the marked option means
+        t.press("enter")  # nothing checked: it stays open
+        assert "choose at least one" in t.screen()
+        t.press(*keys)
+        assert t.dialog is None and t.model.asks == ()
+        return await task
+
+    assert asyncio.run(go(" ", "down", "down", " ", "enter")).answers[0].selected == ("docs", "ci")
+    assert asyncio.run(go(" ", "esc")).cancelled
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_the_longest_question_fits_a_small_terminal(many):
+    options = tuple(QuestionOption(label=f"option {i}", description="word " * 39) for i in range(6))
+    request = AskUserRequest(questions=(Question(header="Long", question="Which? " * 70 + "THE END", options=options,
+                                                 multi_select=many),), id="q1")
+
+    async def go():
+        bridge = Bridge(run=1)
+        task = asyncio.ensure_future(bridge.answer(request))
+        t = make_tester(run=1).resize(80, 24)
+        t.send(await bridge.queue.get())
+        assert all(f"option {i}" in t.screen() for i in range(6)) and "cancel" in t.screen()
+        assert t.focus == ("options",) and "THE END" not in t.screen()
+        t.press("tab", "end")
+        assert "THE END" in t.screen() and "option 5" in t.screen()
+        t.press("esc")
+        return await task
+
+    assert asyncio.run(go()).cancelled
+
+
+def test_each_result_goes_to_its_own_call():
+    m = Chat(run=1, busy=True, entries=(Entry("user", "read both"),))
+    for msg in (ToolCall(1, "read_file", '{"path":"a.py"}', "one"), ToolCall(1, "read_file", '{"path":"b.py"}', "two"),
+                ToolResult(1, "text of a", "one"), ToolResult(1, "text of b", "two"), ToolResult(1, "lost", "three")):
+        m = update(m, msg)
+    assert [(e.detail.split("\n")[1], e.received) for e in m.entries[1:]] == [
+        ("text of a", "text of a"), ("text of b", "text of b")]
+
+
+def test_tool_arguments_read_as_text():
+    assert tool_text.plain_args('{"path": "src/a.py"}') == "src/a.py"
+    assert tool_text.plain_args('{"path": "a.py", "limit": 20}') == "path=a.py, limit=20"
+    assert tool_text.plain_args("{}") == "" and tool_text.plain_args("not json") == "not json"
+    long = tool_text.plain_args('{"content": "' + "word\\n" * 100 + '"}')
+    assert len(long) == tool_text.ARG_CHARS + 1 and "\n" not in long
+
+
+def test_a_command_is_never_cut():
+    command = "echo " + "a" * 100 + " && rm -r build"
+    call = json.dumps({"command": command, "cwd": "."})
+    assert command in tool_text.plain_args(call)
+    whole = chat_view.full_call(Entry("tool", "run_command", detail=f"{call}\nok", received="done"))
+    assert command in whole and whole.endswith("done")
+
+
+def test_a_resumed_conversation_keeps_the_full_tool_results():
+    entry = {"role": "tool", "text": "read_file", "detail": "{}\n2 lines", "open": False, "received": "one\ntwo"}
+    store.save_session("20261123-070000", "x/y", [entry], ())()
+    assert update(Chat(), store.load_session("20261123-070000")()).entries[0].received == "one\ntwo"
+
+
 def test_stale_ask_is_answered_with_none():
     loop = asyncio.new_event_loop()
     future = loop.create_future()
@@ -150,9 +224,9 @@ def test_slash_menu_and_submenus():
     t.press(*"full", "enter")
     assert t.model.mode == "full" and t.dialog is None
     t.press(*"/model", "enter", *"opus", "enter")
-    assert t.model.model == "anthropic/claude-opus-5.5"
+    assert t.model.model == "anthropic/claude-opus-5.6"
     m = typed(*"/model opus", "enter")
-    assert m.model == "anthropic/claude-opus-5.5"
+    assert m.model == "anthropic/claude-opus-5.6"
     m = typed(*"/xyz", "enter")
     assert "unknown command" in m.entries[-1].text
     assert typed("/", "c", "tab").draft.value == "/clear"  # tab completes: it does not move the focus
@@ -188,7 +262,7 @@ def test_ctrl_c_and_esc_interrupt_while_busy():
     update(Chat(busy=True, token=token), Key("ctrl+c"))
     update(Chat(busy=True, token=token), Key("esc"))
     assert token.cancelled == 2
-    assert "The answer being written is lost" in commands.exit_question(Chat(busy=True))  # /exit while answering
+    assert "that answer is lost" in commands.exit_question(Chat(busy=True))  # /exit while answering
 
 
 def test_each_thinking_opens_on_its_own():
@@ -205,9 +279,13 @@ def test_each_thinking_opens_on_its_own():
     assert "musing 1" in t.screen()
 
 
-def test_without_key_shows_error():
-    m = typed("x", "enter", api_key=None)
-    assert m.entries[-1].role == "error" and "OPENROUTER_API_KEY" in m.entries[-1].text
+def test_without_key_says_how_to_set_it_once_and_keeps_the_message():
+    t = make_tester(api_key=None)
+    assert "OPENROUTER_API_KEY" in t.screen()  # on the welcome card, before the first message
+    m = t.press("x", "enter", "enter").model
+    assert [e.role for e in m.entries] == ["error"] and "OPENROUTER_API_KEY" in m.entries[0].text
+    assert m.draft.value == "x"
+    assert "OPENROUTER_API_KEY" not in make_tester(api_key="k").screen()
 
 
 # ---------------------------------------------------------------- @, history, models
@@ -218,15 +296,14 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
     (tmp_path / "src" / "app.py").write_text("print(1)\nprint(2)\n")
     (tmp_path / ".env").write_text("SECRET=1")
     (tmp_path / "key.pem").write_text("x")
-    monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
     try:
-        t = make_tester().press(*"see @ap")
+        t = make_tester(root=tmp_path).press(*"see @ap")
         assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
         assert t.press("enter").model.draft.value == "see @src/app.py "
-        full, read = mentions.attach_files("@src/app.py @.env @key.pem @../outside @nothing")
-        assert read == [("src/app.py", 3)] and "SECRET" not in full
-        m = typed(*"@ap", "esc")
+        full, read = mentions.attach_files(tmp_path, "@src/app.py @.env @key.pem @../outside @nothing")
+        assert read == [("src/app.py", 2)] and "SECRET" not in full
+        m = typed(*"@ap", "esc", root=tmp_path)
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:
         mentions.refresh_files()
@@ -292,7 +369,7 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "intro": True, "compact": True}
+                                  "sidebar": True, "chats": True, "intro": True, "compact": True}
     assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
     t.press("shift+tab")
     assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header
@@ -351,7 +428,7 @@ def test_rename_by_click_and_by_command_is_saved_with_the_session():
     store.save_session(t.model.session, "x/y", [], (), t.model.title)()
     assert store.list_sessions() == [("20261123-101010", "Another name")]
     loaded = store.load_session("20261123-101010")()
-    assert update(t.model.set(title=""), loaded).title == "Another name"
+    assert update(Chat(), loaded).title == "Another name"
     assert commands.do_clear(t.model).name == "New conversation"
 
 
@@ -400,9 +477,8 @@ def test_compact_replaces_history_with_a_summary():
 
 def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(tmp_path, monkeypatch):
     (tmp_path / "notes.md").write_text("x")
-    monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
-    t = make_tester()
+    t = make_tester(root=tmp_path)
     t.type("/re")
     lines = t.screen().split("\n")
     names = next(i for i, line in enumerate(lines) if "/resume" in line and "/rename" in line)  # one row of names
@@ -465,7 +541,7 @@ def test_failed_search_goes_back_to_the_model_and_failed_turns_stay_in_history(m
 
 def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     t = make_tester().press("f3")
-    assert t.model.term_open and t.model.term.cwd == str(build.ROOT) and t.focus == ("term",)
+    assert t.model.term_open and t.model.term.cwd == str(t.model.root) and t.focus == ("term",)
     assert "f3 back to the chat" in t.screen()
     t.press("x")
     assert t.model.draft.value == ""  # keys belong to the pane, not to the prompt behind it
@@ -473,7 +549,7 @@ def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     t.press("f3")
     assert not t.model.term_open and t.model.term is term and t.focus == ("draft",)  # hidden, the shell runs on
     assert t.press("x").model.draft.value == "x"
-    closed, _ = commands.terminal_closed(t.model.set(term_open=True), 0)
+    closed, _ = commands.terminal_closed(t.model.set(term_open=True, term=term.set(status=0)), t.model.number)
     assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
     t = make_tester()
     t.press(*"/terminal", "enter")

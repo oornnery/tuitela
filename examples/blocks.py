@@ -19,7 +19,7 @@ EMPTY = " "  # a free square on the board; a taken one holds the digit of the pi
 TURNS = 4
 KICKS = (0, 1, -1, 2, -2)  # columns a rotation tries, in order, when the piece does not fit where it is
 BAG = 7  # every piece once per bag
-PREVIEW = 1  # pieces shown ahead
+PREVIEW = 3  # pieces shown ahead
 LINES_PER_LEVEL = 10
 LINE_POINTS = (0, 100, 300, 500, 800)  # by rows cleared at once, times the level
 FOUR = len(LINE_POINTS) - 1
@@ -74,6 +74,7 @@ class Blocks(Model):
     hold: int | None = None
     held: bool = False  # the hold was used for this piece
     score: int = 0
+    best: int = 0
     lines: int = 0
     paused: bool = False
     over: bool = False
@@ -143,7 +144,10 @@ def entered(m: Blocks, piece: int):
     there = m.set(piece=piece, rot=0, row=0, col=(WIDTH - side) // 2)
     if fits(there.board, there.cells):
         return there, None
-    return there.set(over=True), fx.toast(f"Game over with {m.score} points", "error", "blocks")
+    ended = there.set(over=True, best=max(m.best, m.score))
+    if m.score > m.best:
+        return ended, fx.toast(f"New best score: {m.score}", "success", "blocks")
+    return ended, fx.toast(f"Game over with {m.score} points", "error", "blocks")
 
 
 def following(m: Blocks):
@@ -152,8 +156,8 @@ def following(m: Blocks):
     return entered(full.set(queue=full.queue[1:]), full.queue[0])
 
 
-def new_game(seed: int) -> Blocks:
-    game, _ = following(Blocks(seed=seed))
+def new_game(seed: int, best: int = 0) -> Blocks:
+    game, _ = following(Blocks(seed=seed, best=best))
     return game
 
 
@@ -239,7 +243,7 @@ def pause(m: Blocks) -> Blocks:
 
 @update.key("r", help="restart")
 def restart(m: Blocks) -> Blocks:
-    return new_game(m.seed + 1)
+    return new_game(m.seed + 1, max(m.best, m.score))
 
 
 def at_speed(step: int, m: Blocks) -> bool:
@@ -280,17 +284,18 @@ def preview(piece: int | None) -> Col:
 
 
 def stats(m: Blocks) -> Col:
-    return Col(*(Text((f"{name:<7}", "$muted"), (str(value), "bold"))
-                 for name, value in (("score", m.score), ("lines", m.lines), ("level", m.level))))
+    counts = (("score", m.score), ("best", max(m.best, m.score)), ("lines", m.lines), ("level", m.level))
+    return Col(*(Text((f"{name:<7}", "$muted"), (str(value), "bold")) for name, value in counts))
 
 
 def view(m: Blocks):
     with Center(grow=1), Row(gap=1):
         yield well(m)
         with Col(width=SIDE_WIDTH):
-            yield Panel(preview(m.queue[0] if m.queue else None), title="next")
+            yield Panel(Col(*(preview(piece) for piece in m.queue[:PREVIEW]), gap=1), title="next")
             yield Panel(preview(m.hold), title="hold", dim=m.held)
-            yield Panel(stats(m), title="score")
+            to_next = LINES_PER_LEVEL - m.lines % LINES_PER_LEVEL
+            yield Panel(stats(m), title="score", subtitle=f"{to_next} to level {m.level + 1}")
     yield Footer()
 
 

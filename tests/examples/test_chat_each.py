@@ -24,8 +24,6 @@ from tuitela.testing import Tester
 def built(tmp_path, monkeypatch):
     """The entries `entry_view` builds, in order."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    monkeypatch.setattr(chat_view, "ROOT", Path("/work/project"))
-    monkeypatch.setattr(chat_view, "BRANCH", "main")
     seen: list[str] = []
     entry_view = chat_view.entry_view
 
@@ -42,7 +40,7 @@ def conversation(tag: str, n: int = 30) -> tuple[Entry, ...]:
 
 
 def open_chat(**kw) -> Tester:
-    chat = Chat(prefs=Prefs(intro=False), **kw)
+    chat = Chat(prefs=Prefs(intro=False), root=Path("/work/project"), branch="main", **kw)
     app = App(chat, update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
     return Tester(app, (100, 32))
 

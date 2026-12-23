@@ -11,4 +11,4 @@
 ┌─ new task ───────────────────────────────────────────────┐
 │ new task                                                 │
 └──────────────────────────────────────────────────────────┘
-e rename · c clear done · ctrl+t theme · ↑/↓ move
+e rename · n new · x delete · c clear done · ctrl+t theme

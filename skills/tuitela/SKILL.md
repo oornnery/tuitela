@@ -19,6 +19,8 @@ python -c "import tuitela; help(tuitela.Table)"
 [reference](https://github.com/oornnery/tuitela/blob/main/docs/README.md#reference).
 
 Choosing a widget, a container or a dialog: read [references/choosing.md](references/choosing.md).
+Arranging a whole screen (sidebar, list and detail, workbench, dashboard, chat, board): copy from
+[references/layouts.md](references/layouts.md).
 
 ## The shape of an app
 

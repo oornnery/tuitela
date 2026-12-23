@@ -112,6 +112,19 @@ def test_main_runs_the_named_examples_and_refuses_unknown_ones(monkeypatch, caps
 @pytest.mark.parametrize(("module", "model"), [(confirm, confirm.Confirm), (choose, choose.Choose),
                                                (checklist, checklist.Checklist), (table, table.Pick)])
 def test_escape_cancels(module, model):
-    t = driver(model(), module.update, module.view)
-    t.press("esc")
-    assert not t.running
+    for key in ("esc", "q", "ctrl+c"):
+        t = driver(model(), module.update, module.view)
+        t.press(key)
+        assert not t.running
+        if module is not confirm:  # leaving a yes/no question is a no
+            assert "cancelled" in t.screen() and len(t.screen().strip().splitlines()) == 1  # what stays: one line
+
+
+@pytest.mark.parametrize(("module", "model"), [(text, text.Ask), (masked, masked.Contact),
+                                               (password, password.Secret)])
+def test_leaving_a_field_keeps_one_line_and_not_what_was_typed(module, model):
+    for key in ("esc", "ctrl+c"):
+        t = driver(model(), module.update, module.view)
+        t.type("12").press(key)
+        assert not t.running and "cancelled" in t.screen() and len(t.screen().strip().splitlines()) == 1
+        assert "12" not in t.screen() and "•" not in t.screen()

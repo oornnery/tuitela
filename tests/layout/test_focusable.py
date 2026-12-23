@@ -78,3 +78,21 @@ def nested(model):
 def test_the_innermost_viewport_takes_the_scroll_keys():
     t = Tester(App(None, Update(), nested, keys=AppKeys(quit=())), (20, 10)).press("end")
     assert "in 19" in t.screen() and "out 0" in t.screen()
+
+
+def test_with_the_anchor_at_the_bottom_the_keys_go_the_way_they_say():
+    lines = Col(*(Text(f"line {i}.") for i in range(40)))
+
+    def view(_m):
+        return Viewport(lines, anchor="bottom", focusable=True, key="log", grow=1)
+
+    t = Tester(App(None, view), (20, 6))
+    assert "line 39." in t.screen()
+    t.press("pgup")
+    assert "line 29." in t.screen() and "line 39." not in t.screen()
+    t.press("home")
+    assert "line 0." in t.screen()
+    t.press("pgdn")
+    assert "line 10." in t.screen() and "line 0." not in t.screen()
+    t.press("end")
+    assert "line 39." in t.screen()

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tuitela"
-version = "0.3.10"
+version = "0.3.11"
 description = "Terminal UIs in pure Python: an immutable model, a view, and widgets that wire themselves"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,8 +45,24 @@ Changelog = "https://github.com/oornnery/tuitela/blob/main/CHANGELOG.md"
 tuitela = "tuitela.__main__:main"
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov"]
-chat = ["pydantic-ai-slim[openai,duckduckgo]", "pydantic-ai-harness"]
+dev = ["pytest", "pytest-cov", "taskipy"]
+# The chat needs Python 3.12. Without the marker the lock keeps old, vulnerable versions for 3.10, out of sight of
+# pip-audit, which reads only the ones of the Python it runs on.
+chat = [
+    "pydantic-ai-slim[openai,duckduckgo]; python_version >= '3.12'",
+    "pydantic-ai-harness; python_version >= '3.12'",
+]
+
+# `uv run --group chat task check` runs them all; the workflows in .github/ run the same tasks.
+[tool.taskipy.tasks]
+lint = "uvx ruff check && uvx complexipy@9.0.0 --failed"
+# ty is pinned because it still changes rules between versions; mypy reads variable reuse and overrides more strictly
+type = "uvx ty@0.0.108 check && uvx mypy@2.4.1"
+sec = "uvx bandit -c pyproject.toml -r tuitela examples -ll -q && task audit"
+# the package has no dependencies: these are the ones of the tests and of the chat example
+audit = "uv export -q --all-groups --no-emit-project -o .venv/audit.txt && uvx pip-audit -r .venv/audit.txt --disable-pip"
+test = "pytest -q"
+check = "task lint && task type && task sec && task test"
 
 # Automatic discovery: without it the wheel loses tuitela.demo and tuitela.demo.pages and the `tuitela` command breaks.
 [tool.setuptools.packages.find]
@@ -149,10 +165,10 @@ python-version = "3.10"
 extra-paths = ["examples", "tests"]
 
 [tool.ty.src]
-# The package, the examples (what a user of the library writes) and the tests. The chat example and its test
+# The package, the examples (what a user of the library writes) and the tests. The chat example and its tests
 # need their own dependency group, which the check does not install.
 include = ["tuitela", "examples", "tests"]
-exclude = ["examples/chat", "tests/examples/test_chat.py"]
+exclude = ["examples/chat", "tests/examples/test_chat*.py"]
 
 [tool.ty.terminal]
 error-on-warning = true  # a warning fails the check, here and in CI

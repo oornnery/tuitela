@@ -10,6 +10,7 @@ REGIONS = TableState(("region", "city", "latency"),
 class Pick(Model):
     rows: TableState = REGIONS
     chosen: tuple | None = None
+    cancelled: bool = False
 
 
 update = Update()
@@ -19,12 +20,15 @@ def pick(m: Pick, chosen: tuple) -> Pick:
     raise Quit(m.set(chosen=chosen))
 
 
-@update.key("esc", help="cancel")
+@update.key("esc", "q", "ctrl+c", help="cancel")
 def cancel(m: Pick) -> Pick:
-    raise Quit(m)
+    raise Quit(m.set(cancelled=True))
 
 
 def view(m: Pick):
+    if m.cancelled:
+        yield markup("[bold]?[/] Region [$muted]cancelled[/]")
+        return
     if m.chosen is not None:
         yield markup(f"[bold]?[/] Region [$primary]{m.chosen[0]}[/] [$muted]({m.chosen[1]})[/]")
         return
@@ -35,4 +39,4 @@ def view(m: Pick):
 
 def demo() -> None:
     chosen = run_inline(Pick(), update, view).chosen
-    print(f"deploying to {chosen[0]}" if chosen else "cancelled")
+    print(f"deploying to {chosen[0]}" if chosen else "nothing deployed")

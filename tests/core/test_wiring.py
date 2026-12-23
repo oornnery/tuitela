@@ -694,3 +694,15 @@ def test_a_model_that_dies_at_exit_is_forgotten_without_the_module_globals(monke
     del old
     gc.collect()
     assert failures == []
+
+
+def test_a_long_line_of_edits_is_forgotten_without_recursion(capsys):
+    class Count(Model):
+        n: int = 0
+
+    first = m = Count()
+    before = len(wiring._successors)
+    for i in range(3000):
+        m = wiring.set_path(m, ("n",), i + 1)
+    del first
+    assert len(wiring._successors) == before and "RecursionError" not in capsys.readouterr().err

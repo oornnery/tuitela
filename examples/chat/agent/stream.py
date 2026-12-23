@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import MutableSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from pydantic_ai import Agent, AgentRunResultEvent, CancellationToken, RunCancelled
@@ -22,9 +23,16 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
+from pydantic_ai_harness.planning import PlanItem
+from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .bridge import Bridge
+from .bridge import Bridge, Changed, Traced
 from .build import build_agent
+from .config import ROOT
+from .team import Reports, task_news
+
+STOPPED = "stopped"  # the error of a turn the user ended
+PLAN_WRITES = ("write_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
 
 
 @dataclass(frozen=True)
@@ -44,12 +52,22 @@ class ToolCall:
     run: int
     name: str
     args: str
+    call: str = ""  # id of the call: tools can run side by side, and each result names its call
 
 
 @dataclass(frozen=True)
 class ToolResult:
     run: int
     content: str
+    call: str = ""
+
+
+@dataclass(frozen=True)
+class Planned:
+    """The plan of the assistant, after a change."""
+
+    run: int
+    steps: tuple[PlanItem, ...]
 
 
 @dataclass(frozen=True)
@@ -86,15 +104,15 @@ def translate(ev: Any, run: int):
         case PartDeltaEvent(delta=ThinkingPartDelta(content_delta=text)) if text:
             return Thought(run, text)
         case FunctionToolCallEvent(part=part):
-            return ToolCall(run, part.tool_name, part.args_as_json_str())
+            return ToolCall(run, part.tool_name, part.args_as_json_str(), part.tool_call_id)
         case FunctionToolResultEvent(part=part):
-            return ToolResult(run, str(getattr(part, "content", part)))
+            return ToolResult(run, str(getattr(part, "content", part)), part.tool_call_id)
         case AgentRunResultEvent(result=result):
             u = result.usage
             last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only
             context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
             return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens), context)
-    return None
+    return task_news(ev, run)
 
 
 @dataclass(frozen=True)
@@ -109,6 +127,29 @@ class Request:
     effort: str = "off"
     mode: str = "read-only"
     remembered: MutableSet | None = None
+    root: Path = ROOT
+    number: int = 1  # of the conversation
+    inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
+    plan: tuple[PlanItem, ...] = ()  # as the last answer left it
+    tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
+
+
+async def last_steps(bridge: Bridge, waiting: asyncio.Future) -> list[Traced | Changed]:
+    """The steps still in the queue when a turn ends. A request there has nobody left waiting for its answer."""
+    await asyncio.sleep(0)  # what was put in the queue reaches `waiting`
+    left = [waiting.result()] if waiting.done() else []
+    while not bridge.queue.empty():
+        left.append(bridge.queue.get_nowait())
+    return [step for step in left if isinstance(step, (Traced, Changed))]
+
+
+async def told(ev: Any, bridge: Bridge, run: int) -> list[Any]:
+    """The messages of one event: its translation, and the plan after a call that changed it."""
+    msg = translate(ev, run)
+    messages = [] if msg is None else [msg]
+    if isinstance(ev, FunctionToolResultEvent) and ev.part.tool_name in PLAN_WRITES:
+        messages.append(Planned(run, tuple(await bridge.plan.get_items())))
+    return messages
 
 
 async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Future]):
@@ -125,32 +166,38 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
             yield next_ask.result()
             next_ask = asyncio.ensure_future(bridge.queue.get())
             pending.add(next_ask)
-        if next_event in done:
-            try:
-                ev = next_event.result()
-            except StopAsyncIteration:
-                return
-            msg = translate(ev, run)
-            if msg is not None:
-                yield msg
-            next_event = asyncio.ensure_future(events.__anext__())
+        if next_event not in done:
+            continue
+        ended = next_event.exception()
+        for msg in await (last_steps(bridge, next_ask) if ended else told(next_event.result(), bridge, run)):
+            yield msg
+        if isinstance(ended, StopAsyncIteration):
+            return
+        if ended is not None:
+            raise ended
+        next_event = asyncio.ensure_future(events.__anext__())
 
 
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
-        agent = build_agent(req.model, bridge, mode=req.mode,
-                            remembered=req.remembered if req.remembered is not None else set())
+        await bridge.plan.set_items(list(req.plan))
         settings = (OpenRouterModelSettings(openrouter_reasoning={"effort": req.effort})
                     if req.effort != "off" else None)
         pending: set[asyncio.Future] = set()
+        mine = str(req.number)
         try:
-            async with agent.run_stream_events(req.prompt, message_history=list(req.history), model_settings=settings,
-                                               cancellation_token=req.token) as events:
-                async for msg in merged(events.__aiter__(), bridge, req.run, pending):
-                    yield msg
+            agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
+                                remembered=req.remembered if req.remembered is not None else set())
+            async with req.tasks.opened(), agent.run_stream_events(
+                    req.prompt, message_history=list(req.history), model_settings=settings,
+                    cancellation_token=req.token, conversation_id=mine,
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
+                with req.tasks.bind():
+                    async for msg in merged(events.__aiter__(), bridge, req.run, pending):
+                        yield msg
         except RunCancelled:
-            yield Failed(req.run, "stopped", failed_turn(req.history, req.prompt, "the user stopped it"))
+            yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = f"{type(e).__name__}: {e}"
             yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))

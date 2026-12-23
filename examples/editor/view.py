@@ -10,7 +10,7 @@ from tuitela.widget import Buffer as Screen
 from tuitela.widget import Node, Rect
 from tuitela.widgets.editor.view import ModalEditor
 
-from .commands import COMMANDS, close_buffer, jump, picked, run, switch_to
+from .commands import COMMANDS, close_buffer, counted, jump, picked, run, switch_to
 from .files import language_of
 from .model import LEADER, MENU, RESULTS_ROWS, Buffer, Editor, Hit
 
@@ -52,6 +52,7 @@ class Overview(Node):
 
 MENU_MARGIN = (2, 1)  # rows and columns between the key menu and the corner: it stays over the text
 
+
 def label(buf: Buffer) -> str:
     return buf.name + (" +" if buf.editor.dirty else "")
 
@@ -73,17 +74,17 @@ def header(m: Editor):
         yield Spacer()
         if unsaved:
             yield Text(f"{unsaved} unsaved  ", style="$warning", wrap=False)
-        yield Text(f"{m.root.name} ", style="$muted", wrap=False)
+        yield Text(("f1", "$primary"), (" keys ", "$muted"), wrap=False)
 
 
 def info(m: Editor) -> str:
-    """The app's part of the editor's status line: it sits between the mode and the position."""
+    """The app's part of the editor's status line: it sits between the mode and the position, which the editor
+    shows itself. The options appear only while they are on."""
     s = m.current.editor
-    line, column = s.position
     total = s.lines.count
-    language = language_of(m.current.path) or "plain text"
-    parts = (language, f"{total} lines", f"Ln {line + 1}, Col {column + 1}", f"{100 * (line + 1) // total}%",
-             "relative" if m.relative else "absolute", "wrap" if m.wrap else "nowrap", "utf-8")
+    parts = [language_of(m.current.path) or "plain text", counted(total, "line"),
+             f"{100 * (s.position[0] + 1) // total}%"]
+    parts += ["relative"] * m.relative + ["wrap"] * m.wrap
     return " · ".join(parts)
 
 
@@ -118,7 +119,7 @@ def screen(m: Editor):
     yield Tabs([label(b) for b in m.buffers], m.active, on_change=switch_to, on_close=close_buffer, focusable=False)
     yield from body(m)
     if m.results:
-        title = f"{len(m.hits)} matches for {m.query!r} · enter opens · f4 hides"
+        title = f"{counted(len(m.hits), 'match', 'matches')} for {m.query!r} · enter opens · f4 hides"
         with Panel(title=title, height=RESULTS_ROWS, padding=0):
             yield List(m.hits, render=hit_row, on_pick=jump)
 

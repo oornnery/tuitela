@@ -2,7 +2,8 @@
 
 ![tuitela](docs/images/banner.gif)
 
-[![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
+[![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
+[![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -295,6 +296,10 @@ App(Note(), layout_view).run()
 - `SplitPane(menu, page, ratio=0.2, maximum=0.4)` põe um divisor entre dois painéis, arrastado com o mouse ou
   movido com ctrl+←/→; `minimum` e `maximum` dizem até onde ele vai.
 - `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` e `Tooltip` cobrem o resto.
+
+Telas inteiras prontas para copiar (barra lateral, lista e detalhe, bancada, painel de números, chat, quadro, uma
+coluna), cada uma com o que um terminal estreito mostra:
+[skills/tuitela/references/layouts.md](skills/tuitela/references/layouts.md), e ao vivo na demo, página Layouts.
 
 ### Views com `yield`
 
@@ -960,7 +965,7 @@ código.
 **Entrada**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
-  `unmask`), `TextArea` (tab indenta; shift+tab sempre sai dele).
+  `unmask`), `TextArea` (tab indenta, enter mantém a indentação; shift+tab sempre sai dele).
 - `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
@@ -1045,25 +1050,26 @@ valor, que fica vermelho abaixo de zero.
 
 [Imagem parada](docs/images/counter.svg)
 
-**Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
-mudando de lugar.
+**Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação, o foco
+mudando de lugar e um desfazer para a tarefa que acabou de ser excluída.
 
 ![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.gif)
 
 [Imagem parada](docs/images/todo.svg)
 
 **Pomodoro** (`uv run python examples/pomodoro.py`): ciclos de foco e pausa com `@update.every`, `BigText`, um
-`Progress` com gradiente e um `Slider` para a duração.
+`Progress` com gradiente e um `Slider` para a duração. A cada quatro ciclos a pausa é longa.
 
-![Pomodoro: um ciclo de um minuto, do início até a pausa](docs/images/pomodoro-demo.gif)
+![Pomodoro: um ciclo de um minuto, parado e depois pulado até a pausa](docs/images/pomodoro-demo.gif)
 
-**Countdown** (`uv run python examples/countdown.py`): vários timers com nome ao mesmo tempo, dígitos grandes ou
-um arco, e fogos quando um termina.
+**Countdown** (`uv run python examples/countdown.py`): vários timers ao mesmo tempo, com nome quando você
+digita um (`tea 3:00`), dígitos grandes ou um arco, e fogos quando um termina.
 
 ![Countdown: um timer pronto e um personalizado, dígitos e depois o arco, fogos no final](docs/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [pasta]`): uma árvore de arquivos com prévia de imagem, código,
-Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
+Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas. A prévia acompanha um arquivo que outro programa
+altera.
 
 ![Explorer: um arquivo de texto, Markdown, uma imagem e código na prévia](docs/images/explorer-demo.gif)
 
@@ -1077,7 +1083,8 @@ tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros
 [Imagem parada](docs/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
-busca de arquivos e busca no projeto.
+busca de arquivos e busca no projeto. Ele pergunta antes de gravar por cima de um arquivo que mudou no disco; `:e!` lê
+o arquivo de novo.
 
 ![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.gif)
 
@@ -1086,7 +1093,7 @@ busca de arquivos e busca no projeto.
 **Pipeline** (`uv run python examples/pipeline.py`): fluxo de dados no editor de nós. Caixas e fios se movem com
 o mouse ou as teclas, e cada valor é recalculado quando algo muda.
 
-![Pipeline: um número muda, depois uma caixa é adicionada, movida e ligada](docs/images/pipeline-demo.gif)
+![Pipeline: um número muda, depois uma caixa é adicionada e desfeita](docs/images/pipeline-demo.gif)
 
 **Terminal** (`uv run python examples/terminal.py`): seu shell dentro de um painel (`cmd.exe` no Windows).
 
@@ -1112,7 +1119,35 @@ frames.
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
 arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
-`OPENROUTER_API_KEY`; as ferramentas de arquivo e de shell ficam dentro da pasta atual.
+`OPENROUTER_API_KEY`; as ferramentas de arquivo ficam dentro da pasta da conversa, e os comandos começam nela.
+
+Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
+`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `/project` abre outra pasta. A lista à esquerda (a
+partir de 134 colunas; numa tela menor, uma linha com o resumo) diz o que cada agente está fazendo: Working, Needs
+input, Ready for review, Failed ou Idle.
+
+O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
+comandos rodando, como um servidor de desenvolvimento. A seção Tasks, à direita, e `/tasks` mostram o que cada um está
+fazendo, com um botão para parar; os comandos param quando o chat fecha. Agentes de conversas diferentes escrevem um
+para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
+faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
+
+`f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
+do exemplo explorer, e `enter` ou `/edit` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
+arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.
+`f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
+
+O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, o plano que o assistente escreveu, as tarefas, os
+arquivos que ele mudou e leu, as ferramentas que usou, as instruções que segue e o que ele lembra. Um arquivo mudado
+abre o diff, e a conversa fica em Ready for review até você olhar todos. As instruções são o `AGENTS.md` ou o
+`CLAUDE.md` do projeto. A memória é uma pasta de notas por projeto, guardada em `~/.local/state/tuitela-chat`, fora do
+repositório; em `read-only` uma nota nova pergunta antes. Numa tela estreita, sem o painel, `/plan`, `/tasks`,
+`/changes` e `/memory` abrem as mesmas coisas.
+
+`f8` abre o painel de debug: cada pedido ao modelo, resposta e ferramenta do assistente e dos subagentes, com o tempo que
+levou; um clique num passo mostra o texto completo, até 8.000 caracteres.
+
+![Chat: o assistente trabalhando, com o plano, os arquivos que mudou e o painel de debug](docs/images/chat-agent.svg)
 
 ![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 
@@ -1123,9 +1158,9 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 - **Snake** (`uv run python examples/snake.py`): setas, WASD ou hjkl; acelera conforme come; `b` troca entre
   paredes e atravessar.
 - **Merge** (`uv run python examples/merge.py`): deslize peças iguais para juntá-las num tabuleiro 4x4; `u`
-  desfaz o lance.
-- **Blocks** (`uv run python examples/blocks.py`): peças caindo, com a sombra de onde caem, a próxima peça, uma
-  peça guardada e linhas que somem.
+  volta até 50 lances.
+- **Blocks** (`uv run python examples/blocks.py`): peças caindo, com a sombra de onde caem, as três próximas
+  peças, uma peça guardada e linhas que somem.
 
 ![Snake: a cobra vai atrás da comida](docs/images/snake-demo.gif)
 ![Merge: peças deslizam e se juntam em maiores](docs/images/merge-demo.gif)
@@ -1153,7 +1188,7 @@ O tuitela é novo: versão 0.x, e a API ainda pode mudar. O que existe: o núcle
 foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
 snapshots e os exemplos acima. O que falta ou tem limites:
 
-- digitar num arquivo enorme copia o texto a cada tecla.
+- um app que lê o texto inteiro de um `Field` enorme a cada edição faz uma cópia por edição; só digitar não copia.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.
 

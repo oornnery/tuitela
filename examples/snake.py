@@ -5,7 +5,8 @@
 Shows: a custom `Node` that draws two board rows per terminal row ("▀" with a foreground and a background
 color), one `@update.every` timer per speed level (only the one of the current level runs, through a `when`
 made with `functools.partial`), a turn queue so two quick keys in one move both count, food from a seeded
-`random.Random` (the same seed gives the same game), a toast on a new best score and a side Panel.
+`random.Random` (the same seed gives the same game), a toast on a new best score and a side Panel
+with a Progress to the next speed.
 Keys: arrows, WASD or hjkl turn; space or p pauses; b switches walls and wrap; r restarts; q quits.
 """
 
@@ -15,7 +16,7 @@ import random
 import time
 from functools import partial
 
-from tuitela import App, Center, Col, Footer, Key, Model, Panel, Row, Text, Update, fx
+from tuitela import App, Center, Col, Footer, Key, Model, Panel, Progress, Row, Text, Update, fx
 from tuitela.render.style import CellStyle, Style
 from tuitela.widget import Buffer, Node, Rect
 
@@ -181,6 +182,10 @@ def side(m: Snake):
             yield stat("length", len(m.body))
             yield stat("speed", f"{m.level + 1}/{len(STEP_SECONDS)}")
             yield stat("walls", "wrap" if m.wrap else "solid")
+        if m.level < len(STEP_SECONDS) - 1:
+            with Col():
+                yield Text("next speed", style="$muted")
+                yield Progress(m.eaten % FOODS_PER_LEVEL / FOODS_PER_LEVEL, style="$success", grow=1)
         if m.over:
             yield Text(("Game over", "bold $error"), (f"\nscore {m.score} · best {m.best}", "$muted"))
             yield Text("r to play again", style="$muted")

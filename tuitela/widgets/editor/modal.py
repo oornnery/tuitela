@@ -279,7 +279,9 @@ class ModalEditorState(Model):
         if s.marks and s.marks_for is not s.content:
             s = s.set(marks=regs.follow(s.marks, s.marks_for, s.content), marks_for=s.content)
         if self.macro_into and s.macro_into == self.macro_into:  # what nested replays recorded is dropped here
-            typed = regs.pasted_keys(msg.text) if isinstance(msg, Paste) else (name,) if name else ()
+            typed: tuple[str, ...] = (name,) if name else ()
+            if isinstance(msg, Paste):
+                typed = regs.pasted_keys(msg.text, inserting=self.mode == INSERT)
             s = s.set(macro_keys=(*self.macro_keys, *typed))
         return s
 

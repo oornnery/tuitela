@@ -309,6 +309,7 @@ class Field(Model):
     Keys: arrows, home/end (ctrl+e = end), ctrl+←/→ by word, shift+(arrows/home/end) selects,
     ctrl+a selects all, backspace/delete, ctrl+w, ctrl+backspace and alt+backspace delete the previous
     word, ctrl+delete the next one, ctrl+u up to the start of the line, ctrl+z undoes and ctrl+y redoes.
+    In a multiline field, tab indents and enter keeps the indentation of the line.
     ctrl+c is left to the app: `return m, copy(m.field.copy())`.
 
     The history (`undo_stack`, `redo_stack`, `typing`) is not compared: two fields with the
@@ -507,6 +508,14 @@ class Field(Model):
             return False
         return self.max_length is None or len(self.content) - (end - start) + len(text) <= self.max_length
 
+    def _indentation(self) -> str:
+        """The spaces and tabs that start the line of the cursor (or of the selection's start), up to there."""
+        text, stop = self.content, self._span()[0]
+        start = end = line_bounds(text, stop)[0]
+        while end < stop and text[end] in " \t":
+            end += 1
+        return text[start:end]
+
     def _type(self, ch: str) -> Field:
         if not self._fits(ch):
             return self
@@ -572,7 +581,8 @@ class Field(Model):
             case "ctrl+y":
                 return self.redo()
             case "enter" if self.multiline:
-                return self._splice(*self._span(), "\n") if self._fits("\n") else self
+                line = "\n" + self._indentation()
+                return self._splice(*self._span(), line) if self._fits(line) else self
             case "tab" if self.multiline:
                 return self._splice(*self._span(), TAB) if self._fits(TAB) else self
         return self

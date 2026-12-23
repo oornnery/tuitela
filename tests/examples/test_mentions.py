@@ -14,10 +14,9 @@ SECRETS = (".env", ".ENV", ".env.local", ".aws/credentials", "secrets/prod.txt",
 
 
 @pytest.fixture
-def project(tmp_path, monkeypatch):
+def project(tmp_path):
     root = tmp_path / "project"
     root.mkdir()
-    monkeypatch.setattr(mentions, "ROOT", root.resolve())
     return root
 
 
@@ -29,14 +28,14 @@ def write(root: Path, name: str, text: str = "x") -> None:
 @pytest.mark.parametrize("name", SECRETS)
 def test_secret_files_are_never_attached(project, name):
     write(project, name)
-    assert mentions._readable(name) is None
+    assert mentions._readable(project, name) is None
 
 
 def test_plain_files_are_attached(project):
     write(project, "src/app.py")
     write(project, "docs/keys.md")
-    assert mentions._readable("src/app.py") == project / "src/app.py"
-    assert mentions._readable("docs/keys.md") == project / "docs/keys.md"
+    assert mentions._readable(project, "src/app.py") == project / "src/app.py"
+    assert mentions._readable(project, "docs/keys.md") == project / "docs/keys.md"
 
 
 def test_symlinks_to_secrets_or_outside_the_project_are_refused(project, tmp_path):
@@ -44,6 +43,6 @@ def test_symlinks_to_secrets_or_outside_the_project_are_refused(project, tmp_pat
     write(tmp_path, "outside.txt")
     (project / "env.txt").symlink_to(project / ".env")
     (project / "out.txt").symlink_to(tmp_path / "outside.txt")
-    assert mentions._readable("env.txt") is None
-    assert mentions._readable("out.txt") is None
-    assert mentions._readable("../outside.txt") is None
+    assert mentions._readable(project, "env.txt") is None
+    assert mentions._readable(project, "out.txt") is None
+    assert mentions._readable(project, "../outside.txt") is None

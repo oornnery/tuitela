@@ -248,6 +248,31 @@ Names in the sample: `Breadcrumbs`, `Clickable`, `Col`, `Dock`, `Input`, `Menu`,
 
 The whole page: [tuitela/demo/pages/app/shell.py](../tuitela/demo/pages/app/shell.py).
 
+## Layouts
+
+Layouts: eight ways to arrange a whole screen (←/→ changes it). Each one says what it does without room: n draws
+it in 44 columns, where most show one pane at a time.
+
+![Layouts](images/pages/app-layouts.gif)
+
+```python
+# wide: panes side by side. narrow: one at a time, a tab for each
+Fit({0: Tabs(("list", "open"), m.pane, body=(items, detail)[m.pane], on_change=show),
+     70: wide})
+Dock(page, top=bar, left=places, bottom=Footer())                       # Sidebar
+Row(Col(items, grow=1), Col(detail, grow=2), gap=1)                     # Detail
+SplitPane(files, SplitPane(editor, shell, vertical=True), ratio=0.25)   # Workbench
+Col(Grid(*tiles, columns=3, gap=1), Grid(*charts, min_cell=36, gap=1))  # Dashboard
+Dock(Viewport(messages, anchor="bottom"), bottom=Input(m.draft))        # Chat
+Row(todo, doing, done, gap=1)                                           # Board
+Center(Col(Stepper(names, m.step), form, gap=1, width=48))              # Steps
+Center(Box(text, width=48))                                             # Reading
+```
+
+Names in the sample: `Box`, `Center`, `Col`, `Dock`, `Fit`, `Footer`, `Grid`, `Input`, `Row`, `SplitPane`, `Stepper`, `Tabs`, `Viewport`.
+
+The whole page: [tuitela/demo/pages/app/layouts.py](../tuitela/demo/pages/app/layouts.py).
+
 ## Themes
 
 Themes: the palettes that ship with the library and the picker with preview; the App's own keys (AppKeys),
