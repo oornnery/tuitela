@@ -67,16 +67,20 @@ similar widget already exists, extend it with an option instead of creating anot
 
 ## Next steps
 
-### 1. Known limits
+Known limits:
 
 - `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
   fix it; it means the text stops being one `str`, across the editor's motions and registers).
 - Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
 
-### 2. Compiled wheels (mypyc)
+## Measured and rejected
 
-Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; not adopted yet. The package stays
-pure Python until this is decided.
+### Compiled wheels (mypyc)
+
+Measured on 2026-11-24 with mypy 2.4.1 and Python 3.12, best of five runs; rejected on 2026-12-22. The package stays
+pure Python: the three modules that compile save about half a millisecond in the common frames, which already fit in
+the 16.7 ms of 60 fps, and do not bring the slowest one under it. Worth another look when `TUITELA_PROFILE=1` on a
+real app shows the time going to these modules.
 
 | Scenario (ms per frame) | Pure | `buffer`, `text`, `geometry` | plus `node` |
 |---|---|---|---|
