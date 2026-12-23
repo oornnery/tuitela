@@ -90,7 +90,7 @@ def test_footer_shows_the_page_keys_and_the_gallery_keys():
 
 def test_palette_goes_to_a_page_and_q_asks_before_quitting():
     t = gallery()
-    t.press("ctrl+p").type("go to Screens").press("enter")
+    t.press("ctrl+p").type("screens").press("enter")
     assert t.model.page.name == "Screens"
     t.press("esc", "q")
     assert t.dialog is not None
@@ -173,3 +173,39 @@ def test_the_footer_lights_the_keys_that_work_from_the_menu():
     assert lit(t, "ctrl+p", "commands") and lit(t, "q", "quit") and lit(t, "ctrl+t", "theme")
     assert not lit(t, "w", "wrap")  # a key of the page: it works once the page is open
     assert "Commands" in t.press("ctrl+p").screen()
+
+
+def test_the_search_field_of_the_header_opens_the_palette_with_the_pages_in_their_groups():
+    t = gallery().click("search")
+    assert t.dialog is not None and "Commands" in t.screen() and " Basics " in t.screen()
+    t.type("screens").press("enter")
+    assert t.model.page.name == "Screens" and t.dialog is None
+
+
+def test_back_and_forward_walk_the_pages_opened_and_moving_in_the_menu_leaves_no_trail():
+    t = gallery("Text").press("down", "down")
+    t.press("ctrl+p").type("screens").press("enter")
+    t.click("←")
+    assert t.model.page.name == "Layout extras" and not t.model.behind  # not Layout, which was only passed by
+    t.click("←")
+    assert t.model.page.name == "Layout extras"
+    t.press("alt+right")
+    assert t.model.page.name == "Screens" and not t.model.ahead
+    t.click(("nav", section_of("Settings"))).press("alt+left")
+    assert t.model.page.name == "Screens"
+
+
+def test_ctrl_b_hides_the_menu_and_gives_the_focus_to_the_page_and_f6_brings_it_back():
+    t = gallery("Drag and drop").press("ctrl+b")
+    assert "› Drag and drop" not in t.screen() and t.focus[:2] == ("states", section_of("Drag and drop"))
+    t.press("f6")
+    assert "› Drag and drop" in t.screen() and t.focus == (demo.app.MENU,)
+    t.click("◧")
+    assert not t.model.sidebar
+
+
+def test_the_actions_pinned_under_the_menu_run_on_one_click_and_leave_a_short_terminal():
+    t = gallery().click(("pinned", "Look"))
+    assert t.dialog is not None and "Look" in t.screen()
+    t.press("esc").resize(SIZE[0], demo.app.PINNED_ROWS - 1)
+    assert "Theme " not in t.screen() and "› Text" in t.screen()

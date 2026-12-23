@@ -6,6 +6,8 @@
     return m, find(paths, on_pick=open_file, preview=show)      # the same in a modal
     return m, find([("Open", "open", "ctrl+o"), ("Quit", "quit", "q")], title="Commands", on_pick=run)
                                                                 # a command palette: (text, value, note)
+    return m, find([ListGroup("File"), *file_commands, ListGroup("View"), *view_commands], on_pick=run)
+                                                                # under headers, until something is typed
 
 Matching is a subsequence match (the letters of the query in order, ignoring case). Consecutive letters, letters at
 the start of a word or of a path segment and shorter texts rank higher; an empty query keeps the original order.
@@ -29,6 +31,7 @@ from ...render.geometry import Rect, first_shown
 from ...render.node import UNSET, Child, Text, Widget
 from ...render.style import Style, StyleLike, as_style
 from ...render.text import str_width, truncate
+from ..common import GROUP_STYLE, ListGroup
 from ..frame.footer import Help
 from ..input.field import Input
 
@@ -169,11 +172,24 @@ def _note_of(item: Any) -> str:
     return "" if isinstance(item, str) or len(item) < 3 else str(item[2])
 
 
+def _grouped(items: Sequence[Any]) -> tuple[tuple, tuple[tuple[int, str], ...]]:
+    """The items without their `ListGroup` headers, and each header with the index of the item it comes before."""
+    kept: list[Any] = []
+    groups: list[tuple[int, str]] = []
+    for item in items:
+        if isinstance(item, ListGroup):
+            groups.append((len(kept), item.label))
+        else:
+            kept.append(item)
+    return tuple(kept), tuple(groups)
+
+
 class FinderState(Model):
     """Items, the query, the ranked results and the marked one; drawn by `Finder`.
 
         FinderState(("src/app.py", "README.md")); FinderState((("Open file", "open"), ("Quit", "quit")))
         FinderState((("Open file", "open", "ctrl+o"),))      # a third item: a note drawn muted on the right
+        FinderState((ListGroup("Pages"), "Home", "About"))   # a header, shown while the query is empty
 
     Typing filters; ↑/↓ (or ctrl+p/ctrl+n) and pgup/pgdn move the mark; the wheel moves it too. `marked` is the
     value of the marked result. esc is left to the app. Results are filtered incrementally (a longer query only
@@ -183,6 +199,7 @@ class FinderState(Model):
     items: tuple = ()
     query: Field = Field()
     index: int = 0  # position of the marked item in `results`
+    groups: tuple[tuple[int, str], ...] = field(default=(), compare=False, repr=False)  # (first item, label)
     texts: tuple[str, ...] = field(default=(), compare=False, repr=False)
     lowered: tuple[str, ...] = field(default=(), compare=False, repr=False)
     results: tuple[int, ...] | None = field(default=None, compare=False, repr=False)  # indices into `items`
@@ -190,9 +207,10 @@ class FinderState(Model):
 
     def __post_init__(self) -> None:
         if len(self.texts) != len(self.items):
-            items = tuple(self.items)
+            items, groups = _grouped(self.items)
             texts = tuple(_text_of(i) for i in items)
             object.__setattr__(self, "items", items)
+            object.__setattr__(self, "groups", groups)
             object.__setattr__(self, "texts", texts)
             object.__setattr__(self, "lowered", tuple(t.lower() for t in texts))
             object.__setattr__(self, "results", None)
@@ -381,23 +399,43 @@ class Finder(Widget):
         if not found:
             Text("nothing found", style="$muted").render(buf, Rect(rect.x + 2, rect.y, max(0, rect.w - 2), 1))
             return
-        offset = first_shown(s.index, rect.h)
-        query = s.query.value
-        tag = self._tag()
-        for r, at in enumerate(range(offset, min(len(found), offset + rect.h))):
+        lines = self._lines()
+        offset = first_shown(lines.index(s.index), rect.h)
+        for r, at in enumerate(lines[offset : offset + rect.h]):
             line = Rect(rect.x, rect.y + r, rect.w, 1)
-            buf.regions.append(((tag, at), line))
-            marked = at == s.index
-            if marked:
-                buf.fill(line, " ", MARKED.cell)
-                buf.put(line.x, line.y, MARKER, (MARKED | HIT).cell, line)
-            text, note = s.text(found[at]), s.note(found[at])
-            _highlight(text, query, MARKED if marked else None).render(buf, Rect(line.x + 2, line.y, line.w - 2, 1))
-            room = line.w - 2 - str_width(text) - NOTE_GAP  # the note gets what the text leaves, cut at its end
-            if note and room > 0:
-                shown = truncate(note, room)
-                look = (NOTE | MARKED) if marked else NOTE
-                buf.put(line.x + line.w - str_width(shown), line.y, shown, look.cell, line)
+            if isinstance(at, str):
+                Text(at, style=GROUP_STYLE, wrap=False).render(buf, line)
+            else:
+                self._row(buf, line, at)
+
+    def _lines(self) -> Sequence[int | str]:
+        """What each line shows: a position in the results, or the label of a header. The headers go away while
+        there is a query: the results are ranked, not in the order of the groups.
+        shortcut: with headers it walks over every item; fine for commands, not for a huge list."""
+        s = self.state
+        if s.query.value or not s.groups:
+            return range(len(s.matches))
+        lines: list[int | str] = list(range(len(s.matches)))
+        for first, label in reversed(s.groups):
+            lines.insert(first, label)
+        return lines
+
+    def _row(self, buf: Buffer, line: Rect, at: int) -> None:
+        """The result at position `at`: the marker, its text with the matched letters and its note."""
+        s = self.state
+        item, marked = s.matches[at], at == s.index
+        buf.regions.append(((self._tag(), at), line))
+        if marked:
+            buf.fill(line, " ", MARKED.cell)
+            buf.put(line.x, line.y, MARKER, (MARKED | HIT).cell, line)
+        text, note = s.text(item), s.note(item)
+        shown = _highlight(text, s.query.value, MARKED if marked else None)
+        shown.render(buf, Rect(line.x + 2, line.y, line.w - 2, 1))
+        room = line.w - 2 - str_width(text) - NOTE_GAP  # the note gets what the text leaves, cut at its end
+        if note and room > 0:
+            note = truncate(note, room)
+            look = (NOTE | MARKED) if marked else NOTE
+            buf.put(line.x + line.w - str_width(note), line.y, note, look.cell, line)
 
 
 def _highlight(text: str, query: str, base: Style | None) -> Text:
@@ -449,7 +487,8 @@ def find(items: Sequence[Any], *, on_pick: Callable | None = None, on_cancel: Ca
          preview: Callable[[Any], Child] | None = None, title: str = "Find", query: str = "",
          boxed: bool = False) -> Push:
     """Fuzzy finder in a modal: calls `on_pick(model, value)` or `on_cancel(model)`. Items: str, (text, value) or
-    (text, value, note), the note drawn muted on the right (a command palette: the command's key or help).
+    (text, value, note), the note drawn muted on the right (a command palette: the command's key or help). A
+    `ListGroup(label)` among them is a header, shown until something is typed.
 
         return m, find(m.files, on_pick=open_file, preview=show)
         return m, find([("Save", "save", "ctrl+s"), ("Quit", "quit", "q")], title="Commands", on_pick=run)

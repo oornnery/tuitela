@@ -87,7 +87,7 @@ nothing".
 | yes or no | `fx.confirm` (`danger=True` when it destroys something) |
 | one line of text | `fx.prompt` |
 | one of a few answers | `fx.choose` |
-| one of many, with search | `fx.find` |
+| one of many, with search; a command palette | `fx.find`, with `ListGroup` for headers |
 | a menu at a point | `fx.menu(items, at=(x, y))` |
 | a file, a color, a theme | `fx.pick_file`, `fx.pick_color`, `fx.pick_theme` |
 | preferences | `fx.settings` with `Setting` |

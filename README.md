@@ -560,7 +560,7 @@ that context in the model while the dialog is open.
 | `fx.prompt(question, text=, placeholder=)` | `on_submit(m, text)`, `on_cancel(m)` |
 | `fx.choose(question, options)` | `on_pick(m, option)`, `on_cancel(m)` |
 | `fx.alert(*body, title=)` | `on_close(m)` |
-| `fx.find(items, preview=)`: items are `str`, `(text, value)` or `(text, value, note)` | `on_pick(m, value)`, `on_cancel(m)` |
+| `fx.find(items, preview=)`: items are `str`, `(text, value)` or `(text, value, note)`; `ListGroup(label)` puts a header over them | `on_pick(m, value)`, `on_cancel(m)` |
 | `fx.menu(items, at=(x, y))` | `on_pick(m, label)`, `on_cancel(m)` |
 | `fx.pick_file(start, only_dirs=, save=, name=)` | `on_pick(m, path)`, `on_cancel(m)` |
 | `fx.pick_date(initial)` | `on_pick(m, date)`, `on_cancel(m)` |
@@ -1118,9 +1118,9 @@ file and shell tools stay inside the current folder.
 ## The demo
 
 `uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 64 pages: every widget and its
-options, live, next to the code that draws it. `ctrl+p` searches the pages, `ctrl+t` changes the theme and
-`f12` saves an SVG of the screen. The [reference](docs/README.md#reference) has every page with an animation of
-it in use and its sample code.
+options, live, next to the code that draws it. The search field (`ctrl+p`) finds a page or a command,
+`ctrl+b` hides the menu, `ctrl+t` changes the theme and `f12` saves an SVG of the screen. The
+[reference](docs/README.md#reference) has every page with an animation of it in use and its sample code.
 
 | | |
 |---|---|

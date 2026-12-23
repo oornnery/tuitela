@@ -171,7 +171,7 @@ Where each name of the public API is shown:
 | `Layers` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) · [Drag and drop](app.md#drag-and-drop) |
 | `LineChart` | [Chart options](visual.md#chart-options) · [Widgets+](visual.md#widgets) |
 | `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) · [Shell](app.md#shell) |
-| `ListGroup` | [Lists](data.md#lists) · [Shell](app.md#shell) |
+| `ListGroup` | [Lists](data.md#lists) · [Dialogs](app.md#dialogs) · [Shell](app.md#shell) |
 | `Log` | [Log view](data.md#log-view) · [Live log](app.md#live-log) |
 | `LogHandler` | [Log view](data.md#log-view) |
 | `Logo` | [Effect variants](visual.md#effect-variants) · [Logo](visual.md#logo) |

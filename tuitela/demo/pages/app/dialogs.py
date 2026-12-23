@@ -6,19 +6,20 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .... import Button, Col, Model, Text, Update, Wrap, fx, markup
+from .... import Button, Col, ListGroup, Model, Text, Update, Wrap, fx, markup
 from ....render.options import ToastKind
 from ...page import Page
 
 KINDS: tuple[ToastKind, ...] = ("info", "success", "warning", "error")
 ACTIONS = (("a", "alert", "informative modal: on_close"), ("c", "confirm", "yes/no: on_yes, on_no, danger"),
            ("o", "choose", "options as buttons: on_pick, on_cancel"), ("p", "prompt", "asks for text: on_submit"),
-           ("l", "commands", "find with notes: (text, value, note)"), ("f", "find", "fuzzy finder with a preview"),
+           ("l", "commands", "find with ListGroup headers and notes"),
+           ("f", "find", "fuzzy finder with a preview"),
            ("b", "boxed", "find(..., boxed=True): two boxes, no window"),
            ("n", "toast", "notification: kind, title, subtitle, seconds"))
 FILES = ("src/app.py", "src/models/user.py", "tests/test_app.py", "docs/guide.md", "README.md")
-FOODS = (("apple", "apple", "fruit"), ("carrot", "carrot", "vegetable"), ("rice", "rice", "grain"),
-         ("banana", "banana", "fruit"))
+COMMANDS = (ListGroup("File"), ("Save", "save", "ctrl+s"), ("Export", "export", "ctrl+e"),
+            ListGroup("View"), ("Zoom in", "zoom in", "ctrl+="), ("Full screen", "full screen", "f11"))
 
 
 class State(Model):
@@ -70,7 +71,7 @@ def open_prompt(s: State):
 
 
 def open_commands(s: State):
-    return s, fx.find(FOODS, title="Palette", on_pick=answered, on_cancel=cancelled)
+    return s, fx.find(COMMANDS, title="Commands", on_pick=answered, on_cancel=cancelled)
 
 
 def open_find(s: State):
@@ -99,7 +100,7 @@ def run(s: State, key: str):
 
 def view(s: State):
     with Col(gap=1):
-        yield Text("Effects: the App opens the dialog, handles its keys and calls your function with the answer.")
+        yield Text("The App opens the dialog, handles its keys and calls your function with the answer.")
         with Wrap(gap=2, line_gap=1):
             for i, (k, name, _) in enumerate(ACTIONS):
                 yield Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
@@ -112,7 +113,7 @@ PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command l
 return m, fx.confirm("Delete?", danger=True, on_yes=delete, on_no=keep)  # delete(m)
 return m, fx.choose("Go on?", ["Save", "Discard"], on_pick=went)  # went(m, option)
 return m, fx.prompt("Name?", text=m.name, on_submit=rename)  # rename(m, text)
-return m, fx.find(files, preview=show, on_pick=open_file)  # boxed=True: two boxes
+return m, fx.find((ListGroup("Docs"), *docs), preview=show, on_pick=open_file)
 return m, fx.toast("3 files", "success", "Saved", subtitle="ctrl+z undoes")  # boxed
 App(m, update, view, toasts="top-right", toast_bar=True)   # where they go; time left
 ''', State(), update)
