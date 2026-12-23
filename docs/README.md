@@ -116,7 +116,7 @@ Where each name of the public API is shown:
 | `Center` | [Layout extras](basics.md#layout-extras) |
 | `Checkbox` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Click` | [Events](app.md#events) |
-| `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Shell](app.md#shell) |
+| `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Tabs](data.md#tabs) · [Shell](app.md#shell) |
 | `Clock` | [Frame](basics.md#frame) |
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
 | `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Shell](app.md#shell) |
@@ -217,7 +217,7 @@ Where each name of the public API is shown:
 | `Task` | [Timers](visual.md#timers) |
 | `Terminal` | [Terminal](app.md#terminal) |
 | `TerminalState` | [Terminal](app.md#terminal) |
-| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Table](data.md#table) · [Layers](app.md#layers) · [Shell](app.md#shell) |
+| `Text` | [Text](basics.md#text) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Components](basics.md#components) · [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Table](data.md#table) · [Tabs](data.md#tabs) · [Layers](app.md#layers) · [Shell](app.md#shell) |
 | `TextArea` | [Fields](input.md#fields) · [Editing](input.md#editing) · [Input extras](input.md#input-extras) |
 | `Theme` | [Themes](app.md#themes) |
 | `ThemePicker` | [Layers](app.md#layers) |

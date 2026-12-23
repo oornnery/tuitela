@@ -56,10 +56,11 @@ Tabs(("Summary", "Numbers", "Notes"), m.tab, on_change=set_tab)   # set_tab(m, i
 Tabs(LABELS, m.tab, on_change=set_tab, body=page(m), look="box")  # the page joined
 Tabs(LABELS, m.tab, look="pill")      Tabs(LABELS, m.tab, vertical=True)   # a sidebar
 Tabs(FILES, m.file, on_change=set_file)   # too many to fit: scrolls, ‹ › mark more
+Tabs(FILES, m.file, trailing=Clickable(Text("+"), on_click=new_file))  # at the end
 Paginator(m.page, total, on_change=set_page)     # ●○○; kind="numbers": 2/5
 ```
 
-Names in the sample: `Paginator`, `Tabs`.
+Names in the sample: `Clickable`, `Paginator`, `Tabs`, `Text`.
 
 The whole page: [tuitela/demo/pages/data/tabs.py](../tuitela/demo/pages/data/tabs.py).
 

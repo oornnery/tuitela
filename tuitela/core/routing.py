@@ -407,16 +407,14 @@ class Router:
             node = self._fresh(entry)
             if getattr(node.state, "open", False) is True and node.handles(msg):  # an open dropdown
                 return self._react(entry, msg)
-        under = self._under(msg.x, msg.y)
-        if not under:  # a scrolling area or a split pane: it takes clicks on its own parts, not the focus
-            for entry in self._under(msg.x, msg.y, focusable=False):
-                if self._fresh(entry).handles(msg):
-                    return self._react(entry, msg)
-            return None
-        entry = under[0]
-        self._focus, self._focus_started = entry[0], True
-        if self._fresh(entry).handles(msg):
-            return self._react(entry, msg)
+        for entry in self._under(msg.x, msg.y, focusable=False):
+            focusable = entry[1].focusable
+            if focusable:  # the others (a Clickable, a scrolling area) take clicks on their own parts, not the focus
+                self._focus, self._focus_started = entry[0], True
+            if self._fresh(entry).handles(msg):
+                return self._react(entry, msg)
+            if focusable:
+                return None
         return None
 
     def _own_since_frame(self) -> bool:

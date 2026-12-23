@@ -969,7 +969,8 @@ código.
   ser um nó: `Text("up", badge="success")`, `Sparkline(values)`).
 - `Tree`, `TreeNode`, `TreeState` (`guides="bold"`...), com `file_roots`, `json_tree` e `ast_tree`.
 - `Tabs` (`body=` a página da aba ativa, `look="box"` ou `"pill"`, `vertical=True`; uma linha com mais abas do que
-  cabem rola para manter a ativa à vista); `Finder`, `FinderState`,
+  cabem rola para manter a ativa à vista; `trailing=` um item depois da última aba, como um "+" que abre uma
+  nova); `Finder`, `FinderState`,
   `fuzzy_match`; `Log`, `LogState`, `LogHandler` e `Logged` (o módulo `logging` num `Log`);
   `Markdown` (`toc=True`: os títulos ao lado); `Code` (`marks=` na margem).
 - `Pretty` (qualquer valor Python), `Traceback` (uma exceção), `Bullets` (listas com •, 1., a., i.).
