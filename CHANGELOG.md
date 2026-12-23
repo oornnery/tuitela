@@ -28,7 +28,6 @@ change in any minor version.
   a frame takes 2 ms instead of 130, and an append 0.07 ms instead of 2.
 - `Viewport`: a widget taller than the window that takes the focus while it fills it stays where it was scrolled;
   before, the window jumped to its top.
-||||||| 44b8b8b
 - The gallery: each group of the menu has an icon, and `ctrl+b` (or `◧`) folds the menu to its icons instead of hiding
   it. A bar at the top has the File, View, Go and Help menus, the menu starts with the name, and a toolbar over the
   page has the fold, back and forward buttons, the path of the page (each part is a link) and the search. The
@@ -44,6 +43,8 @@ change in any minor version.
 ### Fixed
 - `wrap=True`: a wide character after a row that starts with a space no longer goes past the width.
 - `ModalEditor(wrap=True)`: a selected line break shows on the last row too.
+- `pgup`, `pgdn`, `home` and `end` scroll a `Viewport` also when the focused widget inside it starts above the window or
+  is out of view.
 
 ## [0.3.9] - 2026-12-23
 

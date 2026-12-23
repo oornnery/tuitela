@@ -334,10 +334,12 @@ class Router:
                 if entry[2].contains(x, y) and (entry[1].focusable or not focusable)]
 
     def _around(self, entry: Entry) -> list[Entry]:
-        """The scrolling areas (not focusable widgets) around the focused widget, the innermost first."""
-        rect = entry[2]
-        return [e for e in reversed(self._entries())
-                if not e[1].focusable and e is not entry and e[2].contains(rect.x, rect.y)]
+        """The scrolling areas (not focusable widgets) around the focused widget, the innermost first. Not found by
+        position: the widget may be scrolled out of view."""
+        entries = self._entries()
+        at = next(i for i, e in enumerate(entries) if e is entry)
+        return [e for i, e in reversed(list(enumerate(entries[:at])))
+                if not e[1].focusable and i + e[1].inside >= at]
 
     def _fresh(self, entry: Entry) -> Widget:
         """The widget of `entry` with its current state (the model may have changed since the frame)."""

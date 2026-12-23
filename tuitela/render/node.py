@@ -259,7 +259,7 @@ class Widget(Node):
     clicks, the wheel, or keys while the focus is inside it) but tab and clicks never give it the focus.
     """
 
-    __slots__ = ("focus_key", "focusable", "focused", "key", "on", "pinned", "state", "value")
+    __slots__ = ("focus_key", "focusable", "focused", "inside", "key", "on", "pinned", "state", "value")
     default_focus = False  # how it looks when drawn without an App
 
     def __init__(self, style: StyleLike = None, *, state: Any = None, key: Hashable | None = None,
@@ -277,6 +277,7 @@ class Widget(Node):
         self.value = value
         self.on = {name: fn for name, fn in (on or {}).items() if fn is not None}
         self.focus_key: Hashable = None  # set by the App while drawing: its state's path, its key or ("#", type, n)
+        self.inside = 0  # set while drawing: how many of the widgets registered right after it are inside it
 
     @property
     def hints(self) -> tuple[tuple[str, str], ...]:
@@ -320,9 +321,15 @@ class Widget(Node):
                 self.adopt(kept)
 
     def render(self, buf: Buffer, rect: Rect) -> None:
-        if buf.ctx is not None and rect.w > 0 and rect.h > 0 and self.wired():
-            self.focused = buf.ctx.claim(buf, self, rect)
+        if buf.ctx is None or rect.w <= 0 or rect.h <= 0 or not self.wired():
+            super().render(buf, rect)
+            return
+        self.focused = buf.ctx.claim(buf, self, rect)
+        first = len(buf.widgets)
         super().render(buf, rect)
+        # shortcut: one count per node, not per place it is drawn at; keep it in the entry if a view ever draws the
+        # same node twice at sizes that show different widgets
+        self.inside = len(buf.widgets) - first
 
     def adopt(self, state: Any) -> None:
         """Take the state the App kept for this widget (it is not in the model)."""
