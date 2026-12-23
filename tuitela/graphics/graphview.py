@@ -111,10 +111,12 @@ class Lines:
 
 class NodePick(Model):
     """The node the keys are on in a drawing with `on_pick` (kept by the App, not in the model).
-    ←/→ (or ↑/↓) move it, enter or space select it."""
+    ←/→ (or ↑/↓) move it, enter or space select it. `steps`: in a `SequenceView` that picks steps too, the keys
+    were last on them."""
 
     ids: tuple[str, ...] = ()
     index: int = 0
+    steps: bool = False
 
     hints = (("←/→", "move"), ("enter", "select"))
 
@@ -140,7 +142,7 @@ class NodePick(Model):
             return self
         current = self.current
         index = ids.index(current) if current in ids else min(self.index, max(0, len(ids) - 1))
-        return NodePick(ids, index)
+        return self.set(ids=ids, index=index)
 
 
 class Pickable(Widget):
@@ -173,15 +175,19 @@ class Pickable(Widget):
             return self.state.set(index=self.state.ids.index(node)), (("pick", node),)
         return super().react(msg)
 
+    def _picks(self) -> bool:
+        """The nodes are picked (a subclass may be wired for something else)."""
+        return self.pinned is None and "pick" in self.on
+
     def _target(self, buf: Buffer, node_id: str, area: Rect) -> None:
-        if self.id is not None or self.wired():
+        if self.id is not None or self._picks():
             buf.regions.append(((self._tag(), node_id), area))
 
     def _look(self, node_id: str) -> Style | None:
         """The highlight of a node: selected by the app, or marked by the keys while focused."""
         if node_id == self.selected:
             return SELECTED_STYLE
-        if self.focused and self.wired() and node_id == self.state.current:
+        if self.focused and self._picks() and node_id == self.state.current:
             return MARKED_STYLE
         return None
 

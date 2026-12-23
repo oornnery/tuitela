@@ -62,7 +62,7 @@ The whole page: [tuitela/demo/pages/visual/graphics.py](../tuitela/demo/pages/vi
 ## Diagrams
 
 Diagrams written as text (flowchart and sequence, redrawn while you type) or built in code: a Graph drawn by
-GraphView and a Sequence drawn by SequenceView.
+GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows: mark a step to read its message.
 
 ![Diagrams](images/pages/visual-diagrams.gif)
 
@@ -73,10 +73,11 @@ flow right
   B -->|yes| C(Process)
 """, selected=m.node, on_pick=mark)     # mark(m, "B"): a click or ←/→ and enter
 GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")))  # in code
-SequenceView(Sequence(("Client", "API")).message("Client", "API", "GET"))
+seq = Sequence(("Client", "API")).message("Client", "API", "GET", aside="+0.213")
+Viewport(SequenceView(seq, selected_step=m.step, on_pick_step=pick), anchor="bottom")
 ```
 
-Names in the sample: `Diagram`, `Graph`, `GraphEdge`, `GraphNode`, `GraphView`, `Sequence`, `SequenceView`.
+Names in the sample: `Diagram`, `Graph`, `GraphEdge`, `GraphNode`, `GraphView`, `Sequence`, `SequenceView`, `Viewport`.
 
 The whole page: [tuitela/demo/pages/visual/diagrams.py](../tuitela/demo/pages/visual/diagrams.py).
 

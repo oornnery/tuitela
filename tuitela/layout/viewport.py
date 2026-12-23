@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Hashable
-from typing import Any
+from typing import Any, NamedTuple
 
 from ..core.keys import WHEEL_COLUMNS, WHEEL_LINES, Click, MouseMove, Release, Scroll
 from ..core.state import Model
@@ -121,11 +121,44 @@ def _bar_target(target: Any, tag: Hashable) -> tuple[str, int] | None:
     return None
 
 
+def _to_follow(tmp: Buffer, focus: Hashable | None) -> tuple[Hashable, Rect, bool] | None:
+    """What the window drawn in `tmp` keeps in view, as (widget key, its rect, True for a part it marks): the
+    focused widget or, when the focus is outside, the first one that marks a part of itself (`Widget.spot`)."""
+    other = None
+    for key, node, r, _ in tmp.widgets:
+        spot = node.spot(r)
+        if key == focus:
+            return key, r if spot is None else spot, spot is not None
+        if other is None and spot is not None:
+            other = (key, spot, True)
+    return other
+
+
+class _Mark(NamedTuple):
+    """The marked part last kept in view (rows of the content), with the window and the last offset it was seen at."""
+
+    key: Hashable
+    y: int
+    h: int
+    height: int
+    limit: int
+
+
+def _revealed(top: int, height: int, limit: int, y: int, h: int) -> int:
+    """The offset nearest to `top` that shows the rows y..y+h; `top` itself when they already fill the window."""
+    if y <= top and y + h >= top + height:
+        return top
+    if y < top:
+        return y
+    return min(limit, y + h - height) if y + h > top + height else top
+
+
 class Viewport(Container, Widget):
     """Area with scrolling.
 
         Viewport(content)              # scrolls by itself: wheel over it, pgup/pgdn/home/end while the focus is
-                                       # inside it, and it brings the focused widget into view
+                                       # inside it, and it brings the focused widget into view (or the
+                                       # step marked in a SequenceView)
         Viewport(content, m.offset)    # the scroll position (`offset`, and `x` sideways) lives in your model
 
     `focusable=True`: the Viewport itself takes the focus (tab, a click), for content with nothing focusable.
@@ -251,26 +284,31 @@ class Viewport(Container, Widget):
         return top, tmp
 
     def _follow(self, buf: Buffer, tmp: Buffer, top: int, height: int, limit: int) -> int:
-        """A newly focused widget inside comes into view; the kept offset is corrected (clamped, followed).
-        `tmp` was drawn with the window at `top`: its widget rects are relative to it."""
+        """A newly focused widget inside, or a marked part that moved, comes into view; the kept offset is
+        corrected (clamped, followed). `tmp` was drawn with the window at `top`: its widget rects are relative to it."""
         ctx, state = buf.ctx, self.state
         if ctx is None or not isinstance(state, ScrollState):
             return top
-        followed = state.followed
-        if ctx.focus != state.followed:
-            for key, _, r, _ in tmp.widgets:
-                if key == ctx.focus:
-                    y = r.y + top
-                    if y < top:
-                        top = y
-                    elif y + r.h > top + height:
-                        top = min(limit, y + r.h - height)
-                    followed = key
-                    break
+        followed, found = state.followed, _to_follow(tmp, ctx.focus)
+        if found is not None:
+            key, r, marked = found
+            y = r.y + top
+            # new rows or another size can push a marked part out of the window: look again then too
+            now = _Mark(key, y, r.h, height, limit) if marked else key
+            if now != followed and not self._left(followed, now):
+                top = _revealed(top, height, limit, y, r.h)
+            followed = now
         stored = limit - top if self.anchor == "bottom" else top
         if (stored, followed) != (state.offset, state.followed):
             ctx.keep(self.focus_key, state.set(offset=stored, followed=followed))
         return top
+
+    def _left(self, before: Any, now: Any) -> bool:
+        """The marked part is where it was and the window had been scrolled away from it: it stays away."""
+        if not isinstance(before, _Mark) or not isinstance(now, _Mark) or before[:3] != now[:3]:
+            return False
+        top = max(0, before.limit - self.offset) if self.anchor == "bottom" else min(self.offset, before.limit)
+        return _revealed(top, before.height, before.limit, before.y, before.h) != top
 
     def _column(self) -> Stack | None:
         """The plain column to draw by window: the child, or the tree of a Component child (a Markdown) that adds

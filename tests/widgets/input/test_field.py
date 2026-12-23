@@ -300,7 +300,7 @@ def test_focused_field_places_the_terminal_cursor_and_an_unfocused_one_does_not(
 
 
 def test_a_wrapped_text_area_breaks_long_lines_at_spaces_and_follows_the_cursor():
-    from tuitela.widgets.input.field import wrap_starts
+    from tuitela.widgets.input.wrap import wrap_starts
 
     assert wrap_starts("hello world this is long", 10) == (0, 6, 12, 20)
     assert wrap_starts("abcdefghijk", 6) == (0, 5, 10) and wrap_starts("", 5) == (0,)
@@ -332,7 +332,7 @@ def slow_wrap_starts(line: str, width: int) -> tuple[int, ...]:
 
 @pytest.mark.parametrize("width", [1, 2, 3, 7, 20, 80])
 def test_wrap_starts_of_ascii_text_matches_the_character_by_character_rule(width):
-    from tuitela.widgets.input.field import wrap_starts
+    from tuitela.widgets.input.wrap import wrap_starts
 
     for line in ("", " ", "   ", "a b  c   d", "x" * 50, "word " * 30, " lead and trail ", "ab cdefghijklmnop q rs "):
         assert wrap_starts(line, width) == slow_wrap_starts(line, width), (line, width)

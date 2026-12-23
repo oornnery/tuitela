@@ -134,4 +134,4 @@ def test_blocks_without_participants_draw_nothing():
 def test_diagram_without_blocks_has_no_frames_or_margin():
     plain = Sequence().message("A", "B", "x")
     assert sequence_layout(plain).frames == ()
-    assert lines(plain)[0].startswith("╭")
+    assert lines(plain)[0].startswith("┌")

@@ -30,8 +30,9 @@ from functools import partial
 from typing import Any
 
 from ...core.keys import WHEEL_LINES, Click, Key, Paste, Scroll, is_wheel
+from ...core.patched import Content
 from ...core.state import TAB, Field, Lines, Model, clamp, line_bounds, lines_of
-from ...render.text import char_width, str_width
+from ...render.text import char_width
 from . import registers as regs
 from .motions import (
     COMMAND,
@@ -83,7 +84,7 @@ NEVER_FAIL = frozenset({"0", "^", "$", "home", "end", "g", "G", "H", "M", "L", "
 ESCAPES = ("esc", "ctrl+[")
 END_COLUMN = 1 << 30  # "$" keeps the cursor at the end of every line it moves to
 DEFAULT_ROWS = 20  # visible rows assumed for scrolling and ctrl+d/ctrl+u until the app sets `rows`
-HERE: Any = object()  # click tag of a ModalEditor text row: (HERE, line, x of column 0, first column, last column)
+HERE: Any = object()  # click tag of a ModalEditor text row: (HERE, line, x of `first`, first column, last column)
 _EX = re.compile(r"([A-Za-z]+)(!?)\s*(.*)")
 _SUBSTITUTE = re.compile(r"(%?)s/((?:\\/|[^/])*)/((?:\\/|[^/])*)/?(g?)")
 
@@ -148,7 +149,7 @@ class ModalEditorState(Model):
     registers: tuple[tuple[str, str, str], ...] = ()  # (name, text, kind) of "0-"9, "a-"z and "-
     use_register: str = ""  # the register typed with '"' for the command running now
     marks: tuple[tuple[str, int, int], ...] = ()  # (name, line, column); "'" is the position before the last jump
-    marks_for: str = ""  # the text the marks refer to (they follow the lines added or removed since)
+    marks_for: Content = ""  # the text the marks refer to (they follow the lines added or removed since)
     macro_into: str = ""  # the register a macro is being recorded into ("" when not recording)
     macro_keys: tuple[str, ...] = ()  # keys of the macro being recorded
     last_macro: str = ""  # the register @@ replays
@@ -187,23 +188,29 @@ class ModalEditorState(Model):
         return self.buffer.value
 
     @property
+    def content(self) -> Content:
+        """The text for code that runs on every key or frame: not copied by an edit (see `Field.content`)."""
+        return self.buffer.content
+
+    @property
     def cursor(self) -> int:
         return self.buffer.cursor
 
     @property
     def lines(self) -> Lines:
         """The text's line index (`lines.count`, `lines.start(n)`, `lines.window(a, b)`), built once per text."""
-        return lines_of(self.text)
+        return lines_of(self.content)
 
     @property
     def position(self) -> tuple[int, int]:
         """(line, column) of the cursor, 0-based."""
-        t, c = self.text, self.cursor
-        return line_no(t, c), c - line_bounds(t, c)[0]
+        lines = self.lines
+        line = lines.line_of(self.cursor)
+        return line, self.cursor - lines.start(line)
 
     def visual_span(self) -> tuple[int, int] | None:
         """The selected [start, end) in visual modes (visual-line: whole lines), else None."""
-        t, c = self.text, self.cursor
+        t, c = self.content, self.cursor
         a, b = min(self.anchor, c), max(self.anchor, c)
         if self.mode == VISUAL:
             return a, min(len(t), b + 1)
@@ -216,7 +223,7 @@ class ModalEditorState(Model):
         if self.mode != VISUAL_BLOCK:
             return None
         wanted = None if self.column == END_COLUMN else self.column
-        return regs.block_bounds(self.text, self.anchor, self.cursor, wanted)
+        return regs.block_bounds(self.content, self.anchor, self.cursor, wanted)
 
 
     # ------------------------------------------------------------ building
@@ -268,9 +275,9 @@ class ModalEditorState(Model):
         s = self._input(msg, name)
         if s is None:
             return self
-        s = s._settle(dirty=s.dirty or s.text != self.text)
-        if s.marks and s.marks_for is not s.text:
-            s = s.set(marks=regs.follow(s.marks, s.marks_for, s.text), marks_for=s.text)
+        s = s._settle(dirty=s.dirty or s.content != self.content)
+        if s.marks and s.marks_for is not s.content:
+            s = s.set(marks=regs.follow(s.marks, s.marks_for, s.content), marks_for=s.content)
         if self.macro_into and s.macro_into == self.macro_into:  # what nested replays recorded is dropped here
             typed = regs.pasted_keys(msg.text) if isinstance(msg, Paste) else (name,) if name else ()
             s = s.set(macro_keys=(*self.macro_keys, *typed))
@@ -292,8 +299,8 @@ class ModalEditorState(Model):
         """Keep the cursor on a character (outside insert mode) and visible."""
         buf = self.buffer
         if self.mode != INSERT:
-            buf = buf.set(cursor=clamp_normal(buf.value, buf.cursor), anchor=None)
-        line = line_no(buf.value, buf.cursor)
+            buf = buf.set(cursor=clamp_normal(buf.content, buf.cursor), anchor=None)
+        line = line_no(buf.content, buf.cursor)
         top = max(0, clamp(self.top, line - max(1, self.rows) + 1, line))
         return self.set(buffer=buf, top=top, dirty=dirty)
 
@@ -377,7 +384,7 @@ class ModalEditorState(Model):
 
     def _mark_jump(self) -> ModalEditorState:
         """Remember where the cursor is before a jump ('' and `` come back)."""
-        return self.set(marks=regs.set_mark(self.marks, "'", self.position), marks_for=self.text)
+        return self.set(marks=regs.set_mark(self.marks, "'", self.position), marks_for=self.content)
 
     # ------------------------------------------------------------ insert and command modes
 
@@ -390,7 +397,7 @@ class ModalEditorState(Model):
         return self.set(buffer=self.buffer.handle(key), recording=(*self.recording, name) if self.recording else ())
 
     def _leave_insert(self) -> ModalEditorState:
-        t, c = self.text, self.cursor
+        t, c = self.content, self.cursor
         back = c - 1 if c > line_bounds(t, c)[0] else c
         done = self.set(mode=NORMAL, buffer=self.buffer.set(cursor=back, typing=False), recording=())
         done = done.set(column=done.position[1])
@@ -412,12 +419,12 @@ class ModalEditorState(Model):
         return out._collapse(depth)
 
     def _click(self, msg: Click) -> ModalEditorState:
-        _, line, x0, first, last = msg.target
-        t = self.text
+        _, line, x, first, last = msg.target
+        t = self.content
         start = nth_line(t, line)
         end = min(line_bounds(t, start)[1], start + last)
-        i, used = start + first, str_width(t[start : start + first])
-        while i < end and used + char_width(t[i]) <= msg.x - x0:
+        i, used = start + first, 0
+        while i < end and used + char_width(t[i]) <= msg.x - x:
             used += char_width(t[i])
             i += 1
         mode = NORMAL if self.mode == COMMAND else self.mode

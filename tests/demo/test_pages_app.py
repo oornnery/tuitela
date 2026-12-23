@@ -1,6 +1,8 @@
 """The App pages of the gallery that run on their own, without the shell around them."""
 
-from tuitela import App, AppKeys, look
+import pytest
+
+from tuitela import App, AppKeys, demo, look
 from tuitela.demo.pages.app import layers, shell, tools
 from tuitela.demo.pages.basics import frame
 from tuitela.testing import Tester
@@ -82,7 +84,6 @@ def test_layers_key_menu_is_a_titled_box_with_a_shortcut_per_line(open_page):
 
 
 def test_esc_closes_each_layer_in_the_gallery_and_the_focus_goes_back():
-    from tuitela import AppKeys, demo
     from tuitela.testing import Tester
 
     section = next(i for i, p in enumerate(demo.PAGES) if p.name == "Layers")
@@ -94,18 +95,19 @@ def test_esc_closes_each_layer_in_the_gallery_and_the_focus_goes_back():
         assert t.app.model.states[section].over == "" and t.focus == ("states", section, layer)
 
 
-def test_shell_header_has_its_slots_and_the_sidebar_pins_items_at_the_bottom(open_page):
+def test_shell_toolbar_is_over_the_page_and_the_sidebar_pins_items_at_the_bottom(open_page):
     t = open_page(shell.PAGE)
     lines = t.screen().split("\n")
-    bar = next(line for line in lines if "Engine active" in line)
-    assert bar.index("◧ ← → Home") < bar.index("Search or call") < bar.index("ctrl+k") < bar.index("● Engine active")
+    assert "File  View  Go" in next(line for line in lines if line.strip())
+    bar = next(line for line in lines if "◧" in line)
+    assert bar.index("◧ │ ← → Acme › Home") < bar.index("Search or call") < bar.index("ctrl+k") < bar.index("♪ 2")
     rows = [y for y, line in enumerate(lines) if "Contacts" in line or "Settings" in line]
     assert rows[1] - rows[0] > 1  # free rows between the places and the pinned items
 
 
 def test_shell_places_open_and_back_and_forward_walk_the_trail(open_page):
     t = open_page(shell.PAGE)
-    t.click(text="History").press("enter")  # a click marks the row, enter opens it
+    t.click(text="History")
     assert "trail: Home › History" in t.screen()
     t.click(text="←")
     assert "trail: Home › History" not in t.screen() and "trail: Home" in t.screen()
@@ -118,7 +120,30 @@ def test_shell_search_key_is_kept_while_the_field_has_the_focus_and_the_bell_cle
     t.press("ctrl+k").type("ana")
     assert "search: ana" in t.screen()
     t.press("ctrl+b")  # kept too: the field does not take it
-    assert "Platform" not in t.screen()
+    assert "PLATFORM" not in t.screen()
+    assert all(row in t.screen() for icon in shell.PLACES.values() for row in icon.split("\n"))  # folded to icons
     assert "♪ 2" in t.screen()
     t.click(text="♪ 2")
     assert "♪ 2" not in t.screen()
+
+
+def test_shell_menu_bar_the_path_and_the_icons_open_places(open_page):
+    t = open_page(shell.PAGE)
+    t.click(text="File").press("enter")  # its first item
+    assert t.model.place == "Settings"
+    t.click(text="Acme")
+    assert t.model.place == "Home"
+    t.click(text="View").click(text="Sidebar")
+    assert not t.model.sidebar
+    t.click(text=shell.PLACES["Contacts"].split("\n")[1])
+    assert t.model.place == "Contacts"
+
+
+@pytest.mark.parametrize("size", [(80, 24), (100, 30), (120, 40)])
+def test_shell_toolbar_keeps_the_field_and_the_bell_on_a_narrow_terminal(size):
+    section = next(i for i, p in enumerate(demo.PAGES) if p.name == "Shell")
+    t = Tester(App(demo.Demo().go(section), demo.update, demo.view, keys=AppKeys(quit=())), size)
+    bars = [line for line in t.screen().split("\n") if "♪ 2" in line]
+    assert len(bars) == 1 and "◧ │ ← →" in bars[0] and "⌕ Sear" in bars[0]
+    t.press("enter", "ctrl+k").type("ana")
+    assert t.model.states[section].query.value == "ana" and "⌕ ana" in t.screen()
