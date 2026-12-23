@@ -4,6 +4,9 @@ All notable changes to tuitela. Versions follow [Semantic Versioning](https://se
 change in any minor version.
 
 ## [Unreleased]
+
+## [0.3.11] - 2026-12-23
+
 ### Added
 - Eight layouts for a whole screen: sidebar, list and detail, workbench, dashboard, chat, board, steps and reading,
   each with its narrow form. The demo shows them live on the Layouts page, and the skill has their code to copy.
@@ -36,6 +39,8 @@ change in any minor version.
 - Chat: a question lists its options with what the marked one means, and takes several answers when it should; the
   arguments of a tool read as text (`ctrl+r` shows them whole); without a key the message you typed stays in the
   field; the header shows the mode and the thinking level; Sonnet and Opus are the 5.6 ones.
+- The `chat` dependency group, used only by the chat example, installs on Python 3.12 or newer, which the example
+  needs. On Python 3.10 it brought a `pydantic-ai-harness` with a known vulnerability (CVE-2026-114386).
 
 ### Fixed
 - `fuzzy_filter` and the finder: a path typed whole comes first; a longer one with the same letters could win.
