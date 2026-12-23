@@ -5,10 +5,11 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-23
+
 ### Added
 - A skill for AI coding agents that write apps with tuitela, in `skills/tuitela/`: which widget, layout or effect to
   use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add oornnery/tuitela`.
-
 - `Finder` and `fx.find`: `ListGroup` headers among the items, as in a `List`. They show until something is typed.
 
 ### Changed
