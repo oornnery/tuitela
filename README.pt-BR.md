@@ -53,6 +53,13 @@ uv sync              # ou: pip install .
 uv run tuitela       # o demo
 ```
 
+Se um agente de IA escreve o seu app, dê a ele a [skill da tuitela](skills/tuitela/SKILL.md): qual widget, layout ou
+efeito usar em cada caso, os padrões que a biblioteca espera e os erros a evitar.
+
+```bash
+npx skills add oornnery/tuitela
+```
+
 ## Um primeiro app
 
 `examples/counter.py`:

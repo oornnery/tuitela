@@ -28,6 +28,7 @@ examples/             counter, todo, pomodoro, countdown, explorer, monitor, edi
                       inline, stress, snake, merge, blocks, chat (the chat needs the `chat` dependency group)
 tests/                mirrors the package; snapshots in tests/snapshots/
 docs/                 the gallery (README.md), the reference (one file per demo group) and their images
+skills/tuitela/       the skill for agents that write apps with tuitela (`npx skills add oornnery/tuitela`)
 ```
 
 ## Conventions
@@ -165,3 +166,5 @@ uvx complexipy@9.0.0 -q                                # no function harder to r
   when asked.
 - A user-facing change updates `README.md`, `README.pt-BR.md` (the same content in Brazilian Portuguese; code
   stays in English) and `CHANGELOG.md` in the same commit. New README code must run.
+- A new widget, effect or pattern, or a renamed one, also updates `skills/tuitela/` (its code and names are tested in
+  `tests/docs/test_skill.py`).
