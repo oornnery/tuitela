@@ -5,6 +5,10 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Changed
+- The gallery: each group of the menu has an icon, and `ctrl+b` (or `◧`) folds the menu to its icons instead of hiding
+  it. A house at the top goes back to the first page.
+
 ## [0.3.9] - 2026-12-23
 
 ### Added

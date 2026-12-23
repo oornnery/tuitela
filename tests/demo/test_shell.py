@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo, look
 from tuitela.testing import Tester
 
@@ -195,7 +197,7 @@ def test_back_and_forward_walk_the_pages_opened_and_moving_in_the_menu_leaves_no
     assert t.model.page.name == "Screens"
 
 
-def test_ctrl_b_hides_the_menu_and_gives_the_focus_to_the_page_and_f6_brings_it_back():
+def test_ctrl_b_folds_the_menu_and_gives_the_focus_to_the_page_and_f6_brings_it_back():
     t = gallery("Drag and drop").press("ctrl+b")
     assert "› Drag and drop" not in t.screen() and t.focus[:2] == ("states", section_of("Drag and drop"))
     t.press("f6")
@@ -209,3 +211,35 @@ def test_the_actions_pinned_under_the_menu_run_on_one_click_and_leave_a_short_te
     assert t.dialog is not None and "Look" in t.screen()
     t.press("esc").resize(SIZE[0], demo.app.PINNED_ROWS - 1)
     assert "Theme " not in t.screen() and "› Text" in t.screen()
+
+
+def test_the_folded_menu_keeps_an_icon_for_each_group_and_action():
+    t = gallery("Text").press("ctrl+b")
+    screen = t.screen()
+    assert all(icon in screen for icon in (*demo.app.GROUP_ICONS.values(), *demo.app.PINNED.values()))
+    assert "BASICS" not in screen and "Text ·" in screen  # the page has the room
+    t.click(("group", "Data"))
+    first = next(p for p in demo.PAGES if p.group == "Data")
+    assert t.model.page is first and not t.model.sidebar
+    t.click(("group", "Data"))
+    assert t.model.page is first
+    t.click(("pinned", "Look"))
+    assert t.dialog is not None and "Look" in t.screen()
+
+
+def test_the_house_goes_to_the_first_page_from_the_open_and_the_folded_menu():
+    assert gallery("Screens").click("home").model.section == 0
+    t = gallery("Screens").press("ctrl+b").click("home")
+    assert t.model.section == 0 and not t.model.sidebar
+
+
+def test_every_group_has_an_icon():
+    assert tuple(demo.app.GROUP_ICONS) == demo.app.GROUPS
+
+
+@pytest.mark.parametrize("rows", [20, 24, 28, 30, 32, 36])
+def test_the_marked_page_is_always_on_screen(rows):
+    t = gallery().resize(SIZE[0], rows)
+    for page in demo.PAGES:
+        assert f"› {page.name}"[:12] in t.screen(), page.name
+        t.press("down")
