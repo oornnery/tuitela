@@ -264,8 +264,44 @@ def test_diagrams_built_in_code_are_drawn_by_their_own_views(open_page):
     t.press("f2")  # the fourth: a Sequence, drawn by SequenceView
     assert diagrams.NAMES[t.model.sample] == "Sequence()" and "runs in a thread" in t.screen()
     assert t.model.selected is None
-    t.press("f2")
+    t.press("f2", "f2")
     assert t.model.sample == 0 and "Ready?" in t.screen()  # and around to the first
+
+
+def test_every_step_of_the_ladder_opens_its_message(open_page):
+    t = open_page(diagrams.PAGE)
+    t.press("f2", "f2", "f2", "f2")
+    assert t.model.ladder and "═▶" in t.screen() and "DTMF 5" in t.screen()
+    t.click(text="DTMF 5")
+    assert t.model.step == 7 and "INFO sip:bob@10.0.0.3" in t.screen() and "Signal=5" in t.screen()
+    assert len(t.model.messages) == len(t.model.calls.steps)
+    for step in range(6, -1, -1):  # each message whole in its panel
+        t.press("up")
+        assert t.model.step == step
+        assert all(line in t.screen() for line in t.model.messages[step].splitlines())
+        assert all(address in t.screen().splitlines()[6] for address in ("10.0.0.1", "10.0.0.2", "10.0.0.3"))
+
+
+def test_the_ladder_follows_the_digits_it_sends(open_page):
+    t = open_page(diagrams.PAGE)
+    t.press("f2", "f2", "f2", "f2", "tab", "up", "m", "m")  # on the last step: the mark goes along
+    assert t.model.step == len(t.model.calls.steps) - 1 == 12
+    assert "+11.008" in t.screen() and "CSeq: 4 INFO" in t.screen()
+    t.press("up")
+    assert "Signal=2" in t.screen()
+    t.press("f2")
+    assert t.model.step is None
+
+
+def test_the_message_goes_to_the_other_side_of_the_ladder(open_page):
+    t = open_page(diagrams.PAGE)
+    t.press("f2", "f2", "f2", "f2", "tab", "up")
+    title = next(line for line in t.screen().splitlines() if "SequenceView" in line)
+    assert title.index("message") < title.index("SequenceView")
+    t.press("s", "up")  # the ladder keeps the focus
+    title = next(line for line in t.screen().splitlines() if "SequenceView" in line)
+    assert title.index("message") > title.index("SequenceView")
+    assert t.model.step == 7 and "Signal=5" in t.screen()
 
 
 def test_nodes_each_kind_of_change_has_its_own_callback(open_page):

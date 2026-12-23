@@ -244,7 +244,7 @@ Where each name of the public API is shown:
 | `Tween` | [Animations](visual.md#animations) |
 | `unmask` | [Fields](input.md#fields) |
 | `Update` | [Sub-models](app.md#sub-models) |
-| `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Selection](app.md#selection) |
+| `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Diagrams](visual.md#diagrams) · [Selection](app.md#selection) |
 | `Wire` | [Node editor](visual.md#node-editor) |
 | `Wrap` | [Layout extras](basics.md#layout-extras) · [Settings](app.md#settings) |
 

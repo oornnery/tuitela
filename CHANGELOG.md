@@ -5,6 +5,29 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- `SequenceView` as a call ladder, all of it optional (a sequence without it is drawn as before):
+  - `aside=` on `message`, `reply` and `note` (and `SequenceStep`): a short text at the left of the step, such as
+    "+0.213". The column takes room only when some step has one.
+  - `style=` on the same: the color of the step's text and arrow, a theme token or a `Style`.
+  - `Sequence.stream(a, b, text)`: a two-way line (`◀═══▶`) between two participants.
+  - `SequenceView(selected_step=m.step, on_pick_step=show)`: ↑/↓, a click and enter call `show(m, index)`, the index in
+    `Sequence.steps`; the marked step is highlighted. Participants are still picked with `on_pick`.
+  - `SequenceView(gap=1)`: blank rows above each step, inside the highlight of the marked one.
+  - `SequenceView(sticky=True)`: the participants stay at the top of the `Viewport` while the steps scroll.
+  - `Sequence.detail("Alice", "192.0.2.1")`: a second line in the box of a participant.
+- A `Viewport` that scrolls by itself keeps the marked step of a `SequenceView` in view. A widget of your own gets the
+  same by returning the part it marks from `Widget.spot(rect)`.
+- `Code(text, "http")`, or `"sip"`: colors for HTTP and SIP messages (start line, headers and body).
+
+### Changed
+- `SequenceView`: the boxes of the participants have the border of the library (`look.border`, square by default), as
+  a `Panel` does; they were always rounded.
+- `SequenceView` draws only the steps on screen, and adding a step no longer checks the ones before it. With 5000 steps
+  a frame takes 2 ms instead of 130, and an append 0.07 ms instead of 2.
+- `Viewport`: a widget taller than the window that takes the focus while it fills it stays where it was scrolled;
+  before, the window jumped to its top.
+
 ## [0.3.9] - 2026-12-23
 
 ### Added

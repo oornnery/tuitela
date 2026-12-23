@@ -114,6 +114,8 @@ Override only when needed:
 - `wired()`: when the App routes messages to it (default: it has a state or a callback).
 - `adopt(state)`: take the state the App keeps for this widget when it is not in the model (plain items, as
   `List` and `Viewport` do).
+- `spot(rect)`: the part of it that a `Viewport` around it keeps in view, as `SequenceView` does with its marked
+  step.
 - `super().__init__(..., focusable=False)`: for scrollers that take the wheel but never the focus.
 - A widget drawn inside another one (a form's field, a dialog's button) is drawn with `.pin(focused)`: it shows
   that look and the App leaves it out of its focus and routing.

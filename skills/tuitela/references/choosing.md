@@ -12,6 +12,7 @@ Names come from `tuitela`; effects and dialogs from `fx` (`from tuitela import f
 | `List`, `Table`, `Tree` whose marked row you read or move | `ListState`, `TableState`, `TreeState` | by itself |
 | `Select`, `Tags`, `Calendar`, `Form`, `Finder`, `Log`, `Terminal`... | its own state (`SelectState`...) | by itself |
 | `Checkbox`, `Switch`, `Slider`, `RadioGroup`, `Tabs`, `Paginator` | `bool`, `int`, `float` or `str` | you set it in `on_change` |
+| `SequenceView` with `selected_step=` | `int`, nothing while no step is marked | you set it in `on_pick_step` |
 
 A widget over a plain value with no `on_change` never changes: that is the usual cause of "the checkbox does
 nothing".
@@ -45,6 +46,7 @@ nothing".
 | lines that keep arriving | `Log` with `LogState`; `LogHandler` for the `logging` module |
 | formatted text | `Markdown`; `Code` for source; `Diff` for changes |
 | a Python value or an exception | `Pretty`, `Traceback` |
+| calls or messages between parties, in order | `SequenceView` with `aside=` for times; when it grows, `sticky=True` and a `Viewport(anchor="bottom")` around it |
 | long content of any kind | `Viewport` around it |
 | a part to hide | `Collapsible` |
 | a trend in one line | `Sparkline` |

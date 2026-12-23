@@ -291,7 +291,7 @@ App(Note(), layout_view).run()
 - `Box` adds a border, padding, a title on the top border and a subtitle on the bottom one
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` is a box whose border lights up when the focus is
   inside. `style="on $surface"` fills it with a color.
-- `Viewport` scrolls its child and follows the focused widget.
+- `Viewport` scrolls its child and follows the focused widget (and the step marked in a `SequenceView`).
 - `SplitPane(menu, page, ratio=0.2, maximum=0.4)` puts a divider between two panes, dragged with the mouse or
   moved with ctrl+←/→; `minimum` and `maximum` say how far it goes.
 - `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` and `Tooltip` cover the rest.
@@ -997,7 +997,12 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 - `Canvas`, `Plot`; `Image` (PNG, GIF, PPM, SVG; `protocol="auto"`, "blocks", "kitty", "sixel" or "iterm2"), `Bitmap`,
   `Pixels`;
   `QRCode`.
-- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
+- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`. A sequence is also a call
+  ladder: `message`, `reply`, `note` and `stream` (a two-way line) take `aside="+0.213"` and `style=`, and
+  `SequenceView(calls, selected_step=m.step, on_pick_step=show)` marks a step with ↑/↓ or a click. Inside
+  `Viewport(..., anchor="bottom")` it follows a ladder that grows and keeps the marked step in view;
+  `sticky=True` keeps the participants on top, `gap=1` puts a blank row above each step and
+  `calls.detail("Alice", "10.0.0.1")` a second line in a participant's box.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
 **Terminal**

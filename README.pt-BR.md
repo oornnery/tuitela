@@ -291,7 +291,7 @@ App(Note(), layout_view).run()
 - `Box` põe borda, padding, um título na borda de cima e um subtítulo na de baixo
   (`Panel(rows, title="Files", subtitle="9 of 459")`); `Panel` é uma caixa cuja borda acende quando o foco está
   dentro. `style="on $surface"` preenche a caixa com uma cor.
-- `Viewport` rola o filho e acompanha o widget focado.
+- `Viewport` rola o filho e acompanha o widget focado (e o passo marcado em um `SequenceView`).
 - `SplitPane(menu, page, ratio=0.2, maximum=0.4)` põe um divisor entre dois painéis, arrastado com o mouse ou
   movido com ctrl+←/→; `minimum` e `maximum` dizem até onde ele vai.
 - `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` e `Tooltip` cobrem o resto.
@@ -1005,7 +1005,12 @@ código.
 - `Canvas`, `Plot`; `Image` (PNG, GIF, PPM, SVG; `protocol="auto"`, "blocks", "kitty", "sixel" ou "iterm2"), `Bitmap`,
   `Pixels`;
   `QRCode`.
-- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`.
+- `Diagram`, `Graph`, `GraphNode`, `GraphEdge`, `GraphView`, `Sequence`, `SequenceView`. Uma sequência também é uma
+  escada de chamada: `message`, `reply`, `note` e `stream` (uma linha de mão dupla) aceitam `aside="+0.213"` e `style=`,
+  e `SequenceView(calls, selected_step=m.step, on_pick_step=show)` marca um passo com ↑/↓ ou um clique. Dentro de
+  `Viewport(..., anchor="bottom")` ela acompanha a escada que cresce e mantém o passo marcado visível;
+  `sticky=True` mantém os participantes no topo, `gap=1` põe uma linha em branco acima de cada passo e
+  `calls.detail("Alice", "10.0.0.1")` uma segunda linha na caixa do participante.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
 **Terminal**

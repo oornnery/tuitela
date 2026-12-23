@@ -53,6 +53,7 @@ class Language:
     comment: str = "#"
     decorators: bool = False
     directives: bool = False  # preprocessor lines: #include, #define...
+    headers: bool = False  # a start line, `Name: value` headers and a `name=value` body, instead of code
 
 
 def _words(s: str) -> frozenset[str]:
@@ -141,10 +142,18 @@ LANGUAGES: dict[str, Language] = {
     ),
     "json": Language(frozenset(), constants=_words("true false null")),
     "toml": Language(frozenset(), constants=_words("true false")),
+    "http": Language(frozenset(), headers=True),
 }
 _ALIASES = {"py": "python", "js": "javascript", "ts": "javascript", "typescript": "javascript", "rs": "rust",
             "golang": "go", "sh": "bash", "shell": "bash", "zsh": "bash", "h": "c", "c++": "cpp", "cc": "cpp",
-            "cxx": "cpp", "hpp": "cpp", "hh": "cpp", "yml": "yaml", "postgres": "sql", "sqlite": "sql", "mysql": "sql"}
+            "cxx": "cpp", "hpp": "cpp", "hh": "cpp", "yml": "yaml", "postgres": "sql", "sqlite": "sql", "mysql": "sql",
+            "sip": "http"}
+_MESSAGE = re.compile("|".join((  # HTTP and SIP messages; the groups are names of STYLES
+    r"(?P<keyword>^[A-Z]+(?=\s+\S+\s+(?:HTTP|SIP)/\d))",  # the method
+    r"(?P<directive>\b(?:HTTP|SIP)/\d(?:\.\d)?(?:/[A-Z]+)?)",  # the version, with the transport in a Via
+    r"(?P<func>^[\w-]+(?=[:=]))",  # the name of a header, or of a line of the body
+    r"(?P<string><[^>]*>?|\"[^\"]*\"?|\b(?:sips?:|https?://)[^\s;,]+)",
+    r"(?P<number>\b\d+(?:\.\d+)*\b)")))
 
 
 def language(name: str | None) -> Language | None:
@@ -156,6 +165,8 @@ def language(name: str | None) -> Language | None:
 
 @lru_cache(maxsize=16)
 def _pattern(lang: Language) -> re.Pattern:
+    if lang.headers:
+        return _MESSAGE
     comment = re.escape(lang.comment)
     parts = [
         rf"(?P<comment>{comment}.*$)",

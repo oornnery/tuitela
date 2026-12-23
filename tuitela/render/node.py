@@ -329,6 +329,11 @@ class Widget(Node):
         if type(state) is type(self.state):
             self.state = state
 
+    def spot(self, rect: Rect) -> Rect | None:
+        """The part a `Viewport` around the widget keeps in view, with the widget drawn in `rect` (the marked step
+        of a ladder); None: the widget as a whole, when it takes the focus."""
+        return None
+
     def handles(self, msg: Any) -> bool:
         """True when the widget takes `msg` (a key, paste, click or wheel), before the app's shortcuts.
         The App sets `state` to the current one (from the model) before it asks."""
