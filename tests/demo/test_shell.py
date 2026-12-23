@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tuitela import App, AppKeys, Click, Key, MouseMove, Release, demo, look
 from tuitela.testing import Tester
 
@@ -20,6 +22,11 @@ def gallery(name: str = "Text") -> Tester:
 
 def open_page(name: str) -> Tester:
     return gallery(name).press(demo.app.FOCUS_KEY)
+
+
+def marked(t: Tester, name: str) -> bool:
+    """The page is the marked one in the open menu (the path over the page also has its name)."""
+    return any(f"› {name}"[:12] in line[:30] for line in t.screen().splitlines())
 
 
 def click_text(t: Tester, text: str) -> Tester:
@@ -123,7 +130,7 @@ def test_the_wheel_scrolls_the_menu_and_a_key_makes_it_follow_again():
     t.scroll(3, ("nav", 0))
     assert t.screen() != before and t.model.page.name == "Text"
     t.press("down")
-    assert "› Layout" in t.screen()
+    assert marked(t, "Layout")
 
 
 def test_dragging_the_divider_resizes_the_menu():
@@ -147,7 +154,7 @@ def test_the_menu_never_takes_more_than_its_share_of_the_width():
     assert "Text ·" in t.screen()  # the page still has room for its title
     x = divider_x(t)
     t.send(Click(x, 5)).send(MouseMove(0, 5, "left")).send(Release(0, 5))
-    assert divider_x(t) >= SIZE[0] * demo.app.SIDEBAR_LIMITS[0] - 4 and "› Text" in t.screen()
+    assert divider_x(t) >= SIZE[0] * demo.app.SIDEBAR_LIMITS[0] - 4 and marked(t, "Text")
 
 
 def test_searchable_page_search_closes_on_enter_and_clears_on_esc():
@@ -195,11 +202,11 @@ def test_back_and_forward_walk_the_pages_opened_and_moving_in_the_menu_leaves_no
     assert t.model.page.name == "Screens"
 
 
-def test_ctrl_b_hides_the_menu_and_gives_the_focus_to_the_page_and_f6_brings_it_back():
+def test_ctrl_b_folds_the_menu_and_gives_the_focus_to_the_page_and_f6_brings_it_back():
     t = gallery("Drag and drop").press("ctrl+b")
-    assert "› Drag and drop" not in t.screen() and t.focus[:2] == ("states", section_of("Drag and drop"))
+    assert not marked(t, "Drag and drop") and t.focus[:2] == ("states", section_of("Drag and drop"))
     t.press("f6")
-    assert "› Drag and drop" in t.screen() and t.focus == (demo.app.MENU,)
+    assert marked(t, "Drag and drop") and t.focus == (demo.app.MENU,)
     t.click("◧")
     assert not t.model.sidebar
 
@@ -208,4 +215,84 @@ def test_the_actions_pinned_under_the_menu_run_on_one_click_and_leave_a_short_te
     t = gallery().click(("pinned", "Look"))
     assert t.dialog is not None and "Look" in t.screen()
     t.press("esc").resize(SIZE[0], demo.app.PINNED_ROWS - 1)
-    assert "Theme " not in t.screen() and "› Text" in t.screen()
+    assert "Theme " not in t.screen() and marked(t, "Text")
+
+
+def test_the_folded_menu_keeps_an_icon_for_each_group_and_action():
+    t = gallery("Text").press("ctrl+b")
+    screen = t.screen()
+    assert all(row in screen for rows in demo.app.BIG_ICONS.values() for row in rows)
+    assert "BASICS" not in screen and "Text ·" in screen  # the page has the room
+    t.click(("group", "Data"))
+    first = next(p for p in demo.PAGES if p.group == "Data")
+    assert t.model.page is first and not t.model.sidebar
+    t.click(("group", "Data"))
+    assert t.model.page is first
+    t.click(("pinned", "Look"))
+    assert t.dialog is not None and "Look" in t.screen()
+
+
+@pytest.mark.parametrize("rows", [demo.app.BIG_ROWS, demo.app.PINNED_ROWS, demo.app.BIG_ACTION_ROWS])
+def test_the_large_icons_fit_from_the_rows_they_start_at(rows):
+    t = gallery("Text").press("ctrl+b").resize(SIZE[0], rows)
+    menu = [line[:12] for line in t.screen().splitlines()]
+    assert all(any(row in line for line in menu) for name in demo.app.GROUPS for row in demo.app.BIG_ICONS[name])
+    if rows >= demo.app.PINNED_ROWS:
+        last = demo.app.BIG_ICONS["Help"][1] if rows >= demo.app.BIG_ACTION_ROWS else demo.app.PINNED["Help"]
+        assert last in menu[-4]  # over the border, the blank row and the footer
+
+
+def test_the_look_dialog_sets_the_size_of_the_icons():
+    t = gallery("Text").press("ctrl+b", demo.app.LOOK_KEY)
+    t.press(*["down"] * len(demo.app.LOOK_ROWS), "right", "esc")
+    assert t.model.icons == "small"
+    screen = t.screen()
+    assert all(icon in screen for icon in (*demo.app.GROUP_ICONS.values(), *demo.app.PINNED.values()))
+
+
+def test_the_mark_goes_to_the_first_page_from_the_open_and_the_folded_menu():
+    assert gallery("Screens").click("home").model.section == 0
+    t = gallery("Screens").press("ctrl+b").click("home")
+    assert t.model.section == 0 and not t.model.sidebar
+
+
+def test_the_menu_bar_opens_its_menus_and_runs_an_item():
+    t = click_text(gallery(), "File")
+    assert "Save an SVG" in t.screen()
+    click_text(t, "Quit")
+    assert t.dialog is not None
+    t.press("esc", "esc")  # the question, then the bar
+    assert t.focus == (demo.app.MENU,)
+    click_text(click_text(t, "View"), "Theme  ")
+    assert t.dialog is not None
+    t.press("esc")
+    assert t.focus == (demo.app.MENU,)
+    click_text(click_text(t, "View"), "Fold the menu")
+    assert not t.model.sidebar
+    t = gallery("Screens").click("home")
+    click_text(click_text(t, "Go"), "Back")
+    assert t.model.page.name == "Screens"
+    click_text(click_text(t, "Go"), "Home")
+    assert t.model.section == 0
+
+
+def test_the_path_over_the_page_goes_to_its_group_and_to_the_first_page():
+    t = gallery("Screens")
+    assert "tuitela › App › Screens" in t.screen()
+    t.click(text="App ›")
+    assert t.model.page is next(p for p in demo.PAGES if p.group == "App")
+    t.click(text="tuitela ›")
+    assert t.model.section == 0
+
+
+def test_every_group_has_an_icon():
+    assert tuple(demo.app.GROUP_ICONS) == demo.app.GROUPS
+    assert set(demo.app.BIG_ICONS) == {*demo.app.GROUPS, *demo.app.PINNED}
+
+
+@pytest.mark.parametrize("rows", [20, 24, 28, 30, 32, 36])
+def test_the_marked_page_is_always_on_screen(rows):
+    t = gallery().resize(SIZE[0], rows)
+    for page in demo.PAGES:
+        assert marked(t, page.name), page.name
+        t.press("down")

@@ -27,6 +27,21 @@ change in any minor version.
   a frame takes 2 ms instead of 130, and an append 0.07 ms instead of 2.
 - `Viewport`: a widget taller than the window that takes the focus while it fills it stays where it was scrolled;
   before, the window jumped to its top.
+||||||| 44b8b8b
+- The gallery: each group of the menu has an icon, and `ctrl+b` (or `◧`) folds the menu to its icons instead of hiding
+  it. A bar at the top has the File, View, Go and Help menus, the menu starts with the name, and a toolbar over the
+  page has the fold, back and forward buttons, the path of the page (each part is a link) and the search. The
+  icons are two rows high; `Icons` in its Look dialog makes them one. The Shell page shows how to
+  build the same frame.
+- Typing in a huge text no longer copies it: in a 10 MB file a key takes under 1 ms in `TextArea` and about 1 ms in the
+  insert mode of `ModalEditor`, from 8 and 6 ms. `Field.value` is still a `str`, put together when it is read;
+  `Field.content` is the same text without that cost, for code that runs on every key.
+- `wrap=True` in `TextArea` and `ModalEditor`: an edit of a huge line wraps again only the rows from the edit to the end
+  of the screen (1 MB in one line with accents: from 185 ms per key to about 2 ms).
+
+### Fixed
+- `wrap=True`: a wide character after a row that starts with a space no longer goes past the width.
+- `ModalEditor(wrap=True)`: a selected line break shows on the last row too.
 
 ## [0.3.9] - 2026-12-23
 

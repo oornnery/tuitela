@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import re
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -12,6 +13,7 @@ from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from .keys import Paste
+from .patched import Content, patched
 
 if TYPE_CHECKING:  # the type checker knows typing_extensions; at runtime it is not a dependency
     from typing_extensions import dataclass_transform
@@ -113,7 +115,7 @@ def _is_word(ch: str) -> bool:
     return ch.isalnum() or ch == "_"
 
 
-def _word_left(text: str, i: int) -> int:
+def _word_left(text: Content, i: int) -> int:
     while i > 0 and not _is_word(text[i - 1]):
         i -= 1
     while i > 0 and _is_word(text[i - 1]):
@@ -121,7 +123,7 @@ def _word_left(text: str, i: int) -> int:
     return i
 
 
-def _word_right(text: str, i: int) -> int:
+def _word_right(text: Content, i: int) -> int:
     while i < len(text) and not _is_word(text[i]):
         i += 1
     while i < len(text) and _is_word(text[i]):
@@ -129,7 +131,7 @@ def _word_right(text: str, i: int) -> int:
     return i
 
 
-def line_bounds(text: str, i: int) -> tuple[int, int]:
+def line_bounds(text: Content, i: int) -> tuple[int, int]:
     start = text.rfind("\n", 0, i) + 1
     end = text.find("\n", i)
     return start, len(text) if end < 0 else end
@@ -137,7 +139,8 @@ def line_bounds(text: str, i: int) -> tuple[int, int]:
 
 LINE_BLOCK = 4096  # characters per block of a `Lines` index
 LINES_KEPT = 8  # texts whose `Lines` stay cached (a few editors and their last versions)
-LINES_CACHED_FROM = 1 << 14  # shorter texts are indexed again on each call: cheap, and they never push out a big one
+LINES_CACHED_FROM = 1 << 14  # shorter texts are indexed (and copied) on each call: cheap, and never push out a big one
+WRAPS_KEPT = 8  # wrapped long lines whose rows an index keeps
 
 
 class Lines:
@@ -152,11 +155,14 @@ class Lines:
     The text is cut in blocks of about LINE_BLOCK characters with the line breaks before each one, so a lookup
     scans one block (in C) instead of the text. `Field` edits carry the index over to the new text by recounting
     only the blocks the edit touched.
+
+    `wraps` holds what the widgets that wrap know of the long lines, by (line start, width): where the rows start,
+    from the line's start as far as they needed (`tuitela.widgets.input.wrap`). An edit keeps the rows before it.
     """
 
-    __slots__ = ("before", "count", "edges", "text")
+    __slots__ = ("before", "count", "edges", "text", "wraps")
 
-    def __init__(self, text: str, edges: list[int] | None = None, before: list[int] | None = None) -> None:
+    def __init__(self, text: Content, edges: list[int] | None = None, before: list[int] | None = None) -> None:
         self.text = text
         if edges is None or before is None:
             edges = [*_blocks(0, len(text)), len(text)]
@@ -164,6 +170,7 @@ class Lines:
         self.edges = edges  # where each block starts, then the text's length
         self.before = before  # line breaks before each block, then in the whole text
         self.count = before[-1] + 1
+        self.wraps: dict[tuple[int, int], list[int]] = {}
 
     def line_of(self, i: int) -> int:
         i = clamp(i, 0, len(self.text))
@@ -175,10 +182,10 @@ class Lines:
         if n == 0:
             return 0
         block = bisect_left(self.before, n) - 1  # the block holding line break number n
-        i = self.edges[block] - 1
+        text, i = self.text[self.edges[block] : self.edges[block + 1]], -1
         for _ in range(n - self.before[block]):
-            i = self.text.find("\n", i + 1)
-        return i + 1
+            i = text.find("\n", i + 1)
+        return self.edges[block] + i + 1
 
     def window(self, first: int, end: int) -> list[str]:
         """Lines `first` to `end - 1` (clamped to the text)."""
@@ -188,7 +195,19 @@ class Lines:
         stop = self.start(end) - 1 if end < self.count else len(self.text)
         return self.text[self.start(first) : stop].split("\n")
 
-    def edited(self, start: int, end: int, inserted: str, text: str) -> Lines:
+    def spans(self, first: int, end: int) -> Iterator[tuple[int, int]]:
+        """Where lines `first` to `end - 1` (clamped to the text) start and end, without copying them."""
+        at, n, end = self.start(first), max(0, first), min(end, self.count)
+        while n < end:
+            sizes = [len(line) for line in self.text[at : at + LINE_BLOCK].split("\n")[:-1]]
+            if not sizes:  # a long line, or the last one
+                sizes = [(self.start(n + 1) - 1 if n + 1 < self.count else len(self.text)) - at]
+            for size in sizes[: end - n]:
+                yield at, at + size
+                at += size + 1
+            n += len(sizes)
+
+    def edited(self, start: int, end: int, inserted: str, text: Content) -> Lines:
         """The index of `text`: this text with [start, end) replaced by `inserted`. Only the blocks from the one
         holding `start` to the one holding `end` are cut and counted again; the next ones move by the change."""
         delta = len(inserted) - (end - start)
@@ -197,9 +216,21 @@ class Lines:
         edges = _blocks(lo, hi)
         breaks = _breaks(text, [*edges, hi])
         moved = sum(breaks) - (self.before[b + 1] - self.before[a])  # line breaks added (or removed, < 0)
-        return Lines(text, [*self.edges[:a], *edges, *(e + delta for e in self.edges[b + 1 :])],
-                     [*self.before[:a], *accumulate(breaks, initial=self.before[a]),
-                      *(n + moved for n in self.before[b + 2 :])])
+        new = Lines(text, [*self.edges[:a], *edges, *(e + delta for e in self.edges[b + 1 :])],
+                    [*self.before[:a], *accumulate(breaks, initial=self.before[a]),
+                     *(n + moved for n in self.before[b + 2 :])])
+        for (line, width), rows in self.wraps.items():
+            if line <= start:  # a row's start depends on the text up to the next one's
+                new.wraps[line, width] = rows[: max(1, bisect_left(rows, start - line) - 1)]
+            elif end < line:  # with its line break: still a line, moved
+                new.wraps[line + delta, width] = rows
+        return new
+
+    def joined(self) -> Lines:
+        """This index for the same text as one str."""
+        new = Lines(str(self.text), self.edges, self.before)
+        new.wraps = self.wraps
+        return new
 
     def _block(self, i: int) -> int:
         """The block holding character i (the last block for the end of the text)."""
@@ -211,7 +242,7 @@ def _blocks(lo: int, hi: int) -> list[int]:
     return list(range(lo, hi, LINE_BLOCK)) or [lo]
 
 
-def _breaks(text: str, edges: list[int]) -> list[int]:
+def _breaks(text: Content, edges: list[int]) -> list[int]:
     """Line breaks in each block (`edges`: the block starts, then the end of the last one)."""
     return [text.count("\n", a, b) for a, b in pairwise(edges)]
 
@@ -219,7 +250,7 @@ def _breaks(text: str, edges: list[int]) -> list[int]:
 _lines: dict[int, Lines] = {}
 
 
-def lines_of(text: str) -> Lines:
+def lines_of(text: Content) -> Lines:
     """The `Lines` of `text`. A big one is cached by identity: an unchanged text (the same str through every frame
     and every state copy) is indexed once."""
     if len(text) < LINES_CACHED_FROM:
@@ -236,10 +267,12 @@ def _keep(lines: Lines) -> Lines:
     return lines
 
 
-def _spliced(value: str, start: int, end: int, text: str) -> str:
-    """`value` with [start, end) replaced by `text`. An indexed big text (an editor's) gets its line index carried
-    over to the new text cheaply."""
-    out = value[:start] + text + value[end:]
+def _spliced(value: Content, start: int, end: int, text: str) -> Content:
+    """`value` with [start, end) replaced by `text`; a big one is not copied (`Patched`). An indexed big text (an
+    editor's) gets its line index carried over to the new text cheaply."""
+    if len(value) - (end - start) + len(text) < LINES_CACHED_FROM:
+        return value[:start] + text + value[end:]
+    out = patched(value, start, end, text)
     indexed = _lines.get(id(value))
     if indexed is not None:
         _keep(indexed.edited(start, end, text, out))
@@ -280,9 +313,13 @@ class Field(Model):
 
     The history (`undo_stack`, `redo_stack`, `typing`) is not compared: two fields with the
     same text, cursor and selection are equal, whether typed or created ready.
+
+    `value` is always a str. In a big text an edit does not copy it: the new `value` is put together when it is
+    read. `content` is the text without that cost, for code that runs on every key or frame: it has only the length,
+    slices and one-character searches of a str (`tuitela.core.patched`).
     """
 
-    value: str = ""
+    value: str = field(default_factory=str)  # no default in the class: a missing one is joined by __getattr__
     cursor: int = -1  # -1: end of the text
     multiline: bool = False
     max_length: int | None = None
@@ -293,10 +330,37 @@ class Field(Model):
     typing: bool = field(default=False, compare=False, repr=False)  # consecutive letters become a single step
 
     def __post_init__(self) -> None:
-        if self.cursor < 0 or self.cursor > len(self.value):
-            object.__setattr__(self, "cursor", len(self.value))
+        if not isinstance(self.value, str):
+            if hasattr(type(self), "value"):  # a subclass with its own default, which would hide __getattr__
+                object.__setattr__(self, "value", str(self.value))
+            else:
+                object.__setattr__(self, "_patched", self.__dict__.pop("value"))
+        size = len(self.content)
+        if self.cursor < 0 or self.cursor > size:
+            object.__setattr__(self, "cursor", size)
         if self.anchor is not None:
-            object.__setattr__(self, "anchor", clamp(self.anchor, 0, len(self.value)))
+            object.__setattr__(self, "anchor", clamp(self.anchor, 0, size))
+
+    if not TYPE_CHECKING:  # it would hide misspelled names from the type checkers
+        def __getattr__(self, name: str) -> Any:
+            if name != "value" or "_patched" not in self.__dict__:
+                raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+            text = self.__dict__["_patched"]
+            indexed = _lines.get(id(text))
+            if indexed is not None and id(str(text)) not in _lines:
+                _keep(indexed.joined())
+            object.__setattr__(self, "value", str(text))
+            return str(text)
+
+    @property
+    def content(self) -> Content:
+        """The text as it is held: `value`, or a `Patched` that reads as it."""
+        own = self.__dict__
+        return own["value"] if "value" in own else own["_patched"]
+
+    def set(self, **changes: Any) -> Field:
+        changes.setdefault("value", self.content)  # `replace` would read `value`
+        return super().set(**changes)
 
     @property
     def keeps(self) -> tuple[str, ...]:
@@ -317,7 +381,7 @@ class Field(Model):
     @property
     def selected_text(self) -> str:
         sel = self.selection
-        return self.value[sel[0] : sel[1]] if sel else ""
+        return self.content[sel[0] : sel[1]] if sel else ""
 
     def copy(self) -> str:
         """The selected text ("" with no selection), for `tuitela.effects.copy`."""
@@ -329,10 +393,10 @@ class Field(Model):
         return (self._splice(*sel, ""), self.selected_text) if sel else (self, "")
 
     def select_all(self) -> Field:
-        return self.set(anchor=0, cursor=len(self.value), typing=False)
+        return self.set(anchor=0, cursor=len(self.content), typing=False)
 
     def clear(self) -> Field:
-        return self._splice(0, len(self.value), "")
+        return self._splice(0, len(self.content), "")
 
     def set_text(self, text: str, cursor: int = -1) -> Field:
         """Replace the whole text (undoable); cursor -1 goes to the end. Undo keeps only the part that changed."""
@@ -350,7 +414,7 @@ class Field(Model):
             text = "".join(ch for ch in text if re.fullmatch(self.allowed, ch))
         start, end = self._span()
         if self.max_length is not None:
-            text = text[: max(0, self.max_length - (len(self.value) - (end - start)))]
+            text = text[: max(0, self.max_length - (len(self.content) - (end - start)))]
         return self._splice(start, end, text)
 
     def undo(self) -> Field:
@@ -358,7 +422,7 @@ class Field(Model):
             return self
         step = self.undo_stack[-1]
         back = step._replace(cursor=self.cursor)  # redo comes back here
-        return self.set(value=_replayed(self.value, step.edits, back=True), cursor=step.cursor, anchor=None,
+        return self.set(value=_replayed(self.content, step.edits, back=True), cursor=step.cursor, anchor=None,
                         undo_stack=self.undo_stack[:-1], redo_stack=(*self.redo_stack, back), typing=False)
 
     def redo(self) -> Field:
@@ -366,7 +430,7 @@ class Field(Model):
             return self
         step = self.redo_stack[-1]
         back = step._replace(cursor=self.cursor)  # undo comes back here
-        return self.set(value=_replayed(self.value, step.edits, back=False), cursor=step.cursor, anchor=None,
+        return self.set(value=_replayed(self.content, step.edits, back=False), cursor=step.cursor, anchor=None,
                         redo_stack=self.redo_stack[:-1], undo_stack=(*self.undo_stack, back), typing=False)
 
     def squash(self, since: int) -> Field:
@@ -429,11 +493,11 @@ class Field(Model):
         """Replace value[start:end] with `text`, keeping the edit for undo (`merge`: in the last step, when it
         continues that step's last edit)."""
         cursor = start + len(text)
-        removed = self.value[start:end]
+        removed = self.content[start:end]
         if removed == text:
             return self.set(cursor=cursor, anchor=None, typing=False)
         undo = _pushed(self.undo_stack, Edit(start, removed, text), self.cursor, merge=merge)
-        return self.set(value=_spliced(self.value, start, end, text), cursor=cursor, anchor=None, undo_stack=undo,
+        return self.set(value=_spliced(self.content, start, end, text), cursor=cursor, anchor=None, undo_stack=undo,
                         redo_stack=(), typing=False)
 
     def _fits(self, text: str) -> bool:
@@ -441,7 +505,7 @@ class Field(Model):
         start, end = self._span()
         if self.allowed is not None and not all(re.fullmatch(self.allowed, ch) for ch in text):
             return False
-        return self.max_length is None or len(self.value) - (end - start) + len(text) <= self.max_length
+        return self.max_length is None or len(self.content) - (end - start) + len(text) <= self.max_length
 
     def _type(self, ch: str) -> Field:
         if not self._fits(ch):
@@ -452,7 +516,7 @@ class Field(Model):
 
     def _target(self, base: str) -> int:
         """Where the cursor goes with the movement key `base` (without shift)."""
-        c, text = self.cursor, self.value
+        c, text = self.cursor, self.content
         start, end = line_bounds(text, c) if self.multiline else (0, len(text))
         match base:
             case "left":
@@ -472,9 +536,9 @@ class Field(Model):
     def _vertical(self, up: bool, start: int, end: int) -> int:
         if up and start == 0:
             return 0
-        if not up and end == len(self.value):
-            return len(self.value)
-        ls, le = line_bounds(self.value, start - 1 if up else end + 1)
+        if not up and end == len(self.content):
+            return end
+        ls, le = line_bounds(self.content, start - 1 if up else end + 1)
         return min(ls + self.cursor - start, le)
 
     def _move(self, target: int, *, select: bool) -> Field:
@@ -487,7 +551,7 @@ class Field(Model):
         return self.set(cursor=target, anchor=None, typing=False)
 
     def _command(self, k: str) -> Field:
-        sel, c, text = self.selection, self.cursor, self.value
+        sel, c, text = self.selection, self.cursor, self.content
         if sel and k in _DELETES:
             return self._splice(*sel, "")
         match k:
@@ -551,7 +615,7 @@ def _joined(edits: tuple[Edit, ...], edit: Edit) -> tuple[Edit, ...]:
     return (*edits[:-1], Edit(lo, left + r1 + right, middle[: s2 - lo] + i2 + middle[f2 - lo :]))
 
 
-def _replayed(value: str, edits: tuple[Edit, ...], *, back: bool) -> str:
+def _replayed(value: Content, edits: tuple[Edit, ...], *, back: bool) -> Content:
     """`value` with `edits` made again, or undone (the last one first) with `back`."""
     for start, removed, inserted in reversed(edits) if back else edits:
         old, new = (inserted, removed) if back else (removed, inserted)

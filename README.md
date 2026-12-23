@@ -1124,7 +1124,7 @@ file and shell tools stay inside the current folder.
 
 `uv run tuitela` (or `tuitela` after `pip install tuitela`) opens a gallery of 64 pages: every widget and its
 options, live, next to the code that draws it. The search field (`ctrl+p`) finds a page or a command,
-`ctrl+b` hides the menu, `ctrl+t` changes the theme and `f12` saves an SVG of the screen. The
+`ctrl+b` folds the menu to its icons, `ctrl+t` changes the theme and `f12` saves an SVG of the screen. The
 [reference](docs/README.md#reference) has every page with an animation of it in use and its sample code.
 
 | | |

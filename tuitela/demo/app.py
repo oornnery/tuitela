@@ -14,18 +14,20 @@ from .. import (
     App,
     AppKeys,
     Box,
+    Breadcrumbs,
     Change,
     Click,
     Clickable,
+    Clock,
     Col,
     Dock,
     Field,
     Fit,
     Footer,
-    Header,
     Input,
     Key,
     ListGroup,
+    Menu,
     Model,
     Panel,
     Resize,
@@ -34,6 +36,7 @@ from .. import (
     Scroll,
     Setting,
     Spacer,
+    Spinner,
     SplitPane,
     Text,
     Update,
@@ -56,8 +59,11 @@ SIDEBAR_LIMITS = (0.12, 0.3)  # how far its divider goes: the menu never takes t
 NARROW_RATIO = 0.3  # the same below WIDE columns, where that would cut the page names
 NARROW_LIMITS = (0.2, 0.45)
 WIDE = 110
-SEARCH = 28  # columns of the search field in the header
-PINNED_ROWS = 28  # terminal rows from which the menu keeps its actions at the bottom
+SEARCH = 28  # columns of the search field
+TOOLBAR_SEARCH = 72  # columns from which the toolbar over the page has the search field, then the theme and the clock
+TOOLBAR_THEME = 88
+TOOLBAR_CLOCK = 104
+PINNED_ROWS = 28  # terminal rows from which the gallery has its menu bar, and the menu its brand and actions
 CODE_ROWS = 32  # terminal rows from which each page shows its code
 FOCUS_KEY = "f6"  # switches between the menu and the page from anywhere
 WHEEL_ROWS = 3  # menu lines per wheel step
@@ -66,7 +72,24 @@ OPEN_KEYS = ("enter", "right", "l", FOCUS_KEY)
 TAB_KEYS = ("tab", "shift+tab")
 FREE_KEYS = (*TAB_KEYS, "q", "ctrl+p", "ctrl+t")  # keys the menu leaves to the app
 BACK_KEYS = ("esc", "left", "h")  # keys the page does not use that go back to the menu
+GROUP_ICONS = {"Basics": "■", "Input": "◉", "Data": "≡", "Visual": "◔", "App": "❖"}
+BIG_ICONS = {  # 5 by 4 pixels, two in each cell
+    "Basics": ("█▀█▀█", "█▄█▄█"),
+    "Input": ("▀▀▄▀▀", "▄▄▀▄▄"),
+    "Data": ("▀ ▀▀▀", "▀ ▀▀▀"),
+    "Visual": ("  ▄ █", "█ █ █"),
+    "App": ("█████", "█▄▄▄█"),
+    "Theme": ("▄█▀▀▄", "▀█▄▄▀"),
+    "Look": ("▄▄█▄▄", "▄▀▀▀▄"),
+    "Help": (" ▀▀█ ", "  ▄  "),
+}
+ICON_SIZES = ("large", "small")  # of the folded menu
+BIG_ROWS = 20  # terminal rows from which the folded menu has room for the large icons of the groups
+BIG_ACTION_ROWS = 32  # and from which for those of its actions too
+MARK = "▀▀█▀▀\n  █  "  # a T
+RAIL = 9  # columns of the folded menu: an icon with its margins and the border
 MENU = "nav"  # the focus key of the sidebar
+SHOT_KEY = "f12"
 LOOK_KEY = "L"  # the Look dialog: every library-wide setting of `look`, applied at once
 LOOK_OPTIONS: dict[str, tuple] = {"theme": tuple(THEMES), "border": tuple(BORDERS), "solid": (),
                                   "colors": COLOR_MODES, **look.choices}  # each row and what it cycles through
@@ -92,7 +115,8 @@ class Demo(Model):
     searching: bool = False
     query: Field = Field()
     rows: int = 0  # the terminal's height
-    sidebar: bool = True
+    sidebar: bool = True  # False: folded to its icons
+    icons: str = ICON_SIZES[0]  # the size of those icons
     behind: tuple[int, ...] = ()  # the pages opened before this one, the last one at the end
     ahead: tuple[int, ...] = ()  # the pages `back` left, the next one at the end
 
@@ -151,7 +175,7 @@ def forward(m: Demo) -> Demo:
 
 @menu.key("ctrl+b")
 def toggle_sidebar(m: Demo):
-    """Hide the menu, and the page gets the focus; or show it, with the focus."""
+    """Fold the menu to its icons, and the page gets the focus; or open it, with the focus."""
     return enter_page(m.set(sidebar=False)) if m.sidebar else to_menu(m)
 
 
@@ -166,7 +190,7 @@ def help_dialog():
         Text(""),
         markup("[bold]Anywhere[/]"),
         Text("  ctrl+p finds a page or a command · ctrl+t theme (with preview)", style="$muted"),
-        Text("  ctrl+b hides the menu · alt+← and alt+→ go back and forward", style="$muted"),
+        Text("  ctrl+b folds the menu · alt+← and alt+→ go back and forward", style="$muted"),
         Text(f"  {LOOK_KEY} the look: theme, borders, solid, tabs, inputs, tables...", style="$muted"),
         Text("  / searches on the Lists and Table pages · f12 saves an SVG of the screen", style="$muted"),
         Text("  ? this help · q quits (asks first)", style="$muted"),
@@ -210,17 +234,33 @@ def look_settings(m: Demo):
     now = {**{name: getattr(look, name) for name in LOOK_ROWS if name != "theme"}, "theme": look.theme.name}
     rows = [Setting(name, name.capitalize(), now[name], options=LOOK_OPTIONS[name], help=LOOK_HELP[name])
             for name in LOOK_ROWS]
+    rows.append(Setting("icons", "Icons", m.icons, options=ICON_SIZES, help="the menu of this gallery, folded"))
     return m, fx.settings(rows, title="Look", on_change=look_changed)
 
 
 def look_changed(m: Demo, change: Change):
+    if change.key == "icons":  # the gallery's own, not a setting of the library
+        return m.set(icons=change.value)
     return m, fx.look(**{change.key: change.value})
 
 
 menu.key("q", help="quit")(fx.quit)  # asks first
 menu.key("ctrl+c")(fx.quit)
-ACTIONS = {"Theme": "t", "Look": LOOK_KEY, "Toggle the menu": "ctrl+b", "Help": "?", "Quit": "q"}
-PINNED = ("Theme", "Look", "Help")  # the actions at the bottom of the menu
+ACTIONS = {"Theme": "t", "Look": LOOK_KEY, "Fold the menu": "ctrl+b", "Help": "?", "Quit": "q"}
+PINNED = {"Theme": "◐", "Look": "✦", "Help": "?"}  # the actions at the bottom of the menu, with their icons
+BAR = (("File", (("Open a page…", "ctrl+p"), ("Save an SVG", SHOT_KEY), None, ("Quit", "q"))),
+       ("View", (("Fold the menu", "ctrl+b"), ("Theme", "t"), ("Look", LOOK_KEY))),
+       ("Go", (("Home", ""), ("Back", "alt+left"), ("Forward", "alt+right"))),
+       ("Help", (("Keys", "?"),)))
+BAR_KEYS: dict[str, int | str] = {item[0]: item[1] or 0 for _, items in BAR for item in items if item}  # no key: page 0
+
+
+def run_bar(m: Demo, label: str):
+    """An item of the menu bar: the same as its key. The focus leaves the bar."""
+    key = BAR_KEYS[label]
+    ran = (m, fx.send(Key(key))) if key == SHOT_KEY else run(m, key)  # the App takes the screenshot
+    after, cmd = ran if isinstance(ran, tuple) else (ran, None)
+    return after, [fx.focus(MENU) if m.sidebar else enter_page(m)[1], cmd]
 
 
 def quit_question(_m: Demo) -> str:
@@ -233,6 +273,15 @@ def quit_question(_m: Demo) -> str:
 def enter_page(m: Demo):
     """The page's first widget gets the focus (none: the page takes the keys itself)."""
     return m, fx.focus(".".join(str(p) for p in m.path))
+
+
+def first_page(group: str) -> int:
+    return next(i for i, p in enumerate(PAGES) if p.group == group)
+
+
+def open_group(m: Demo, group: str):
+    """The first page of a group (its icon in the folded menu); the open page stays when it is of that group."""
+    return m if m.page.group == group else enter_page(m.go(first_page(group)))
 
 
 def searched(m: Demo, _text: str = ""):
@@ -254,8 +303,10 @@ def leave_search(m: Demo):
 
 
 @update.on(Resize)
-def resized(m: Demo, msg: Resize) -> Demo:
-    return m.set(rows=msg.height)
+def resized(m: Demo, msg: Resize):
+    """The first size comes before the first frame: the menu starts with the focus, not the menu bar drawn before it."""
+    sized = m.set(rows=msg.height)
+    return sized if m.rows else (sized, fx.focus(MENU))
 
 
 @update.key(FOCUS_KEY, help="menu")
@@ -292,9 +343,11 @@ SIDEBAR_CONTEXT = max(sum(p.group == g for p in PAGES) for g in GROUPS)  # lines
 # group title stays in view
 
 
-def sidebar_offset(section: int) -> int:
-    """Where the menu scrolls to follow the selected page, keeping lines above it for the group title."""
-    return max(0, sidebar_rows().index(section) - SIDEBAR_CONTEXT)
+def sidebar_offset(section: int, height: int) -> int:
+    """Where a menu of `height` rows scrolls to follow the selected page, keeping lines above it for the group title
+    (fewer when the page would not fit under them)."""
+    row = sidebar_rows().index(section)
+    return max(0, row - min(SIDEBAR_CONTEXT, max(0, height - 1)))
 
 
 class MenuScroll(Model):
@@ -309,12 +362,13 @@ class Sidebar(Widget):
     (`on_pick`), enter opens it (`on_open`), other keys go to `on_key(model, key)`. Each row is the
     click target ("nav", index)."""
 
-    __slots__ = ("section",)
+    __slots__ = ("section", "shown_rows")
 
     def __init__(self, section: int, *, on_change=None, on_pick=None, on_open=None, on_key=None, **layout) -> None:
         events = {"change": on_change, "pick": on_pick, "open": on_open, "key": on_key}
         super().__init__(state=MenuScroll(), key=MENU, on=events, **layout)
         self.section = section
+        self.shown_rows = SIDEBAR_CONTEXT + 1  # the rows it was drawn in, known after the first frame
 
     def handles(self, msg: Any) -> bool:
         if isinstance(msg, Click):
@@ -323,8 +377,7 @@ class Sidebar(Widget):
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         if isinstance(msg, Scroll):
-            start = sidebar_offset(self.section) if self.state.offset is None else self.state.offset
-            return MenuScroll(clamp(start + msg.delta * WHEEL_ROWS, 0, SIDEBAR_ROWS - 1)), ()
+            return MenuScroll(clamp(self._offset() + msg.delta * WHEEL_ROWS, 0, SIDEBAR_ROWS - 1)), ()
         if isinstance(msg, Click):
             return MenuScroll(), (("pick", msg.target[1]),)
         if msg.name in MENU_STEPS:
@@ -335,20 +388,23 @@ class Sidebar(Widget):
         if item is None:
             return Text("")
         if isinstance(item, str):
-            return Text(item.upper(), style="$muted")
+            return Text((GROUP_ICONS[item], "$primary"), f" {item.upper()}", style="$muted", wrap=False)
         on = item == self.section
         selected = "bold $bg on $primary" if self.focused else "bold on $surface"
         label = Text(f" {'›' if on else ' '} {PAGES[item].name}", wrap=False)
         return Box(label, style=selected if on else None, id=("nav", item))  # the whole row is the target
 
+    def _offset(self) -> int:
+        return sidebar_offset(self.section, self.shown_rows) if self.state.offset is None else self.state.offset
+
     def _tree(self) -> Node:
-        offset = sidebar_offset(self.section) if self.state.offset is None else self.state.offset
-        return Viewport(Col(*(self._row(item) for item in sidebar_rows())), offset)
+        return Viewport(Col(*(self._row(item) for item in sidebar_rows())), self._offset())
 
     def _measure(self, max_w: int) -> tuple[int, int]:
         return self._tree().measure(max_w)
 
     def _render(self, buf, rect: Rect) -> None:
+        self.shown_rows = rect.h
         self._tree().render(buf, rect)
 
 
@@ -371,49 +427,104 @@ def page_view(m: Demo):
             yield code_box(p.code)
 
 
+def brand(*beside: Node) -> Clickable:
+    """The mark at the top of the menu, and what goes beside it: back to the first page."""
+    return Clickable(Row(Text(MARK, style="$primary", wrap=False), *beside, gap=2), on_click=Demo.go, value=0,
+                     tip="home", key="home")
+
+
+def rail_icon(name: str, small: str, big: bool, style: str | None) -> Text:
+    """An icon as wide as the folded menu, on one row or, large, on two."""
+    rows = [f" {row} " for row in BIG_ICONS[name]] if big else [f"   {small}   "]
+    return Text("\n".join(rows), style=style, wrap=False)
+
+
+def rail(m: Demo) -> Panel:
+    """The menu folded: the mark, an icon for each group (the open page's is lit) and the pinned actions."""
+    large = m.icons == "large"
+    big = large and m.rows >= BIG_ROWS
+    lit = "$primary on $surface" if big else "bold $bg on $primary"  # filled, the pixels of a large one would merge
+    groups = [Clickable(rail_icon(group, icon, big, lit if group == m.page.group else None),
+                        on_click=open_group, value=group, tip=group, key=("group", group))
+              for group, icon in GROUP_ICONS.items()]
+    if m.rows < PINNED_ROWS:
+        return Panel(Col(*groups, gap=1), padding=0, width=RAIL)
+    big = large and m.rows >= BIG_ACTION_ROWS
+    actions = [Clickable(rail_icon(name, icon, big, "$muted"), on_click=run, value=ACTIONS[name], tip=name,
+                         key=("pinned", name)) for name, icon in PINNED.items()]
+    top = Row(brand(), justify="center")
+    return Panel(Col(top, Rule(), Col(*groups, gap=1), Spacer(), Rule(), Col(*actions, gap=1 if big else 0)),
+                 padding=0, width=RAIL)
+
+
 def sidebar(m: Demo) -> Panel:
-    """The pages, and the pinned actions under them when the terminal has the rows."""
+    """The pages, with the brand over them and the pinned actions under them when the terminal has the rows."""
     pages = Sidebar(m.section, on_change=Demo.walk, on_pick=Demo.go, on_open=enter_page, on_key=menu, grow=1)
     if m.rows < PINNED_ROWS:
         return Panel(pages)
-    actions = (Clickable(Row(Text(f" {name}"), Spacer(), Text(f"{ACTIONS[name]} ", style="$muted")), on_click=run,
-                         value=ACTIONS[name], key=("pinned", name)) for name in PINNED)
-    return Panel(Col(pages, Rule(), *actions))
+    actions = (Clickable(Row(Text(f"{icon} {name}"), Spacer(), Text(f"{ACTIONS[name]} ", style="$muted")), on_click=run,
+                         value=ACTIONS[name], key=("pinned", name)) for name, icon in PINNED.items())
+    name = Col(Row(Text("TUITELA", style="bold $primary"), Spinner(), gap=1), Text("gallery", style="$muted"))
+    return Panel(Col(brand(name), Rule(), pages, Rule(), *actions))
 
 
 def shell(m: Demo, ratio: float, limits: tuple[float, float]) -> SplitPane:
     """The menu and the page. Each width keeps its own divider, so the menu stays readable on a narrow terminal."""
-    return SplitPane(Box(sidebar(m), padding=(0, 1, 0, 0)), Box(page_view(m), padding=(0, 0, 0, 1)),
+    return SplitPane(Box(sidebar(m), padding=(0, 1, 0, 0)), Box(main_column(m), padding=(0, 0, 0, 1)),
                      ratio=ratio, minimum=limits[0], maximum=limits[1], key=("shell", ratio))
 
 
 def button(label: str, on_click: Any, tip: str, on: bool = True) -> Clickable:
-    """A button of one cell in the header, muted when it has nothing to do."""
+    """A button of one cell in the toolbar, muted when it has nothing to do."""
     return Clickable(Text(label, style=None if on else "$muted"), on_click=on_click, tip=tip, key=label)
 
 
-def header(m: Demo) -> Header:
-    """The header: the menu and history buttons, the search field (it opens the palette) and the theme."""
-    field = Box(Row(Text("⌕ Search…", style="$muted"), Spacer(), Text("ctrl+p", style="$muted")), padding=(0, 1),
-                width=SEARCH, style="on $surface")
-    return Header("tuitela", busy=True, clock=True, center=Clickable(field, on_click=open_palette, key="search"),
-                  left=(button("◧", toggle_sidebar, "menu (ctrl+b)"),
-                        button("←", back, "back (alt+left)", bool(m.behind)),
-                        button("→", forward, "forward (alt+right)", bool(m.ahead))),
-                  right=Clickable(Text(look.theme.name, style="$muted", wrap=False), on_click=theme,
-                                  tip="theme (ctrl+t)"))
+def picked_crumb(m: Demo, i: int):
+    """A part of the path: the first page of the gallery, or of the group."""
+    return run(m, (0, first_page(m.page.group), m.section)[i])
+
+
+def toolbar(m: Demo, *, search: bool, theme_name: bool, clock: bool) -> Row:
+    """Over the page: fold the menu, go back and forward, where the page is, and what the width has room for."""
+    crumbs = Breadcrumbs(("tuitela", m.page.group, m.page.name), on_pick=picked_crumb, key="crumbs")
+    parts: list[Node] = [button("◧", toggle_sidebar, "menu (ctrl+b)"), Text(" │ ", style="$border"),
+                         button("←", back, "back (alt+left)", bool(m.behind)), Text(" "),
+                         button("→", forward, "forward (alt+right)", bool(m.ahead)), Text("  "), crumbs, Spacer()]
+    if search:
+        field = Box(Row(Text("⌕ Search…", style="$muted"), Spacer(), Text("ctrl+p", style="$muted")), padding=(0, 1),
+                    width=SEARCH, style="on $surface")
+        parts.append(Clickable(field, on_click=open_palette, key="search"))
+    else:
+        parts.append(button("⌕", open_palette, "search (ctrl+p)"))
+    if theme_name:
+        parts += [Text("  "), Clickable(Text(look.theme.name, style="$muted", wrap=False), on_click=theme,
+                                        tip="theme (ctrl+t)")]
+    if clock:
+        parts += [Text("  "), Clock()]
+    return Row(*parts)
+
+
+def main_column(m: Demo) -> Col:
+    """The toolbar and the open page."""
+    bar = partial(toolbar, m)
+    return Col(Fit({0: partial(bar, search=False, theme_name=False, clock=False),
+                    TOOLBAR_SEARCH: partial(bar, search=True, theme_name=False, clock=False),
+                    TOOLBAR_THEME: partial(bar, search=True, theme_name=True, clock=False),
+                    TOOLBAR_CLOCK: partial(bar, search=True, theme_name=True, clock=True)}),
+               Box(page_view(m), grow=1), gap=1, grow=1)
 
 
 def view(m: Demo):
     footer = Footer(None, f"{m.section + 1}/{len(PAGES)}")
-    with Box(padding=(1, 2), grow=1), Dock(top=header(m), bottom=footer, gap=1):
+    bar = Menu(BAR, horizontal=True, on_pick=run_bar, key="bar") if m.rows >= PINNED_ROWS else None
+    with Box(padding=(0 if bar else 1, 2), grow=1), Dock(top=bar, bottom=footer, gap=1):
         if not m.sidebar:
-            yield page_view(m)
+            yield Row(rail(m), main_column(m), gap=2, grow=1)
             return
         yield Fit({0: partial(shell, m, NARROW_RATIO, NARROW_LIMITS),
                    WIDE: partial(shell, m, SIDEBAR_RATIO, SIDEBAR_LIMITS)})
 
 
 def main() -> None:
-    App(Demo(), update, view, hover=True, keys=AppKeys(screenshot="f12", record="f11"), border="square",
+    App(Demo(), update, view, hover=True, keys=AppKeys(screenshot=SHOT_KEY, record="f11"), border="square",
         confirm_quit=quit_question, select=True, focus_events=True, meter=True).run()

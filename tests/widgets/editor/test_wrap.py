@@ -2,10 +2,12 @@
 
 from tuitela import App, Model
 from tuitela.core.keys import Click
+from tuitela.core.state import lines_of
 from tuitela.render.node import render, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.editor.modal import HERE, ModalEditorState, feed
-from tuitela.widgets.editor.view import ModalEditor, wrap_top
+from tuitela.widgets.editor.view import ModalEditor
+from tuitela.widgets.input.wrap import wrap_top
 
 LONG = "alpha beta gamma delta"
 TEXT = LONG + "\nshort\n" + "\n".join(f"l{i}" for i in range(20))
@@ -36,7 +38,7 @@ def test_the_cursor_is_on_its_row():
 
 
 def test_the_view_follows_the_cursor_row_and_keeps_whole_lines_at_the_top():
-    assert wrap_top(TEXT.split("\n"), 0, 4, 0, 11, 5) == 1  # rows of lines 0..4 are 4+1+1+1+1: line 0 leaves
+    assert wrap_top(lines_of(TEXT), 0, 4, 0, 11, 5) == 1  # rows of lines 0..4 are 4+1+1+1+1: line 0 leaves
     rows = render_to_string(ModalEditor(feed(state(), "4j"), wrap=True), W, H).split("\n")
     assert rows[0].startswith(" 2 short") and rows[3].startswith(" 5 l2")
     tall = "word " * 30

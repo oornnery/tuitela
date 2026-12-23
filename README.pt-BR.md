@@ -1135,7 +1135,7 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 
 `uv run tuitela` (ou `tuitela` depois de `pip install tuitela`) abre uma galeria com 64 páginas: cada widget e
 suas opções, ao vivo, ao lado do código que o desenha. O campo de busca (`ctrl+p`) acha uma página ou um
-comando, `ctrl+b` esconde o menu, `ctrl+t` troca o tema e `f12` salva um SVG da tela. A
+comando, `ctrl+b` recolhe o menu para os ícones, `ctrl+t` troca o tema e `f12` salva um SVG da tela. A
 [referência](docs/README.md#reference) (em inglês) traz cada página com uma animação dela em uso e o código de
 exemplo.
 
