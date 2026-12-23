@@ -1116,7 +1116,12 @@ frames.
 
 **Chat** (`uv run --group chat python -m examples.chat`): um chat com IA que transmite as respostas, menciona
 arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar comandos. Precisa de
-`OPENROUTER_API_KEY`; as ferramentas de arquivo e de shell ficam dentro da pasta atual.
+`OPENROUTER_API_KEY`; as ferramentas de arquivo ficam dentro da pasta da conversa, e os comandos começam nela.
+
+Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre uma enquanto as outras continuam,
+`alt+↑` e `alt+↓` passam de uma para outra, `ctrl+g` acha uma e `/project` abre outra pasta. A lista à esquerda (a
+partir de 134 colunas; numa tela menor, uma linha com o resumo) diz o que cada agente está fazendo: Working, Needs
+input, Ready for review, Failed ou Idle.
 
 ![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 

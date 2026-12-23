@@ -2,6 +2,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,8 +14,9 @@ from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
 from chat.ui import commands, intro, mentions
 from chat.ui import view as chat_view
+from chat.ui.requests import answer
 from chat.ui.state import Chat, Entry
-from chat.ui.update import answer, update
+from chat.ui.update import update
 from chat.ui.view import view
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.test import TestModel
@@ -29,13 +31,12 @@ from tuitela.widget import Copies
 def no_disk_writes(tmp_path, monkeypatch):
     """No writing to the real ~/.local/state during the tests."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    # the header and the side panel show the folder and the branch: fix them so the screen does not depend
-    # on where the tests run (a long folder name pushes text out of the header)
-    monkeypatch.setattr(chat_view, "ROOT", Path("/work/project"))
-    monkeypatch.setattr(chat_view, "BRANCH", "main")
 
 
 def make_tester(**kw):
+    # the header and the side panel show the folder and the branch: fixed, so the screen does not depend on where
+    # the tests run (a long folder name pushes text out of the header)
+    kw: dict[str, Any] = {"root": Path("/work/project"), "branch": "main", **kw}
     app = App(Chat(**kw), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
     return Tester(app, (100, 32))
 
@@ -94,8 +95,7 @@ def test_command_asks_and_denial_reaches_the_model():
 
 def test_dont_ask_again_is_remembered_for_the_conversation(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # TestModel writes to a file "a" in the workspace folder
-    monkeypatch.setattr(build, "ROOT", tmp_path)
-    m = Chat(model=TestModel(call_tools=["write_file"]))
+    m = Chat(root=tmp_path, model=TestModel(call_tools=["write_file"]))
     m, stream = send(m, "write")
     m, asked = drive(m, stream, [ALWAYS])
     assert len(asked) == 1 and m.remembered  # the harness stored the approval in our set
@@ -262,7 +262,7 @@ def test_ctrl_c_and_esc_interrupt_while_busy():
     update(Chat(busy=True, token=token), Key("ctrl+c"))
     update(Chat(busy=True, token=token), Key("esc"))
     assert token.cancelled == 2
-    assert "The answer being written is lost" in commands.exit_question(Chat(busy=True))  # /exit while answering
+    assert "that answer is lost" in commands.exit_question(Chat(busy=True))  # /exit while answering
 
 
 def test_each_thinking_opens_on_its_own():
@@ -296,15 +296,14 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
     (tmp_path / "src" / "app.py").write_text("print(1)\nprint(2)\n")
     (tmp_path / ".env").write_text("SECRET=1")
     (tmp_path / "key.pem").write_text("x")
-    monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
     try:
-        t = make_tester().press(*"see @ap")
+        t = make_tester(root=tmp_path).press(*"see @ap")
         assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
         assert t.press("enter").model.draft.value == "see @src/app.py "
-        full, read = mentions.attach_files("@src/app.py @.env @key.pem @../outside @nothing")
+        full, read = mentions.attach_files(tmp_path, "@src/app.py @.env @key.pem @../outside @nothing")
         assert read == [("src/app.py", 2)] and "SECRET" not in full
-        m = typed(*"@ap", "esc")
+        m = typed(*"@ap", "esc", root=tmp_path)
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:
         mentions.refresh_files()
@@ -370,7 +369,7 @@ def test_settings_hide_parts_change_mode_and_are_saved():
     _, save = commands.setting_changed(t.model, Change("compact", True))  # the Tester runs no cmds: run it here
     save()
     assert store.load_prefs() == {"markdown": True, "thinking": False, "tools": False, "header": True,
-                                  "sidebar": True, "intro": True, "compact": True}
+                                  "sidebar": True, "chats": True, "intro": True, "compact": True}
     assert "● read-only" in screen and "thinking low" in screen and "▾ Files" in screen
     t.press("shift+tab")
     assert t.model.mode == "auto" and t.screen().count("● auto") == 1  # only in the header
@@ -429,7 +428,7 @@ def test_rename_by_click_and_by_command_is_saved_with_the_session():
     store.save_session(t.model.session, "x/y", [], (), t.model.title)()
     assert store.list_sessions() == [("20261123-101010", "Another name")]
     loaded = store.load_session("20261123-101010")()
-    assert update(t.model.set(title=""), loaded).title == "Another name"
+    assert update(Chat(), loaded).title == "Another name"
     assert commands.do_clear(t.model).name == "New conversation"
 
 
@@ -478,9 +477,8 @@ def test_compact_replaces_history_with_a_summary():
 
 def test_slash_and_mention_use_the_autocomplete_dropdown_and_rows_are_clickable(tmp_path, monkeypatch):
     (tmp_path / "notes.md").write_text("x")
-    monkeypatch.setattr(mentions, "ROOT", tmp_path)
     mentions.refresh_files()
-    t = make_tester()
+    t = make_tester(root=tmp_path)
     t.type("/re")
     lines = t.screen().split("\n")
     names = next(i for i, line in enumerate(lines) if "/resume" in line and "/rename" in line)  # one row of names
@@ -543,7 +541,7 @@ def test_failed_search_goes_back_to_the_model_and_failed_turns_stay_in_history(m
 
 def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     t = make_tester().press("f3")
-    assert t.model.term_open and t.model.term.cwd == str(build.ROOT) and t.focus == ("term",)
+    assert t.model.term_open and t.model.term.cwd == str(t.model.root) and t.focus == ("term",)
     assert "f3 back to the chat" in t.screen()
     t.press("x")
     assert t.model.draft.value == ""  # keys belong to the pane, not to the prompt behind it
@@ -551,7 +549,7 @@ def test_terminal_pane_opens_takes_the_keys_and_closes_when_the_shell_ends():
     t.press("f3")
     assert not t.model.term_open and t.model.term is term and t.focus == ("draft",)  # hidden, the shell runs on
     assert t.press("x").model.draft.value == "x"
-    closed, _ = commands.terminal_closed(t.model.set(term_open=True), 0)
+    closed, _ = commands.terminal_closed(t.model.set(term_open=True, term=term.set(status=0)), t.model.number)
     assert closed.term is None and not closed.term_open and "terminal closed (status 0)" in closed.entries[-1].text
     t = make_tester()
     t.press(*"/terminal", "enter")

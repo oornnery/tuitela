@@ -1107,7 +1107,12 @@ charts at 60 fps and a long Markdown document, all at once, with the frame meter
 
 **Chat** (`uv run --group chat python -m examples.chat`): an AI chat that streams answers, mentions files with
 `@`, runs `/commands` and asks before writing files or running commands. It needs `OPENROUTER_API_KEY`; the
-file and shell tools stay inside the current folder.
+file tools stay inside the folder of the conversation, and commands start there.
+
+Several conversations run at once, each in its own project: `ctrl+n` opens one while the others go on, `alt+↑` and
+`alt+↓` move between them, `ctrl+g` finds one and `/project` opens another folder. The list on the left (from 134
+columns; a summary line on a narrower terminal) says what each agent is doing: Working, Needs input, Ready for
+review, Failed or Idle.
 
 ![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
 

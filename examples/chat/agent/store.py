@@ -102,6 +102,7 @@ class SessionLoaded:
     title: str = ""  # name given with /rename (empty: the screen shows the first prompt)
     # {"tokens": [in, out], "context": n, "cost": dollars}; context is estimated for sessions saved without it
     usage: dict = field(default_factory=dict)
+    root: str = ""  # the project folder (empty in sessions saved without it)
 
 
 @dataclass(frozen=True)
@@ -110,7 +111,7 @@ class SessionFailed:
 
 
 def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = "",
-                 usage: dict | None = None):
+                 usage: dict | None = None, root: str = ""):
     """Cmd: write the conversation (screen entries + messages for the model)."""
 
     def run() -> None:
@@ -119,6 +120,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             "id": session_id,
             "model": model,
             "title": title,
+            "root": root,
             "usage": usage or {},
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
@@ -135,8 +137,12 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
     return run
 
 
-def list_sessions() -> list[tuple[str, str]]:
-    """[(id, title)] of the saved conversations, newest first."""
+def session_saved(session_id: str) -> bool:
+    return (state_dir() / "sessions" / f"{session_id}.json").exists()
+
+
+def _saved() -> list[tuple[str, dict]]:
+    """[(id, content)] of the saved conversations, newest first; one that cannot be read is left out."""
     folder = state_dir() / "sessions"
     out = []
     for path in sorted(folder.glob("*.json"), reverse=True)[:MAX_SESSIONS_LISTED]:
@@ -144,10 +150,25 @@ def list_sessions() -> list[tuple[str, str]]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        if isinstance(data, dict):
+            out.append((path.stem, data))
+    return out
+
+
+def list_sessions() -> list[tuple[str, str]]:
+    """[(id, title)] of the saved conversations, newest first."""
+    out = []
+    for name, data in _saved():
         first = next((e.get("text", "") for e in data.get("entries", []) if e.get("role") == "user"), "")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
-        out.append((path.stem, (title or first).replace("\n", " ")[:TITLE_CHARS] or "(empty)"))
+        out.append((name, (title or first).replace("\n", " ")[:TITLE_CHARS] or "(empty)"))
     return out
+
+
+def saved_projects() -> tuple[Path, ...]:
+    """The folders of the saved conversations that still exist, the latest first."""
+    roots = dict.fromkeys(str(data.get("root") or "") for _, data in _saved())
+    return tuple(Path(root) for root in roots if root and Path(root).is_dir())
 
 
 def load_session(session_id: str):
@@ -165,6 +186,7 @@ def load_session(session_id: str):
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         if not usage.get("context"):  # saved before usage was stored: estimate from the size of the history
             usage = {**usage, "context": len(json.dumps(data.get("history", []))) // CHARS_PER_TOKEN}
-        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage)
+        return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage,
+                             str(data.get("root") or ""))
 
     return run

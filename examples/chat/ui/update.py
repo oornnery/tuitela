@@ -3,17 +3,30 @@
 from __future__ import annotations
 
 import time
-from functools import partial
+from pathlib import Path
 
 from pydantic_ai import CancellationToken
 
-from tuitela import Box, Change, Click, Code, Key, Scroll, SetLook, Text, Update, fx, set_at
+from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
 
 from ..agent.bridge import Ask
 from ..agent.build import resolve_model
+from ..agent.config import git_branch
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
-from ..agent.stream import Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
+from ..agent.stream import STOPPED, Changed, Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
+from .chats import (
+    blank,
+    cmd_chats,
+    cmd_new,
+    elsewhere,
+    moved_to,
+    new_run,
+    new_talk,
+    next_chat,
+    open_chat,
+    previous_chat,
+)
 from .commands import (
     autosave,
     cmd_clear,
@@ -31,8 +44,8 @@ from .commands import (
 from .config import MENU_ROWS, NO_KEY, TERMINAL_KEY
 from .intro import end_intro
 from .mentions import attach_files
-from .question import question
-from .state import Chat, Entry, counted
+from .requests import request_dialog, settle
+from .state import Chat, Edit, Entry, counted
 
 MAX_PROMPTS = 500
 SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
@@ -51,36 +64,50 @@ def skip_intro(m: Chat, msg):
 
 def send_prompt(m: Chat):
     prompt = m.draft.value.strip()
-    if not prompt or m.busy:
+    if not prompt:
         return m
     if prompt.startswith("/"):
         return run_command(m)
+    if m.busy:
+        return m
     if not m.ready:
         said = bool(m.entries) and m.entries[-1].text == NO_KEY  # enter again: once is enough
         return m if said else m.add(Entry("error", NO_KEY))  # the message stays in the field
-    run = m.run + 1
     token = CancellationToken()
-    full, read = attach_files(prompt)
-    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), busy=True, run=run, started=time.monotonic(),
-                                         token=token,
-                                         scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:],
-                                         hist_pos=-1)
+    full, read = attach_files(m.root, prompt)
+    m = new_run(m).add(Entry("user", prompt)).set(
+        draft=m.draft.clear(), busy=True, started=time.monotonic(), token=token, failed=False,
+        edits=tuple(e.set(seen=True) for e in m.edits),  # going on means they were seen
+        scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:], hist_pos=-1)
     for name, lines in read:
         m = m.add(Entry("read", name, counted(lines, "line")))
-    req = Request(resolve_model(m.model, m.api_key), full, m.history, run, token, m.effort, m.mode, m.remembered)
-    return m, [ask(req), save_prompt(prompt)]
+    req = Request(resolve_model(m.model, m.api_key), full, m.history, m.run, token, m.effort, m.mode, m.remembered,
+                  m.root)
+    return m, [ask(req), save_prompt(prompt), autosave(m)]
 
 
 # ---------------------------------------------------------------- stream
 
 
-@update.on((Delta, Thought, ToolCall, ToolResult, Ask, Done, Failed, Compacted))
-def ignore_stale(m: Chat, msg):
+@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted))
+def by_run(m: Chat, msg):
+    """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
         return None  # None: goes on to the right handler
-    if isinstance(msg, Ask) and not msg.future.done():
-        msg.future.set_result(None)  # request from an old answer: deny it so the agent can finish
+    there = next((t for t in m.others if t.run == msg.run), None)
+    if there is not None:
+        return elsewhere(m, there, msg, update)
+    if isinstance(msg, Ask):
+        settle(msg)  # deny it, so the agent can finish
     return m
+
+
+@update.on(Changed)
+def on_changed(m: Chat, msg: Changed) -> Chat:
+    """The file goes to the end of the list, with every change of this conversation in one diff."""
+    before = next((e.diff for e in m.edits if e.path == msg.path), "")
+    diff = "\n".join(part for part in (before, msg.diff) if part)
+    return m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff)))
 
 
 @update.on(Delta)
@@ -127,7 +154,8 @@ def on_done(m: Chat, msg: Done):
     i, o = msg.tokens
     _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
-              context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out)
+              context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out,
+              branch=git_branch(m.root) or m.branch)
     return m, autosave(m)
 
 
@@ -147,7 +175,8 @@ def on_compacted(m: Chat, msg: Compacted):
 @update.on(Failed)
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
-    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history)
+    m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
+                                             failed=msg.error != STOPPED)
     return m, autosave(m)
 
 
@@ -157,25 +186,7 @@ def on_failed(m: Chat, msg: Failed):
 @update.on(Ask)
 def on_ask(m: Chat, msg: Ask):
     aid = m.ask_seq + 1
-    subject = Code(msg.subject, msg.language, line_numbers=False) if msg.language else Text(msg.subject)
-    body = [Text(""), Box(subject, style="on $bg", padding=(0, 1))]
-    if msg.reason:
-        body.append(Text(msg.reason, style="$muted"))
-    reply = partial(answer, aid=aid)  # the dialog answers this request (the agent waits on its future)
-    if msg.kind == "question":
-        dialog = question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
-    else:
-        dialog = fx.choose("The assistant wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
-                           body=body)
-    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), dialog
-
-
-def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:
-    """The answer to request `aid` (None: the dialog was closed without one)."""
-    req = dict(m.asks).get(aid)
-    if req is not None and not req.future.done():
-        req.future.set_result(value)  # side effect on purpose: unblocks the waiting agent
-    return m.set(asks=tuple(a for a in m.asks if a[0] != aid))
+    return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), request_dialog(aid, msg)
 
 
 # ---------------------------------------------------------------- cmd replies
@@ -192,7 +203,13 @@ def on_models_failed(m: Chat, msg: ModelsFailed) -> Chat:
 
 
 @update.on(SessionLoaded)
-def session_loaded(m: Chat, msg: SessionLoaded) -> Chat:
+def session_loaded(m: Chat, msg: SessionLoaded):
+    """A saved conversation comes back in its project; one already open is only shown."""
+    there = next((t for t in m.talks if t.session == msg.id), None)
+    if there is not None:
+        return open_chat(m, there.number)
+    root = Path(msg.root) if msg.root and Path(msg.root).is_dir() else m.root
+    m = moved_to(m, root) if blank(m) else new_talk(m, root)
     entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in msg.entries)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
     tokens = msg.usage.get("tokens") or (0, 0)
@@ -214,7 +231,7 @@ def theme_changed(m: Chat) -> Chat:
 # ---------------------------------------------------------------- mouse (the icons and sections call their own)
 
 
-@update.on(Click, target=("menu", int), when="idle")
+@update.on(Click, target=("menu", int))
 def click_menu(m: Chat, msg: Click):
     """Click a row of the / or @ dropdown: mark it and accept it, like enter."""
     items = menu_items(m)
@@ -247,7 +264,7 @@ def on_scroll(m: Chat, msg: Scroll) -> Chat:
 
 def cancel_run(m: Chat) -> Chat:
     if m.token is None:  # compacting: there is no stream to stop, so just drop the answer when it comes
-        return m.set(busy=False, run=m.run + 1).add(Entry("info", "stopped"))
+        return new_run(m).set(busy=False).add(Entry("info", "stopped"))
     m.token.cancel()  # side effect on purpose: stops the stream in progress
     return m
 
@@ -265,6 +282,15 @@ def toggle_latest_thinking(m: Chat) -> Chat:
 
 
 update.key("f2", when="idle")(cmd_settings)
+update.key("ctrl+n")(cmd_new)
+update.key("ctrl+g")(cmd_chats)
+update.key("alt+up")(previous_chat)
+update.key("alt+down")(next_chat)
+
+
+@update.key("f4")
+def toggle_chats(m: Chat):
+    return setting_changed(m, Change("chats", not m.prefs.chats))
 
 
 @update.key("shift+tab", when="idle")
@@ -283,8 +309,8 @@ def ctrl_l(m: Chat):
 
 
 @update.key("esc", when="busy")
-def esc(m: Chat) -> Chat:
-    return cancel_run(m)
+def esc(m: Chat):
+    return None if menu_items(m) else cancel_run(m)  # None: the open menu takes it (it closes)
 
 
 def browse(m: Chat, step: int) -> Chat:

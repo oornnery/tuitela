@@ -12,9 +12,10 @@ from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
 from tuitela.widgets.terminal import TerminalState
 
 from ..agent.build import resolve_model
-from ..agent.config import EFFORTS, MODES, ROOT
-from ..agent.store import list_sessions, load_session, new_session_id, save_prefs, save_session
+from ..agent.config import EFFORTS, MODES
+from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
+from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
 from .config import NO_KEY, TERMINAL_KEY
 from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
@@ -28,9 +29,13 @@ SHORTCUTS = (
     ("@", "mention a file (sent with the message)"),
     ("ctrl+o", "open/close the latest thinking (click opens any)"),
     ("ctrl+r", "show the latest answer as received (click the bullet of any message)"),
+    ("ctrl+n", "new chat (the others go on)"),
+    ("ctrl+g", "find an open chat"),
+    ("alt+↑/↓", "previous/next chat"),
     ("f2", "open settings (what is shown, permissions, thinking)"),
     ("shift+tab", "switch the permission mode"),
     ("ctrl+b", "show/hide the side panel"),
+    ("f4", "show/hide the list of chats"),
     ("f3", "show/hide the terminal pane (your shell; f3 gives the keys back to the chat)"),
     ("ctrl+t", "switch the theme"),
     ("ctrl+l", "clear the conversation"),
@@ -45,6 +50,7 @@ class Command:
     help: str
     run: Callable[[Chat, str], Any]
     options: Callable[[Chat], list[tuple[str, str]]] | None = None
+    anytime: bool = False  # also while the agent answers
 
 
 def _rows(title: str, pairs) -> list:
@@ -68,8 +74,10 @@ def edited(m: Chat, text: str):
 
 def exit_question(m: Chat) -> str:
     """`App(confirm_quit=...)`: ctrl+c and /exit ask first."""
-    answering = " The answer being written is lost." if m.busy else ""
-    return f"Quit tuitela chat?{answering} The conversation stays saved in /resume."
+    working = sum(t.busy for t in m.talks)
+    lost = (" 1 chat is still working: that answer is lost." if working == 1
+            else f" {working} chats are still working: those answers are lost.")
+    return f"Quit tuitela chat?{lost if working else ''} Conversations stay saved in /resume."
 
 
 def cmd_clear(m: Chat, _arg: str):
@@ -80,11 +88,8 @@ def cmd_clear(m: Chat, _arg: str):
 
 
 def do_clear(m: Chat) -> Chat:
-    return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="")
-
-
-def cmd_new(m: Chat, _arg: str) -> Chat:
-    return do_clear(m).set(session=new_session_id()).add(Entry("info", "new conversation"))
+    return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
+                 failed=False, unseen=False)
 
 
 MAX_TITLE = 60
@@ -107,7 +112,8 @@ def autosave(m: Chat):
     if not m.session:
         return None
     usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost}
-    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage)
+    return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
+                        str(m.root))
 
 
 def cmd_compact(m: Chat, _arg: str = ""):
@@ -116,9 +122,9 @@ def cmd_compact(m: Chat, _arg: str = ""):
         return m.add(Entry("info", "nothing to compact yet"))
     if not m.ready:
         return m.add(Entry("error", NO_KEY))
-    run = m.run + 1
-    return (m.set(busy=True, run=run, started=time.monotonic(), token=None, scroll=0),
-            compact(resolve_model(m.model, m.api_key), m.history, run))
+    m = new_run(m).set(busy=True, failed=False, started=time.monotonic(), token=None, scroll=0,
+                       edits=tuple(e.set(seen=True) for e in m.edits))
+    return m, compact(resolve_model(m.model, m.api_key), m.history, m.run)
 
 
 def cmd_terminal(m: Chat, _arg: str = ""):
@@ -130,14 +136,19 @@ def cmd_terminal(m: Chat, _arg: str = ""):
         return m.add(Entry("error", "the terminal pane needs Linux, macOS or Windows 10 1809 or newer"))
     if m.term is not None and m.term.running:
         return m.set(term_open=True), fx.focus("term")
-    term = TerminalState(id="chat-terminal", cwd=str(ROOT), escape=(TERMINAL_KEY,))
+    term = TerminalState(id=f"chat-terminal-{m.number}", cwd=str(m.root), escape=(TERMINAL_KEY,))
     return m.set(term=term, term_open=True), [term.start(), fx.focus("term")]
 
 
-def terminal_closed(m: Chat, status: int | None):
-    """The shell ended (exit, ctrl+d): close the pane, say so and give the keys back to the prompt."""
-    how = (m.term.error if m.term is not None else "") or f"status {status}"
-    return m.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})")), fx.focus("draft")
+def terminal_closed(m: Chat, number: int):
+    """The shell of conversation `number` ended (exit, ctrl+d): close the pane, say so and give the keys back to the
+    prompt. The conversation may be another one by now."""
+    there = switch(m, number)
+    if there.number != number or there.term is None:
+        return m
+    how = there.term.error or f"status {there.term.status}"
+    there = there.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})"))
+    return (there, fx.focus("draft")) if number == m.number else switch(there, m.number)
 
 
 def cmd_resume(m: Chat, _arg: str):
@@ -170,6 +181,7 @@ PREFS = (  # (Prefs field, label, help)
     ("thinking", "Show thinking", "show the model's thinking (collapsed, click to open)"),
     ("tools", "Show tools", "show tool calls and files read"),
     ("header", "Header", "folder, mode, thinking, model and tokens at the top"),
+    ("chats", "Chat list", "open conversations and what each one is doing (f4)"),
     ("sidebar", "Side panel", "session, files read and tools used (ctrl+b)"),
     ("intro", "Opening animation", "the pixel logo when the chat opens"),
     ("compact", "Compact", "group the agent steps (thinking, tools); the rest stays apart"),
@@ -255,10 +267,13 @@ def effort_options(m: Chat) -> list[tuple[str, str]]:
 
 
 COMMANDS = (
-    Command("help", "show the commands", cmd_help),
+    Command("help", "show the commands", cmd_help, anytime=True),
     Command("clear", "clear the conversation", cmd_clear),
-    Command("new", "start a new conversation (the current one stays saved)", cmd_new),
+    Command("new", "start another conversation (the others go on)", cmd_new, anytime=True),
     Command("resume", "resume a saved conversation", cmd_resume),
+    Command("chats", "go to an open conversation", cmd_chats, anytime=True),
+    Command("close", "take this conversation off the list (it stays saved)", cmd_close, anytime=True),
+    Command("project", "open another folder", cmd_project, anytime=True),
     Command("rename", "name the conversation", cmd_rename),
     Command("compact", "summarize the conversation to free context", cmd_compact),
     Command("model", "switch the model (type to filter)", cmd_model,
@@ -267,14 +282,15 @@ COMMANDS = (
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
-    Command("terminal", "show or hide a pane with your shell", cmd_terminal),
+    Command("terminal", "show or hide a pane with your shell", cmd_terminal, anytime=True),
     Command("settings", "turn on and off what the screen shows", cmd_settings),
     Command("theme", "switch the theme (with preview)", cmd_theme),
     Command("tokens", "show token usage", cmd_tokens),
-    Command("exit", "quit the chat", cmd_exit),
+    Command("exit", "quit the chat", cmd_exit, anytime=True),
 )
 BY_NAME = {c.name: c for c in COMMANDS}
 COMMANDS_BY_NAME = tuple((c.name, c) for c in COMMANDS)  # (name, command): what the menu matches against
+ANYTIME = tuple((name, c) for name, c in COMMANDS_BY_NAME if c.anytime)
 
 
 # ---------------------------------------------------------------- / and @ popup
@@ -291,18 +307,19 @@ class MenuItem:
 
 def menu_items(m: Chat) -> list[MenuItem]:
     """Popup items, derived from the text: "/mo" filters commands, "/model " lists options, "@rea" lists files."""
-    if m.busy or m.menu < 0:
+    if m.menu < 0 or (m.busy and not m.draft.value.startswith("/")):
         return []
     mention = mention_at_cursor(m.draft.value, m.draft.cursor)
     if mention:
-        return [MenuItem(f"@{f}", "", file=f) for f in match_files(mention.group(1))[:50]]
+        return [MenuItem(f"@{f}", "", file=f) for f in match_files(m.root, mention.group(1))[:50]]
     if not m.draft.value.startswith("/"):
         return []
     name, sep, arg = m.draft.value[1:].partition(" ")
     if not sep:
-        return [MenuItem(f"/{c.name}", c.help, c) for _, c in fuzzy_filter(name.lower(), COMMANDS_BY_NAME)]
+        commands = ANYTIME if m.busy else COMMANDS_BY_NAME
+        return [MenuItem(f"/{c.name}", c.help, c) for _, c in fuzzy_filter(name.lower(), commands)]
     cmd = BY_NAME.get(name)
-    if cmd is None or cmd.options is None:
+    if cmd is None or cmd.options is None or m.busy:
         return []
     return [MenuItem(v, d, cmd, v) for v, d in fuzzy_filter(arg.strip(), list(cmd.options(m)))]
 
@@ -334,6 +351,8 @@ def run_command(m: Chat):
     cmd = BY_NAME.get(name)
     if cmd is None:
         return cleared.add(Entry("error", f"unknown command: /{name} (see /help)"))
+    if m.busy and not cmd.anytime:
+        return m, fx.toast(f"/{name} waits for the answer to end (esc stops it)", "warning")
     return cmd.run(cleared, arg.strip())
 
 

@@ -7,6 +7,9 @@ change in any minor version.
 ### Added
 - Eight layouts for a whole screen: sidebar, list and detail, workbench, dashboard, chat, board, steps and reading,
   each with its narrow form. The demo shows them live on the Layouts page, and the skill has their code to copy.
+- Chat: several conversations at once, each in its own project folder, in a list that says what each agent is doing
+  (Working, Needs input, Ready for review, Failed, Idle). `ctrl+n` opens one while the others go on, `alt+↑/↓` and
+  `ctrl+g` move between them, `/project` opens another folder and `/close` takes one off the list.
 
 ### Changed
 - Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and

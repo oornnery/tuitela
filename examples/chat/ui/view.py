@@ -32,7 +32,8 @@ from tuitela import (
 from tuitela.widget import Copies, Node
 from tuitela.widgets.terminal import Terminal
 
-from ..agent.config import BRANCH, ROOT
+from .chat_list import chat_list
+from .chats import cmd_chats, summary
 from .commands import (
     cmd_rename,
     edited,
@@ -63,9 +64,11 @@ from .mentions import MENTIONED
 from .state import Chat, Entry, counted
 
 FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
-               ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("f3", "terminal"),
+               ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
+               ("ctrl+g", "chats"), ("f3", "terminal"),
                ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 SIDEBAR_WIDTH = 36
+ALL_FROM = 130  # columns from which the list of chats fits beside the conversation and the side panel
 WIDE_FROM = 90  # columns (inside the margins) from which the header tells more and the side panel shows
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
@@ -82,7 +85,7 @@ def welcome(m: Chat):
         yield markup("  [$muted]type[/] / [$muted]for commands and[/] ? [$muted]for help")
         if not m.prefs.header:  # without the header, the state shows here
             yield Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")
-        yield Text(f"  folder: {ROOT}", style="$muted")
+        yield Text(f"  folder: {m.root}", style="$muted")
         if not m.ready:
             yield Text(f"  {NO_KEY}", style="$warning")
 
@@ -217,7 +220,7 @@ def header(m: Chat, wide: bool):
     thinking = (SEP, ("thinking ", "$muted"), m.effort) if wide else ()
     model = m.model_name.rpartition("/")[2]  # without the provider, which /model shows
     right = Row(mode_badge(m), Text(*thinking, SEP, (model, "$muted"), wrap=False))
-    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock=True if wide else "%H:%M")
+    return Header(f"{LOGO} tuitela chat", m.root.name, right=right, busy=m.busy, clock=True if wide else "%H:%M")
 
 
 def fact(label: str, value: str) -> Text:
@@ -266,9 +269,9 @@ def sidebar(m: Chat):
         with Col():
             yield Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
                             on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-            yield fact("folder", ROOT.name)
-            if BRANCH:
-                yield fact("branch", BRANCH)
+            yield fact("folder", m.root.name)
+            if m.branch:
+                yield fact("branch", m.branch)
             yield fact("session", m.session or "—")
         yield context_section(m)
         yield side_section(m, "Files", str(len(files)),
@@ -276,7 +279,7 @@ def sidebar(m: Chat):
         yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
                            *([fact(f"{n}×", name) for name, n in tools.items()] or [none]))
         yield Spacer()
-        yield Text(str(ROOT), style="$muted", wrap=False)
+        yield Text(str(m.root), style="$muted", wrap=False)
 
 
 def status(m: Chat):
@@ -301,7 +304,7 @@ def terminal_pane(m: Chat):
     and type in it: the assistant has no access to the pane."""
     back = f"{TERMINAL_KEY} back to the chat"
     with Panel(title=m.term.title or "terminal", subtitle=back, padding=0, height=TERMINAL_ROWS):
-        yield Terminal(m.term, on_exit=terminal_closed)
+        yield Terminal(m.term, on_exit=terminal_closed, value=m.number)
 
 
 def log(m: Chat):
@@ -336,17 +339,22 @@ def view(m: Chat):
     prompt = Panel(Row(Text("> ", style="$muted"), prompt_field(m)), border_style="$border", padding=(0, 1))
     with Box(padding=(1, 2), grow=1):
         yield Fit({0: partial(screen, m, talk, prompt, False),
-                   WIDE_FROM: partial(screen, m, talk, prompt, True)})
+                   WIDE_FROM: partial(screen, m, talk, prompt, True),
+                   ALL_FROM: partial(screen, m, talk, prompt, True, m.prefs.chats)})
 
 
-def screen(m: Chat, talk: Node, prompt: Node, wide: bool):
+def screen(m: Chat, talk: Node, prompt: Node, wide: bool, chats: bool = False):
     """The conversation, with the side panel when it is on and the terminal is wide enough for it. Without the
     panel, which has the tokens, the footer shows them."""
     side = wide and m.prefs.sidebar
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {compact(i)} ↓ {compact(o)}" if (i or o) and not side else None)
     top = header(m, wide) if m.prefs.header else None
-    with Dock(top=top, right=sidebar(m) if side else None, bottom=footer, gap=1, grow=1), Col(gap=1):
+    with Dock(top=top, left=chat_list(m) if chats else None, right=sidebar(m) if side else None,
+              bottom=footer, gap=1, grow=1), Col(gap=1):
+        if m.others and not chats:
+            yield Clickable(Text(summary(m), style="$secondary", wrap=False), on_click=cmd_chats, key="chats",
+                            tip="go to another chat (ctrl+g, alt+↑/↓)")
         yield talk
         if m.busy:
             yield from status(m)

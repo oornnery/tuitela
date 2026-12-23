@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import MutableSet
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic_ai import Agent, AgentRunResultEvent, CancellationToken, RunCancelled
@@ -22,9 +23,13 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
+from pydantic_ai_harness.file_system import FileChangeRequestedEvent, FileWrittenEvent
 
 from .bridge import Bridge
 from .build import build_agent
+from .config import ROOT
+
+STOPPED = "stopped"  # the error of a turn the user ended
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,15 @@ class ToolResult:
     run: int
     content: str
     call: str = ""
+
+
+@dataclass(frozen=True)
+class Changed:
+    """The agent wrote a file."""
+
+    run: int
+    path: str
+    diff: str
 
 
 @dataclass(frozen=True)
@@ -111,12 +125,21 @@ class Request:
     effort: str = "off"
     mode: str = "read-only"
     remembered: MutableSet | None = None
+    root: Path = ROOT
+
+
+def changed(ev: Any, diffs: dict[str, str], run: int) -> Changed | None:
+    """A file that was written. The diff comes in the event that announces the change, kept in `diffs` until then."""
+    if isinstance(ev, FileChangeRequestedEvent):
+        diffs[ev.path] = ev.diff
+    return Changed(run, ev.path, diffs.pop(ev.path, "")) if isinstance(ev, FileWrittenEvent) else None
 
 
 async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Future]):
     """The messages of a turn in the order they come: each `Ask` of the bridge (it goes straight to the update)
     and each event of the agent, translated, until the events end. `pending` holds the two waits in progress,
     for the caller to cancel when the turn ends."""
+    diffs: dict[str, str] = {}
     next_event = asyncio.ensure_future(events.__anext__())
     next_ask = asyncio.ensure_future(bridge.queue.get())
     while True:
@@ -132,7 +155,7 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
                 ev = next_event.result()
             except StopAsyncIteration:
                 return
-            msg = translate(ev, run)
+            msg = changed(ev, diffs, run) or translate(ev, run)
             if msg is not None:
                 yield msg
             next_event = asyncio.ensure_future(events.__anext__())
@@ -142,6 +165,7 @@ def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
         agent = build_agent(req.model, bridge, mode=req.mode,
+                            root=req.root,
                             remembered=req.remembered if req.remembered is not None else set())
         settings = (OpenRouterModelSettings(openrouter_reasoning={"effort": req.effort})
                     if req.effort != "off" else None)
@@ -152,7 +176,7 @@ def ask(req: Request):
                 async for msg in merged(events.__aiter__(), bridge, req.run, pending):
                     yield msg
         except RunCancelled:
-            yield Failed(req.run, "stopped", failed_turn(req.history, req.prompt, "the user stopped it"))
+            yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation
             error = f"{type(e).__name__}: {e}"
             yield Failed(req.run, error, failed_turn(req.history, req.prompt, error))

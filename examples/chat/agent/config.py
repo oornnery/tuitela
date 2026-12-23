@@ -26,8 +26,6 @@ def git_branch(root: Path) -> str:
     return head.removeprefix("ref: refs/heads/") if head.startswith("ref: ") else head[:8]
 
 
-BRANCH = git_branch(ROOT)
-
 INSTRUCTIONS = (
     "You are a coding assistant in a terminal. Reply in the language the user writes in, short and direct, "
     "using simple markdown. Use the file and shell tools when they help, and web search for recent "

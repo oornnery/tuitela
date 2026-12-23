@@ -22,7 +22,7 @@ from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, S
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .bridge import Bridge
-from .config import INSTRUCTIONS, ROOT, SEARCH_RESULTS
+from .config import INSTRUCTIONS, SEARCH_RESULTS
 
 SEARCH_TOOL = "duckduckgo_search"
 
@@ -48,10 +48,8 @@ def search_tool() -> Tool:
     return Tool(duckduckgo_search, name=SEARCH_TOOL, description=inner.description)
 
 
-def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet,
-                root: Path | None = None) -> Agent:
+def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet, root: Path) -> Agent:
     """One agent per question: the bridge (queue of requests to the screen) belongs to that run."""
-    root = root or ROOT  # read at call time, so tests can swap the folder
     permissions = Permissions(
         mode,
         remembered=remembered,
