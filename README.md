@@ -296,6 +296,10 @@ App(Note(), layout_view).run()
   moved with ctrl+←/→; `minimum` and `maximum` say how far it goes.
 - `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` and `Tooltip` cover the rest.
 
+Whole screens ready to copy (sidebar, list and detail, workbench, dashboard, chat, board, one column), each with what
+a narrow terminal shows: [skills/tuitela/references/layouts.md](skills/tuitela/references/layouts.md), and live in the
+demo, page Layouts.
+
 ### Views that yield
 
 A view (and a `Component.build`) can also be a generator. What it yields makes a column, `None` is left out, and a

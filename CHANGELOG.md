@@ -4,6 +4,9 @@ All notable changes to tuitela. Versions follow [Semantic Versioning](https://se
 change in any minor version.
 
 ## [Unreleased]
+### Added
+- Eight layouts for a whole screen: sidebar, list and detail, workbench, dashboard, chat, board, steps and reading,
+  each with its narrow form. The demo shows them live on the Layouts page, and the skill has their code to copy.
 
 ### Changed
 - Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and
@@ -22,6 +25,7 @@ change in any minor version.
   field; the header shows the mode and the thinking level; Sonnet and Opus are the 5.6 ones.
 
 ### Fixed
+- `Viewport(anchor="bottom")`: `pgup`, `pgdn`, `home` and `end` go the way they say; they were swapped.
 - Chat: with tools running side by side, each result goes under its own call; it went under the latest one.
 - Chat: a resumed conversation keeps the full results of its tools, and an `@` file shows its right line count.
 - Editor: a file with Windows line endings keeps them; an edit at the end of a line broke that line.

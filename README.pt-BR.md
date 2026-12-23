@@ -296,6 +296,10 @@ App(Note(), layout_view).run()
   movido com ctrl+←/→; `minimum` e `maximum` dizem até onde ele vai.
 - `Center`, `Align`, `Spacer`, `Wrap`, `Layers`, `Collapsible` e `Tooltip` cobrem o resto.
 
+Telas inteiras prontas para copiar (barra lateral, lista e detalhe, bancada, painel de números, chat, quadro, uma
+coluna), cada uma com o que um terminal estreito mostra:
+[skills/tuitela/references/layouts.md](skills/tuitela/references/layouts.md), e ao vivo na demo, página Layouts.
+
 ### Views com `yield`
 
 Uma view (e um `Component.build`) também pode ser um gerador. O que ela dá com `yield` vira uma coluna, `None` fica

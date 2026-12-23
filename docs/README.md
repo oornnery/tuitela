@@ -119,23 +119,23 @@ Where each name of the public API is shown:
 | `BarChart` | [Charts](visual.md#charts) |
 | `BigText` | [BigText](visual.md#bigtext) |
 | `blend` | [Animations](visual.md#animations) |
-| `Box` | [Layout](basics.md#layout) · [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Loading](app.md#loading) |
+| `Box` | [Layout](basics.md#layout) · [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Loading](app.md#loading) · [Layouts](app.md#layouts) |
 | `Breadcrumbs` | [Controls](input.md#controls) · [Shell](app.md#shell) |
 | `Bullets` | [Markdown](data.md#markdown) |
 | `Button` | [Looks](basics.md#looks) · [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
 | `Calendar` | [Input extras](input.md#input-extras) · [Widgets+](visual.md#widgets) |
 | `Canvas` | [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
-| `Center` | [Layout extras](basics.md#layout-extras) |
+| `Center` | [Layout extras](basics.md#layout-extras) · [Layouts](app.md#layouts) |
 | `Checkbox` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Click` | [Events](app.md#events) |
 | `Clickable` | [Panes](basics.md#panes) · [Buttons](input.md#buttons) · [Tabs](data.md#tabs) · [Shell](app.md#shell) |
 | `Clock` | [Frame](basics.md#frame) |
 | `Code` | [Files](data.md#files) · [Code](data.md#code) |
-| `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Shell](app.md#shell) |
+| `Col` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Shell](app.md#shell) · [Layouts](app.md#layouts) |
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
 | `Diagram` | [Diagrams](visual.md#diagrams) |
 | `Diff` | [Code](data.md#code) · [Widgets+](visual.md#widgets) |
-| `Dock` | [Frame](basics.md#frame) · [Shell](app.md#shell) |
+| `Dock` | [Frame](basics.md#frame) · [Shell](app.md#shell) · [Layouts](app.md#layouts) |
 | `Drag` | [Drag and drop](app.md#drag-and-drop) |
 | `drag_ghost` | [Drag and drop](app.md#drag-and-drop) |
 | `dropped_paths` | [Drag and drop](app.md#drag-and-drop) |
@@ -144,8 +144,8 @@ Where each name of the public API is shown:
 | `Finder` | [Finder](data.md#finder) · [Data extras](data.md#data-extras) |
 | `FinderState` | [Finder](data.md#finder) |
 | `Fireworks` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
-| `Fit` | [Layout](basics.md#layout) |
-| `Footer` | [Looks](basics.md#looks) · [Frame](basics.md#frame) |
+| `Fit` | [Layout](basics.md#layout) · [Layouts](app.md#layouts) |
+| `Footer` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Layouts](app.md#layouts) |
 | `Form` | [Forms extra](input.md#forms-extra) |
 | `FormField` | [Validation](input.md#validation) |
 | `FormItem` | [Forms extra](input.md#forms-extra) |
@@ -157,12 +157,12 @@ Where each name of the public API is shown:
 | `GraphEdge` | [Diagrams](visual.md#diagrams) |
 | `GraphNode` | [Diagrams](visual.md#diagrams) |
 | `GraphView` | [Diagrams](visual.md#diagrams) |
-| `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
+| `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) · [Layouts](app.md#layouts) |
 | `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
 | `Help` | [Frame](basics.md#frame) · [Layers](app.md#layers) |
 | `Image` | [Files](data.md#files) · [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
-| `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) · [Shell](app.md#shell) |
+| `Input` | [Form](input.md#form) · [Fields](input.md#fields) · [Editing](input.md#editing) · [Validation](input.md#validation) · [Screens](app.md#screens) · [Shell](app.md#shell) · [Layouts](app.md#layouts) |
 | `json_tree` | [JSON](data.md#json) |
 | `Key` | [Events](app.md#events) |
 | `KeyValueEditor` | [Key-value](input.md#key-value) |
@@ -200,7 +200,7 @@ Where each name of the public API is shown:
 | `RadioGroup` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Rain` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
-| `Row` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Shell](app.md#shell) |
+| `Row` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Shell](app.md#shell) · [Layouts](app.md#layouts) |
 | `Rule` | [Frame](basics.md#frame) · [Shell](app.md#shell) |
 | `run_inline` | [Tools](app.md#tools) |
 | `save_frame` | [Tools](app.md#tools) |
@@ -217,14 +217,14 @@ Where each name of the public API is shown:
 | `Span` | [Layout](basics.md#layout) |
 | `Sparkline` | [Components](basics.md#components) · [Table](data.md#table) · [Charts](visual.md#charts) |
 | `Spinner` | [Charts](visual.md#charts) |
-| `SplitPane` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) |
+| `SplitPane` | [Scrolling](basics.md#scrolling) · [Panes](basics.md#panes) · [Layouts](app.md#layouts) |
 | `Stack` | [Alignment](basics.md#alignment) |
-| `Stepper` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
+| `Stepper` | [Looks](basics.md#looks) · [Choices](input.md#choices) · [Layouts](app.md#layouts) |
 | `Style` | [Text](basics.md#text) |
 | `Switch` | [Looks](basics.md#looks) · [Form](input.md#form) · [Buttons](input.md#buttons) |
 | `Table` | [Layout extras](basics.md#layout-extras) · [Table](data.md#table) · [Data extras](data.md#data-extras) |
 | `TableState` | [Table](data.md#table) |
-| `Tabs` | [Looks](basics.md#looks) · [Choices](input.md#choices) · [Tabs](data.md#tabs) · [Data extras](data.md#data-extras) |
+| `Tabs` | [Looks](basics.md#looks) · [Choices](input.md#choices) · [Tabs](data.md#tabs) · [Data extras](data.md#data-extras) · [Layouts](app.md#layouts) |
 | `Tags` | [Controls](input.md#controls) · [Input extras](input.md#input-extras) |
 | `Task` | [Timers](visual.md#timers) |
 | `Terminal` | [Terminal](app.md#terminal) |
@@ -244,7 +244,7 @@ Where each name of the public API is shown:
 | `Tween` | [Animations](visual.md#animations) |
 | `unmask` | [Fields](input.md#fields) |
 | `Update` | [Sub-models](app.md#sub-models) |
-| `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Diagrams](visual.md#diagrams) · [Selection](app.md#selection) |
+| `Viewport` | [Scrolling](basics.md#scrolling) · [Files](data.md#files) · [Markdown](data.md#markdown) · [Diagrams](visual.md#diagrams) · [Selection](app.md#selection) · [Layouts](app.md#layouts) |
 | `Wire` | [Node editor](visual.md#node-editor) |
 | `Wrap` | [Layout extras](basics.md#layout-extras) · [Settings](app.md#settings) |
 
