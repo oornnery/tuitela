@@ -5,7 +5,8 @@ from tuitela.core.keys import Click
 from tuitela.graphics.diagram import Diagram
 from tuitela.graphics.graph import Graph, GraphNode
 from tuitela.graphics.graphview import GraphView, NodePick
-from tuitela.graphics.sequence import Sequence, SequenceView
+from tuitela.graphics.sequence.model import Sequence
+from tuitela.graphics.sequence.view import SequenceView
 from tuitela.testing import Tester
 
 FLOW = """

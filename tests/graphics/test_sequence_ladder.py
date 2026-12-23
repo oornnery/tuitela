@@ -6,7 +6,8 @@ import pytest
 
 from tuitela import App, Button, Col, Model, SequenceView, Style, Viewport, look, render_to_string
 from tuitela.core.keys import Click, Key, Scroll
-from tuitela.graphics.sequence import Sequence, SequenceStep, sequence_layout
+from tuitela.graphics.sequence.layout import sequence_layout
+from tuitela.graphics.sequence.model import Sequence, SequenceStep
 from tuitela.render.node import render
 from tuitela.testing import Tester
 

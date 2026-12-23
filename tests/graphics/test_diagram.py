@@ -18,7 +18,9 @@ from tuitela.graphics.graph import (
     layout_graph,
 )
 from tuitela.graphics.graphview import GraphView
-from tuitela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
+from tuitela.graphics.sequence.layout import sequence_layout
+from tuitela.graphics.sequence.model import Sequence, SequenceStep, activations
+from tuitela.graphics.sequence.view import SequenceView
 from tuitela.render.node import render, render_to_string
 from tuitela.render.style import Style
 

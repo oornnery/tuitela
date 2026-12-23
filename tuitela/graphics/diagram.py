@@ -20,7 +20,8 @@ from ..render.node import UNSET, Component, Node, Text
 from ..render.options import Direction, EdgeKind, NodeShape
 from .graph import Graph, GraphEdge, GraphNode
 from .graphview import GraphView
-from .sequence import BLOCK_KINDS, MARKER_KINDS, Sequence, SequenceView
+from .sequence.model import BLOCK_KINDS, MARKER_KINDS, Sequence
+from .sequence.view import SequenceView
 
 # ---------------------------------------------------------------- text language
 

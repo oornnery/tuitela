@@ -28,7 +28,8 @@ if TYPE_CHECKING:  # type checkers and editors see every name; at run time each 
     from .graphics.nodes import NodeBox, NodeEditor, NodeEditorState, Wire
     from .graphics.plot import Plot
     from .graphics.qrcode import QRCode
-    from .graphics.sequence import Sequence, SequenceView
+    from .graphics.sequence.model import Sequence
+    from .graphics.sequence.view import SequenceView
     from .layout.box import Box, Collapsible, CollapsibleState, Panel, Rule
     from .layout.dock import Dock
     from .layout.fit import Fit
@@ -169,8 +170,8 @@ _SOURCES = {
     "Wire": "graphics.nodes",
     "Plot": "graphics.plot",
     "QRCode": "graphics.qrcode",
-    "Sequence": "graphics.sequence",
-    "SequenceView": "graphics.sequence",
+    "Sequence": "graphics.sequence.model",
+    "SequenceView": "graphics.sequence.view",
     "Box": "layout.box",
     "Collapsible": "layout.box",
     "Panel": "layout.box",

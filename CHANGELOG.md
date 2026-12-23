@@ -5,6 +5,14 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-23
+
+### Added
+- `SequenceView(compact=True)`: a step per row, with the text in the arrow, the participants without boxes and the
+  ladder across the whole width. Long texts are cut with `…`.
+- `detail=` in `message`, `reply` and `stream` of a `Sequence`: a muted line under the arrow. In the demo's call
+  ladder, `d` shows there the address and port of the SDP, the codec, or both.
+
 ## [0.3.11] - 2026-12-23
 
 ### Added

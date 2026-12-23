@@ -1,7 +1,7 @@
 """SequenceView in an area shorter than the drawing: nothing it draws leaves its area."""
 
 from tuitela import Box, SequenceView
-from tuitela.graphics.sequence import Sequence
+from tuitela.graphics.sequence.model import Sequence
 from tuitela.render.geometry import Rect
 from tuitela.render.node import render
 

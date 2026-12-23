@@ -279,7 +279,22 @@ def test_every_step_of_the_ladder_opens_its_message(open_page):
         t.press("up")
         assert t.model.step == step
         assert all(line in t.screen() for line in t.model.messages[step].splitlines())
-        assert all(address in t.screen().splitlines()[6] for address in ("10.0.0.1", "10.0.0.2", "10.0.0.3"))
+        assert all(address in t.screen().splitlines()[5] for address in ("10.0.0.1", "10.0.0.2", "10.0.0.3"))
+
+
+def test_the_ladder_shows_the_sdp_of_the_messages(open_page):
+    t = open_page(diagrams.PAGE)
+    t.press("f2", "f2", "f2", "f2")
+    seen = []
+    for _ in diagrams.MEDIA:
+        lines = t.screen().splitlines()
+        first = next(i for i, line in enumerate(lines) if "+2.314 " in line)
+        seen.append(lines[first - 1])  # the row above it: under the 200 OK of Bob
+        t.press("d")
+    assert "200 OK" in seen[0] and " 10.0.0.3:4000 " in seen[1] and " PCMU " in seen[2]
+    assert " 10.0.0.3:4000 PCMU " in seen[3]
+    assert t.model.media == 0 and "100 Trying ┄" in t.screen()
+    assert diagrams.media_text(diagrams.MESSAGES[3], 3) == "10.0.0.3:4000 PCMU"
 
 
 def test_the_ladder_follows_the_digits_it_sends(open_page):

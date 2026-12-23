@@ -1,7 +1,12 @@
 """Diagrams written as text (flowchart and sequence, redrawn while you type) or built in code: a Graph drawn by
-GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows: mark a step to read its message."""
+GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows, in the compact form: mark a step to
+read its message, and show the address and the codec of its SDP under the arrow."""
 
 from __future__ import annotations
+
+import re
+from dataclasses import replace
+from functools import lru_cache
 
 from .... import (
     Code,
@@ -65,7 +70,7 @@ def sip(start: str, cseq: str, *body: str, via: tuple[str, ...] = (ALICE,)) -> s
 
 
 def sdp(host: str) -> tuple[str, ...]:
-    return "c: application/sdp", "", "v=0", f"c=IN IP4 {host}", "m=audio 4000 RTP/AVP 0"
+    return "c: application/sdp", "", "v=0", f"c=IN IP4 {host}", "m=audio 4000 RTP/AVP 0", "a=rtpmap:0 PCMU/8000"
 
 
 def dtmf(digit: str, cseq: int) -> tuple[str, str]:
@@ -116,7 +121,7 @@ Viewport(
   SequenceView(calls,
     selected_step=m.step,
     on_pick_step=mark_step,
-    gap=1, sticky=True),
+    compact=True, sticky=True),
   anchor="bottom")"""),
 )
 NAMES = (*(name for name, _ in SAMPLES), *(name for name, _ in BUILT))
@@ -125,9 +130,11 @@ CODE_WIDTH = "45%"  # the code of a diagram built in code needs more columns tha
 WRITTEN_HINT = "edit the text: the drawing follows · click a node to mark it · f2 switches the sample"
 BUILT_HINT = "built in code · ←/→ and enter, or a click, mark a node · f2 switches the sample"
 MESSAGE_WIDTH = 35  # the longest line of a message; the ladder gets the rest
-LADDER_HINT = "↑/↓ or a click open a message · s moves it · m sends a digit · f2 switches the sample"
+LADDER_HINT = "↑/↓ or a click open a message · d shows its SDP · s moves it · m sends a digit · f2 switches the sample"
 LADDER = len(NAMES) - 1
 DIGITS = "1234567890*#"  # what `m` sends, one after the other
+MEDIA = ("message", "address", "codec", "address and codec")  # what `d` shows under the arrows
+SDP = re.compile(r"^c=IN IP4 (?P<host>\S+)\nm=audio (?P<port>\d+) .*\na=rtpmap:\d+ (?P<codec>[^/\s]+)", re.MULTILINE)
 HEIGHT = 16  # fixed height: the code sample stays visible below
 
 
@@ -139,6 +146,7 @@ class State(Model):
     messages: tuple[str, ...] = MESSAGES  # one per step of `calls`
     step: int | None = None
     message_right: bool = False
+    media: int = 0  # index in MEDIA
 
     @property
     def ladder(self) -> bool:
@@ -166,6 +174,22 @@ def mark_step(s: State, step: int) -> State:
     return s.set(step=step)
 
 
+def media_text(message: str, media: int) -> str:
+    """The part of the SDP of a message that goes under its arrow ("" without one)."""
+    found = SDP.search(message)
+    if found is None or not media:
+        return ""
+    address, codec = f"{found['host']}:{found['port']}", found["codec"]
+    return (address, codec, f"{address} {codec}")[media - 1]
+
+
+@lru_cache(maxsize=1)  # the same sequence keeps its layout from frame to frame
+def with_media(calls: Sequence, messages: tuple[str, ...], media: int) -> Sequence:
+    """The calls with the SDP of each message under its arrow."""
+    return replace(calls, steps=tuple(replace(step, detail=media_text(message, media))
+                                      for step, message in zip(calls.steps, messages, strict=True)))
+
+
 def side_panel(s: State, code: str, width: int | str = CODE_WIDTH) -> Panel:
     """The message of the marked step; the code while none is marked."""
     if s.step is None:
@@ -175,8 +199,8 @@ def side_panel(s: State, code: str, width: int | str = CODE_WIDTH) -> Panel:
 
 def ladder(s: State) -> Panel:
     about = "no step marked" if s.step is None else f"step {s.step}: {s.calls.steps[s.step].text}"
-    steps = SequenceView(s.calls, selected_step=s.step, on_pick_step=mark_step, gap=1, sticky=True,
-                         key="ladder")
+    steps = SequenceView(with_media(s.calls, s.messages, s.media), selected_step=s.step, on_pick_step=mark_step,
+                         compact=True, sticky=True, key="ladder")
     return Panel(Viewport(steps, anchor="bottom", grow=1, key="calls"), title="SequenceView", subtitle=about, grow=1)
 
 
@@ -222,6 +246,12 @@ def switch_side(s: State) -> State:
     return s.set(message_right=not s.message_right)
 
 
+@update.key("d", help="SDP under the arrows", when="ladder")
+def next_media(s: State) -> State:
+    """The message alone, then the address and port of its SDP, the codec, and both."""
+    return s.set(media=(s.media + 1) % len(MEDIA))
+
+
 @update.key("m", help="send a DTMF digit", when="ladder")
 def send_digit(s: State) -> State:
     """The INFO with the digit and its answer; the mark goes along when it is on the last step."""
@@ -241,5 +271,5 @@ flow right
 """, selected=m.node, on_pick=mark)     # mark(m, "B"): a click or ←/→ and enter
 GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")))  # in code
 seq = Sequence(("Client", "API")).message("Client", "API", "GET", aside="+0.213")
-Viewport(SequenceView(seq, selected_step=m.step, on_pick_step=pick), anchor="bottom")
+SequenceView(seq, compact=True, selected_step=m.step, on_pick_step=pick)
 ''', State(), update)

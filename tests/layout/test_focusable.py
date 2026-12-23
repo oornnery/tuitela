@@ -1,7 +1,7 @@
 """`Viewport(focusable=True)`: content with nothing focusable scrolls from the keyboard."""
 
 from tuitela import App, AppKeys, Button, Col, SequenceView, Text, Update, Viewport
-from tuitela.graphics.sequence import Sequence
+from tuitela.graphics.sequence.model import Sequence
 from tuitela.testing import Tester
 
 LINES = 50

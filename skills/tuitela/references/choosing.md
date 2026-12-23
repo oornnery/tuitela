@@ -46,7 +46,7 @@ nothing".
 | lines that keep arriving | `Log` with `LogState`; `LogHandler` for the `logging` module |
 | formatted text | `Markdown`; `Code` for source; `Diff` for changes |
 | a Python value or an exception | `Pretty`, `Traceback` |
-| calls or messages between parties, in order | `SequenceView` with `aside=` for times; when it grows, `sticky=True` and a `Viewport(anchor="bottom")` around it |
+| calls or messages between parties, in order | `SequenceView` with `aside=` for times and `detail=` for a line under the arrow; `compact=True` when there are many; when it grows, `sticky=True` and a `Viewport(anchor="bottom")` around it |
 | long content of any kind | `Viewport` around it |
 | a part to hide | `Collapsible` |
 | a trend in one line | `Sparkline` |

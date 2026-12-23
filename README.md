@@ -1007,7 +1007,9 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
   `SequenceView(calls, selected_step=m.step, on_pick_step=show)` marks a step with ↑/↓ or a click. Inside
   `Viewport(..., anchor="bottom")` it follows a ladder that grows and keeps the marked step in view;
   `sticky=True` keeps the participants on top, `gap=1` puts a blank row above each step and
-  `calls.detail("Alice", "10.0.0.1")` a second line in a participant's box.
+  `calls.detail("Alice", "10.0.0.1")` a second line in a participant's box. `compact=True` draws a step per row,
+  with the text in the arrow and the participants without boxes, across the whole width. `detail=` in a message is a
+  muted line under its arrow, for an address or a codec.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
 **Terminal**
