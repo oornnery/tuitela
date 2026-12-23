@@ -134,15 +134,22 @@ class Request:
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
-async def last_steps(bridge: Bridge, waiting: asyncio.Future):
+async def last_steps(bridge: Bridge, waiting: asyncio.Future) -> list[Traced | Changed]:
     """The steps still in the queue when a turn ends. A request there has nobody left waiting for its answer."""
     await asyncio.sleep(0)  # what was put in the queue reaches `waiting`
     left = [waiting.result()] if waiting.done() else []
     while not bridge.queue.empty():
         left.append(bridge.queue.get_nowait())
-    for step in left:
-        if isinstance(step, (Traced, Changed)):
-            yield step
+    return [step for step in left if isinstance(step, (Traced, Changed))]
+
+
+async def told(ev: Any, bridge: Bridge, run: int) -> list[Any]:
+    """The messages of one event: its translation, and the plan after a call that changed it."""
+    msg = translate(ev, run)
+    messages = [] if msg is None else [msg]
+    if isinstance(ev, FunctionToolResultEvent) and ev.part.tool_name in PLAN_WRITES:
+        messages.append(Planned(run, tuple(await bridge.plan.get_items())))
+    return messages
 
 
 async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Future]):
@@ -159,20 +166,16 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
             yield next_ask.result()
             next_ask = asyncio.ensure_future(bridge.queue.get())
             pending.add(next_ask)
-        if next_event in done:
-            if next_event.exception() is not None:  # the turn ended
-                async for step in last_steps(bridge, next_ask):
-                    yield step
-            try:
-                ev = next_event.result()
-            except StopAsyncIteration:
-                return
-            msg = translate(ev, run)
-            if msg is not None:
-                yield msg
-            if isinstance(ev, FunctionToolResultEvent) and ev.part.tool_name in PLAN_WRITES:
-                yield Planned(run, tuple(await bridge.plan.get_items()))
-            next_event = asyncio.ensure_future(events.__anext__())
+        if next_event not in done:
+            continue
+        ended = next_event.exception()
+        for msg in await (last_steps(bridge, next_ask) if ended else told(next_event.result(), bridge, run)):
+            yield msg
+        if isinstance(ended, StopAsyncIteration):
+            return
+        if ended is not None:
+            raise ended
+        next_event = asyncio.ensure_future(events.__anext__())
 
 
 def ask(req: Request):
