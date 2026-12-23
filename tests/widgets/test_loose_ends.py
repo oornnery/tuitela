@@ -6,7 +6,9 @@ from tuitela.core.app import App
 from tuitela.core.keys import Click
 from tuitela.core.state import Model
 from tuitela.core.update import Update
-from tuitela.graphics.sequence import Sequence, SequenceView, sequence_layout
+from tuitela.graphics.sequence.layout import sequence_layout
+from tuitela.graphics.sequence.model import Sequence
+from tuitela.graphics.sequence.view import SequenceView
 from tuitela.render.node import Text, render, render_to_string
 from tuitela.testing import Tester
 from tuitela.widgets.dialogs.file import pick_file

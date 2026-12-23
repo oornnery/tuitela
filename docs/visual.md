@@ -62,7 +62,8 @@ The whole page: [tuitela/demo/pages/visual/graphics.py](../tuitela/demo/pages/vi
 ## Diagrams
 
 Diagrams written as text (flowchart and sequence, redrawn while you type) or built in code: a Graph drawn by
-GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows: mark a step to read its message.
+GraphView and a Sequence drawn by SequenceView, also as a SIP call that grows, in the compact form: mark a step to
+read its message, and show the address and the codec of its SDP under the arrow.
 
 ![Diagrams](images/pages/visual-diagrams.gif)
 
@@ -74,10 +75,10 @@ flow right
 """, selected=m.node, on_pick=mark)     # mark(m, "B"): a click or ←/→ and enter
 GraphView(Graph().add(GraphNode("a"), GraphNode("b"), GraphEdge("a", "b")))  # in code
 seq = Sequence(("Client", "API")).message("Client", "API", "GET", aside="+0.213")
-Viewport(SequenceView(seq, selected_step=m.step, on_pick_step=pick), anchor="bottom")
+SequenceView(seq, compact=True, selected_step=m.step, on_pick_step=pick)
 ```
 
-Names in the sample: `Diagram`, `Graph`, `GraphEdge`, `GraphNode`, `GraphView`, `Sequence`, `SequenceView`, `Viewport`.
+Names in the sample: `Diagram`, `Graph`, `GraphEdge`, `GraphNode`, `GraphView`, `Sequence`, `SequenceView`.
 
 The whole page: [tuitela/demo/pages/visual/diagrams.py](../tuitela/demo/pages/visual/diagrams.py).
 

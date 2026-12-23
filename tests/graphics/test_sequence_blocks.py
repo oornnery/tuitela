@@ -4,7 +4,9 @@ import pytest
 
 from tuitela import render_to_string
 from tuitela.graphics.diagram import Diagram, parse_diagram
-from tuitela.graphics.sequence import Sequence, SequenceStep, SequenceView, activations, sequence_layout
+from tuitela.graphics.sequence.layout import sequence_layout
+from tuitela.graphics.sequence.model import Sequence, SequenceStep, activations
+from tuitela.graphics.sequence.view import SequenceView
 
 NESTED = """sequenceDiagram
   Client->>API: login

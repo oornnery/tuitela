@@ -5,6 +5,9 @@ One entry per work session, newest first. What each release changed for users is
 
 ## 2026-12-23
 
+- Did: `SequenceView(compact=True)` and `detail=` in the steps of a `Sequence`; the call ladder of the demo uses both,
+  and `d` switches what the detail shows. Why: a call of ten messages did not fit on a screen.
+- Did: `graphics/sequence.py` is now a folder (`model`, `layout`, `view`). Why: it passed 800 lines.
 - Did: `task check` runs every check with one command, and CI is split into `lint.yml` and `test.yml`, which run the
   same tasks. Why: the commands were written in three places.
 - Did: `pip-audit` looks for known vulnerabilities in the dependencies of the tests and of the chat example (the

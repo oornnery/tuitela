@@ -1015,7 +1015,9 @@ código.
   e `SequenceView(calls, selected_step=m.step, on_pick_step=show)` marca um passo com ↑/↓ ou um clique. Dentro de
   `Viewport(..., anchor="bottom")` ela acompanha a escada que cresce e mantém o passo marcado visível;
   `sticky=True` mantém os participantes no topo, `gap=1` põe uma linha em branco acima de cada passo e
-  `calls.detail("Alice", "10.0.0.1")` uma segunda linha na caixa do participante.
+  `calls.detail("Alice", "10.0.0.1")` uma segunda linha na caixa do participante. `compact=True` desenha um passo por
+  linha, com o texto na seta e os participantes sem caixa, em toda a largura. `detail=` em uma mensagem é uma linha
+  discreta abaixo da seta, para um endereço ou um codec.
 - `NodeEditor`, `NodeEditorState`, `NodeBox`, `Wire`.
 
 **Terminal**
