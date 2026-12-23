@@ -1123,6 +1123,12 @@ Várias conversas rodam ao mesmo tempo, cada uma no seu projeto: `ctrl+n` abre u
 partir de 134 colunas; numa tela menor, uma linha com o resumo) diz o que cada agente está fazendo: Working, Needs
 input, Ready for review, Failed ou Idle.
 
+O assistente passa trabalho a três subagentes (um explorer e um reviewer que só leem, e um worker que grava) e deixa
+comandos rodando, como um servidor de desenvolvimento. A seção Tasks, à direita, e `/tasks` mostram o que cada um está
+fazendo, com um botão para parar; os comandos param quando o chat fecha. Agentes de conversas diferentes escrevem um
+para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
+faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
+
 ![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 
 [Imagem parada](docs/images/chat.svg)

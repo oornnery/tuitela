@@ -1114,6 +1114,12 @@ Several conversations run at once, each in its own project: `ctrl+n` opens one w
 columns; a summary line on a narrower terminal) says what each agent is doing: Working, Needs input, Ready for
 review, Failed or Idle.
 
+The assistant hands work to three sub-agents (an explorer and a reviewer that only read, and a worker that writes),
+and leaves commands such as a development server running. The Tasks section on the right and `/tasks` show what each
+one is doing, with a button to stop it; the commands stop when the chat closes. Agents of different conversations
+write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
+then always asks first, whatever the mode of its conversation.
+
 ![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
 
 [Still image](docs/images/chat.svg)

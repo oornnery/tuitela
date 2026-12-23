@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import MutableSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +24,12 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai_harness.file_system import FileChangeRequestedEvent, FileWrittenEvent
+from pydantic_ai_harness.sub_agents import DelegationTasks, TaskProgressEvent
 
 from .bridge import Bridge
 from .build import build_agent
 from .config import ROOT
+from .team import Reports, task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
 
@@ -110,7 +112,7 @@ def translate(ev: Any, run: int):
             last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only
             context = (getattr(last, "input_tokens", 0) or 0) + (getattr(last, "output_tokens", 0) or 0)
             return Done(run, tuple(result.all_messages()), (u.input_tokens, u.output_tokens), context)
-    return None
+    return task_news(ev, run)
 
 
 @dataclass(frozen=True)
@@ -126,10 +128,16 @@ class Request:
     mode: str = "read-only"
     remembered: MutableSet | None = None
     root: Path = ROOT
+    number: int = 1  # of the conversation
+    inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
+    tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
 def changed(ev: Any, diffs: dict[str, str], run: int) -> Changed | None:
-    """A file that was written. The diff comes in the event that announces the change, kept in `diffs` until then."""
+    """A file that was written, also by a sub-agent. The diff comes in the event that announces the change, kept in
+    `diffs` until then."""
+    if isinstance(ev, TaskProgressEvent):
+        ev = ev.event
     if isinstance(ev, FileChangeRequestedEvent):
         diffs[ev.path] = ev.diff
     return Changed(run, ev.path, diffs.pop(ev.path, "")) if isinstance(ev, FileWrittenEvent) else None
@@ -164,17 +172,20 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
-        agent = build_agent(req.model, bridge, mode=req.mode,
-                            root=req.root,
+        agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
                             remembered=req.remembered if req.remembered is not None else set())
         settings = (OpenRouterModelSettings(openrouter_reasoning={"effort": req.effort})
                     if req.effort != "off" else None)
         pending: set[asyncio.Future] = set()
+        mine = str(req.number)
         try:
-            async with agent.run_stream_events(req.prompt, message_history=list(req.history), model_settings=settings,
-                                               cancellation_token=req.token) as events:
-                async for msg in merged(events.__aiter__(), bridge, req.run, pending):
-                    yield msg
+            async with req.tasks.opened(), agent.run_stream_events(
+                    req.prompt, message_history=list(req.history), model_settings=settings,
+                    cancellation_token=req.token, conversation_id=mine,
+                    capabilities=[Reports(req.tasks, conversation_id=mine, priority="asap")]) as events:
+                with req.tasks.bind():
+                    async for msg in merged(events.__aiter__(), bridge, req.run, pending):
+                        yield msg
         except RunCancelled:
             yield Failed(req.run, STOPPED, failed_turn(req.history, req.prompt, "the user stopped it"))
         except Exception as e:  # noqa: BLE001 - any failure of a turn is shown in the conversation

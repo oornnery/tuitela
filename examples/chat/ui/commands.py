@@ -18,7 +18,8 @@ from ..agent.stream import compact
 from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
 from .config import NO_KEY, TERMINAL_KEY
 from .mentions import match_files, mention_at_cursor
-from .state import Chat, Entry
+from .state import Chat, Entry, counted
+from .tasks import cmd_tasks
 
 SHORTCUTS = (
     ("enter", "send the message"),
@@ -77,7 +78,9 @@ def exit_question(m: Chat) -> str:
     working = sum(t.busy for t in m.talks)
     lost = (" 1 chat is still working: that answer is lost." if working == 1
             else f" {working} chats are still working: those answers are lost.")
-    return f"Quit tuitela chat?{lost if working else ''} Conversations stay saved in /resume."
+    left = sum(len(t.commands) for t in m.talks)
+    stops = f" {counted(left, 'background command')} will be stopped." if left else ""
+    return f"Quit tuitela chat?{lost if working else ''}{stops} Conversations stay saved in /resume."
 
 
 def cmd_clear(m: Chat, _arg: str):
@@ -89,7 +92,7 @@ def cmd_clear(m: Chat, _arg: str):
 
 def do_clear(m: Chat) -> Chat:
     return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-                 failed=False, unseen=False)
+                 failed=False, unseen=False, tasks=m.commands, woken=0)  # a command goes on, so it stays in sight
 
 
 MAX_TITLE = 60
@@ -282,6 +285,7 @@ COMMANDS = (
             mode_options),
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
+    Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
     Command("terminal", "show or hide a pane with your shell", cmd_terminal, anytime=True),
     Command("settings", "turn on and off what the screen shows", cmd_settings),
     Command("theme", "switch the theme (with preview)", cmd_theme),

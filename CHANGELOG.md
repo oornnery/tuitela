@@ -10,6 +10,9 @@ change in any minor version.
 - Chat: several conversations at once, each in its own project folder, in a list that says what each agent is doing
   (Working, Needs input, Ready for review, Failed, Idle). `ctrl+n` opens one while the others go on, `alt+↑/↓` and
   `ctrl+g` move between them, `/project` opens another folder and `/close` takes one off the list.
+- Chat: the assistant hands work to three sub-agents (explorer, reviewer, worker), also in the background, and leaves
+  commands running. The Tasks section and `/tasks` show what each one is doing and stop it. Agents of different
+  conversations write to each other; a message wakes an idle one, which asks before every write and command.
 
 ### Changed
 - Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and

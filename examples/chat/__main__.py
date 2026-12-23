@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # makes `chat` 
 from chat.agent.config import ROOT, git_branch
 from chat.agent.models import fetch_models
 from chat.agent.store import load_prefs, load_prompts, new_session_id
+from chat.ui import closing
 from chat.ui.commands import exit_question
 from chat.ui.state import Chat, Prefs
 from chat.ui.update import update
@@ -28,8 +29,9 @@ def main() -> None:
     prefs = Prefs(**{k: v for k, v in load_prefs().items() if k in known})
     model = Chat(api_key=os.environ.get("OPENROUTER_API_KEY"), prompts=load_prompts(), session=new_session_id(),
                  branch=git_branch(ROOT), prefs=prefs, intro=True)
-    App(model, update, view, init=fetch_models, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question, hover=True,
-        select=True, border="square").run()
+    app = App(model, update, view, init=fetch_models, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=exit_question,
+              hover=True, select=True, border="square")
+    closing.run(app)
 
 
 if __name__ == "__main__":

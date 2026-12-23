@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from functools import partial
 from operator import itemgetter
@@ -62,6 +61,8 @@ from .config import (
 from .intro import intro_view
 from .mentions import MENTIONED
 from .state import Chat, Entry, counted
+from .tasks import running_summary, task_row
+from .tool_text import arguments, plain_args
 
 FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
                ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
@@ -74,7 +75,6 @@ CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
-ARG_CHARS = 60  # of each argument of a tool call: a file being written does not fill the screen
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
 
 
@@ -134,27 +134,6 @@ def raw_box(text: str):
     return Box(Col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
 
 
-def arguments(args: str) -> dict[str, str] | None:
-    """The arguments of a tool call, each as text; None when they are not a JSON object."""
-    try:
-        given = json.loads(args)
-    except ValueError:
-        return None
-    return {name: str(value) for name, value in given.items()} if isinstance(given, dict) else None
-
-
-def plain_args(args: str) -> str:
-    """The arguments on one line: {"path": "a.py"} -> a.py, several -> path=a.py, limit=20. A long one is cut, but
-    never a command: this line can be the only record of what ran."""
-    given = arguments(args)
-    if given is None:
-        return args
-    texts = {name: " ".join(value.split()) for name, value in given.items()}
-    short = {name: text if len(text) <= ARG_CHARS or name == "command" else f"{text[:ARG_CHARS]}…"
-             for name, text in texts.items()}
-    return next(iter(short.values())) if len(short) == 1 else ", ".join(f"{k}={v}" for k, v in short.items())
-
-
 def full_call(e: Entry) -> str:
     """A tool call as it was: every argument whole, then the result."""
     args = e.detail.split("\n")[0]
@@ -196,6 +175,9 @@ def entry_view(e: Entry, i: int = 0, live: bool = False, markdown: bool = True):
             copied = Copies(e.text, "answer copied to the clipboard", "click to copy this answer")
             copy_icon = Col(Text(COPY_ICON, style="$muted", id=copied, wrap=False))  # the App copies on a click
             return Row(bullet("$fg", i), raw_icon(e, i), Text(" "), content, Text(" "), copy_icon, Text(ICON_ROOM))
+        case "peer":
+            return Box(Col(Text(("from ", "$muted"), (e.detail, "$secondary")), body(e.text, markdown)),
+                       style="on $surface", padding=(0, 1))
         case "info":
             return Row(Text(f"  {RESULT} ", style="$muted"), body(e.text, markdown))
         case "tool":
@@ -274,6 +256,8 @@ def sidebar(m: Chat):
                 yield fact("branch", m.branch)
             yield fact("session", m.session or "—")
         yield context_section(m)
+        if m.tasks:
+            yield side_section(m, "Tasks", running_summary(m), *(task_row(t) for t in reversed(m.tasks)))
         yield side_section(m, "Files", str(len(files)),
                            *([Text(f, style="$secondary", wrap=False) for f in files] or [none]))
         yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
@@ -287,7 +271,8 @@ def status(m: Chat):
     with Row():
         yield Spinner()
         yield Text(f" {'Waiting for you…' if m.asks else 'Thinking…'} ", style="$secondary")
-        yield Text(f"({secs:.0f}s · esc to stop)", style="$muted")
+        beside = f"{counted(len(m.running_tasks), 'task')} running (/tasks) · " if m.running_tasks else ""
+        yield Text(f"({secs:.0f}s · {beside}esc to stop)", style="$muted")
 
 
 def prompt_field(m: Chat):

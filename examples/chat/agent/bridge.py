@@ -33,25 +33,26 @@ class Ask:
     language: str | None = None  # to show the subject as code ("bash" for a command)
     about: tuple[tuple[str, str], ...] = ()  # (option, description) of the options that have one
     many: bool = False  # the person can choose several options
+    who: str = ""  # the sub-agent that asks; empty for the assistant
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
 class Bridge:
     def __init__(self, run: int) -> None:
         self.run = run
-        self.queue: asyncio.Queue[Ask] = asyncio.Queue()
+        self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, and what the mail between agents needs (mail.py)
 
     async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
         await self.queue.put(Ask(self.run, future=future, **fields))
         return await future
 
-    async def approve(self, request: PermissionRequest) -> PermissionDecision:
+    async def approve(self, request: PermissionRequest, *, who: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""
         command = request.action == "command"
         answer = await self._ask(kind="permission", title=TITLES.get(request.action, "Allow?"),
                                  subject=request.subject, reason=request.reason or "",
-                                 options=(YES, ALWAYS, NO), language="bash" if command else None)
+                                 options=(YES, ALWAYS, NO), language="bash" if command else None, who=who)
         return PermissionDecision(approved=answer in (YES, ALWAYS), remember=answer == ALWAYS)
 
     async def approve_other(self, ctx: RunContext, requests: DeferredToolRequests) -> DeferredToolResults:

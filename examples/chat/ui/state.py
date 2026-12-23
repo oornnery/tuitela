@@ -10,12 +10,15 @@ from typing import Any, TypeVar
 from tuitela import Field, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
+from ..agent.mail import LocalPeerInbox
 
 WORKING = "Working"
 IDLE = "Idle"
 NEEDS_INPUT = "Needs input"  # it asked for a permission or an answer, and waits
 REVIEW = "Ready for review"  # it finished while you were elsewhere, or it changed files you have not looked at
 FAILED = "Failed"
+
+RUNNING, DONE, BROKEN, STOPPED = "running", "done", "failed", "stopped"  # of a task
 
 T = TypeVar("T", bound="Talk")
 
@@ -26,7 +29,7 @@ def counted(n: int, noun: str) -> str:
 
 
 class Entry(Model):
-    role: str  # user, assistant, thinking, tool, read, info, error
+    role: str  # user, assistant, thinking, tool, read, peer (another chat wrote it), info, error
     text: str
     detail: str = ""
     open: bool = False  # thinking open (click the header or ctrl+o)
@@ -41,6 +44,22 @@ class Edit(Model):
     path: str
     diff: str = ""
     seen: bool = False
+
+
+class Task(Model):
+    """Work beside the answer: a sub-agent, or a command left running in the background."""
+
+    id: str
+    name: str  # the sub-agent; "command" for a command
+    title: str  # what it was asked to do; the command line
+    command: bool = False
+    detached: bool = False  # the assistant does not wait for it
+    state: str = RUNNING
+    steps: tuple[str, ...] = ()  # the tools a sub-agent called
+    output: str = ""  # its report; the end of what a command printed
+    root: Path = ROOT
+    started: float = 0.0  # time.monotonic()
+    ended: float = 0.0
 
 
 class Prefs(Model):
@@ -76,6 +95,9 @@ class Talk(Model):
     context: int = 0  # tokens the conversation takes in the model's window
     cost: float = 0.0  # dollars spent in this conversation
     edits: tuple[Edit, ...] = ()  # files the agent changed
+    tasks: tuple[Task, ...] = ()  # sub-agents and background commands
+    inbox: Any = field(default_factory=LocalPeerInbox, compare=False, repr=False)  # what other conversations wrote
+    woken: int = 0  # turns started by messages of other conversations since you last wrote
     draft: Field = Field()
     # run
     busy: bool = False
@@ -83,6 +105,7 @@ class Talk(Model):
     term: Any = None  # TerminalState of the shell pane, in this folder; None until it is first opened
     term_open: bool = False  # the pane is showing
     token: Any = None
+    team: Any = None  # DelegationTasks of the answer being written: it can stop one sub-agent
     started: float = 0.0  # time.monotonic() when the answer started (the status line counts the seconds)
     scroll: int = 0
     failed: bool = False  # the last turn ended in an error
@@ -96,6 +119,15 @@ class Talk(Model):
     def idle(self) -> bool:
         """Not answering: the commands that change the conversation are on."""
         return not self.busy
+
+    @property
+    def running_tasks(self) -> tuple[Task, ...]:
+        return tuple(t for t in self.tasks if t.state == RUNNING)
+
+    @property
+    def commands(self) -> tuple[Task, ...]:
+        """The background commands still running."""
+        return tuple(t for t in self.running_tasks if t.command)
 
     @property
     def status(self) -> str:
@@ -140,6 +172,10 @@ class Chat(Talk):
     def talks(self) -> tuple[Talk, ...]:
         """Every open conversation, in the order they were opened."""
         return tuple(sorted((self, *self.others), key=attrgetter("number")))
+
+    @property
+    def commands_running(self) -> bool:
+        return any(t.commands for t in self.talks)
 
     @property
     def ready(self) -> bool:

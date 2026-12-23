@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 from chat.agent import build, models, store
 from chat.agent.bridge import ALWAYS, NO, YES, Ask, Bridge
 from chat.agent.stream import Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult, compact, failed_turn
-from chat.ui import commands, intro, mentions
+from chat.ui import commands, intro, mentions, tool_text
 from chat.ui import view as chat_view
 from chat.ui.requests import answer
 from chat.ui.state import Chat, Entry
@@ -181,17 +181,17 @@ def test_each_result_goes_to_its_own_call():
 
 
 def test_tool_arguments_read_as_text():
-    assert chat_view.plain_args('{"path": "src/a.py"}') == "src/a.py"
-    assert chat_view.plain_args('{"path": "a.py", "limit": 20}') == "path=a.py, limit=20"
-    assert chat_view.plain_args("{}") == "" and chat_view.plain_args("not json") == "not json"
-    long = chat_view.plain_args('{"content": "' + "word\\n" * 100 + '"}')
-    assert len(long) == chat_view.ARG_CHARS + 1 and "\n" not in long
+    assert tool_text.plain_args('{"path": "src/a.py"}') == "src/a.py"
+    assert tool_text.plain_args('{"path": "a.py", "limit": 20}') == "path=a.py, limit=20"
+    assert tool_text.plain_args("{}") == "" and tool_text.plain_args("not json") == "not json"
+    long = tool_text.plain_args('{"content": "' + "word\\n" * 100 + '"}')
+    assert len(long) == tool_text.ARG_CHARS + 1 and "\n" not in long
 
 
 def test_a_command_is_never_cut():
     command = "echo " + "a" * 100 + " && rm -r build"
     call = json.dumps({"command": command, "cwd": "."})
-    assert command in chat_view.plain_args(call)
+    assert command in tool_text.plain_args(call)
     whole = chat_view.full_call(Entry("tool", "run_command", detail=f"{call}\nok", received="done"))
     assert command in whole and whole.endswith("done")
 

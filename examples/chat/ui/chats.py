@@ -11,6 +11,7 @@ from typing import Any
 
 from tuitela import fx
 
+from ..agent.background import STOP, command_tool
 from ..agent.bridge import Ask
 from ..agent.config import git_branch
 from ..agent.store import new_session_id, saved_projects, session_saved
@@ -49,9 +50,9 @@ def elsewhere(m: Chat, there: Talk, msg: Any, update: Callable[[Chat, Any], Any]
         moved = moved.set(unseen=True)
     news = fx.toast(moved.name, TOAST_KINDS.get(moved.status, "success"), moved.status)
     back = switch(moved, m.number)
-    if isinstance(msg, Ask):
-        return back, news
-    return (back, [effects, news] if effects is not None else news) if ended else back
+    tell = isinstance(msg, Ask) or ended
+    cmds = [] if isinstance(msg, Ask) else [effects]  # the dialog of a request opens with its conversation
+    return back, [*cmds, news] if tell else cmds
 
 
 def open_chat(m: Chat, number: int):
@@ -122,10 +123,13 @@ def picked_chat(m: Chat, number: str):
 
 
 def cmd_close(m: Chat, _arg: str = ""):
-    """/close: take the conversation off the list. It stays saved; an answer being written is stopped, so it asks."""
-    if m.idle:
+    """/close: take the conversation off the list. It stays saved; what still runs in it is stopped, so it asks."""
+    if m.idle and not m.commands:
         return close(m)
-    return m, fx.confirm("The answer being written is lost. The rest stays saved in /resume.", title="Close the chat?",
+    lost = [] if m.idle else ["The answer being written is lost."]
+    if m.commands:
+        lost.append(f"{counted(len(m.commands), 'background command')} will be stopped.")
+    return m, fx.confirm(" ".join([*lost, "The rest stays saved in /resume."]), title="Close the chat?",
                          yes="Stop and close", danger=True, on_yes=close)
 
 
@@ -136,11 +140,12 @@ def close(m: Chat):
         settle(request)
     if m.term is not None and m.term.running:
         m.term.hangup()
+    stop = [command_tool(c.root, STOP, c.id) for c in m.commands]
     number = m.number
     before = [t.number for t in m.talks if t.number < number] or [t.number for t in m.others]
     m = switch(m, before[-1] if before[-1] < number else before[0]) if before else new_talk(m, m.root)
     m = m.set(others=tuple(t for t in m.others if t.number != number), unseen=False)
-    return m, [fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
+    return m, [*stop, fx.focus("draft"), *(request_dialog(aid, request) for aid, request in m.asks)]
 
 
 # ---------------------------------------------------------------- projects

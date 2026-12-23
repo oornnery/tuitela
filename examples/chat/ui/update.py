@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
-
-from pydantic_ai import CancellationToken
 
 from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
 
+from ..agent.background import CommandSeen
 from ..agent.bridge import Ask
-from ..agent.build import resolve_model
 from ..agent.config import git_branch
+from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
-from ..agent.stream import STOPPED, Changed, Compacted, Delta, Done, Failed, Request, Thought, ToolCall, ToolResult, ask
+from ..agent.stream import STOPPED, Changed, Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult
+from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from .chats import (
     blank,
     cmd_chats,
@@ -43,11 +42,16 @@ from .commands import (
 )
 from .config import MENU_ROWS, NO_KEY, TERMINAL_KEY
 from .intro import end_intro
+from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
 from .requests import request_dialog, settle
 from .state import Chat, Edit, Entry, counted
+from .tasks import assigned, command_seen, detached, ended, follow_command, look_at_commands, settle_agents, stepped
+from .tool_text import short_result
+from .turns import begin
 
 MAX_PROMPTS = 500
+COMMAND_POLL = 2.0  # seconds between two looks at the background commands
 SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
 update = Update()
@@ -73,23 +77,20 @@ def send_prompt(m: Chat):
     if not m.ready:
         said = bool(m.entries) and m.entries[-1].text == NO_KEY  # enter again: once is enough
         return m if said else m.add(Entry("error", NO_KEY))  # the message stays in the field
-    token = CancellationToken()
     full, read = attach_files(m.root, prompt)
-    m = new_run(m).add(Entry("user", prompt)).set(
-        draft=m.draft.clear(), busy=True, started=time.monotonic(), token=token, failed=False,
-        edits=tuple(e.set(seen=True) for e in m.edits),  # going on means they were seen
-        scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:], hist_pos=-1)
+    m, answer = begin(m, full)
+    m = m.add(Entry("user", prompt)).set(draft=m.draft.clear(), scroll=0, menu=0, hist_pos=-1, woken=0,
+                                         prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:])
     for name, lines in read:
         m = m.add(Entry("read", name, counted(lines, "line")))
-    req = Request(resolve_model(m.model, m.api_key), full, m.history, m.run, token, m.effort, m.mode, m.remembered,
-                  m.root)
-    return m, [ask(req), save_prompt(prompt), autosave(m)]
+    return m, [answer, save_prompt(prompt), autosave(m)]
 
 
 # ---------------------------------------------------------------- stream
 
 
-@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted))
+@update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted, TaskAssigned, TaskStep,
+            TaskDetached, TaskEnded, WhoIsOpen, Mailed))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -99,6 +100,8 @@ def by_run(m: Chat, msg):
         return elsewhere(m, there, msg, update)
     if isinstance(msg, Ask):
         settle(msg)  # deny it, so the agent can finish
+    if isinstance(msg, WhoIsOpen) and not msg.future.done():
+        msg.future.set_result(())
     return m
 
 
@@ -139,14 +142,9 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
     if i is None:
         return m
     e = m.entries[i]
-    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{summary(msg.content)}",
+    m = follow_command(m, e, msg.content)
+    return m.set(entries=set_at(m.entries, i, e.set(detail=f"{e.detail}\n{short_result(msg.content)}",
                                                     received=msg.content)))
-
-
-def summary(content: str) -> str:
-    text = content.strip()
-    lines = text.count("\n") + 1
-    return counted(lines, "line") if lines > 1 else text[:80]
 
 
 @update.on(Done)
@@ -156,7 +154,8 @@ def on_done(m: Chat, msg: Done):
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
               context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out,
               branch=git_branch(m.root) or m.branch)
-    return m, autosave(m)
+    m = settle_agents(m)
+    return m, [autosave(m), look_at_mail(m.number, m.inbox)]
 
 
 @update.on(Compacted)
@@ -169,7 +168,7 @@ def on_compacted(m: Chat, msg: Compacted):
               cost=m.cost + i * price_in + o * price_out)
     note = f"conversation compacted: {before:,} → about {o:,} tokens of context\n\n{msg.summary}"
     m = m.add(Entry("info", note))
-    return m, autosave(m)
+    return m, [autosave(m), look_at_mail(m.number, m.inbox)]
 
 
 @update.on(Failed)
@@ -177,7 +176,21 @@ def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
                                              failed=msg.error != STOPPED)
+    m = settle_agents(m)
     return m, autosave(m)
+
+
+# ---------------------------------------------------------------- sub-agents, background commands, other chats
+
+update.on(TaskAssigned)(assigned)
+update.on(TaskStep)(stepped)
+update.on(TaskDetached)(detached)
+update.on(TaskEnded)(ended)
+update.on(CommandSeen)(command_seen)
+update.every(COMMAND_POLL, when="commands_running")(look_at_commands)
+update.on(WhoIsOpen)(who_is_open)
+update.on(Mailed)(mailed)
+update.on(MailWaiting)(mail_waiting)
 
 
 # ---------------------------------------------------------------- agent requests (permission, question)

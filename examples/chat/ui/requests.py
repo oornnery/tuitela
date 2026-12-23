@@ -20,7 +20,8 @@ def request_dialog(aid: int, msg: Ask):
     reply = partial(answer, aid=aid)
     if msg.kind == "question":
         return question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
-    return fx.choose("The assistant wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
+    who = msg.who or "The assistant"  # a sub-agent asks by its name
+    return fx.choose(f"{who} wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
 
 
 def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:
