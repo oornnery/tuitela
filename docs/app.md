@@ -229,7 +229,7 @@ The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tool
 Shell: the frame of a desktop-like app. A Header with buttons before the title, a search field in the middle
 and a status and actions at the right; a sidebar with grouped places and items pinned at its bottom.
 
-![Shell](images/pages/app-shell.svg)
+![Shell](images/pages/app-shell.gif)
 
 ```python
 Header("Home", left=(back, forward), center=find, right=(status, bell))
