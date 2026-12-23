@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Hashable
 from typing import Any, NamedTuple
 
-from ..core.keys import WHEEL_COLUMNS, WHEEL_LINES, Click, MouseMove, Release, Scroll
+from ..core.keys import WHEEL_COLUMNS, WHEEL_LINES, Click, Key, MouseMove, Release, Scroll
 from ..core.state import Model
 from ..render.buffer import Buffer
 from ..render.node import (
@@ -29,6 +29,7 @@ PAGE = 10  # lines pgup/pgdn scroll
 BARS = ("bar", "hbar")  # the vertical and the horizontal scrollbar, as click targets
 BAR_TARGET = 3  # (tag, bar, the offset or x it stands for)
 SCROLL_KEYS = ("pgup", "pgdn", "home", "end")
+OPPOSITE = {"pgup": "pgdn", "pgdn": "pgup", "home": "end", "end": "home"}
 END = 1 << 30  # "the end": clamped at draw time
 
 WIDE = 4096  # width the child is measured at when it scrolls sideways (its natural width, up to this)
@@ -121,6 +122,13 @@ def _bar_target(target: Any, tag: Hashable) -> tuple[str, int] | None:
     return None
 
 
+def _from_the_end(msg: Any) -> Any:
+    """The same scroll for an offset that counts from the end: up adds to it."""
+    if isinstance(msg, Scroll) and not msg.sideways:
+        return Scroll(msg.x, msg.y, -msg.delta)
+    return Key(OPPOSITE[msg.name]) if isinstance(msg, Key) and msg.name in OPPOSITE else msg
+
+
 def _to_follow(tmp: Buffer, focus: Hashable | None) -> tuple[Hashable, Rect, bool] | None:
     """What the window drawn in `tmp` keeps in view, as (widget key, its rect, True for a part it marks): the
     focused widget or, when the focus is outside, the first one that marks a part of itself (`Widget.spot`)."""
@@ -210,8 +218,8 @@ class Viewport(Container, Widget):
         return self.state is not None and self.state.handles(msg, self._tag())
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
-        if self.anchor == "bottom" and isinstance(msg, Scroll) and not msg.sideways:  # the offset counts from the end
-            msg = Scroll(msg.x, msg.y, -msg.delta)
+        if self.anchor == "bottom":
+            msg = _from_the_end(msg)
         return self.state.handle(msg, self._tag()), ()
 
     def _bar(self) -> int:
