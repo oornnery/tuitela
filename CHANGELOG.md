@@ -5,6 +5,10 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Added
+- A skill for AI coding agents that write apps with tuitela, in `skills/tuitela/`: which widget, layout or effect to
+  use for each case, the patterns and the mistakes to avoid. Install it with `npx skills add oornnery/tuitela`.
+
 ## [0.3.8] - 2026-12-22
 
 ### Added
