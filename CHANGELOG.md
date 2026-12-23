@@ -16,8 +16,9 @@ change in any minor version.
   - `SequenceView(gap=1)`: blank rows above each step, inside the highlight of the marked one.
   - `SequenceView(sticky=True)`: the participants stay at the top of the `Viewport` while the steps scroll.
   - `Sequence.detail("Alice", "192.0.2.1")`: a second line in the box of a participant.
-- A `Viewport` that scrolls by itself keeps the marked step of a `SequenceView` in view. A widget of your own gets the
-  same by returning the part it marks from `Widget.spot(rect)`.
+- A `Viewport` that scrolls by itself keeps the marked step of a `SequenceView` in view, until you scroll away from it;
+  moving the mark brings it back. A widget of your own gets the same by returning the part it marks from
+  `Widget.spot(rect)`.
 - `Code(text, "http")`, or `"sip"`: colors for HTTP and SIP messages (start line, headers and body).
 
 ### Changed

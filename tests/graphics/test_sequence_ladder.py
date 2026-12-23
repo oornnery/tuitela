@@ -255,6 +255,30 @@ def test_the_marked_step_stays_in_view_as_the_keys_move_it():
     assert t.model.step == 30
 
 
+def test_new_steps_do_not_pull_back_a_window_scrolled_away_from_the_marked_step():
+    t = Tester(App(Ladder(calls=long_call(50), step=25), grow, scrolled), (40, 12))
+    assert "M0025" in t.screen()
+    for _ in range(40):
+        t.send(Scroll(5, 5, 1))
+    assert "M0025" not in t.screen() and "M0049" in t.screen()
+    t.send("more").send("more")
+    assert "M0025" not in t.screen() and "M0051" in t.screen()
+    t.batch(Scroll(5, 5, -1), "more")  # the wheel and a new step read together
+    assert "M0025" not in t.screen()
+    t.press("up")  # moving the mark brings it back
+    assert "M0024" in t.screen()
+
+
+def test_a_marked_step_in_view_stays_there_as_steps_arrive_and_the_window_shrinks():
+    t = Tester(App(Ladder(calls=long_call(50), step=25), grow, scrolled), (40, 12))
+    for _ in range(20):
+        t.send("more")
+        assert "M0025" in t.screen()
+    for height in (10, 8, 6, 14):
+        t.resize(40, height)
+        assert "M0025" in t.screen()
+
+
 @pytest.mark.parametrize("start", [Sequence(), Sequence().block("loop", "again")])
 def test_the_first_step_comes_into_view_with_the_participants(start):
     calls = Sequence(("Alice", "Bob"), start.steps + long_call(50).steps)
