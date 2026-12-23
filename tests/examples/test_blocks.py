@@ -184,3 +184,21 @@ def test_the_screen_fits_80x24_with_the_side_panels_and_keys(game):
     screen = t.screen()
     for word in ("next", "hold", "score", "lines", "level", "██", "move", "rotate", "drop", "pause"):
         assert word in screen, word
+
+
+def test_the_best_score_survives_a_restart_and_a_new_one_is_told(game):
+    b, t = game
+    stack = ("0" * (b.WIDTH - 1) + b.EMPTY,) * (b.HEIGHT - 2)
+    with_piece(t, b.BOX, board=(b.EMPTY * b.WIDTH,) * 2 + stack, score=500, best=100)
+    t.press(" ")
+    assert t.model.best >= 500 and "New best" in t.toasts[-1]
+    best = t.model.best
+    t.press("r")
+    assert t.model.score == 0 and t.model.best == best and f"best   {best}" in t.screen()
+
+
+def test_three_coming_pieces_and_the_lines_to_the_next_level_show(game):
+    b, t = game
+    t.app.model = t.model.set(lines=b.LINES_PER_LEVEL - 1)
+    assert "1 to level 2" in t.resize(*t.size).screen()
+    assert len(t.model.queue) >= b.PREVIEW == 3

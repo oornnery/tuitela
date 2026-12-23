@@ -12,6 +12,10 @@ class Ask(Model):
     draft: Field = Field()
     error: str = ""
     answer: str | None = None
+    cancelled: bool = False
+
+
+update = Update()
 
 
 def problem(text: str) -> str:
@@ -34,11 +38,15 @@ def typed(m: Ask, _text: str) -> Ask:
     return m.set(error="")
 
 
+@update.key("ctrl+c")
 def cancel(m: Ask) -> Ask:
-    raise Quit(m)
+    raise Quit(m.set(cancelled=True))
 
 
 def view(m: Ask):
+    if m.cancelled:
+        yield markup(f"[bold]?[/] {m.question} [$muted]cancelled[/]")
+        return
     if m.answer is not None:
         yield markup(f"[bold]?[/] {m.question} [$primary]{m.answer}[/]")
         return
@@ -52,8 +60,9 @@ def view(m: Ask):
 
 
 def ask(question: str) -> str | None:
-    return run_inline(Ask(question=question), Update(), view).answer
+    return run_inline(Ask(question=question), update, view).answer
 
 
 def demo() -> None:
-    print(f"project: {ask('Project name?')}")
+    name = ask("Project name?")
+    print("no project" if name is None else f"project: {name}")

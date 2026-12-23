@@ -7,6 +7,7 @@ class Checklist(Model):
     question: str = ""
     marks: ListState = ListState()  # the options; `chosen` holds the checked ones
     chosen: tuple[str, ...] | None = None
+    cancelled: bool = False
 
 
 update = Update()
@@ -17,12 +18,15 @@ def confirm(m: Checklist) -> Checklist:
     raise Quit(m.set(chosen=m.marks.chosen_items))
 
 
-@update.key("esc", help="cancel")
+@update.key("esc", "q", "ctrl+c", help="cancel")
 def cancel(m: Checklist) -> Checklist:
-    raise Quit(m)
+    raise Quit(m.set(cancelled=True))
 
 
 def view(m: Checklist):
+    if m.cancelled:
+        yield markup(f"[bold]?[/] {m.question} [$muted]cancelled[/]")
+        return
     if m.chosen is not None:
         yield markup(f"[bold]?[/] {m.question} [$primary]{', '.join(m.chosen) or 'none'}[/]")
         return
@@ -37,4 +41,5 @@ def ask(question: str, options: tuple[str, ...]) -> tuple[str, ...] | None:
 
 
 def demo() -> None:
-    print(f"installing: {ask('Which extras?', ('docs', 'tests', 'images', 'terminal', 'chat'))}")
+    chosen = ask("Which extras?", ("docs", "tests", "images", "terminal", "chat"))
+    print(f"installing: {', '.join(chosen)}" if chosen else "installing no extras")

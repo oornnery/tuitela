@@ -96,7 +96,7 @@ def attach_files(prompt: str) -> tuple[str, list[tuple[str, int]]]:
         with path.open("rb") as f:
             text = f.read(MAX_FILE_BYTES).decode("utf-8", errors="replace")
         blocks.append(f'<file path="{name}">\n{text}\n</file>')
-        read.append((name, text.count("\n") + 1))
+        read.append((name, len(text.splitlines())))
     if not blocks:
         return prompt, []
     return prompt + "\n\n" + "\n\n".join(blocks), read

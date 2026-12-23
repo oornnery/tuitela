@@ -1045,20 +1045,20 @@ valor, que fica vermelho abaixo de zero.
 
 [Imagem parada](docs/images/counter.svg)
 
-**Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação e o foco
-mudando de lugar.
+**Todo** (`uv run python examples/todo.py`): uma lista, um campo de texto, um diálogo de confirmação, o foco
+mudando de lugar e um desfazer para a tarefa que acabou de ser excluída.
 
 ![Todo: adicionando uma tarefa, marcando e limpando as concluídas](docs/images/todo-demo.gif)
 
 [Imagem parada](docs/images/todo.svg)
 
 **Pomodoro** (`uv run python examples/pomodoro.py`): ciclos de foco e pausa com `@update.every`, `BigText`, um
-`Progress` com gradiente e um `Slider` para a duração.
+`Progress` com gradiente e um `Slider` para a duração. A cada quatro ciclos a pausa é longa.
 
-![Pomodoro: um ciclo de um minuto, do início até a pausa](docs/images/pomodoro-demo.gif)
+![Pomodoro: um ciclo de um minuto, parado e depois pulado até a pausa](docs/images/pomodoro-demo.gif)
 
-**Countdown** (`uv run python examples/countdown.py`): vários timers com nome ao mesmo tempo, dígitos grandes ou
-um arco, e fogos quando um termina.
+**Countdown** (`uv run python examples/countdown.py`): vários timers ao mesmo tempo, com nome quando você
+digita um (`tea 3:00`), dígitos grandes ou um arco, e fogos quando um termina.
 
 ![Countdown: um timer pronto e um personalizado, dígitos e depois o arco, fogos no final](docs/images/countdown-demo.gif)
 
@@ -1086,7 +1086,7 @@ busca de arquivos e busca no projeto.
 **Pipeline** (`uv run python examples/pipeline.py`): fluxo de dados no editor de nós. Caixas e fios se movem com
 o mouse ou as teclas, e cada valor é recalculado quando algo muda.
 
-![Pipeline: um número muda, depois uma caixa é adicionada, movida e ligada](docs/images/pipeline-demo.gif)
+![Pipeline: um número muda, depois uma caixa é adicionada e desfeita](docs/images/pipeline-demo.gif)
 
 **Terminal** (`uv run python examples/terminal.py`): seu shell dentro de um painel (`cmd.exe` no Windows).
 
@@ -1123,9 +1123,9 @@ arquivos com `@`, roda `/comandos` e pergunta antes de gravar arquivos ou rodar 
 - **Snake** (`uv run python examples/snake.py`): setas, WASD ou hjkl; acelera conforme come; `b` troca entre
   paredes e atravessar.
 - **Merge** (`uv run python examples/merge.py`): deslize peças iguais para juntá-las num tabuleiro 4x4; `u`
-  desfaz o lance.
-- **Blocks** (`uv run python examples/blocks.py`): peças caindo, com a sombra de onde caem, a próxima peça, uma
-  peça guardada e linhas que somem.
+  volta até 50 lances.
+- **Blocks** (`uv run python examples/blocks.py`): peças caindo, com a sombra de onde caem, as três próximas
+  peças, uma peça guardada e linhas que somem.
 
 ![Snake: a cobra vai atrás da comida](docs/images/snake-demo.gif)
 ![Merge: peças deslizam e se juntam em maiores](docs/images/merge-demo.gif)
@@ -1153,7 +1153,7 @@ O tuitela é novo: versão 0.x, e a API ainda pode mudar. O que existe: o núcle
 foco, todos os widgets do catálogo, diálogos, workers, temas, mouse e seleção, apps inline, o driver de testes,
 snapshots e os exemplos acima. O que falta ou tem limites:
 
-- digitar num arquivo enorme copia o texto a cada tecla.
+- um app que lê o texto inteiro de um `Field` enorme a cada edição faz uma cópia por edição; só digitar não copia.
 
 O [ROADMAP.md](ROADMAP.md) tem a lista completa.
 

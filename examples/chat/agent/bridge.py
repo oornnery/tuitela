@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
@@ -20,7 +21,8 @@ TITLES = {"command": "Run command?", "write": "Change file?"}
 
 @dataclass(frozen=True)
 class Ask:
-    """A request from the agent to the person. `future` receives the chosen option (or None if cancelled)."""
+    """A request from the agent to the person. `future` receives the chosen option (a tuple of them
+    with `many`), or None if cancelled."""
 
     run: int
     kind: str  # "permission" or "question"
@@ -29,6 +31,8 @@ class Ask:
     reason: str
     options: tuple[str, ...]
     language: str | None = None  # to show the subject as code ("bash" for a command)
+    about: tuple[tuple[str, str], ...] = ()  # (option, description) of the options that have one
+    many: bool = False  # the person can choose several options
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
@@ -37,7 +41,7 @@ class Bridge:
         self.run = run
         self.queue: asyncio.Queue[Ask] = asyncio.Queue()
 
-    async def _ask(self, **fields) -> str | None:
+    async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
         await self.queue.put(Ask(self.run, future=future, **fields))
         return await future
@@ -61,15 +65,13 @@ class Bridge:
         return DeferredToolResults(approvals=approvals)
 
     async def answer(self, request: AskUserRequest) -> AskUserResponse:
-        """Answerer for `AskUser`: each question becomes a choice dialog.
-
-        shortcut: `multi_select` questions accept a single option; switch to a checklist if needed.
-        """
+        """Answerer for `AskUser`: a choice dialog per question, or a checklist when it takes several options."""
         answers = []
         for q in request.questions:
             pick = await self._ask(kind="question", title=q.header, subject=q.question, reason="",
-                                   options=tuple(o.label for o in q.options))
+                                   options=tuple(o.label for o in q.options), many=q.multi_select,
+                                   about=tuple((o.label, o.description) for o in q.options if o.description))
             if pick is None:
                 return AskUserResponse(cancelled=True)
-            answers.append(AskUserAnswer(header=q.header, selected=(pick,)))
+            answers.append(AskUserAnswer(header=q.header, selected=pick if q.multi_select else (pick,)))
         return AskUserResponse(answers=tuple(answers))

@@ -5,6 +5,29 @@ change in any minor version.
 
 ## [Unreleased]
 
+### Changed
+- Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and
+  can skip one; Countdown takes named timers and starts a finished one again; Merge takes back 50 moves; Blocks shows
+  the next three pieces and the best score; Snake shows how far the next speed is.
+- Monitor and Stress: each panel picks its content by its width, so no number is cut. Monitor shows many cores as
+  blocks, with the busiest one named.
+- Pipeline: `u` undoes, a new box lands on a free place, and a box says which input it still needs.
+- Explorer: `f5` reads the folders again; an empty, unreadable or capped folder says so.
+- Editor: `f1` lists the keys in a list that scrolls and filters; errors are in plain words; a new file joins the
+  finder.
+- Mux: `ctrl+b ?` lists every key, `n` and `p` change tabs. Terminal: the key that quits is always on screen.
+- Inline: leaving a question prints one "cancelled" line, and a cancelled password no longer shows its length.
+- Chat: a question lists its options with what the marked one means, and takes several answers when it should; the
+  arguments of a tool read as text (`ctrl+r` shows them whole); without a key the message you typed stays in the
+  field; the header shows the mode and the thinking level; Sonnet and Opus are the 5.6 ones.
+
+### Fixed
+- Chat: with tools running side by side, each result goes under its own call; it went under the latest one.
+- Chat: a resumed conversation keeps the full results of its tools, and an `@` file shows its right line count.
+- Editor: a file with Windows line endings keeps them; an edit at the end of a line broke that line.
+- Todo: a rename stays with its task when the mark moves meanwhile.
+- Mux: closing a dialog gives the keyboard back to the shell.
+
 ## [0.3.10] - 2026-12-23
 
 ### Added

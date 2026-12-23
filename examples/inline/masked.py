@@ -12,6 +12,10 @@ class Contact(Model):
     phone: Field = Field()
     error: str = ""
     done: bool = False
+    cancelled: bool = False
+
+
+update = Update()
 
 
 def parse_date(text: str) -> date | None:
@@ -33,11 +37,15 @@ def submit(m: Contact, _text: str):
     raise Quit(m.set(done=True, error=""))
 
 
+@update.key("ctrl+c")
 def cancel(m: Contact) -> Contact:
-    raise Quit(m)
+    raise Quit(m.set(cancelled=True))
 
 
 def view(m: Contact):
+    if m.cancelled:
+        yield markup("[bold]?[/] Contact [$muted]cancelled[/]")
+        return
     if m.done:
         yield markup(f"[bold]?[/] born [$primary]{m.born.value}[/] · phone [$primary]{m.phone.value}[/]")
         return
@@ -54,7 +62,7 @@ def view(m: Contact):
 
 
 def ask() -> Contact:
-    return run_inline(Contact(), Update(), view)
+    return run_inline(Contact(), update, view)
 
 
 def demo() -> None:

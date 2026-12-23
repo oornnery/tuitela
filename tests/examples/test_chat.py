@@ -1,4 +1,5 @@
 import asyncio
+import json
 import sys
 from pathlib import Path
 
@@ -128,6 +129,79 @@ def test_ask_user_question_becomes_a_choice_dialog():
     assert asyncio.run(go()) == ("green",)
 
 
+def test_question_with_several_answers_becomes_a_checklist():
+    async def go(*keys):
+        bridge = Bridge(run=1)
+        request = AskUserRequest(questions=(Question(header="Extras", question="Which extras?", multi_select=True,
+                                                     options=(QuestionOption(label="docs", description="the site"),
+                                                              QuestionOption(label="tests"),
+                                                              QuestionOption(label="ci"))),), id="q1")
+        task = asyncio.ensure_future(bridge.answer(request))
+        t = make_tester(run=1)
+        t.send(await bridge.queue.get())
+        assert "Which extras?" in t.screen() and "the site" in t.screen()  # what the marked option means
+        t.press("enter")  # nothing checked: it stays open
+        assert "choose at least one" in t.screen()
+        t.press(*keys)
+        assert t.dialog is None and t.model.asks == ()
+        return await task
+
+    assert asyncio.run(go(" ", "down", "down", " ", "enter")).answers[0].selected == ("docs", "ci")
+    assert asyncio.run(go(" ", "esc")).cancelled
+
+
+@pytest.mark.parametrize("many", [False, True])
+def test_the_longest_question_fits_a_small_terminal(many):
+    options = tuple(QuestionOption(label=f"option {i}", description="word " * 39) for i in range(6))
+    request = AskUserRequest(questions=(Question(header="Long", question="Which? " * 70 + "THE END", options=options,
+                                                 multi_select=many),), id="q1")
+
+    async def go():
+        bridge = Bridge(run=1)
+        task = asyncio.ensure_future(bridge.answer(request))
+        t = make_tester(run=1).resize(80, 24)
+        t.send(await bridge.queue.get())
+        assert all(f"option {i}" in t.screen() for i in range(6)) and "cancel" in t.screen()
+        assert t.focus == ("options",) and "THE END" not in t.screen()
+        t.press("tab", "end")
+        assert "THE END" in t.screen() and "option 5" in t.screen()
+        t.press("esc")
+        return await task
+
+    assert asyncio.run(go()).cancelled
+
+
+def test_each_result_goes_to_its_own_call():
+    m = Chat(run=1, busy=True, entries=(Entry("user", "read both"),))
+    for msg in (ToolCall(1, "read_file", '{"path":"a.py"}', "one"), ToolCall(1, "read_file", '{"path":"b.py"}', "two"),
+                ToolResult(1, "text of a", "one"), ToolResult(1, "text of b", "two"), ToolResult(1, "lost", "three")):
+        m = update(m, msg)
+    assert [(e.detail.split("\n")[1], e.received) for e in m.entries[1:]] == [
+        ("text of a", "text of a"), ("text of b", "text of b")]
+
+
+def test_tool_arguments_read_as_text():
+    assert chat_view.plain_args('{"path": "src/a.py"}') == "src/a.py"
+    assert chat_view.plain_args('{"path": "a.py", "limit": 20}') == "path=a.py, limit=20"
+    assert chat_view.plain_args("{}") == "" and chat_view.plain_args("not json") == "not json"
+    long = chat_view.plain_args('{"content": "' + "word\\n" * 100 + '"}')
+    assert len(long) == chat_view.ARG_CHARS + 1 and "\n" not in long
+
+
+def test_a_command_is_never_cut():
+    command = "echo " + "a" * 100 + " && rm -r build"
+    call = json.dumps({"command": command, "cwd": "."})
+    assert command in chat_view.plain_args(call)
+    whole = chat_view.full_call(Entry("tool", "run_command", detail=f"{call}\nok", received="done"))
+    assert command in whole and whole.endswith("done")
+
+
+def test_a_resumed_conversation_keeps_the_full_tool_results():
+    entry = {"role": "tool", "text": "read_file", "detail": "{}\n2 lines", "open": False, "received": "one\ntwo"}
+    store.save_session("20261123-070000", "x/y", [entry], ())()
+    assert update(Chat(), store.load_session("20261123-070000")()).entries[0].received == "one\ntwo"
+
+
 def test_stale_ask_is_answered_with_none():
     loop = asyncio.new_event_loop()
     future = loop.create_future()
@@ -150,9 +224,9 @@ def test_slash_menu_and_submenus():
     t.press(*"full", "enter")
     assert t.model.mode == "full" and t.dialog is None
     t.press(*"/model", "enter", *"opus", "enter")
-    assert t.model.model == "anthropic/claude-opus-5.5"
+    assert t.model.model == "anthropic/claude-opus-5.6"
     m = typed(*"/model opus", "enter")
-    assert m.model == "anthropic/claude-opus-5.5"
+    assert m.model == "anthropic/claude-opus-5.6"
     m = typed(*"/xyz", "enter")
     assert "unknown command" in m.entries[-1].text
     assert typed("/", "c", "tab").draft.value == "/clear"  # tab completes: it does not move the focus
@@ -205,9 +279,13 @@ def test_each_thinking_opens_on_its_own():
     assert "musing 1" in t.screen()
 
 
-def test_without_key_shows_error():
-    m = typed("x", "enter", api_key=None)
-    assert m.entries[-1].role == "error" and "OPENROUTER_API_KEY" in m.entries[-1].text
+def test_without_key_says_how_to_set_it_once_and_keeps_the_message():
+    t = make_tester(api_key=None)
+    assert "OPENROUTER_API_KEY" in t.screen()  # on the welcome card, before the first message
+    m = t.press("x", "enter", "enter").model
+    assert [e.role for e in m.entries] == ["error"] and "OPENROUTER_API_KEY" in m.entries[0].text
+    assert m.draft.value == "x"
+    assert "OPENROUTER_API_KEY" not in make_tester(api_key="k").screen()
 
 
 # ---------------------------------------------------------------- @, history, models
@@ -225,7 +303,7 @@ def test_mentions_attach_files_but_never_secrets(tmp_path, monkeypatch):
         assert [i.label for i in commands.menu_items(t.model)] == ["@src/app.py"]
         assert t.press("enter").model.draft.value == "see @src/app.py "
         full, read = mentions.attach_files("@src/app.py @.env @key.pem @../outside @nothing")
-        assert read == [("src/app.py", 3)] and "SECRET" not in full
+        assert read == [("src/app.py", 2)] and "SECRET" not in full
         m = typed(*"@ap", "esc")
         assert m.draft.value == "@ap" and commands.menu_items(m) == []  # esc only closes the popup
     finally:

@@ -28,14 +28,39 @@ def scan(root: Path) -> tuple[str, ...]:
     return tuple(found[:MAX_FILES])
 
 
+def plain(path: Path, error: OSError) -> ValueError:
+    """A disk error in words a person reads: no errno, no temporary name."""
+    return ValueError(f"{path.name}: {(error.strerror or str(error)).lower()}")
+
+
 def read(path: Path) -> tuple[Path, str]:
-    """The text of a UTF-8 file; refuses binary, huge or undecodable files with a clear error."""
+    """The text of a UTF-8 file ("" for a new one); refuses folders and binary, huge or undecodable files with a
+    clear error."""
+    if path.is_dir():
+        raise ValueError(f"{path.name} is a folder")
+    try:
+        return path, decoded(path)
+    except OSError as e:
+        raise plain(path, e) from e
+
+
+def decoded(path: Path) -> str:
     if path.exists() and path.stat().st_size > MAX_BYTES:
         raise ValueError(f"{path.name} is larger than {MAX_BYTES // 1_000_000} MB")
     data = path.read_bytes() if path.exists() else b""
     if b"\0" in data:
         raise ValueError(f"{path.name} looks like a binary file")
-    return path, data.decode("utf-8")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{path.name} is not UTF-8 text") from e
+    return text.replace("\r\n", "\n") if ends_in_crlf(data) else text
+
+
+def ends_in_crlf(data: bytes) -> bool:
+    """Every line ends as on Windows. The editor works with "\\n" and `replaced` puts these back; a file that mixes
+    both is left as it is."""
+    return b"\r\n" in data and b"\r\r\n" not in data and data.count(b"\r\n") == data.count(b"\n")
 
 
 def head(path: Path) -> str:
@@ -50,10 +75,20 @@ def head(path: Path) -> str:
 
 def write(path: Path, text: str) -> tuple[Path, str]:
     """Atomic write: a temporary file in the same folder, flushed to disk, then renamed over the target."""
+    if not path.parent.is_dir():
+        raise ValueError(f"there is no folder {path.parent}")
+    try:
+        return replaced(path, text)
+    except OSError as e:
+        raise plain(path, e) from e
+
+
+def replaced(path: Path, text: str) -> tuple[Path, str]:
+    crlf = path.exists() and ends_in_crlf(path.read_bytes())
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as out:
-            out.write(text)
+            out.write(text.replace("\r\n", "\n").replace("\n", "\r\n") if crlf else text)
             out.flush()
             os.fsync(out.fileno())
         if path.exists():

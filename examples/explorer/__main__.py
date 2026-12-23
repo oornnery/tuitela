@@ -13,5 +13,8 @@ from explorer.view import view
 from tuitela import App
 
 if __name__ == "__main__":
-    first, preview = previewed(start(Path(sys.argv[1] if len(sys.argv) > 1 else ".")))
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+    if not root.is_dir():
+        sys.exit(f"explorer: {root} is not a folder")
+    first, preview = previewed(start(root))
     App(first, update, view, init=preview, border="square").run()

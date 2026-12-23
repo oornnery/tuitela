@@ -1,5 +1,6 @@
 """Monitor example: reading /proc and /sys (and surviving missing files), the panels, the process table."""
 
+import dataclasses
 import importlib
 import sys
 from pathlib import Path
@@ -98,7 +99,7 @@ def test_every_panel_shows_its_metric(running):
     t = running
     screen = t.screen()
     assert t.model.cpu[-1] == 0.5 and t.model.cores == (0.5, 0.0)
-    assert "50% busy" in screen and "cores · 2" in screen
+    assert "cpu 50%" in screen and "cores · 2" in screen
     assert "─ memory ─" in screen and "─ 4.0 GB of 16.0 GB ─" in screen  # the title and, below, the subtitle
     assert "■ cache 4.0 GB" in screen and "512.0 MB of 2.0 GB" in screen
     assert "25% of 100.0 GB" in screen and "Package" in screen and "91°C" in screen
@@ -112,6 +113,50 @@ def test_layout_follows_the_width(running):
     assert "network" in t.screen() and "system" not in t.screen() and "cores ·" not in t.screen()
     t.resize(70, 50)
     assert "CPU" in t.screen() and "network" not in t.screen() and "python" in t.screen()
+
+
+def busy_system(cores: int) -> state.Monitor:
+    """The model after three readings with the widest numbers each panel has to show."""
+    memory = probe.Memory(128 * GB, 101 * GB, 20 * GB, 7 * GB, 16 * GB, 15 * GB)
+    mounts = (probe.Mount("/", 999 * GB, 1000 * GB), probe.Mount("/backup", 25 * GB, 100 * GB))
+    s = probe.Sample((0, 0), ((0, 0),) * cores, memory, (12.5, 24.25, 10.0), (0, 0), (0, 0), mounts,
+                         (("Package id 0", 100.0),), 0.0, ())
+    m = state.with_sample(state.Monitor(), s, 0.0)
+    for i in (1, 2):
+        ticks, sent = (100 * i, 100 * i), 1000 * 1024 * i  # 1000 KB in each second between two readings
+        m = state.with_sample(m, dataclasses.replace(s, cpu=ticks, cores=(ticks,) * cores, net=(sent, sent),
+                                                     disk_io=(sent, sent)), float(i))
+    return m
+
+
+@pytest.mark.parametrize(("width", "cores"), [(58, 4), (80, 4), (100, 4), (100, 16), (100, 64), (120, 32), (140, 8),
+                                              (180, 128)])
+def test_no_number_is_cut_at_any_width(width, cores):
+    screen = Tester(App(busy_system(cores), monitor_update.update, monitor_view.view), (width, 40)).screen()
+    panels = screen.split("─ processes")[0]
+    assert "used 101.0 GB" in panels and "15.0 GB of 16.0 GB" in panels and "79%" in panels
+    if width >= monitor_view.MEDIUM:
+        assert "100% of 1000.0 GB" in panels and "/backup" in panels
+        assert panels.count("1000.0 KB/s") == 5  # received, sent and their peak, read, written
+    if width >= monitor_view.WIDE:
+        assert "load 12.50 24.25 10.00" in panels and "▼" not in panels and "▲ rising" in panels
+        assert "Package id 0" in panels and "100°C" in panels
+    assert "…" not in panels
+
+
+def test_many_cores_become_blocks_and_name_the_busiest(running):
+    m = busy_system(64).set(cores=(0.9, *(0.1,) * 63))
+    screen = Tester(App(m, monitor_update.update, monitor_view.view), (100, 30)).screen()
+    assert "busiest core 0 90%" in screen and "48" in screen
+
+
+def test_the_footer_keeps_help_and_quit_and_follows_the_filter(running):
+    t = running
+    t.resize(60, 24)
+    last = t.screen().rstrip().splitlines()[-1]
+    assert "/ filter" in last and last.endswith("? help · q quit")
+    t.press("/")
+    assert "enter keep the filter · esc clear it" in t.screen()
 
 
 def test_sort_filter_and_pause(running):

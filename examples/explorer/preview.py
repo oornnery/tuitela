@@ -15,7 +15,7 @@ import struct
 from collections.abc import Callable
 from pathlib import Path
 
-from explorer.files import human, inside, is_folder, listing
+from explorer.files import MAX_ENTRIES, human, inside, is_folder, visible
 from tuitela import Bitmap, Code, Col, Image, Markdown, Text
 from tuitela.widget import Node, decode_gif, decode_png, decode_ppm
 
@@ -83,7 +83,7 @@ def image_kind(path: Path, data: bytes) -> tuple[str, tuple[int, int] | None] | 
 def image_note(kind: str, size: tuple[int, int] | None) -> Node:
     dims = f" · {size[0]} × {size[1]} pixels" if size else ""
     return Col(Text((f"{kind} image", "bold"), (dims, "")),
-               message("Only PNG, GIF and PPM are drawn (no extra dependency): this shows the size only."))
+               message("Only PNG, GIF, PPM and SVG are drawn (no extra dependency): this shows the size only."))
 
 
 # ---------------------------------------------------------------- hex
@@ -106,11 +106,20 @@ def hex_dump(data: bytes, size: int) -> Node:
 # ---------------------------------------------------------------- preview
 
 
+def counted(n: int, what: str) -> str:
+    return f"{n:,} {what}" if n == 1 else f"{n:,} {what}s"
+
+
 def folder_summary(path: Path, hidden: bool) -> Node:
-    entries = listing(path, hidden)
+    try:
+        entries = [e for e in path.iterdir() if visible(e.name, hidden)]
+    except OSError as e:
+        return message(f"could not read it: {e.strerror or e}", "$error")
+    if not entries:
+        return message("empty folder")
     folders = sum(is_folder(e) for e in entries)
-    return message(f"folder with {folders} folders and {len(entries) - folders} files"
-                   if entries else "empty folder")
+    note = f" · the tree lists the first {MAX_ENTRIES}" if len(entries) > MAX_ENTRIES else ""
+    return message(f"folder with {counted(folders, 'folder')} and {counted(len(entries) - folders, 'file')}{note}")
 
 
 def link_note(root: Path, path: Path) -> Node | None:

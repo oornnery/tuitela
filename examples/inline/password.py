@@ -11,6 +11,10 @@ class Secret(Model):
     draft: Field = Field()
     error: str = ""
     done: bool = False
+    cancelled: bool = False
+
+
+update = Update()
 
 
 def strength(text: str) -> str:
@@ -31,11 +35,15 @@ def typed(m: Secret, _text: str) -> Secret:
     return m.set(error="")
 
 
+@update.key("ctrl+c")
 def cancel(m: Secret) -> Secret:
-    raise Quit(m.set(draft=Field()))
+    raise Quit(m.set(draft=Field(), cancelled=True))
 
 
 def view(m: Secret):
+    if m.cancelled:
+        yield markup("[bold]?[/] Password [$muted]cancelled[/]")
+        return
     if m.done:  # the last frame stays in the scrollback: dots only, never the text
         yield markup(f"[bold]?[/] Password [$primary]{DOTS}[/] [$muted]({strength(m.draft.value)})[/]")
         return
@@ -50,7 +58,7 @@ def view(m: Secret):
 
 def ask() -> str | None:
     """The password, for the caller to use (hash it, pass it on); None when cancelled."""
-    final = run_inline(Secret(), Update(), view)
+    final = run_inline(Secret(), update, view)
     return final.draft.value if final.done else None
 
 

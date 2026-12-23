@@ -199,7 +199,60 @@ def test_resize_fits_the_editor_and_the_last_line_is_the_info_line(editor):
     t, _root = editor
     t.resize(100, 40)
     lines = t.screen().split("\n")[:40]
-    assert t.model.current.editor.rows == 37 and "NORMAL" in lines[-1] and "Ln 1, Col 1" in lines[-1]  # one line
+    assert t.model.current.editor.rows == 36 and "NORMAL" in lines[-1] and "1:1" in lines[-1]  # one line
+
+
+@pytest.mark.parametrize("size", [(60, 20), (80, 24), (120, 40)])
+def test_the_position_shows_whole_and_shift_l_goes_to_the_last_line_on_screen(editor, size):
+    t, root = editor
+    (root / "long.py").write_text("\n".join(f"line{i} = {i}" for i in range(1, 201)))
+    t.resize(*size)
+    ex(t, "e long.py")
+    top = t.screen()
+    t.press("L")
+    assert t.model.current.editor.position[0] + 1 == size[1] - 4
+    assert f"line{size[1] - 4} =" in top and "line1 =" in t.screen()  # it was on screen and nothing scrolled
+    ex(t, "120")
+    t.press("$")
+    last = t.screen().rstrip().split("\n")[-1]
+    assert "python · 200 lines · 60%" in last and "120:13" in last and "f1 keys" in t.screen()
+
+
+def test_f1_lists_every_key_and_filters_them(editor):
+    t, _root = editor
+    t.resize(60, 20)
+    t.press("f1").type("wrap")
+    assert "wrap long lines" in t.screen()
+    t.press("enter")
+    assert t.dialog is None and t.focus == ("buffers", 0, "editor")
+
+
+def test_errors_are_told_in_plain_words(editor):
+    t, root = editor
+    (root / "pkg").mkdir()
+    (root / "latin.txt").write_bytes(b"caf\xe9")
+    for line, reason in (("e pkg", "pkg is a folder"), ("e latin.txt", "latin.txt is not UTF-8 text"),
+                         ("w pkg", "pkg is a folder"), ("w nowhere/a.txt", "there is no folder"),
+                         ("e", ":e needs a path"), ("grep", ":grep needs a text"), ("set foo", ":set takes wrap")):
+        ex(t, line)
+        assert reason in t.toasts[-1] and "Error" not in t.toasts[-1] and t.dialog is None, t.toasts[-1]
+
+
+def test_a_new_file_joins_the_finder(editor):
+    t, _root = editor
+    ex(t, "e fresh.py")
+    assert "is new or empty" in t.screen()
+    t.press("i").type("x").press("esc")
+    ex(t, "w")
+    t.press("ctrl+p").type("fresh")
+    assert "1/4" in t.screen()
+
+
+def test_a_project_without_files_says_so(tmp_path):
+    model, init = commands.start(tmp_path)
+    t = Tester(App(model, update, view, init=init, keys=AppKeys(quit=())), (80, 24), cmds=True)
+    t.press("ctrl+p")
+    assert "no files in" in t.toasts[-1]
 
 
 def test_space_lists_what_the_next_key_does_until_it_is_pressed(editor):
@@ -234,3 +287,13 @@ def test_overview_shows_the_visible_part_and_the_matches():
     editor.shown = (0, 10)  # what the editor drawn beside it shows
     column = render_to_string(Overview(editor), 1, 11).split("\n")
     assert column[0] == THUMB and column[5] == TRACK and column[9] == MARK
+
+
+def test_windows_line_endings_survive_an_edit(editor):
+    t, root = editor
+    path = root / "dos.txt"
+    path.write_bytes(b"one\r\ntwo\r\n")
+    ex(t, "e dos.txt")
+    t.type("AX").press("esc")
+    ex(t, "w")
+    assert path.read_bytes() == b"oneX\r\ntwo\r\n" and "\r" not in t.screen()

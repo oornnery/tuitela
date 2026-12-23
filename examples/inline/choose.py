@@ -7,6 +7,7 @@ class Choose(Model):
     question: str = ""
     options: tuple[str, ...] = ()
     chosen: str | None = None
+    cancelled: bool = False
 
 
 update = Update()
@@ -16,12 +17,15 @@ def pick(m: Choose, option: str) -> Choose:
     raise Quit(m.set(chosen=option))
 
 
-@update.key("esc", help="cancel")
+@update.key("esc", "q", "ctrl+c", help="cancel")
 def cancel(m: Choose) -> Choose:
-    raise Quit(m)
+    raise Quit(m.set(cancelled=True))
 
 
 def view(m: Choose):
+    if m.cancelled:
+        yield markup(f"[bold]?[/] {m.question} [$muted]cancelled[/]")
+        return
     if m.chosen is not None:
         yield markup(f"[bold]?[/] {m.question} [$primary]{m.chosen}[/]")
         return
@@ -35,4 +39,5 @@ def ask(question: str, options: tuple[str, ...]) -> str | None:
 
 
 def demo() -> None:
-    print(f"picked: {ask('Pick a theme', ('tokyo-night', 'nord', 'gruvbox', 'dracula'))}")
+    chosen = ask("Pick a theme", ("tokyo-night", "nord", "gruvbox", "dracula"))
+    print("nothing picked" if chosen is None else f"picked: {chosen}")

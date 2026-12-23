@@ -93,12 +93,25 @@ def test_undo_goes_back_one_move():
     t.press("left")
     t.press("u")
     assert t.model.board == before and t.model.score == 0 and t.model.moves == 0 and t.model.best == 12
-    t.press("u")  # only one move back
+    t.press("u")  # nothing before the first move
     assert t.model.board == before
     t.press("left")  # the same move again spawns the same tile: the randomness follows the seed and the moves
     again = t.model.board
     t.press("u", "left")
     assert t.model.board == again
+
+
+def test_undo_goes_back_several_moves():
+    t = start((2, 2) + (_,) * 14)
+    boards = []
+    for way in ("left", "down", "right", "up"):
+        boards.append((t.model.board, t.model.score))
+        t.press(way)
+    moves = t.model.moves
+    for board in reversed(boards[-moves:]):
+        t.press("u")
+        assert (t.model.board, t.model.score) == board
+    assert t.model.moves == 0
 
 
 def test_a_board_with_no_move_left_ends_the_game():
@@ -134,11 +147,13 @@ def test_restart_keeps_the_best_score_and_starts_a_new_board():
     t = start((2, 2) + (_,) * 14)
     t.press("left", "r")
     assert t.model.score == 0 and t.model.moves == 0 and t.model.best == 4 and tiles(t.model.board) == 2
-    assert t.model.seed == 2 and t.model.previous == ()
+    assert t.model.seed == 2 and t.model.past == ()
 
 
 def test_the_screen_fits_80_by_24_with_tiles_and_keys():
     t = start((2048, 4, _, _) + (_,) * 12)
     screen = t.screen()
     assert "merge" in screen and "2048" in screen and "best" in screen
+    t.press("right")  # undo shows once there is a move to take back
+    screen = t.screen()
     assert "←/→/↑/↓ slide" in screen and "u undo" in screen and "r restart" in screen

@@ -126,3 +126,10 @@ def test_restart_keeps_the_best_and_quits(game):
     assert "turn" in t.screen() and "restart" in t.screen()
     t.press("q")
     assert not t.running
+
+
+def test_the_side_panel_shows_the_way_to_the_next_speed_until_the_last_one():
+    s = load()
+    for eaten, shown in ((0, True), (s.FOODS_PER_LEVEL * len(s.STEP_SECONDS), False)):
+        t = Tester(App(s.Snake(eaten=eaten), s.update, s.view), (80, 24))
+        assert ("next speed" in t.screen()) is shown

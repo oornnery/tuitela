@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from functools import partial
 from operator import itemgetter
@@ -49,6 +50,7 @@ from .config import (
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
+    NO_KEY,
     PENCIL,
     RAW_ICON,
     RESULT,
@@ -58,17 +60,18 @@ from .config import (
 )
 from .intro import intro_view
 from .mentions import MENTIONED
-from .state import Chat, Entry
+from .state import Chat, Entry, counted
 
-FOOTER_KEYS = (("enter", "send"), ("esc", "stop"), ("/", "commands"), ("@", "file"), ("?", "help"),
-               ("ctrl+t", "theme"), ("ctrl+c", "quit"), ("shift+tab", "mode"), ("f2", "settings"),
-               ("f3", "terminal"), ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))
+FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
+               ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("f3", "terminal"),
+               ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 SIDEBAR_WIDTH = 36
-SIDEBAR_FROM = 90  # columns (inside the margins) from which the side panel shows, when it is on
+WIDE_FROM = 90  # columns (inside the margins) from which the header tells more and the side panel shows
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
+ARG_CHARS = 60  # of each argument of a tool call: a file being written does not fill the screen
 STEPS = ("thinking", "tool", "read")  # agent steps: in compact mode they have no blank line between them
 
 
@@ -80,6 +83,8 @@ def welcome(m: Chat):
         if not m.prefs.header:  # without the header, the state shows here
             yield Text(f"  model: {m.model_name} · thinking: {m.effort} · permissions: {m.mode}", style="$muted")
         yield Text(f"  folder: {ROOT}", style="$muted")
+        if not m.ready:
+            yield Text(f"  {NO_KEY}", style="$warning")
 
 
 def thinking_view(e: Entry, i: int, live: bool):
@@ -88,9 +93,10 @@ def thinking_view(e: Entry, i: int, live: bool):
     if live:
         body = Text("\n".join(lines[-THINK_PREVIEW:]), style="italic $muted")
         return Collapsible(Text("Thinking…", style="italic $muted"), body, open=True)
+    summary = f"{counted(len(lines), 'line')} · click to view"
     return Collapsible(Text("Thinking", style="italic $muted"), Text(e.text.strip(), style="italic $muted"),
-                       open=e.open, summary=f"{len(lines)} lines · click to view", on_toggle=toggle_entry, value=i,
-                       focusable=False, id=("entry", i))
+                       open=e.open, summary=summary, on_toggle=toggle_entry, value=i, focusable=False,
+                       id=("entry", i))
 
 
 def user_view(e: Entry):
@@ -125,17 +131,46 @@ def raw_box(text: str):
     return Box(Col(title, Code(text, None, line_numbers=True)), style="on $surface", padding=(0, 1), grow=1)
 
 
+def arguments(args: str) -> dict[str, str] | None:
+    """The arguments of a tool call, each as text; None when they are not a JSON object."""
+    try:
+        given = json.loads(args)
+    except ValueError:
+        return None
+    return {name: str(value) for name, value in given.items()} if isinstance(given, dict) else None
+
+
+def plain_args(args: str) -> str:
+    """The arguments on one line: {"path": "a.py"} -> a.py, several -> path=a.py, limit=20. A long one is cut, but
+    never a command: this line can be the only record of what ran."""
+    given = arguments(args)
+    if given is None:
+        return args
+    texts = {name: " ".join(value.split()) for name, value in given.items()}
+    short = {name: text if len(text) <= ARG_CHARS or name == "command" else f"{text[:ARG_CHARS]}…"
+             for name, text in texts.items()}
+    return next(iter(short.values())) if len(short) == 1 else ", ".join(f"{k}={v}" for k, v in short.items())
+
+
+def full_call(e: Entry) -> str:
+    """A tool call as it was: every argument whole, then the result."""
+    args = e.detail.split("\n")[0]
+    given = arguments(args)
+    lines = [args] if given is None else [f"{name}: {value}" for name, value in given.items()]
+    return "\n".join([*lines, "", e.received] if e.received else lines)
+
+
 def tool_view(e: Entry, i: int):
     with Row():
         yield bullet("$success", i)
         if e.received:
-            yield raw_icon(e, i, "click to view the full result")
+            yield raw_icon(e, i, "click to view the full call and result")
             yield Text(" ")
-        yield Text((e.text, "bold"), (f"({e.detail.split(chr(10))[0]})", "$muted"))
-    if e.raw and e.received:
+        yield Text((e.text, "bold"), (f"({plain_args(e.detail.split(chr(10))[0])})", "$muted"))
+    if e.raw:
         with Row():
             yield Text("  ")
-            yield raw_box(e.received)
+            yield raw_box(full_call(e))
         return
     for result in e.detail.split("\n")[1:]:
         if result:
@@ -177,13 +212,12 @@ def mode_badge(m: Chat):
                      tip="permission mode: click or shift+tab to switch")
 
 
-def header(m: Chat):
-    """Top: where you are on the left; on the right, what is in effect: mode, thinking, model and context."""
-    i, o = m.tokens
-    rest = Text(SEP, ("thinking ", "$muted"), m.effort, SEP, (m.model_name, "$muted"), SEP,
-                (f"↑ {i} ↓ {o}", "$muted"), wrap=False)
-    right = Row(mode_badge(m), rest)
-    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock=True)
+def header(m: Chat, wide: bool):
+    """Top: where you are on the left; on the right, what is in effect: mode, thinking and model."""
+    thinking = (SEP, ("thinking ", "$muted"), m.effort) if wide else ()
+    model = m.model_name.rpartition("/")[2]  # without the provider, which /model shows
+    right = Row(mode_badge(m), Text(*thinking, SEP, (model, "$muted"), wrap=False))
+    return Header(f"{LOGO} tuitela chat", ROOT.name, right=right, busy=m.busy, clock=True if wide else "%H:%M")
 
 
 def fact(label: str, value: str) -> Text:
@@ -239,7 +273,7 @@ def sidebar(m: Chat):
         yield context_section(m)
         yield side_section(m, "Files", str(len(files)),
                            *([Text(f, style="$secondary", wrap=False) for f in files] or [none]))
-        yield side_section(m, "Tools", f"{sum(tools.values())} calls",
+        yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
                            *([fact(f"{n}×", name) for name, n in tools.items()] or [none]))
         yield Spacer()
         yield Text(str(ROOT), style="$muted", wrap=False)
@@ -302,14 +336,16 @@ def view(m: Chat):
     prompt = Panel(Row(Text("> ", style="$muted"), prompt_field(m)), border_style="$border", padding=(0, 1))
     with Box(padding=(1, 2), grow=1):
         yield Fit({0: partial(screen, m, talk, prompt, False),
-                   SIDEBAR_FROM: partial(screen, m, talk, prompt, m.prefs.sidebar)})
+                   WIDE_FROM: partial(screen, m, talk, prompt, True)})
 
 
-def screen(m: Chat, talk: Node, prompt: Node, side: bool):
-    """The conversation, with the side panel when it is on and the terminal is wide enough for it."""
+def screen(m: Chat, talk: Node, prompt: Node, wide: bool):
+    """The conversation, with the side panel when it is on and the terminal is wide enough for it. Without the
+    panel, which has the tokens, the footer shows them."""
+    side = wide and m.prefs.sidebar
     i, o = m.tokens
-    footer = Footer(FOOTER_KEYS, f"↑ {i} ↓ {o} tokens" if (i or o) and not m.prefs.header else None)
-    top = header(m) if m.prefs.header else None
+    footer = Footer(FOOTER_KEYS, f"↑ {compact(i)} ↓ {compact(o)}" if (i or o) and not side else None)
+    top = header(m, wide) if m.prefs.header else None
     with Dock(top=top, right=sidebar(m) if side else None, bottom=footer, gap=1, grow=1), Col(gap=1):
         yield talk
         if m.busy:

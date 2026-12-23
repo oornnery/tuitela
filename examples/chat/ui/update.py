@@ -28,12 +28,14 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import MENU_ROWS, TERMINAL_KEY
+from .config import MENU_ROWS, NO_KEY, TERMINAL_KEY
 from .intro import end_intro
 from .mentions import attach_files
-from .state import Chat, Entry
+from .question import question
+from .state import Chat, Entry, counted
 
 MAX_PROMPTS = 500
+SAVED_FIELDS = ("role", "text", "detail", "open", "received")  # what a resumed message brings back
 
 update = Update()
 
@@ -54,7 +56,8 @@ def send_prompt(m: Chat):
     if prompt.startswith("/"):
         return run_command(m)
     if not m.ready:
-        return m.add(Entry("error", "set OPENROUTER_API_KEY to chat")).set(draft=m.draft.clear())
+        said = bool(m.entries) and m.entries[-1].text == NO_KEY  # enter again: once is enough
+        return m if said else m.add(Entry("error", NO_KEY))  # the message stays in the field
     run = m.run + 1
     token = CancellationToken()
     full, read = attach_files(prompt)
@@ -63,7 +66,7 @@ def send_prompt(m: Chat):
                                          scroll=0, menu=0, prompts=(m.prompts + (prompt,))[-MAX_PROMPTS:],
                                          hist_pos=-1)
     for name, lines in read:
-        m = m.add(Entry("read", name, f"{lines} lines"))
+        m = m.add(Entry("read", name, counted(lines, "line")))
     req = Request(resolve_model(m.model, m.api_key), full, m.history, run, token, m.effort, m.mode, m.remembered)
     return m, [ask(req), save_prompt(prompt)]
 
@@ -98,12 +101,14 @@ def on_thought(m: Chat, msg: Thought) -> Chat:
 
 @update.on(ToolCall)
 def on_tool_call(m: Chat, msg: ToolCall) -> Chat:
-    return m.add(Entry("tool", msg.name, msg.args))
+    return m.add(Entry("tool", msg.name, msg.args, call=msg.call))
 
 
 @update.on(ToolResult)
 def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
-    i = next((i for i in range(len(m.entries) - 1, -1, -1) if m.entries[i].role == "tool"), None)
+    """The result goes to the call it answers: tools running side by side end in any order."""
+    i = next((i for i in range(len(m.entries) - 1, -1, -1)
+              if m.entries[i].role == "tool" and m.entries[i].call == msg.call), None)
     if i is None:
         return m
     e = m.entries[i]
@@ -114,7 +119,7 @@ def on_tool_result(m: Chat, msg: ToolResult) -> Chat:
 def summary(content: str) -> str:
     text = content.strip()
     lines = text.count("\n") + 1
-    return f"{lines} lines" if lines > 1 else text[:80]
+    return counted(lines, "line") if lines > 1 else text[:80]
 
 
 @update.on(Done)
@@ -156,13 +161,16 @@ def on_ask(m: Chat, msg: Ask):
     body = [Text(""), Box(subject, style="on $bg", padding=(0, 1))]
     if msg.reason:
         body.append(Text(msg.reason, style="$muted"))
-    question = "The assistant wants to:" if msg.kind == "permission" else "The assistant asks:"
     reply = partial(answer, aid=aid)  # the dialog answers this request (the agent waits on its future)
-    dialog = fx.choose(question, msg.options, title=msg.title, on_pick=reply, on_cancel=reply, body=body)
+    if msg.kind == "question":
+        dialog = question(msg.subject, msg.options, title=msg.title, about=msg.about, many=msg.many, on_close=reply)
+    else:
+        dialog = fx.choose("The assistant wants to:", msg.options, title=msg.title, on_pick=reply, on_cancel=reply,
+                           body=body)
     return m.set(ask_seq=aid, asks=m.asks + ((aid, msg),)), dialog
 
 
-def answer(m: Chat, value: str | None = None, *, aid: int) -> Chat:
+def answer(m: Chat, value: str | tuple[str, ...] | None = None, *, aid: int) -> Chat:
     """The answer to request `aid` (None: the dialog was closed without one)."""
     req = dict(m.asks).get(aid)
     if req is not None and not req.future.done():
@@ -185,7 +193,7 @@ def on_models_failed(m: Chat, msg: ModelsFailed) -> Chat:
 
 @update.on(SessionLoaded)
 def session_loaded(m: Chat, msg: SessionLoaded) -> Chat:
-    entries = tuple(Entry(**{k: e[k] for k in ("role", "text", "detail", "open") if k in e}) for e in msg.entries)
+    entries = tuple(Entry(**{k: e[k] for k in SAVED_FIELDS if k in e}) for e in msg.entries)
     note = Entry("info", f"conversation `{msg.id}` resumed ({len(entries)} messages)")
     tokens = msg.usage.get("tokens") or (0, 0)
     return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title,

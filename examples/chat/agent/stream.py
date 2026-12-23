@@ -44,12 +44,14 @@ class ToolCall:
     run: int
     name: str
     args: str
+    call: str = ""  # id of the call: tools can run side by side, and each result names its call
 
 
 @dataclass(frozen=True)
 class ToolResult:
     run: int
     content: str
+    call: str = ""
 
 
 @dataclass(frozen=True)
@@ -86,9 +88,9 @@ def translate(ev: Any, run: int):
         case PartDeltaEvent(delta=ThinkingPartDelta(content_delta=text)) if text:
             return Thought(run, text)
         case FunctionToolCallEvent(part=part):
-            return ToolCall(run, part.tool_name, part.args_as_json_str())
+            return ToolCall(run, part.tool_name, part.args_as_json_str(), part.tool_call_id)
         case FunctionToolResultEvent(part=part):
-            return ToolResult(run, str(getattr(part, "content", part)))
+            return ToolResult(run, str(getattr(part, "content", part)), part.tool_call_id)
         case AgentRunResultEvent(result=result):
             u = result.usage
             last = getattr(result.all_messages()[-1], "usage", None)  # usage of the last model response only

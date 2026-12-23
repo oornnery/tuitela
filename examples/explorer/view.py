@@ -6,10 +6,15 @@ from explorer.files import SORTS, human, info, is_folder
 from explorer.preview import DRAWN, message
 from explorer.state import Explorer
 from explorer.update import clear_search, crumb, end_search, previewed, searched
-from tuitela import Breadcrumbs, Col, Dock, Footer, Input, Panel, Row, Text, Tree, Viewport
+from tuitela import Breadcrumbs, Col, Dock, Footer, Help, Input, Panel, Row, Text, Tree, Viewport, Wrap
 from tuitela.widget import Node
 
 TREE_MIN, TREE_MAX = 24, 40  # columns of the tree panel, which takes a third of the width within them
+FIRST_KEYS = (("/", "search"), ("ctrl+f", "find"))  # what fits of these is in the footer; ? lists every key
+CHANGE_KEYS = (("n", "new"), ("r", "rename"), ("d", "delete"))
+TREE_KEYS = (("+/-", "open/close all"), ("o", "sort"), (".", "hidden"), ("b", "bookmark"), ("c", "copy path"))
+SEARCH_KEYS = (("enter", "keep the results"), ("esc", "clear"))
+ALWAYS = (("?", "help"), ("q", "quit"))
 
 
 def side(m: Explorer):
@@ -20,7 +25,11 @@ def side(m: Explorer):
             yield Text("/ ", style="$primary")
             yield Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
                         on_submit=end_search, on_cancel=clear_search, grow=1)
-    yield Tree(m.tree, on_move=previewed, empty="nothing found", id="files")
+    yield Tree(m.tree, on_move=previewed, empty=empty_text(m), id="files")
+
+
+def empty_text(m: Explorer) -> str:
+    return "no file matches" if m.shown is not None else "empty: n adds a file"
 
 
 def size_text(m: Explorer, kind: str, size: int) -> tuple[str, str]:
@@ -38,13 +47,13 @@ def info_line(m: Explorer) -> Node:
     if found is None:
         return Text("gone from the disk", style="$error")
     size, size_style = size_text(m, found.kind, found.size)
-    parts = [(found.kind, "$primary"), ("  ", ""), (size, size_style), ("  ", ""), (found.mode, "$muted"),
-             ("  ", ""), (found.modified, "$muted")]
+    parts = [Text((found.kind, "$primary"), "  ", (size, size_style), "  ", (found.mode, "$muted"), wrap=False),
+             Text(found.modified, style="$muted", wrap=False)]
     if found.target:
-        parts += [("  → ", "$border"), (found.target, "$secondary")]
+        parts.append(Text(("→ ", "$border"), (found.target, "$secondary"), wrap=False))
     if m.key in m.bookmarks:
-        parts += [("  ★ bookmarked", "$warning")]
-    return Text(*parts, wrap=False)
+        parts.append(Text("★ bookmarked", style="$warning", wrap=False))
+    return Wrap(*parts, gap=2)  # a narrow panel gives the date a line of its own
 
 
 def tree_title(m: Explorer) -> str:
@@ -62,10 +71,17 @@ def shown(m: Explorer) -> Node:
     return Viewport(node, key=("preview", str(m.path)), grow=1)  # a new file starts at the top
 
 
+def footer(m: Explorer) -> Footer:
+    if m.searching:
+        return Footer(SEARCH_KEYS)
+    marked = (("e", "edit"),) if m.on_file else (("S", "size"),) if m.on_folder else ()
+    return Footer((*FIRST_KEYS, *marked, *CHANGE_KEYS, *TREE_KEYS), Help(ALWAYS, wrap=False))
+
+
 def view(m: Explorer):
     path = m.path
     left = Panel(side(m), title=tree_title(m), width="33%", min_width=TREE_MIN, max_width=TREE_MAX)
-    with Dock(left=left, bottom=Footer(), gap=1, grow=1), Panel(title=path.name or m.root.name), Col(gap=1):
+    with Dock(left=left, bottom=footer(m), gap=1, grow=1), Panel(title=path.name or m.root.name), Col(gap=1):
         yield Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
         yield info_line(m)
         yield shown(m)

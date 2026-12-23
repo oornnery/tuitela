@@ -4,7 +4,8 @@
 
 Shows: TimerState on the App's clock, an `@update.every` that only runs while a timer moves, two clock faces
 (BigText digits with a Progress in a gradient, or the arc Gauge; v switches), a prompt for a custom duration,
-toasts and the Fireworks effect behind the clock. Quitting while a timer runs asks first.
+which can carry a name ("tea 3:00"), toasts and the Fireworks effect behind the clock. Quitting while a timer runs
+asks first.
 Keyboard and mouse: every button and every key in the footer can be clicked; ctrl+t switches the theme.
 """
 
@@ -43,6 +44,7 @@ PRESETS = (("1 min", 60), ("5 min", 300), ("10 min", 600), ("25 min", 1500))
 COLORS = ("$primary", "$secondary")
 HALF, WARN = 0.5, 0.85  # share of the time gone at which the arc turns yellow, then red
 GAUGE_WIDTH = 30
+NAME_WIDTH = 14  # columns of a timer's name in the list
 
 
 class Alarm(Model):
@@ -74,13 +76,20 @@ def parse(text: str) -> int | None:
     return total or None
 
 
+def parse_alarm(text: str) -> Alarm | None:
+    """"tea 3:00" or "3:00": a timer, named after its duration when it has no name of its own."""
+    name, _, duration = text.strip().rpartition(" ")
+    seconds = parse(duration)
+    return None if seconds is None else Alarm(name.strip() or format_duration(seconds), TimerState(seconds))
+
+
 def synced(m: Timers) -> Timers:
     """The stopwatch runs while some timer runs."""
     return m.set(worked=m.worked.start() if m.running else m.worked.pause())
 
 
-def add(m: Timers, name: str, seconds: int):
-    return m.set(timers=m.timers.add(Alarm(name, TimerState(seconds)))), fx.focus("timers")
+def add(m: Timers, alarm: Alarm):
+    return m.set(timers=m.timers.add(alarm)), fx.focus("timers")
 
 
 def finish(t: Alarm) -> Alarm:
@@ -106,7 +115,9 @@ def change(m: Timers, clock: TimerState) -> Timers:
 
 @update.key(" ", help="start/pause", when="timers")
 def toggle(m: Timers) -> Timers:
-    return change(m, m.timers.current.clock.toggle())
+    """Start or pause; a timer that ended starts again from the top."""
+    clock = m.timers.current.clock
+    return change(m, clock.reset().start() if clock.finished() else clock.toggle())
 
 
 @update.key("r", help="reset", when="timers")
@@ -122,7 +133,7 @@ def delete(m: Timers) -> Timers:
 
 def add_preset(m: Timers, i: int):
     name, seconds = PRESETS[i]
-    return add(m, name, seconds)
+    return add(m, Alarm(name, TimerState(seconds)))
 
 
 @update.key("1", "2", "3", "4", help="presets")
@@ -136,15 +147,15 @@ def switch_face(m: Timers) -> Timers:
 
 
 def typed(m: Timers, text: str):
-    seconds = parse(text)
-    if seconds is None:
-        return m, fx.toast(f"{text!r} is not a duration: use mm:ss", "error")
-    return add(m, format_duration(seconds), seconds)
+    alarm = parse_alarm(text)
+    if alarm is None:
+        return m, fx.toast(f"{text!r} is not a duration: use mm:ss, with a name before it if you like", "error")
+    return add(m, alarm)
 
 
 @update.key("n", help="custom")
 def custom(m: Timers):
-    return m, fx.prompt("Duration (minutes:seconds)", placeholder="mm:ss", on_submit=typed)
+    return m, fx.prompt("Name (optional) and minutes:seconds", placeholder="tea 3:00", on_submit=typed)
 
 
 def quit_question(m: Timers) -> str | None:
@@ -154,12 +165,14 @@ def quit_question(m: Timers) -> str | None:
 
 def label(t: Alarm) -> Text:
     icon = "▶" if t.clock.running else "✓" if t.clock.finished() else "‖"
-    return Text((f"{icon} ", "$primary"), t.name.ljust(10), (format_duration(math.ceil(t.clock.left())), "$muted"))
+    return Text((f"{icon} ", "$primary"), t.name[:NAME_WIDTH].ljust(NAME_WIDTH + 1),
+                (format_duration(math.ceil(t.clock.left())), "$muted"))
 
 
 def card(m: Timers, t: Alarm):
     """The selected timer: its face (big digits or an arc) and its buttons."""
     ratio = t.clock.ratio()
+    start = "Pause" if t.clock.running else "Again" if t.clock.finished() else "Start"
     with Center(grow=1), Panel(title=t.name, style="on $surface", padding=(1, 3), width=56), Col(gap=1):
         if m.arc:
             color = "$error" if ratio > WARN else "$warning" if ratio > HALF else "$success"
@@ -169,7 +182,7 @@ def card(m: Timers, t: Alarm):
             yield Center(Timer(t.clock, big=True, colors=COLORS))
             yield Progress(ratio, gradient=("$success", "$warning", "$error"), fill="█", empty="░")
         with Row(gap=2):
-            yield Button("Pause" if t.clock.running else "Start", variant="primary", on_click=toggle, key="toggle")
+            yield Button(start, variant="primary", on_click=toggle, key="toggle")
             yield Button("Reset", on_click=reset, key="reset")
             yield Button("Delete", variant="error", on_click=delete, key="delete")
             yield Button("Digits" if m.arc else "Arc", on_click=switch_face, key="face")

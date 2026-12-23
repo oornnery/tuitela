@@ -10,8 +10,8 @@ os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")  # the banner would go to st
 MODEL = os.environ.get("TUITELA_CHAT_MODEL", "anthropic/claude-haiku-5.5")
 MODELS = (
     ("anthropic/claude-haiku-5.5", "fast and cheap"),
-    ("anthropic/claude-sonnet-5.5", "balanced"),
-    ("anthropic/claude-opus-5.5", "most capable"),
+    ("anthropic/claude-sonnet-5.6", "balanced"),
+    ("anthropic/claude-opus-5.6", "most capable"),
     ("deepseek/deepseek-v4.1-flash", "very cheap"),
 )
 ROOT = Path.cwd().resolve()

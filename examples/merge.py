@@ -3,10 +3,10 @@
     uv run python examples/merge.py
 
 Shows: a game held in an immutable model (the board is a tuple, a move builds a new one), randomness that
-follows a seed and the move count (no global random, so a test replays it), one level of undo kept in the
-model, toasts for the goal and the end, and a custom `Node` that draws the board: tiles colored by a scale
-blended from theme tokens, and a merged tile that flashes on the App's clock (`Tween`, no frame counter).
-Arrows, WASD or hjkl slide; u undoes the last move; r starts a new game; ctrl+t switches the theme.
+follows a seed and the move count (no global random, so a test replays it), undo kept in the model as the boards
+before each move, toasts for the goal and the end, and a custom `Node` that draws the board: tiles colored by a
+scale blended from theme tokens, and a merged tile that flashes on the App's clock (`Tween`, no frame counter).
+Arrows, WASD or hjkl slide; u takes moves back; r starts a new game; ctrl+t switches the theme.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import random
 import time
 from typing import Literal
 
-from tuitela import App, Center, Col, Footer, Header, Model, Panel, Style, Tween, Update, blend, fx, gradient, markup
+from tuitela import App, Center, Col, Footer, Header, Model, Panel, Style, Tween, Update, blend, fx, gradient
 from tuitela.core.state import set_at
 from tuitela.widget import Buffer, Node, Rect
 
@@ -27,6 +27,7 @@ EMPTY = (0,) * CELLS
 GOAL = 2048
 FOUR_CHANCE = 0.1  # share of new tiles that are a 4 instead of a 2
 TITLE = "merge"
+MAX_UNDO = 50  # moves that can be taken back
 
 TILE_W, TILE_H = 7, 3  # cells per tile: about square on a terminal
 GAP_X, GAP_Y = 2, 1  # space between tiles (two columns look as wide as one row)
@@ -99,8 +100,7 @@ class Game(Model):
     best: int = 0
     moves: int = 0
     won: bool = False  # the goal was reached (its toast showed once)
-    previous: tuple[int, ...] = ()  # the board before the last move: what undo brings back
-    previous_score: int = 0
+    past: tuple[tuple[tuple[int, ...], int], ...] = ()  # (board, score) before each move, newest last: for undo
     merged: tuple[int, ...] = ()  # cells that merged in the last move: they flash
     pop: Tween = Tween(0.0, 0.0)  # the flash, from bright to the tile's color
 
@@ -121,7 +121,7 @@ def play(m: Game, direction: Direction):
         return m
     moves, score = m.moves + 1, m.score + gained
     moved = m.set(board=spawn(board, dice(m.seed, moves)), score=score, best=max(m.best, score), moves=moves,
-                  previous=m.board, previous_score=m.score, merged=merged,
+                  past=(*m.past, (m.board, m.score))[-MAX_UNDO:], merged=merged,
                   pop=Tween(1.0, 0.0, frames=POP_FRAMES, ease="out").started())
     if moved.over:
         return moved, fx.toast(f"No moves left. Score {score}.", "warning", TITLE)
@@ -157,11 +157,10 @@ def down(m: Game):
     return play(m, "down")
 
 
-@update.key("u", help="undo")
+@update.key("u", help="undo", when="past")
 def undo(m: Game) -> Game:
-    if not m.previous:
-        return m
-    return m.set(board=m.previous, score=m.previous_score, moves=m.moves - 1, previous=(), merged=())
+    board, score = m.past[-1]
+    return m.set(board=board, score=score, moves=m.moves - 1, past=m.past[:-1], merged=())
 
 
 @update.key("r", help="restart")
@@ -206,13 +205,12 @@ class Board(Node):
 
 
 def view(m: Game):
-    status = "game over" if m.over else f"{GOAL} reached" if m.won else None
+    status = "game over · r plays again" if m.over else f"{GOAL} reached" if m.won else None
     with Col(grow=1):
         yield Header(TITLE, "slide equal tiles together", right=status)
-        with Center(grow=1), Col(gap=1):
-            yield Center(markup(f"[$muted]score[/] [bold]{m.score}[/]   [$muted]best[/] [bold]{m.best}[/]   "
-                                f"[$muted]moves[/] [bold]{m.moves}[/]"))
-            yield Panel(Board(m.board, m.merged, m.pop), padding=(1, 2))
+        with Center(grow=1):
+            yield Panel(Board(m.board, m.merged, m.pop), title=f"score {m.score}",
+                        subtitle=f"best {m.best} · moves {m.moves}", padding=(1, 2))
         yield Footer()
 
 

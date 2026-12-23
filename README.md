@@ -1037,19 +1037,20 @@ which turns red below zero.
 
 [Still image](docs/images/counter.svg)
 
-**Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog and focus moves.
+**Todo** (`uv run python examples/todo.py`): a list, a text field, a confirm dialog, focus moves and an undo
+for the task just deleted.
 
 ![Todo: adding a task, checking it and clearing the done ones](docs/images/todo-demo.gif)
 
 [Still image](docs/images/todo.svg)
 
 **Pomodoro** (`uv run python examples/pomodoro.py`): focus and break cycles with `@update.every`, `BigText`, a
-gradient `Progress` and a `Slider` for the length.
+gradient `Progress` and a `Slider` for the length. Every fourth break is a long one.
 
-![Pomodoro: a one-minute cycle, from the start to the break](docs/images/pomodoro-demo.gif)
+![Pomodoro: a one-minute cycle, paused, then skipped to the break](docs/images/pomodoro-demo.gif)
 
-**Countdown** (`uv run python examples/countdown.py`): several named timers at once, big digits or an arc, and
-fireworks when one ends.
+**Countdown** (`uv run python examples/countdown.py`): several timers at once, with a name when you type one
+(`tea 3:00`), big digits or an arc, and fireworks when one ends.
 
 ![Countdown: a preset and a custom timer, digits then the arc, fireworks at the end](docs/images/countdown-demo.gif)
 
@@ -1077,7 +1078,7 @@ project search.
 **Pipeline** (`uv run python examples/pipeline.py`): dataflow on the node editor. Boxes and wires move with the
 mouse or the keys, and every value is recomputed when something changes.
 
-![Pipeline: a number changes, then a box is added, moved and wired](docs/images/pipeline-demo.gif)
+![Pipeline: a number changes, then a box is added and undone](docs/images/pipeline-demo.gif)
 
 **Terminal** (`uv run python examples/terminal.py`): your shell inside a panel (`cmd.exe` on Windows).
 
@@ -1112,9 +1113,10 @@ file and shell tools stay inside the current folder.
 
 - **Snake** (`uv run python examples/snake.py`): arrows, WASD or hjkl; it speeds up as it eats; `b` switches
   walls and wrap.
-- **Merge** (`uv run python examples/merge.py`): slide equal tiles together on a 4x4 board; `u` undoes a move.
-- **Blocks** (`uv run python examples/blocks.py`): falling pieces with a landing shadow, the next piece, a hold
-  slot and rows that clear.
+- **Merge** (`uv run python examples/merge.py`): slide equal tiles together on a 4x4 board; `u` takes back up to
+  50 moves.
+- **Blocks** (`uv run python examples/blocks.py`): falling pieces with a landing shadow, the next three pieces, a
+  hold slot and rows that clear.
 
 ![Snake: the snake goes after the food](docs/images/snake-demo.gif)
 ![Merge: tiles slide and merge into bigger ones](docs/images/merge-demo.gif)
@@ -1141,7 +1143,7 @@ tuitela is young: version 0.x, and the API can still change. What exists: the El
 and focus, every widget in the catalog, dialogs, workers, themes, mouse and selection, inline apps, the test
 driver, snapshots and the examples above. What is missing or limited:
 
-- typing in a huge file copies its text on each key.
+- an app that reads the whole text of a huge `Field` on each edit copies it once per edit; typing alone does not.
 
 [ROADMAP.md](ROADMAP.md) has the full list.
 

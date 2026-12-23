@@ -38,6 +38,24 @@ def test_parse_durations():
     assert c.parse("") is None and c.parse("a:b") is None and c.parse("0:00") is None
 
 
+def test_a_custom_timer_can_carry_a_name():
+    c = load()
+    tea = c.parse_alarm(" green tea 3:00 ")
+    assert (tea.name, tea.clock.length) == ("green tea", 180) and c.parse_alarm("0:07").name == "00:07"
+    assert c.parse_alarm("tea") is None and c.parse_alarm("") is None
+
+
+def test_a_timer_that_ended_starts_again(countdown):
+    c, t = countdown
+    ended = c.Alarm("tea", c.TimerState(60, counted=60))
+    t.app.model = t.model.set(timers=t.model.timers.with_items((ended,)))
+    t.resize(*t.size)
+    assert "Again" in t.screen()
+    t.press(" ")
+    clock = t.model.timers.current.clock
+    assert clock.running and clock.left() > 59
+
+
 def test_ticks_only_while_running_and_the_stopwatch_follows(countdown):
     c, t = countdown
     assert "█" in t.screen() and c.update.timers(t.model) == [] and t.focus == ("timers",)

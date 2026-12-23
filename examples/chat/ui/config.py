@@ -9,6 +9,8 @@ INTRO_HOLD = 2.0  # seconds the finished logo stays, so the subtitle can be read
 MENU_ROWS = 8
 THINK_PREVIEW = 3  # lines of thinking shown while the model thinks
 
+NO_KEY = "no OpenRouter key: set OPENROUTER_API_KEY in your shell and open the chat again"
+
 BULLET = "•"
 RESULT = "└"
 LOGO = "*"

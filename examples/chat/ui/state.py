@@ -10,6 +10,11 @@ from tuitela import Field, Model
 from ..agent.config import MODEL, MODELS
 
 
+def counted(n: int, noun: str) -> str:
+    """"1 line", "2 lines", "1,200 lines"."""
+    return f"{n:,} {noun}{'' if n == 1 else 's'}"
+
+
 class Entry(Model):
     role: str  # user, assistant, thinking, tool, read, info, error
     text: str
@@ -17,6 +22,7 @@ class Entry(Model):
     open: bool = False  # thinking open (click the header or ctrl+o)
     raw: bool = False  # show the content exactly as received (click the bullet or ctrl+r)
     received: str = ""  # full content received, when the screen shows only a summary (tool results)
+    call: str = ""  # id of a tool call, which its result names
 
 
 class Prefs(Model):

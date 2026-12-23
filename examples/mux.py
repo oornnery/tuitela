@@ -1,8 +1,9 @@
 """A small terminal multiplexer: split panes and tabs of shells, in the spirit of tmux and zellij.
 
 ctrl+b, then:  | split right   - split below   arrows / h j k l move   x close   z zoom
-               c new tab       1-9 go to tab   d / q quit             ctrl+b sends ctrl+b
+               c new tab       n / p next, previous tab   1-9 go to tab
                s sync: what you type goes to every pane of this tab   t theme
+               ? every key     d / q quit                 ctrl+b sends ctrl+b
 Click a pane to focus it, a tab to switch to it. A pane whose shell exits closes itself; the last one asks
 whether to quit. Quitting with shells running asks first.
 
@@ -14,13 +15,20 @@ from __future__ import annotations
 from functools import partial
 from typing import Any, Union
 
-from tuitela import App, AppKeys, Click, Key, Model, Panel, Paste, Row, Tabs, Text, Update, fx
+from tuitela import App, AppKeys, Click, Help, Key, Model, Panel, Paste, Row, Tabs, Text, Update, fx
 from tuitela.layout.panes import SplitPane
 from tuitela.widgets.terminal import Terminal, TerminalState
 
 PREFIX = "ctrl+b"
 Layout = Union[int, tuple]  # a terminal id, or (vertical, first, second)
-COMMANDS = "| - split · ←↑↓→ move · x close · z zoom · c new tab · 1-9 tab · s sync · t theme · d quit"
+# after the prefix: the status line shows the ones that fit, `?` all of them with their longer names
+COMMANDS = (("?", "every key"), ("d", "quit"), ("|", "split right"), ("-", "split below"), ("x", "close"),
+            ("c", "new tab"), ("z", "zoom"), ("s", "sync"))
+EVERY_KEY = (("|  %", "split to the right"), ('-  "', "split below"), ("arrows  h j k l", "move to a pane"),
+             ("x", "close the pane"), ("z", "zoom the pane, and back"), ("c", "new tab"),
+             ("n  p", "next tab, previous tab"), ("1-9", "go to that tab"),
+             ("s", "sync: type in every pane of the tab"), ("t", "theme"), (PREFIX, f"send {PREFIX} to the shell"),
+             ("d  q", "quit"))
 DIRECTIONS = {"left": (-1, 0), "h": (-1, 0), "right": (1, 0), "l": (1, 0),
               "up": (0, -1), "k": (0, -1), "down": (0, 1), "j": (0, 1)}
 
@@ -180,12 +188,20 @@ def open_themes(m: Mux):
     return m, fx.pick_theme()
 
 
+def show_keys(m: Mux):
+    return m, fx.alert(Help(EVERY_KEY, rows=True), title=f"After {PREFIX}")
+
+
+def step_tab(m: Mux, by: int) -> Mux:
+    return m.set(tab=(m.tab + by) % len(m.tabs), zoom=False)
+
+
 # the keys after the prefix that need nothing but the model
 AFTER_PREFIX = {
     "|": partial(split_focused, vertical=False), "%": partial(split_focused, vertical=False),
     "-": partial(split_focused, vertical=True), '"': partial(split_focused, vertical=True),
     "x": close_focused, "z": toggle_zoom, "c": new_tab, "s": toggle_sync, "d": ask_quit, "q": ask_quit,
-    "t": open_themes,
+    "t": open_themes, "?": show_keys, "n": partial(step_tab, by=1), "p": partial(step_tab, by=-1),
 }
 
 
@@ -214,9 +230,9 @@ def aim(m: Mux):
 
 
 def settled(result):
-    """An action's result, plus the focus effect for the new model."""
+    """An action's result and the focus for the new model, set first: a dialog then gives it back when it closes."""
     m, cmd = result if isinstance(result, tuple) else (result, None)
-    return m, [c for c in (cmd, aim(m)) if c is not None]
+    return m, [c for c in (aim(m), cmd) if c is not None]
 
 
 def exited(m: Mux, id: int):
@@ -280,10 +296,11 @@ def status(m: Mux):
     with Row():
         if m.prefix:
             yield Text(" PREFIX ", style="bold $bg on $warning")
-            yield Text(" " + COMMANDS, style="$muted", wrap=False, grow=1)
+            yield Text(" ")
+            yield Help(COMMANDS, wrap=False, grow=1)
         else:
             yield Text(" ctrl+b ", style="$bg on $primary")
-            yield Text(" prefix, then | - split · t theme · d quit", style="$muted", wrap=False, grow=1)
+            yield Text(" then ? every key · | - split · c new tab · d quit", style="$muted", wrap=False, grow=1)
         if m.sync:
             yield Text(f" SYNC {len(m.group)} panes ", style="bold $bg on $warning")
         if m.zoom:

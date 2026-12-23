@@ -75,8 +75,16 @@ def scanning(m: Explorer):
     return fx.work(partial(scan, m.root, m.hidden), name="scan", on_done=scanned)
 
 
+def rescanned(m: Explorer):
+    """The search index is stale: a search in use gets a new one now, otherwise the next search builds it."""
+    stale = relisted(m.set(files=None))
+    return stale, [scanning(stale)] if m.searching or m.query.value else []
+
+
 def scanned(m: Explorer, found: tuple[str, ...]):
     ready = filtered(m.set(files=found, finder_wanted=False), m.query.value)
+    if m.shown is not None:  # a search that was already filtering: only its index is new
+        ready = marked_at(ready, m.key)
     return previewed((ready, open_finder(ready)[1]) if m.finder_wanted else ready)
 
 
@@ -112,12 +120,12 @@ def reveal(m: Explorer, key: str):
 # ---------------------------------------------------------------- tree
 
 
-@update.key("-", help="collapse/expand all")
+@update.key("-", help="close every folder")
 def collapse_all(m: Explorer):
     return previewed(m.set(tree=m.tree.set(expanded=frozenset(), index=0)))
 
 
-@update.key("+", help="collapse/expand all")
+@update.key("+", help="open every folder")
 def expand(m: Explorer):
     return previewed(expand_all(m))
 
@@ -132,13 +140,20 @@ def expand_all(m: Explorer) -> Explorer:
     return m.set(tree=settled(m.tree.set(expanded=frozenset(opened))))
 
 
-@update.key(".", help="hidden")
+@update.key("f5", help="read the folders again")
+def reload(m: Explorer):
+    """Another program may have changed them: the search index and the measured sizes are stale too."""
+    shown, scan_again = rescanned(m.set(sizes=()))
+    return previewed((marked_at(shown, m.key), scan_again))
+
+
+@update.key(".", help="show/hide hidden entries")
 def toggle_hidden(m: Explorer):
-    shown = relisted(m.set(hidden=not m.hidden, files=None))  # the search index changes with it
-    return previewed((shown, fx.toast("hidden entries shown" if shown.hidden else "hidden entries left out")))
+    shown, scan_again = rescanned(m.set(hidden=not m.hidden))
+    return previewed((shown, [*scan_again, fx.toast("hidden entries " + ("shown" if shown.hidden else "left out"))]))
 
 
-@update.key("o", help="sort")
+@update.key("o", help="next sort order")
 def next_sort(m: Explorer):
     shown = relisted(m.set(sort=(m.sort + 1) % len(SORTS)))
     return marked_at(shown, m.key), fx.toast(f"sorted by {SORTS[shown.sort]}", title="Sort")
@@ -153,13 +168,13 @@ def crumb(m: Explorer, i: int):
 # ---------------------------------------------------------------- bookmarks and the clipboard
 
 
-@update.key("c", help="copy")
+@update.key("c", help="copy the path")
 def copy_path(m: Explorer):
     path = str(m.path)
     return m, [fx.copy(path), fx.toast(path, "success", "Path copied")]
 
 
-@update.key("e", help="edit", when="on_file")
+@update.key("e", help="edit in $EDITOR", when="on_file")
 def edit(m: Explorer):
     """Open the marked file in $EDITOR (vi without one); the explorer gives the terminal back meanwhile."""
     editor = shlex.split(os.environ.get("EDITOR", "")) or ["vi"]
@@ -192,7 +207,7 @@ def open_bookmarks(m: Explorer):
 # ---------------------------------------------------------------- sizes
 
 
-@update.key("S", help="size", when="on_folder")
+@update.key("S", help="measure the folder", when="on_folder")
 def measure(m: Explorer):
     key = m.key
     if key is None:

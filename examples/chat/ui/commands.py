@@ -15,7 +15,7 @@ from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES, ROOT
 from ..agent.store import list_sessions, load_session, new_session_id, save_prefs, save_session
 from ..agent.stream import compact
-from .config import TERMINAL_KEY
+from .config import NO_KEY, TERMINAL_KEY
 from .mentions import match_files, mention_at_cursor
 from .state import Chat, Entry
 
@@ -115,7 +115,7 @@ def cmd_compact(m: Chat, _arg: str = ""):
     if not m.history:
         return m.add(Entry("info", "nothing to compact yet"))
     if not m.ready:
-        return m.add(Entry("error", "set OPENROUTER_API_KEY to chat"))
+        return m.add(Entry("error", NO_KEY))
     run = m.run + 1
     return (m.set(busy=True, run=run, started=time.monotonic(), token=None, scroll=0),
             compact(resolve_model(m.model, m.api_key), m.history, run))
@@ -227,7 +227,7 @@ def _choice(field: str, options: tuple[tuple[str, str], ...], label: str):
 
 def cmd_tokens(m: Chat, _arg: str) -> Chat:
     i, o = m.tokens
-    return m.add(Entry("info", f"this conversation: **{i}** input tokens and **{o}** output tokens"))
+    return m.add(Entry("info", f"this conversation: **{i:,}** input tokens and **{o:,}** output tokens"))
 
 
 def cmd_help(m: Chat, _arg: str = ""):

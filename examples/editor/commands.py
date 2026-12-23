@@ -8,7 +8,7 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from tuitela import Code, Help, ListState, Quit, Text, TreeNode, TreeState, file_roots, fx
+from tuitela import Code, ListState, Quit, Text, TreeNode, TreeState, file_roots, fx
 from tuitela.core.state import line_bounds
 from tuitela.core.worker import Work
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
@@ -35,7 +35,17 @@ KEYS = (("i a I A o O", "insert"), ("esc", "back to normal"), ("h j k l w b e ge
         (":bd, click ×", "close a buffer"), (":e :w :wa :q :q! :wq, ctrl+s", "files (ctrl+s saves all)"),
         (":s/a/b/g :%s :noh", "replace"), ("f2, :set rnu", "relative numbers"),
         ("f5, :set wrap / nowrap", "wrap long lines"), ("f3", "undo history"),
+        ("f4", "show or hide the search results"), ("space", "menu of the app's own keys"),
         ("ctrl+t", "theme"))
+
+
+# what `:e`, `:grep` and `:set` say when their argument is missing or wrong
+USAGE = {"e": ":e needs a path: :e src/app.py", "edit": ":edit needs a path: :edit src/app.py",
+         "grep": ":grep needs a text: :grep TODO", "set": ":set takes wrap, nowrap, rnu or nornu"}
+
+
+def counted(n: int, one: str, many: str = "") -> str:
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
 
 
 def editor_focus(m: Editor):
@@ -76,7 +86,7 @@ def reading(path: Path, line: int = 0) -> Work:
 def opened(m: Editor, result: tuple[Path, str], *, line: int):
     path, text = result
     editor = mapped(ModalEditorState(rows=m.rows)).load(text)
-    fresh = Buffer(editor.set(message=f'"{path.name}" {text.count(chr(10)) + 1}L'), path)
+    fresh = Buffer(editor.set(message=f'"{path.name}"' + ("" if text else " is new or empty")), path)
     first = m.current
     if first.path is None and not first.editor.dirty and not first.editor.text:  # the empty start buffer
         m = m.with_current(fresh)
@@ -109,9 +119,13 @@ def step(m: Editor, delta: int):
     return switch_to(m, (m.active + delta) % len(m.buffers))
 
 
+def no_files(m: Editor):
+    return fx.toast("still indexing the project…" if m.files is None else f"no files in {m.root.name} yet")
+
+
 def find_file(m: Editor):
     if not m.files:
-        return m, fx.toast("still indexing the project…")
+        return m, no_files(m)
     items = [(name, str(m.root / name)) for name in m.files]
     return m, fx.find(items, on_pick=open_file, preview=preview, title=f"Open in {m.root.name}", boxed=True)
 
@@ -123,7 +137,12 @@ def preview(value: str):
 
 
 def show_help(m: Editor):
-    return m, fx.alert(Help(KEYS), title="Keys (Vim-like)", width=76)
+    """A list that scrolls and filters: there are more keys than rows on a small terminal."""
+    return m, fx.find([(keys, keys, what) for keys, what in KEYS], on_pick=close_help, title="Keys (Vim-like)")
+
+
+def close_help(m: Editor, _keys: str) -> Editor:
+    return m
 
 
 # ---------------------------------------------------------------- closing
@@ -155,11 +174,11 @@ def save(m: Editor, target: str, *, force: bool = False):
     path = (m.root / target).resolve() if target else buf.path
     if path is None:
         return m, fx.toast("no file name: use :w <path>", "warning")
+    if path.is_dir():
+        return m, fx.toast(f"{path.name} is a folder", "error", "could not write")
     if path != buf.path and path.exists() and not force:
         return m.set(overwrite=str(path)), fx.confirm(f"Overwrite {path}?", title="File exists", danger=True,
                                                      on_yes=overwrite)
-    if path.is_dir():
-        return m, fx.toast(f"{path} is a folder", "error")
     return m, fx.work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
                    on_error=partial(failed, action="write"))
 
@@ -180,7 +199,11 @@ def save_all(m: Editor):
 
 
 def mark_written(m: Editor, path: Path, text: str) -> Editor:
-    """The buffer of that file (or the unnamed current one) is clean, unless it changed during the write."""
+    """The buffer of that file (or the unnamed current one) is clean, unless it changed during the write. A new file
+    joins the project's index, so the finder and the search know it."""
+    name = m.shown(path)
+    if m.files is not None and path.is_relative_to(m.root) and name not in m.files:
+        m = m.set(files=(*m.files, name))
     i = m.index_of(path)
     i = m.active if i is None else i
     buf = m.buffers[i]
@@ -203,11 +226,12 @@ def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
         m = mark_written(m, path, text)
     if m.quit_after_write:
         return leave(m.set(quit_after_write=False), False)
-    return m, fx.toast(f"{len(results)} file{'s' * (len(results) != 1)} written", "success")
+    return m, fx.toast(f"{counted(len(results), 'file')} written", "success")
 
 
 def failed(m: Editor, error: str, *, action: str):
-    return m.set(quit_after_write=False), fx.toast(error, "error", f"could not {action}")
+    reason = error.partition(": ")[2] or error  # a job's error is "ValueError: the reason"
+    return m.set(quit_after_write=False), fx.toast(reason, "error", f"could not {action}")
 
 
 # ---------------------------------------------------------------- quitting
@@ -242,13 +266,15 @@ def quit_choice(m: Editor, choice: str):
 
 def ask_search(m: Editor):
     if not m.files:
-        return m, fx.toast("still indexing the project…")
+        return m, no_files(m)
     return m, fx.prompt("Search the project", text=m.query, placeholder="text to find", on_submit=search)
 
 
 def search(m: Editor, pattern: str):
     if not pattern.strip():
         return m
+    if not m.files:
+        return m, no_files(m)
     return m.set(query=pattern), fx.work(partial(grep, m.root, m.files, pattern), name="grep", on_done=found)
 
 
@@ -296,7 +322,7 @@ def undo_steps(m: Editor) -> list[tuple[str, int]]:
         start, end = line_bounds(text, at)
         sample = text[start:end].strip()[:40]
         count, line = text.count("\n") + 1, text.count("\n", 0, at) + 1
-        steps.append((f"{n} back · {count} lines · line {line}: {sample}", n))
+        steps.append((f"{n} back · {counted(count, 'line')} · line {line}: {sample}", n))
     return steps
 
 
@@ -341,4 +367,4 @@ def run(m: Editor, cmd: EditorCommand):
             return m.set(relative=not cmd.args.startswith("no"))
         case "set" if cmd.args in ("wrap", "nowrap"):
             return m.set(wrap=cmd.args == "wrap")
-    return m, fx.toast(f"unknown command :{cmd.name}", "warning")
+    return m, fx.toast(USAGE.get(cmd.name, f"unknown command :{cmd.name}"), "warning")
