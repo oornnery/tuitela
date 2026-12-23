@@ -17,6 +17,7 @@ from string import ascii_letters, ascii_lowercase, digits
 from typing import Any
 
 from ...core.keys import Key
+from ...core.patched import Content
 from ...core.state import Lines, line_bounds, lines_of
 from .motions import (
     INSERT,
@@ -178,10 +179,10 @@ def mark_here(s: Any, n: int | None, ch: str) -> Any:
     """m{a-z}: mark the cursor position."""
     if ch not in MARKS:
         return s
-    return s.set(marks=set_mark(s.marks, ch, s.position), marks_for=s.text)
+    return s.set(marks=set_mark(s.marks, ch, s.position), marks_for=s.content)
 
 
-def follow(marks: tuple, old: str, new: str) -> tuple:
+def follow(marks: tuple, old: Content, new: Content) -> tuple:
     """Marks after the text went from `old` to `new`: below the changed lines they shift by the lines added or
     removed, on a removed line they go away.
     shortcut: the change is found by comparing whole lines from both ends, so with repeated identical lines the
@@ -213,15 +214,15 @@ def _same_last(a: Lines, b: Lines) -> int:
     return a.count - 1 - a.line_of(i) + (_starts_line(old, i) and _starts_line(new, j))
 
 
-def _ends_line(t: str, i: int) -> bool:
+def _ends_line(t: Content, i: int) -> bool:
     return i == len(t) or t[i] == "\n"
 
 
-def _starts_line(t: str, i: int) -> bool:
+def _starts_line(t: Content, i: int) -> bool:
     return i == 0 or t[i - 1] == "\n"
 
 
-def _common(a: str, b: str, *, reverse: bool) -> int:
+def _common(a: Content, b: Content, *, reverse: bool) -> int:
     """Length of the common start (or end) of two texts, compared in big slices, then smaller ones (in C)."""
     size, most = 0, min(len(a), len(b))
     for step in COMPARE_STEPS:
@@ -230,7 +231,7 @@ def _common(a: str, b: str, *, reverse: bool) -> int:
     return size
 
 
-def _piece(t: str, size: int, step: int, reverse: bool) -> str:
+def _piece(t: Content, size: int, step: int, reverse: bool) -> str:
     """The `step` characters after the first `size` ones (from the end with `reverse`)."""
     return t[len(t) - size - step : len(t) - size] if reverse else t[size : size + step]
 
@@ -254,11 +255,11 @@ def mark_listing(s: Any) -> str:
 # ---------------------------------------------------------------- blocks
 
 
-def _pos(t: str, i: int) -> tuple[int, int]:
+def _pos(t: Content, i: int) -> tuple[int, int]:
     return line_no(t, i), i - line_bounds(t, i)[0]
 
 
-def block_bounds(t: str, anchor: int, cursor: int, column: int | None) -> tuple[int, int, int, int | None]:
+def block_bounds(t: Content, anchor: int, cursor: int, column: int | None) -> tuple[int, int, int, int | None]:
     """The block between the anchor and the cursor's line at its wanted `column` (it stays wide across short lines,
     as in Vim); None ($) takes every line up to its end."""
     (la, ca), (lc, cc) = _pos(t, anchor), _pos(t, cursor)

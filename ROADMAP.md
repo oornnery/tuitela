@@ -69,9 +69,10 @@ similar widget already exists, extend it with an option instead of creating anot
 
 Known limits:
 
-- `Field` copies its text on each keystroke: typing in a huge file costs more per key (a rope or piece table would
-  fix it; it means the text stops being one `str`, across the editor's motions and registers).
-- Editing one huge line of a `TextArea(wrap=True)` wraps that line again, its length per edit.
+- A huge text is copied once per edit where the whole `str` is read: an app that reads `Field.value` or uses
+  `on_change`, and most normal-mode commands of `ModalEditor`. Typing in `TextArea` and in insert mode does not copy it.
+- A huge wrapped line is wrapped from its start up to the cursor the first time it shows, and up to its end when the
+  cursor goes below it. With `language=`, the whole line is highlighted again on each edit.
 
 ## Measured and rejected
 

@@ -4,9 +4,9 @@ tables, with the key parsing helpers (`keys_of`, `count_prefix`, `lookup`).
     MOTIONS[("w",)].fn(state, cursor, count, "")       # where "w" takes the cursor
     TEXT_OBJECTS["("](text, cursor, True)              # the [start, end) of "i("
 
-A motion function receives the editor state (it reads `text`, `column`, `rows`, `top`, `last_find`, `search`,
-`marks`), the cursor, the count (None when not typed) and the character of f/t/F/T, ' and `; it returns the target
-or None. A motion with `jump` sets the "'" mark (the position before the jump) first.
+A motion function receives the editor state (it reads `text` or `content`, `column`, `rows`, `top`, `last_find`,
+`search`, `marks`), the cursor, the count (None when not typed) and the character of f/t/F/T, ' and `; it returns
+the target or None. A motion with `jump` sets the "'" mark (the position before the jump) first.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+from ...core.patched import Content
 from ...core.state import Field, clamp, line_bounds, lines_of
 
 EXCLUSIVE, INCLUSIVE, LINEWISE = "exclusive", "inclusive", "linewise"
@@ -98,20 +99,20 @@ def big_cls(ch: str) -> int:
     return 0 if ch.isspace() else 1
 
 
-def line_no(t: str, i: int) -> int:
+def line_no(t: Content, i: int) -> int:
     return lines_of(t).line_of(i)
 
 
-def nth_line(t: str, n: int) -> int:
+def nth_line(t: Content, n: int) -> int:
     """Start of line n (0-based; past the end: the last line)."""
     return lines_of(t).start(n)
 
 
-def last_line(t: str) -> int:
+def last_line(t: Content) -> int:
     return lines_of(t).count - 1
 
 
-def first_blank(t: str, i: int) -> int:
+def first_blank(t: Content, i: int) -> int:
     """First non-blank character of the line of i."""
     start, end = line_bounds(t, i)
     j = start
@@ -124,7 +125,7 @@ def _empty_line(t: str, i: int) -> bool:
     return i < len(t) and t[i] == "\n" and (i == 0 or t[i - 1] == "\n")
 
 
-def clamp_normal(t: str, c: int) -> int:
+def clamp_normal(t: Content, c: int) -> int:
     """In normal mode the cursor sits on a character, never on the line break."""
     c = clamp(c, 0, len(t))
     start, end = line_bounds(t, c)
@@ -144,15 +145,15 @@ def replace_span(f: Field, a: int, b: int, text: str) -> Field:
 
 
 def _left(s, c, n, ch):
-    return max(line_bounds(s.text, c)[0], c - (n or 1))
+    return max(line_bounds(s.content, c)[0], c - (n or 1))
 
 
 def _right(s, c, n, ch):
-    return min(line_bounds(s.text, c)[1], c + (n or 1))
+    return min(line_bounds(s.content, c)[1], c + (n or 1))
 
 
 def vertical(s, c: int, delta: int) -> int:
-    t = s.text
+    t = s.content
     start = nth_line(t, clamp(line_no(t, c) + delta, 0, last_line(t)))
     end = line_bounds(t, start)[1]
     return min(start + s.column, max(start, end - 1))
@@ -175,11 +176,11 @@ def _half_up(s, c, n, ch):
 
 
 def _line_start(s, c, n, ch):
-    return line_bounds(s.text, c)[0]
+    return line_bounds(s.content, c)[0]
 
 
 def _first_char(s, c, n, ch):
-    return first_blank(s.text, c)
+    return first_blank(s.content, c)
 
 
 def _line_end(s, c, n, ch):

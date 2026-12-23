@@ -8,6 +8,15 @@ change in any minor version.
 ### Changed
 - The gallery: each group of the menu has an icon, and `ctrl+b` (or `◧`) folds the menu to its icons instead of hiding
   it. A house at the top goes back to the first page.
+- Typing in a huge text no longer copies it: in a 10 MB file a key takes under 1 ms in `TextArea` and about 1 ms in the
+  insert mode of `ModalEditor`, from 8 and 6 ms. `Field.value` is still a `str`, put together when it is read;
+  `Field.content` is the same text without that cost, for code that runs on every key.
+- `wrap=True` in `TextArea` and `ModalEditor`: an edit of a huge line wraps again only the rows from the edit to the end
+  of the screen (1 MB in one line with accents: from 185 ms per key to about 2 ms).
+
+### Fixed
+- `wrap=True`: a wide character after a row that starts with a space no longer goes past the width.
+- `ModalEditor(wrap=True)`: a selected line break shows on the last row too.
 
 ## [0.3.9] - 2026-12-23
 
