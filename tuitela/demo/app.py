@@ -64,6 +64,7 @@ TOOLBAR_SEARCH = 72  # columns from which the toolbar over the page has the sear
 TOOLBAR_THEME = 88
 TOOLBAR_CLOCK = 104
 PINNED_ROWS = 28  # terminal rows from which the gallery has its menu bar, and the menu its brand and actions
+PAGER_ROWS = 42  # and from which the previous and next pages are under it (at 120 columns no code is cut)
 CODE_ROWS = 32  # terminal rows from which each page shows its code
 FOCUS_KEY = "f6"  # switches between the menu and the page from anywhere
 WHEEL_ROWS = 3  # menu lines per wheel step
@@ -173,6 +174,16 @@ def forward(m: Demo) -> Demo:
     return m.walk(m.ahead[-1]).set(behind=(*m.behind, m.section), ahead=m.ahead[:-1])
 
 
+@menu.key("alt+up")
+def previous_page(m: Demo) -> Demo:
+    return m.go(max(0, m.section - 1))
+
+
+@menu.key("alt+down")
+def next_page(m: Demo) -> Demo:
+    return m.go(min(len(PAGES) - 1, m.section + 1))
+
+
 @menu.key("ctrl+b")
 def toggle_sidebar(m: Demo):
     """Fold the menu to its icons, and the page gets the focus; or open it, with the focus."""
@@ -191,6 +202,7 @@ def help_dialog():
         markup("[bold]Anywhere[/]"),
         Text("  ctrl+p finds a page or a command · ctrl+t theme (with preview)", style="$muted"),
         Text("  ctrl+b folds the menu · alt+← and alt+→ go back and forward", style="$muted"),
+        Text("  alt+↑ and alt+↓ open the previous and the next page", style="$muted"),
         Text(f"  {LOOK_KEY} the look: theme, borders, solid, tabs, inputs, tables...", style="$muted"),
         Text("  / searches on the Lists and Table pages · f12 saves an SVG of the screen", style="$muted"),
         Text("  ? this help · q quits (asks first)", style="$muted"),
@@ -250,7 +262,8 @@ ACTIONS = {"Theme": "t", "Look": LOOK_KEY, "Fold the menu": "ctrl+b", "Help": "?
 PINNED = {"Theme": "◐", "Look": "✦", "Help": "?"}  # the actions at the bottom of the menu, with their icons
 BAR = (("File", (("Open a page…", "ctrl+p"), ("Save an SVG", SHOT_KEY), None, ("Quit", "q"))),
        ("View", (("Fold the menu", "ctrl+b"), ("Theme", "t"), ("Look", LOOK_KEY))),
-       ("Go", (("Home", ""), ("Back", "alt+left"), ("Forward", "alt+right"))),
+       ("Go", (("Home", ""), ("Previous page", "alt+up"), ("Next page", "alt+down"), None, ("Back", "alt+left"),
+              ("Forward", "alt+right"))),
        ("Help", (("Keys", "?"),)))
 BAR_KEYS: dict[str, int | str] = {item[0]: item[1] or 0 for _, items in BAR for item in items if item}  # no key: page 0
 
@@ -260,7 +273,7 @@ def run_bar(m: Demo, label: str):
     key = BAR_KEYS[label]
     ran = (m, fx.send(Key(key))) if key == SHOT_KEY else run(m, key)  # the App takes the screenshot
     after, cmd = ran if isinstance(ran, tuple) else (ran, None)
-    return after, [fx.focus(MENU) if m.sidebar else enter_page(m)[1], cmd]
+    return after, [fx.focus(MENU) if m.sidebar else enter_page(after)[1], cmd]
 
 
 def quit_question(_m: Demo) -> str:
@@ -504,14 +517,26 @@ def toolbar(m: Demo, *, search: bool, theme_name: bool, clock: bool) -> Row:
     return Row(*parts)
 
 
+def pager(m: Demo) -> Row:
+    """Under the page: the pages before and after it, in the order of the menu."""
+    parts: list[Node] = [Spacer()]
+    if m.section > 0:
+        parts.insert(0, Clickable(Text(f"← {PAGES[m.section - 1].name}", style="$muted", wrap=False),
+                                  on_click=previous_page, tip="previous page (alt+up)", key="previous"))
+    if m.section < len(PAGES) - 1:
+        parts.append(Clickable(Text(f"{PAGES[m.section + 1].name} →", style="$primary", wrap=False),
+                               on_click=next_page, tip="next page (alt+down)", key="next"))
+    return Row(*parts)
+
+
 def main_column(m: Demo) -> Col:
-    """The toolbar and the open page."""
+    """The toolbar, the open page and, when the terminal has the rows, the pager under it."""
     bar = partial(toolbar, m)
     return Col(Fit({0: partial(bar, search=False, theme_name=False, clock=False),
                     TOOLBAR_SEARCH: partial(bar, search=True, theme_name=False, clock=False),
                     TOOLBAR_THEME: partial(bar, search=True, theme_name=True, clock=False),
                     TOOLBAR_CLOCK: partial(bar, search=True, theme_name=True, clock=True)}),
-               Box(page_view(m), grow=1), gap=1, grow=1)
+               Box(page_view(m), grow=1), *((pager(m),) if m.rows >= PAGER_ROWS else ()), gap=1, grow=1)
 
 
 def view(m: Demo):

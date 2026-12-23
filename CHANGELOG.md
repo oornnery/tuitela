@@ -32,7 +32,8 @@ change in any minor version.
   it. A bar at the top has the File, View, Go and Help menus, the menu starts with the name, and a toolbar over the
   page has the fold, back and forward buttons, the path of the page (each part is a link) and the search. The
   icons are two rows high; `Icons` in its Look dialog makes them one. The Shell page shows how to
-  build the same frame.
+  build the same frame. Under the page, from 42 terminal rows up, links open the previous and the next one
+  (`alt+up` and `alt+down` at any size).
 - Typing in a huge text no longer copies it: in a 10 MB file a key takes under 1 ms in `TextArea` and about 1 ms in the
   insert mode of `ModalEditor`, from 8 and 6 ms. `Field.value` is still a `str`, put together when it is read;
   `Field.content` is the same text without that cost, for code that runs on every key.

@@ -296,3 +296,40 @@ def test_the_marked_page_is_always_on_screen(rows):
     for page in demo.PAGES:
         assert marked(t, page.name), page.name
         t.press("down")
+
+
+def test_the_pager_under_the_page_opens_the_previous_and_the_next_page():
+    t = gallery("Layout").resize(SIZE[0], demo.app.PAGER_ROWS)
+    last = [line for line in t.screen().splitlines() if "← Text" in line]
+    assert len(last) == 1 and "Layout extras →" in last[0]
+    t.click("next")
+    assert t.model.page.name == "Layout extras"
+    t.click("previous").press("alt+up")
+    assert t.model.page.name == "Text"
+    t.press("alt+up")
+    assert t.model.section == 0  # nothing before the first page
+    t.press("alt+left")
+    assert t.model.page.name == "Layout"  # each page opened is in the trail
+
+
+def test_alt_up_and_alt_down_work_from_inside_a_page_and_stop_at_the_ends():
+    at = section_of("Workers")
+    assert open_page("Workers").press("alt+up").model.section == at - 1
+    assert open_page("Workers").press("alt+down").model.section == at + 1
+    last = len(demo.PAGES) - 1
+    assert gallery(demo.PAGES[last].name).press("alt+down").model.section == last
+    t = gallery("Workers")
+    assert click_text(click_text(t, "Go"), "Next page").model.section == at + 1
+
+
+def test_the_pager_leaves_a_short_terminal_to_the_page():
+    t = gallery("Layout").resize(SIZE[0], demo.app.PAGER_ROWS - 1)
+    assert "← Text" not in t.screen()
+    assert "← Text" in t.resize(SIZE[0], demo.app.PAGER_ROWS).screen()
+
+
+def test_an_item_of_the_menu_bar_that_opens_a_page_gives_it_the_focus_when_the_menu_is_folded():
+    at = section_of("Drag and drop")
+    t = gallery(demo.PAGES[at - 1].name).press("ctrl+b")
+    click_text(click_text(t, "Go"), "Next page")
+    assert t.model.section == at and t.focus is not None and t.focus[:2] == ("states", at)
