@@ -6,22 +6,23 @@ of `pyproject.toml` and run with [uv](https://docs.astral.sh/uv/).
 ## Set up
 
 ```bash
-uv sync --group dev                 # pytest and pytest-cov
+uv sync --group dev                 # pytest, pytest-cov and taskipy
 uv sync --group dev --group chat    # also the chat example's dependencies
 ```
 
 ## Checks
 
-Run all of these before you send a change. They must pass.
+Run them all before you send a change. They must pass.
 
 ```bash
-uv run --group dev --group chat pytest -q     # every test, including the chat example
-uvx ruff check                                # lint (rules in [tool.ruff])
-uvx ty@0.0.108 check                          # type checking; the version is pinned, as in CI
-uvx mypy@2.4.1                                # type checking with a second checker (the package only)
-uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
-uvx complexipy@9.0.0 -q                                # no function harder to read than 15 (cognitive complexity)
+uv run --group chat task check    # everything below, in this order
+uv run task lint                  # ruff, and complexipy: no function harder to read than 15 (cognitive complexity)
+uv run task type                  # ty, and mypy as a second checker (the package only)
+uv run task sec                   # bandit, and pip-audit: known vulnerabilities in the development dependencies
+uv run --group chat task test     # every test, including the chat example
 ```
+
+The commands and the pinned versions are in `[tool.taskipy.tasks]` of `pyproject.toml`.
 
 `uv run --group dev pytest -q` runs the tests without the chat ones. `uv run --group dev pytest -q --cov` reports
 coverage of `tuitela/` (the demo is left out).
@@ -32,7 +33,17 @@ Screen snapshots live in `tests/snapshots/`. To rewrite them after an intended v
 TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff, ty, mypy, bandit and complexipy, the tests on Linux, Windows and macOS, and the chat tests in a separate job.
+CI has one workflow per job: `lint.yml` runs the `lint`, `type` and `sec` tasks, and `test.yml` the tests on Linux,
+Windows and macOS, the chat tests and the build of the package. `publish.yml` runs on a version tag.
+
+Some choices are settled, so a change does not need to raise them again:
+
+- The main branch is `main`; renaming it would break links and clones.
+- `mypy` runs beside `ty`, and `complexipy` measures complexity.
+- No automatic formatting (`ruff format`, `rumdl`): it would rewrite most files at once.
+- No `tach`, `vulture` or `semgrep`.
+
+[docs/log.md](docs/log.md) records what each work session did, and how it was checked.
 
 ## Branches
 

@@ -2,7 +2,8 @@
 
 ![tuitela](docs/images/banner.gif)
 
-[![CI](https://github.com/oornnery/tuitela/actions/workflows/ci.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/ci.yml)
+[![lint](https://github.com/oornnery/tuitela/actions/workflows/lint.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/lint.yml)
+[![test](https://github.com/oornnery/tuitela/actions/workflows/test.yml/badge.svg)](https://github.com/oornnery/tuitela/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![Python](https://img.shields.io/pypi/pyversions/tuitela.svg)](https://pypi.org/project/tuitela/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

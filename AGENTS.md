@@ -129,13 +129,11 @@ assert t.model.rating.stars == 2
 All of these must pass before a commit:
 
 ```bash
-uv run --group dev --group chat pytest -q              # every test, including the chat example
-uvx ruff check                                         # lint
-uvx ty@0.0.108 check                                   # types (package, examples, tests); pinned, as in CI
-uvx mypy@2.4.1                                         # types again, with a second checker (the package only)
-uvx bandit -c pyproject.toml -r tuitela examples -ll   # security lint
-uvx complexipy@9.0.0 -q                                # no function harder to read than 15 (cognitive complexity)
+uv run --group chat task check    # lint, type, sec and test, in this order; each one is a task of its own
 ```
+
+The commands are in `[tool.taskipy.tasks]` of `pyproject.toml`. Judge each by its exit code, not by its output.
+At the end of a work session, add an entry at the top of `docs/log.md`: what changed and why, and what was checked.
 
 ## Performance
 
