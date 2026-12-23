@@ -31,6 +31,7 @@ from tuitela import (
 from tuitela.widget import Copies, Node
 from tuitela.widgets.terminal import Terminal
 
+from .bench.view import bench_view
 from .chat_list import chat_list
 from .chats import cmd_chats, summary
 from .commands import (
@@ -47,6 +48,8 @@ from .commands import (
 from .config import (
     BULLET,
     COPY_ICON,
+    FILES_KEY,
+    FOCUS_KEY,
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
@@ -66,10 +69,13 @@ from .tool_text import arguments, plain_args
 
 FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
                ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
-               ("ctrl+g", "chats"), ("f3", "terminal"),
+               ("ctrl+g", "chats"), (FILES_KEY, "files"), ("f3", "terminal"), (FOCUS_KEY, "focus"),
                ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 SIDEBAR_WIDTH = 36
 ALL_FROM = 130  # columns from which the list of chats fits beside the conversation and the side panel
+BESIDE_FROM = 110  # columns from which the files fit beside the conversation; under it they take its place
+FOCUS_WIDTH = 100  # columns of the conversation in focus mode, in the middle of a wider terminal
+TALK_SHARE, BENCH_SHARE = 2, 3  # how the conversation and the files share the width
 WIDE_FROM = 90  # columns (inside the margins) from which the header tells more and the side panel shows
 CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
@@ -320,29 +326,55 @@ def view(m: Chat):
     if m.playing_intro:
         yield from intro_view()
         return
-    talk = Viewport(log(m), m.scroll, anchor="bottom", selectable=True, grow=1)
-    prompt = Panel(Row(Text("> ", style="$muted"), prompt_field(m)), border_style="$border", padding=(0, 1))
+    talk = Viewport(log(m), m.scroll, anchor="bottom", selectable=True, grow=TALK_SHARE)
     with Box(padding=(1, 2), grow=1):
-        yield Fit({0: partial(screen, m, talk, prompt, False),
-                   WIDE_FROM: partial(screen, m, talk, prompt, True),
-                   ALL_FROM: partial(screen, m, talk, prompt, True, m.prefs.chats)})
+        if m.focused:
+            yield Fit({0: partial(focus, m, talk), FOCUS_WIDTH: partial(focus, m, talk, True)})
+        else:
+            yield Fit({0: partial(screen, m, talk), WIDE_FROM: partial(screen, m, talk, wide=True),
+                       BESIDE_FROM: partial(screen, m, talk, wide=True, beside=True),
+                       ALL_FROM: partial(screen, m, talk, wide=True, beside=True, chats=m.prefs.chats)})
 
 
-def screen(m: Chat, talk: Node, prompt: Node, wide: bool, chats: bool = False):
+def focus(m: Chat, talk: Node, room: bool = False):
+    """Focus mode: the conversation and the field, in a column that is easy to read. The permissions stay in sight."""
+    note = f"{m.mode} · {FOCUS_KEY} ends focus"
+    if m.bench_shown or not room:
+        yield Col(*middle(m, talk, beside=room, summed=False, note=note), gap=1, grow=1)
+        return
+    with Row(grow=1):
+        yield Spacer()
+        yield Col(*middle(m, talk, summed=False, note=note), gap=1, width=FOCUS_WIDTH)
+        yield Spacer()
+
+
+def screen(m: Chat, talk: Node, *, wide: bool = False, beside: bool = False, chats: bool = False):
     """The conversation, with the side panel when it is on and the terminal is wide enough for it. Without the
-    panel, which has the tokens, the footer shows them."""
-    side = wide and m.prefs.sidebar
+    panel, which has the tokens, the footer shows them. The files take the room of the panel and of the list."""
+    side = wide and m.prefs.sidebar and not m.bench_shown
+    chats = chats and not m.bench_shown
     i, o = m.tokens
     footer = Footer(FOOTER_KEYS, f"↑ {compact(i)} ↓ {compact(o)}" if (i or o) and not side else None)
     top = header(m, wide) if m.prefs.header else None
     with Dock(top=top, left=chat_list(m) if chats else None, right=sidebar(m) if side else None,
               bottom=footer, gap=1, grow=1), Col(gap=1):
-        if m.others and not chats:
-            yield Clickable(Text(summary(m), style="$secondary", wrap=False), on_click=cmd_chats, key="chats",
-                            tip="go to another chat (ctrl+g, alt+↑/↓)")
+        yield from middle(m, talk, beside=beside, summed=not chats)
+
+
+def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, note: str = ""):
+    """What is said, the files when they are open, and the field."""
+    if m.others and summed:
+        yield Clickable(Text(summary(m), style="$secondary", wrap=False), on_click=cmd_chats, key="chats",
+                        tip="go to another chat (ctrl+g, alt+↑/↓)")
+    if not m.bench_shown:
         yield talk
-        if m.busy:
-            yield from status(m)
-        if m.term_open and m.term is not None:
-            yield from terminal_pane(m)
-        yield prompt
+    elif beside:
+        yield Row(talk, Col(*bench_view(m), grow=BENCH_SHARE), gap=2, grow=1)
+    else:
+        yield Col(*bench_view(m), grow=1)
+    if m.busy:
+        yield from status(m)
+    if m.term_open and m.term is not None:
+        yield from terminal_pane(m)
+    yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
+                padding=(0, 1))

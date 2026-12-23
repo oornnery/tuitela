@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from explorer.files import SORTS, human, info, is_folder
 from explorer.preview import DRAWN, message
 from explorer.state import Explorer
@@ -17,7 +19,7 @@ SEARCH_KEYS = (("enter", "keep the results"), ("esc", "clear"))
 ALWAYS = (("?", "help"), ("q", "quit"))
 
 
-def side(m: Explorer):
+def side(m: Explorer, on_pick: Callable | None = None):
     """The tree, under the search field while a search is open."""
     if m.searching or m.query.value:
         note = " indexing…" if m.files is None else ""
@@ -25,7 +27,7 @@ def side(m: Explorer):
             yield Text("/ ", style="$primary")
             yield Input(m.query, placeholder="search names in every folder…", suffix=note, on_change=searched,
                         on_submit=end_search, on_cancel=clear_search, grow=1)
-    yield Tree(m.tree, on_move=previewed, empty=empty_text(m), id="files")
+    yield Tree(m.tree, on_pick=on_pick, on_move=previewed, empty=empty_text(m), id="files")
 
 
 def empty_text(m: Explorer) -> str:
@@ -79,9 +81,14 @@ def footer(m: Explorer) -> Footer:
 
 
 def view(m: Explorer):
+    yield body(m, bottom=footer(m))
+
+
+def body(m: Explorer, on_pick: Callable | None = None, bottom: Node | None = None):
+    """The tree and the marked entry; another app shows them in a part of its screen (the chat does)."""
     path = m.path
-    left = Panel(side(m), title=tree_title(m), width="33%", min_width=TREE_MIN, max_width=TREE_MAX)
-    with Dock(left=left, bottom=footer(m), gap=1, grow=1), Panel(title=path.name or m.root.name), Col(gap=1):
+    left = Panel(side(m, on_pick), title=tree_title(m), width="33%", min_width=TREE_MIN, max_width=TREE_MAX)
+    with Dock(left=left, bottom=bottom, gap=1, grow=1), Panel(title=path.name or m.root.name), Col(gap=1):
         yield Breadcrumbs((m.root.name, *path.relative_to(m.root).parts), on_pick=crumb)
         yield info_line(m)
         yield shown(m)

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from explorer.update import DISK_LOOK
+from explorer.update import update as explorer_update
+
 from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
 
 from ..agent.background import CommandSeen
@@ -14,6 +17,17 @@ from ..agent.models import ModelsFailed, ModelsLoaded
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
 from ..agent.stream import STOPPED, Changed, Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult
 from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
+from .bench.update import (
+    Closed,
+    OpenFile,
+    after_close,
+    agent_wrote,
+    cmd_files,
+    edit_marked,
+    files_path,
+    follow_disk,
+    open_picked,
+)
 from .chats import (
     blank,
     cmd_chats,
@@ -29,6 +43,7 @@ from .chats import (
 from .commands import (
     autosave,
     cmd_clear,
+    cmd_focus,
     cmd_settings,
     cmd_terminal,
     complete,
@@ -40,7 +55,7 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import MENU_ROWS, NO_KEY, TERMINAL_KEY
+from .config import FILES_KEY, FOCUS_KEY, MENU_ROWS, NO_KEY, TERMINAL_KEY
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
@@ -106,11 +121,11 @@ def by_run(m: Chat, msg):
 
 
 @update.on(Changed)
-def on_changed(m: Chat, msg: Changed) -> Chat:
+def on_changed(m: Chat, msg: Changed):
     """The file goes to the end of the list, with every change of this conversation in one diff."""
     before = next((e.diff for e in m.edits if e.path == msg.path), "")
     diff = "\n".join(part for part in (before, msg.diff) if part)
-    return m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff)))
+    return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff))), msg.path)
 
 
 @update.on(Delta)
@@ -256,6 +271,15 @@ def click_menu(m: Chat, msg: Click):
 
 
 update.key(TERMINAL_KEY)(cmd_terminal)  # the shell never gets this key: it comes here, and hides the pane
+
+
+update.key(FILES_KEY)(cmd_files)
+update.key(FOCUS_KEY)(cmd_focus)
+update.key("e", when="file_marked")(edit_marked)  # before the explorer's own, which starts $EDITOR
+update.on(OpenFile)(open_picked)
+update.on(Closed)(after_close)
+update.every(DISK_LOOK, when="bench_shown")(follow_disk)
+update.mount(files_path, explorer_update, when="tree_shown")
 
 
 @update.key("ctrl+r")

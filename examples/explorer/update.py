@@ -16,6 +16,7 @@ from tuitela import Field, Update, fx
 MAX_MATCHES = 500  # search results shown in the tree
 EXPAND_LIMIT = 200  # folders "expand all" opens, breadth first
 
+DISK_LOOK = 1.0  # seconds until the preview follows a change made by another program
 EDITOR_MISSING = 127  # the shell's code for a command not found
 
 update = Update()
@@ -36,6 +37,13 @@ def previewed(result):
     failed = partial(preview_failed, stamp=stamp)
     preview = fx.work(job, name="preview", on_done=preview_built, on_error=failed)  # a new one replaces it
     return m, [*(cmd if isinstance(cmd, list) else [cmd]), preview]
+
+
+@update.every(DISK_LOOK, when="previewed")
+def look_again(m: Explorer):
+    """Asks once for each change: a slow preview is not started over every second. The disk is read here and not in
+    `when`, which the App looks at only after a message."""
+    return previewed(m.set(looked=m.stamp)) if m.changed_on_disk else m
 
 
 def stamped_preview(stamp: tuple, root: Path, path: Path, hidden: bool) -> tuple:

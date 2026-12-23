@@ -15,6 +15,7 @@ from ..agent.build import resolve_model
 from ..agent.config import EFFORTS, MODES
 from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
+from .bench.update import cmd_edit, cmd_files, edit_options, unsaved
 from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
 from .config import NO_KEY, TERMINAL_KEY
 from .mentions import match_files, mention_at_cursor
@@ -38,6 +39,8 @@ SHORTCUTS = (
     ("ctrl+b", "show/hide the side panel"),
     ("f4", "show/hide the list of chats"),
     ("f3", "show/hide the terminal pane (your shell; f3 gives the keys back to the chat)"),
+    ("f6", "show/hide the files of the project (enter edits one, :w saves it, :q closes it)"),
+    ("f7", "focus mode: hide what surrounds the conversation"),
     ("ctrl+t", "switch the theme"),
     ("ctrl+l", "clear the conversation"),
     ("?", "open this help"),
@@ -80,7 +83,9 @@ def exit_question(m: Chat) -> str:
             else f" {working} chats are still working: those answers are lost.")
     left = sum(len(t.commands) for t in m.talks)
     stops = f" {counted(left, 'background command')} will be stopped." if left else ""
-    return f"Quit tuitela chat?{lost if working else ''}{stops} Conversations stay saved in /resume."
+    changed = unsaved(m)
+    loses = f" Unsaved changes in {', '.join(changed)} are lost." if changed else ""
+    return f"Quit tuitela chat?{lost if working else ''}{stops}{loses} Conversations stay saved in /resume."
 
 
 def cmd_clear(m: Chat, _arg: str):
@@ -152,6 +157,11 @@ def terminal_closed(m: Chat, number: int):
     how = there.term.error or f"status {there.term.status}"
     there = there.set(term=None, term_open=False).add(Entry("info", f"terminal closed ({how})"))
     return (there, fx.focus("draft")) if number == m.number else switch(there, m.number)
+
+
+def cmd_focus(m: Chat, _arg: str = "") -> Chat:
+    """/focus (f7): hide what surrounds the conversation, or bring it back."""
+    return m.set(focused=not m.focused)
 
 
 def cmd_resume(m: Chat, _arg: str):
@@ -286,6 +296,9 @@ COMMANDS = (
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
+    Command("files", "show or hide the files of the project", cmd_files, anytime=True),
+    Command("edit", "open a file in the editor", cmd_edit, edit_options, anytime=True),
+    Command("focus", "show only the conversation, or everything again", cmd_focus, anytime=True),
     Command("terminal", "show or hide a pane with your shell", cmd_terminal, anytime=True),
     Command("settings", "turn on and off what the screen shows", cmd_settings),
     Command("theme", "switch the theme (with preview)", cmd_theme),

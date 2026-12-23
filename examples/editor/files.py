@@ -16,6 +16,8 @@ MAX_BYTES = 5_000_000  # larger files are not opened
 MAX_HITS = 500  # the project search stops here
 PREVIEW_BYTES = 4_000  # what the finder's preview reads of a file
 
+Stamp = tuple[int, int] | None  # change time and size of a file, None when there is none
+
 
 def scan(root: Path) -> tuple[str, ...]:
     """The project's files, relative to `root`, without hidden folders and build output."""
@@ -33,13 +35,23 @@ def plain(path: Path, error: OSError) -> ValueError:
     return ValueError(f"{path.name}: {(error.strerror or str(error)).lower()}")
 
 
-def read(path: Path) -> tuple[Path, str]:
-    """The text of a UTF-8 file ("" for a new one); refuses folders and binary, huge or undecodable files with a
-    clear error."""
+def stamp(path: Path) -> Stamp:
+    """What tells one version of a file from the next."""
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size
+
+
+def read(path: Path) -> tuple[Path, str, Stamp]:
+    """The text of a UTF-8 file ("" for a new one) and its stamp; refuses folders and binary, huge or undecodable
+    files with a clear error."""
     if path.is_dir():
         raise ValueError(f"{path.name} is a folder")
+    seen = stamp(path)  # before the text: a change in between shows as one when the buffer is saved
     try:
-        return path, decoded(path)
+        return path, decoded(path), seen
     except OSError as e:
         raise plain(path, e) from e
 
@@ -73,7 +85,7 @@ def head(path: Path) -> str:
     return "" if b"\0" in data else data.decode("utf-8", "replace")
 
 
-def write(path: Path, text: str) -> tuple[Path, str]:
+def write(path: Path, text: str) -> tuple[Path, str, Stamp]:
     """Atomic write: a temporary file in the same folder, flushed to disk, then renamed over the target."""
     if not path.parent.is_dir():
         raise ValueError(f"there is no folder {path.parent}")
@@ -83,7 +95,7 @@ def write(path: Path, text: str) -> tuple[Path, str]:
         raise plain(path, e) from e
 
 
-def replaced(path: Path, text: str) -> tuple[Path, str]:
+def replaced(path: Path, text: str) -> tuple[Path, str, Stamp]:
     crlf = path.exists() and ends_in_crlf(path.read_bytes())
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
@@ -93,14 +105,15 @@ def replaced(path: Path, text: str) -> tuple[Path, str]:
             os.fsync(out.fileno())
         if path.exists():
             os.chmod(temp, path.stat().st_mode & 0o7777)
+        written = stamp(Path(temp))  # of what was written, not of what is there a moment later
         os.replace(temp, path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
-    return path, text
+    return path, text, written
 
 
-def write_all(items: tuple[tuple[Path, str], ...]) -> tuple[tuple[Path, str], ...]:
+def write_all(items: tuple[tuple[Path, str], ...]) -> tuple[tuple[Path, str, Stamp], ...]:
     """Several atomic writes, one after the other (the first failure stops the rest)."""
     return tuple(write(path, text) for path, text in items)
 

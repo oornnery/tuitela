@@ -52,6 +52,7 @@ class Explorer(Model):
     sizing: str | None = None  # the folder being measured
     preview: Node | None = None  # built in a background job for `previewed`
     previewed: tuple | None = None  # the stamp of the entry `preview` shows (see `stamp`)
+    looked: tuple | None = None  # the stamp of the last preview asked for because the file changed on disk
 
     @property
     def lister(self) -> Lister:
@@ -94,6 +95,12 @@ class Explorer(Model):
     @property
     def preview_stale(self) -> bool:
         return self.previewed != self.stamp
+
+    @property
+    def changed_on_disk(self) -> bool:
+        """The previewed entry was written by another program, and no new preview was asked for yet."""
+        now, before = self.stamp, self.previewed
+        return before is not None and before[0] == now[0] and now not in (before, self.looked)
 
     def size_of(self, key: str) -> int | None:
         return next((n for k, n in self.sizes if k == key), None)

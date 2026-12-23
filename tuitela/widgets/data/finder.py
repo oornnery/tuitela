@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import field
+from functools import lru_cache
 from typing import Any
 
 from ...core.effects import Pop, Push, answer, dialog
@@ -79,6 +80,12 @@ def _boundary(text: str, i: int) -> int:
     return 0
 
 
+@lru_cache(maxsize=1)  # one query is matched against every text
+def _inside(q: str) -> int:
+    """The bonus of the pieces after the first ("widget.py" has two), which scattered letters get one by one."""
+    return sum(_boundary(q, i) for i in range(1, len(q)))
+
+
 def _contiguous(q: str, low: str, text: str) -> tuple[int, Sequence[int]] | None:
     """The query as one piece: the last occurrence (a file name beats its folders) or the first, if it starts a word."""
     last = low.rfind(q)
@@ -88,7 +95,7 @@ def _contiguous(q: str, low: str, text: str) -> tuple[int, Sequence[int]] | None
     bonus = _boundary(text, last)
     if first != last and (first_bonus := _boundary(text, first)) > bonus:
         last, bonus = first, first_bonus
-    return len(q) * MATCH + (len(q) - 1) * CONSECUTIVE + bonus, range(last, last + len(q))
+    return len(q) * MATCH + (len(q) - 1) * CONSECUTIVE + bonus + _inside(q), range(last, last + len(q))
 
 
 def _scattered(q: str, low: str, text: str) -> tuple[int, Sequence[int]] | None:

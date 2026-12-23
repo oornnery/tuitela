@@ -5,6 +5,7 @@ Every function here is a callback `(model, ...) -> model | (model, cmd)`; the ke
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from tuitela.core.state import line_bounds
 from tuitela.core.worker import Work
 from tuitela.widgets.editor.modal import EditorCommand, ModalEditorState, feed
 
-from .files import grep, head, language_of, read, scan, write, write_all
+from .files import Stamp, grep, head, language_of, read, scan, stamp, write, write_all
 from .model import Buffer, Editor, Hit, mapped
 
 SAVE_AND_QUIT, QUIT_ANYWAY = "Save all and quit", "Quit without saving"
@@ -21,7 +22,8 @@ UNDO_LIMIT = 50  # undo steps the history dialog lists
 # the ex commands, as the `:` prompt lists them: (name, what it does)
 COMMANDS = (("w", "Write the buffer to disk. With a path, write it there: :w notes.txt"),
             ("wa", "Write every buffer that changed."), ("wq", "Write the buffer and quit."),
-            ("q", "Quit. Buffers with changes ask first."), ("e", "Open a file: :e src/app.py"),
+            ("q", "Quit. Buffers with changes ask first."),
+            ("e", "Open a file: :e src/app.py. :e! reads this one again, without your changes."),
             ("bn", "Go to the next buffer."), ("bp", "Go to the previous buffer."), ("bd", "Close this buffer."),
             ("grep", "Search the project: :grep text"), ("find", "Find a file by name."),
             ("help", "Show every key."), ("set", "Set an option: wrap, nowrap, rnu, nornu"))
@@ -71,6 +73,8 @@ def scanned(m: Editor, files: tuple[str, ...]) -> Editor:
 def open_file(m: Editor, name: str, line: int = 0):
     """Open `name` (relative to the project, or absolute), or switch to it when it is open; then go to `line`."""
     path = (m.root / name).resolve()
+    if refused(m, path):
+        return m, outside(m, path)
     known = m.index_of(path)
     if known is None:
         return m, reading(path, line)
@@ -78,21 +82,49 @@ def open_file(m: Editor, name: str, line: int = 0):
     return go_to(switched, line) if line else (switched, editor_focus(switched))
 
 
+def refused(m: Editor, path: Path) -> bool:
+    return m.confined and not path.is_relative_to(m.root.resolve())
+
+
+def outside(m: Editor, path: Path):
+    return fx.toast(f"{path} is outside {m.root.name}", "error", "Not in the project")
+
+
 def reading(path: Path, line: int = 0) -> Work:
     return fx.work(partial(read, path), name=("read", str(path)), on_done=partial(opened, line=line),
                 on_error=partial(failed, action="read"))
 
 
-def opened(m: Editor, result: tuple[Path, str], *, line: int):
-    path, text = result
+def opened(m: Editor, result: tuple[Path, str, Stamp], *, line: int):
+    path, text, seen = result
     editor = mapped(ModalEditorState(rows=m.rows)).load(text)
-    fresh = Buffer(editor.set(message=f'"{path.name}"' + ("" if text else " is new or empty")), path)
+    fresh = Buffer(editor.set(message=f'"{path.name}"' + ("" if text else " is new or empty")), path, seen)
     first = m.current
     if first.path is None and not first.editor.dirty and not first.editor.text:  # the empty start buffer
         m = m.with_current(fresh)
     else:
         m = m.set(buffers=(*m.buffers, fresh), active=len(m.buffers))
     return go_to(m, line) if line else (m, editor_focus(m))
+
+
+def reload(m: Editor, index: int, *, force: bool = False):
+    """Read the file of a buffer again; its unsaved changes are kept unless `force`."""
+    path = m.buffers[index].path
+    if path is None:
+        return m, fx.toast("this buffer has no file", "warning")
+    return m, fx.work(partial(read, path), name=("read", str(path)), on_done=partial(reloaded, force=force),
+                      on_error=partial(failed, action="read"))
+
+
+def reloaded(m: Editor, result: tuple[Path, str, Stamp], *, force: bool) -> Editor:
+    path, text, seen = result
+    i = m.index_of(path)
+    if i is None or (m.buffers[i].editor.dirty and not force):  # closed, or typed in, while it was read
+        return m
+    buf = m.buffers[i]
+    line = buf.editor.position[0] + 1
+    editor = feed(buf.editor.load(text), f"{line}G").set(message=f'"{path.name}" read again')
+    return m.with_buffer(i, buf.set(editor=editor, stamp=seen))
 
 
 def go_to(m: Editor, line: int):
@@ -148,13 +180,14 @@ def close_help(m: Editor, _keys: str) -> Editor:
 # ---------------------------------------------------------------- closing
 
 
-def close_buffer(m: Editor, index: int):
-    """Close a buffer; one with unsaved changes asks first."""
+def close_buffer(m: Editor, index: int, *, then: Callable | None = None):
+    """Close a buffer; one with unsaved changes asks first. `then(m, index=)` closes it (`drop` when left out)."""
+    then = then or drop
     if m.buffers[index].editor.dirty:
         name = m.buffers[index].name
         return m, fx.confirm(f"{name} has unsaved changes. Close it anyway?", title="Close", yes="Close",
-                          danger=True, on_yes=partial(drop, index=index))
-    return drop(m, index)
+                          danger=True, on_yes=partial(then, index=index))
+    return then(m, index=index)
 
 
 def drop(m: Editor, index: int):
@@ -168,37 +201,62 @@ def drop(m: Editor, index: int):
 # ---------------------------------------------------------------- saving
 
 
-def save(m: Editor, target: str, *, force: bool = False):
-    """`:w [path]`: only the buffer's own file or a path the user typed; another existing file needs a yes."""
+def save(m: Editor, target: str, *, force: bool = False, then: Callable | None = None):
+    """`:w [path]`: only the buffer's own file or a path the user typed; another existing file needs a yes.
+    `then(m, result)` runs once it is written, also after that yes (`written` when left out)."""
+    then = then or written
     buf = m.current
     path = (m.root / target).resolve() if target else buf.path
     if path is None:
         return m, fx.toast("no file name: use :w <path>", "warning")
+    if refused(m, path):
+        return m, outside(m, path)
     if path.is_dir():
         return m, fx.toast(f"{path.name} is a folder", "error", "could not write")
     if path != buf.path and path.exists() and not force:
         return m.set(overwrite=str(path)), fx.confirm(f"Overwrite {path}?", title="File exists", danger=True,
-                                                     on_yes=overwrite)
-    return m, fx.work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=written,
+                                                     on_yes=partial(overwrite, then=then))
+    if path == buf.path and changed_outside(buf) and not force:
+        return m.set(overwrite=str(path)), ask_overwrite([buf], partial(overwrite, then=then))
+    return m, fx.work(partial(write, path, buf.editor.text), name=("write", str(path)), on_done=then,
                    on_error=partial(failed, action="write"))
 
 
-def overwrite(m: Editor):
-    return save(m.set(overwrite=""), m.overwrite, force=True)
+def changed_outside(buf: Buffer) -> bool:
+    """Another program wrote the file since it was read: saving would lose what it wrote."""
+    now = stamp(buf.path) if buf.path else None
+    return now is not None and now != buf.stamp
 
 
-def save_all(m: Editor):
+def ask_overwrite(stale: list[Buffer], on_yes: Callable):
+    names = ", ".join(b.name for b in stale)
+    return fx.confirm(f"{names} changed on disk since you opened it. Save yours over it? (:e! reads the new one)",
+                      title="Changed on disk", yes="Overwrite", danger=True, on_yes=on_yes, on_no=not_written)
+
+
+def not_written(m: Editor) -> Editor:
+    return m.set(quit_after_write=False, overwrite="")
+
+
+def overwrite(m: Editor, *, then: Callable):
+    return save(m.set(overwrite=""), m.overwrite, force=True, then=then)
+
+
+def save_all(m: Editor, *, force: bool = False):
     """Write every modified buffer that has a file; unnamed ones are left (and said)."""
     named = tuple((b.path, b.editor.text) for b in m.dirty if b.path is not None)
     unnamed = len(m.dirty) - len(named)
     if not named:
         note = "unnamed buffers need :w <path>" if unnamed else "nothing to save"
         return m.set(quit_after_write=False), fx.toast(note, "warning" if unnamed else "info")
+    stale = [b for b in m.dirty if changed_outside(b)]
+    if stale and not force:
+        return m, ask_overwrite(stale, partial(save_all, force=True))
     return m, fx.work(partial(write_all, named), name="write all", on_done=all_written,
                    on_error=partial(failed, action="write"))
 
 
-def mark_written(m: Editor, path: Path, text: str) -> Editor:
+def mark_written(m: Editor, path: Path, text: str, seen: Stamp) -> Editor:
     """The buffer of that file (or the unnamed current one) is clean, unless it changed during the write. A new file
     joins the project's index, so the finder and the search know it."""
     name = m.shown(path)
@@ -210,20 +268,21 @@ def mark_written(m: Editor, path: Path, text: str) -> Editor:
     if buf.path not in (None, path):  # a copy written elsewhere leaves the buffer as it was
         return m
     editor = buf.editor.set(dirty=buf.editor.dirty and buf.editor.text != text, message=f'"{path.name}" written')
-    return m.with_buffer(i, buf.set(path=path, editor=editor))
+    return m.with_buffer(i, buf.set(path=path, editor=editor, stamp=seen))
 
 
-def written(m: Editor, result: tuple[Path, str]):
-    path, text = result
-    m = mark_written(m, path, text)
-    if m.quit_after_write:
-        return leave(m.set(quit_after_write=False), False)
-    return m, fx.toast(f"written {m.shown(path)}", "success")
+def written(m: Editor, result: tuple[Path, str, Stamp]):
+    path, text, seen = result
+    return mark_written(m, path, text, seen), fx.toast(f"written {m.shown(path)}", "success")
 
 
-def all_written(m: Editor, results: tuple[tuple[Path, str], ...]):
-    for path, text in results:
-        m = mark_written(m, path, text)
+def written_and_left(m: Editor, result: tuple[Path, str, Stamp]):
+    return leave(written(m, result)[0])
+
+
+def all_written(m: Editor, results: tuple[tuple[Path, str, Stamp], ...]):
+    for path, text, seen in results:
+        m = mark_written(m, path, text, seen)
     if m.quit_after_write:
         return leave(m.set(quit_after_write=False), False)
     return m, fx.toast(f"{counted(len(results), 'file')} written", "success")
@@ -347,12 +406,13 @@ def run(m: Editor, cmd: EditorCommand):
         case "wa":
             return save_all(m)
         case "wq":
-            saved, effect = save(m, cmd.args)
-            return (saved.set(quit_after_write=True), effect) if isinstance(effect, Work) else (saved, effect)
+            return save(m, cmd.args, then=written_and_left)
         case "q" | "qa":
             return leave(m, cmd.bang)
         case "e" | "edit" if cmd.args:
             return open_file(m, cmd.args)
+        case "e" | "edit" if cmd.bang:
+            return reload(m, m.active, force=True)
         case "bn" | "bp":
             return step(m, 1 if cmd.name == "bn" else -1)
         case "bd":

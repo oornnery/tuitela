@@ -1067,7 +1067,8 @@ digita um (`tea 3:00`), dígitos grandes ou um arco, e fogos quando um termina.
 ![Countdown: um timer pronto e um personalizado, dígitos e depois o arco, fogos no final](docs/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [pasta]`): uma árvore de arquivos com prévia de imagem, código,
-Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas.
+Markdown e hex, favoritos, tamanhos e ações de arquivo protegidas. A prévia acompanha um arquivo que outro programa
+altera.
 
 ![Explorer: um arquivo de texto, Markdown, uma imagem e código na prévia](docs/images/explorer-demo.gif)
 
@@ -1081,7 +1082,8 @@ tabela ou árvore de processos, lidos do `/proc` no Linux e simulados nos outros
 [Imagem parada](docs/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [arquivo]`): um editor modal com buffers, árvore de arquivos,
-busca de arquivos e busca no projeto.
+busca de arquivos e busca no projeto. Ele pergunta antes de gravar por cima de um arquivo que mudou no disco; `:e!` lê
+o arquivo de novo.
 
 ![Editor: uma edição, a árvore de arquivos e uma substituição](docs/images/editor-demo.gif)
 
@@ -1128,6 +1130,11 @@ comandos rodando, como um servidor de desenvolvimento. A seção Tasks, à direi
 fazendo, com um botão para parar; os comandos param quando o chat fecha. Agentes de conversas diferentes escrevem um
 para o outro: uma mensagem acorda um que está parado, até cinco vezes seguidas enquanto você não escreve, e o que ele
 faz nessa hora sempre pergunta antes, seja qual for o modo da conversa.
+
+`f6` abre os arquivos do projeto ao lado da conversa (no lugar dela com menos de 114 colunas): a árvore e as prévias
+do exemplo explorer, e `enter` ou `/edit` abre um arquivo no editor modal, que só abre e grava dentro do projeto. Um
+arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.
+`f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
 ![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 

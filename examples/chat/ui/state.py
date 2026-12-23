@@ -166,12 +166,37 @@ class Chat(Talk):
     menu: int = 0  # item marked in the popup; -1 closes the file popup
     prompts: tuple[str, ...] = ()
     hist_pos: int = -1
+    benches: tuple = ()  # Bench of each project whose files were opened
+    bench_open: bool = False  # the files show beside the conversation
+    focused: bool = False  # focus mode: only the conversation, without what surrounds it
     intro: bool = False  # the opening animation is playing (True at startup)
 
     @property
     def talks(self) -> tuple[Talk, ...]:
         """Every open conversation, in the order they were opened."""
         return tuple(sorted((self, *self.others), key=attrgetter("number")))
+
+    @property
+    def bench_at(self) -> int:
+        """Where in `benches` the one of this conversation's project is; -1 without one."""
+        return next((i for i, b in enumerate(self.benches) if b.root == self.root), -1)
+
+    @property
+    def bench(self) -> Any:
+        i = self.bench_at
+        return self.benches[i] if i >= 0 else None
+
+    @property
+    def bench_shown(self) -> bool:
+        return self.bench_open and self.bench is not None and not self.playing_intro
+
+    @property
+    def tree_shown(self) -> bool:
+        return self.bench_shown and not self.bench.on_editor
+
+    @property
+    def file_marked(self) -> bool:
+        return self.tree_shown and self.bench.files.on_file
 
     @property
     def commands_running(self) -> bool:

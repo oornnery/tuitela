@@ -102,6 +102,17 @@ def test_an_edited_file_gets_a_fresh_preview(root):
     assert "ALPHA = 100" in t.screen()
 
 
+def test_the_preview_follows_a_change_made_by_another_program(root):
+    first = started(root).model
+
+    async def leave_it_idle(p) -> None:  # a real App: the Tester looks at the timers again at each tick
+        (root / "a.py").write_text("ALPHA = 100\n")
+        os.utime(root / "a.py", ns=(1, 1))
+        await p.wait_for("ALPHA = 100", timeout=5)
+
+    App(first, explorer_update.update, explorer_view.view).run(autopilot=leave_it_idle, headless=True, size=(100, 30))
+
+
 def test_a_failed_preview_says_why(root, monkeypatch):
     def broken(*args):
         raise OSError("disk on fire")

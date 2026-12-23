@@ -1059,7 +1059,7 @@ gradient `Progress` and a `Slider` for the length. Every fourth break is a long 
 ![Countdown: a preset and a custom timer, digits then the arc, fireworks at the end](docs/images/countdown-demo.gif)
 
 **Explorer** (`uv run python examples/explorer [folder]`): a file tree with image, code, Markdown and hex
-previews, bookmarks, sizes and guarded file actions.
+previews, bookmarks, sizes and guarded file actions. The preview follows a file that another program changes.
 
 ![Explorer: a text file, Markdown, an image and code in the preview](docs/images/explorer-demo.gif)
 
@@ -1073,7 +1073,7 @@ table or tree, read from `/proc` on Linux and simulated elsewhere.
 [Still image](docs/images/monitor.svg)
 
 **Editor** (`uv run python -m examples.editor [file]`): a modal editor with buffers, a file tree, a finder and
-project search.
+project search. It asks before saving over a file that changed on disk; `:e!` reads it again.
 
 ![Editor: a change, the file tree and a substitution](docs/images/editor-demo.gif)
 
@@ -1119,6 +1119,11 @@ and leaves commands such as a development server running. The Tasks section on t
 one is doing, with a button to stop it; the commands stop when the chat closes. Agents of different conversations
 write to each other: a message wakes an idle one, up to five times in a row until you write again, and what it does
 then always asks first, whatever the mode of its conversation.
+
+`f6` opens the files of the project beside the conversation (in its place under 114 columns): the tree and the
+previews of the explorer example, and `enter` or `/edit` opens a file in the modal editor, which opens and saves only
+inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks
+first. `f7` is focus mode: only the conversation, the files when they are open, the field and the permission mode.
 
 ![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
 

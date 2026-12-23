@@ -23,6 +23,7 @@ class Hit(Model):
 class Buffer(Model):
     editor: ModalEditorState
     path: Path | None = None
+    stamp: tuple[int, int] | None = None  # of the file when it was last read or written
 
     @property
     def name(self) -> str:
@@ -56,6 +57,7 @@ class Editor(Model):
     relative: bool = False  # relative line numbers
     wrap: bool = False  # long lines soft-wrap instead of scrolling sideways
     quit_after_write: bool = False
+    confined: bool = False  # opens and writes only inside `root`, links followed (the chat example)
     overwrite: str = ""  # the existing file `:w <path>` asked to replace
 
     @property

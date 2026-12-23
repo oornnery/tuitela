@@ -297,3 +297,54 @@ def test_windows_line_endings_survive_an_edit(editor):
     t.type("AX").press("esc")
     ex(t, "w")
     assert path.read_bytes() == b"oneX\r\ntwo\r\n" and "\r" not in t.screen()
+
+
+def test_a_file_changed_on_disk_is_not_written_over_without_asking(editor):
+    t, root = editor
+    ex(t, "e main.py")
+    t.press("x")
+    (root / "main.py").write_text("print('from elsewhere')\n")
+    ex(t, "w")
+    assert "changed on disk" in t.screen() and "elsewhere" in (root / "main.py").read_text()
+    t.press("esc")
+    assert t.model.current.editor.dirty and "elsewhere" in (root / "main.py").read_text()
+    ex(t, "wa")
+    t.click("yes")
+    assert (root / "main.py").read_text() == "rint('hi')\n" and not t.model.dirty
+    t.press("x")
+    ex(t, "w")  # what the editor wrote itself is not a change from elsewhere
+    assert (root / "main.py").read_text() == "int('hi')\n"
+
+
+def test_quitting_after_a_save_that_was_not_made_is_forgotten(editor):
+    t, root = editor
+    ex(t, "e main.py")
+    t.press("x")
+    (root / "main.py").write_text("print('from elsewhere')\n")
+    ex(t, "q")
+    t.click(("option", 0)).press("esc")  # save all and quit; then: do not overwrite
+    assert t.running and not t.model.quit_after_write
+
+
+def test_e_bang_reads_the_file_again(editor):
+    t, root = editor
+    ex(t, "e notes.txt")
+    t.press("j", "x")
+    (root / "notes.txt").write_text("new\nnotes\n")
+    ex(t, "e!")
+    assert t.model.current.editor.text == "new\nnotes\n" and not t.model.current.editor.dirty
+    assert t.model.current.editor.position[0] == 1
+    t.press("x")
+    ex(t, "w")
+    assert (root / "notes.txt").read_text() == "new\notes\n"
+
+
+def test_wq_over_a_file_changed_on_disk_quits_once_it_is_written(editor):
+    t, root = editor
+    ex(t, "e main.py")
+    t.press("x")
+    (root / "main.py").write_text("print('from elsewhere')\n")
+    ex(t, "wq")
+    assert t.running
+    t.click("yes")
+    assert not t.running and (root / "main.py").read_text() == "rint('hi')\n"

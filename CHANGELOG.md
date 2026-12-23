@@ -13,6 +13,9 @@ change in any minor version.
 - Chat: the assistant hands work to three sub-agents (explorer, reviewer, worker), also in the background, and leaves
   commands running. The Tasks section and `/tasks` show what each one is doing and stop it. Agents of different
   conversations write to each other; a message wakes an idle one, which asks before every write and command.
+- Chat: `f6` opens the files of the project beside the conversation, with a tree, previews and a modal editor
+  (`/edit`). An open file follows what the agent writes, and your unsaved changes are never replaced without asking.
+  The editor opens and saves only inside the project. `f7` is focus mode: it hides what surrounds the conversation.
 
 ### Changed
 - Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and
@@ -21,9 +24,10 @@ change in any minor version.
 - Monitor and Stress: each panel picks its content by its width, so no number is cut. Monitor shows many cores as
   blocks, with the busiest one named.
 - Pipeline: `u` undoes, a new box lands on a free place, and a box says which input it still needs.
-- Explorer: `f5` reads the folders again; an empty, unreadable or capped folder says so.
+- Explorer: `f5` reads the folders again; an empty, unreadable or capped folder says so. The preview follows a file
+  that another program changes.
 - Editor: `f1` lists the keys in a list that scrolls and filters; errors are in plain words; a new file joins the
-  finder.
+  finder. Saving over a file that changed on disk asks first, and `:e!` reads it again.
 - Mux: `ctrl+b ?` lists every key, `n` and `p` change tabs. Terminal: the key that quits is always on screen.
 - Inline: leaving a question prints one "cancelled" line, and a cancelled password no longer shows its length.
 - Chat: a question lists its options with what the marked one means, and takes several answers when it should; the
@@ -31,6 +35,7 @@ change in any minor version.
   field; the header shows the mode and the thinking level; Sonnet and Opus are the 5.6 ones.
 
 ### Fixed
+- `fuzzy_filter` and the finder: a path typed whole comes first; a longer one with the same letters could win.
 - Thousands of edits made while the app keeps the first model no longer print a `RecursionError` when it goes away.
 - `Viewport(anchor="bottom")`: `pgup`, `pgdn`, `home` and `end` go the way they say; they were swapped.
 - Chat: with tools running side by side, each result goes under its own call; it went under the latest one.

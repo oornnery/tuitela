@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 TERMINAL_KEY = "f3"  # opens and hides the terminal pane; it is never sent to the shell
+FILES_KEY = "f6"  # shows and hides the files of the project
+FOCUS_KEY = "f7"  # focus mode: only the conversation
 TERMINAL_ROWS = 14  # height of the terminal pane, with its border
 INTRO_SUBTITLE = "chat · your terminal assistant"
 INTRO_HOLD = 2.0  # seconds the finished logo stays, so the subtitle can be read

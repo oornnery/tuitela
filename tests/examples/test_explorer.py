@@ -162,9 +162,8 @@ def png(width: int, height: int, rgb: bytes) -> bytes:
 
 
 def test_moving_the_mark_builds_the_preview_with_no_timer(t):
-    assert explorer_update.update.timers(t.model) == []  # nothing polls for the mark
     first = t.model.previewed
-    t.press("down")
+    t.press("down")  # and no tick: the timer that watches the disk has no part in it
     assert t.model.previewed != first and t.model.preview is not None and not t.model.preview_stale
 
 
