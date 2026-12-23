@@ -671,7 +671,7 @@ def test_macro_recording_state_and_status_line():
 def test_macro_records_pastes_and_keys_of_nested_commands_once():
     s = feed(state("ab"), "qai").handle(Paste("x\ny"))
     s = feed(s, "<esc>.q")
-    assert ("a", "ix<enter>y<esc>.", "char") in s.registers
+    assert ("a", "ix<enter><ctrl+u>y<esc>.", "char") in s.registers
 
 
 def test_macro_that_calls_itself_stops_with_a_message():

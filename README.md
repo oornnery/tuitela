@@ -957,7 +957,7 @@ Every public name, from `tuitela`. The demo (`uv run tuitela`) shows each widget
 **Input**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` or `"filled"` with a `label=`;
-  `unmask`), `TextArea` (tab indents; shift+tab always leaves it).
+  `unmask`), `TextArea` (tab indents, enter keeps the indentation; shift+tab always leaves it).
 - `Button` (`link="https://..."`: a focusable link), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: declarative forms with validation; `kind="multi"` (a tuple of

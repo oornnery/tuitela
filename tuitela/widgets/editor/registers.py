@@ -163,9 +163,11 @@ def key_text(keys: tuple[str, ...]) -> str:
     return "".join("<lt>" if k == "<" else k if len(k) == 1 else f"<{k}>" for k in keys)
 
 
-def pasted_keys(text: str) -> tuple[str, ...]:
-    """A paste during a recording is kept as the keys that type it."""
-    return tuple("enter" if ch == "\n" else ch for ch in text)
+def pasted_keys(text: str, *, inserting: bool) -> tuple[str, ...]:
+    """A paste during a recording is kept as the keys that type it. In insert mode, ctrl+u takes back the indentation
+    that enter repeats: the pasted text brings its own."""
+    line_break = ("enter", "ctrl+u") if inserting else ("enter",)
+    return tuple(key for ch in text for key in (line_break if ch == "\n" else (ch,)))
 
 
 # ---------------------------------------------------------------- marks

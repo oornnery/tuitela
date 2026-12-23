@@ -43,6 +43,9 @@ change in any minor version.
   needs. On Python 3.10 it brought a `pydantic-ai-harness` with a known vulnerability (CVE-2026-114386).
 
 ### Fixed
+- `TextArea`, and `ModalEditor` in insert mode: enter keeps the indentation of the line; the cursor went to column 0.
+  Pasted text stays as it is, except in a terminal without bracketed paste: there a paste arrives as typed keys, and
+  enter indents.
 - `fuzzy_filter` and the finder: a path typed whole comes first; a longer one with the same letters could win.
 - Thousands of edits made while the app keeps the first model no longer print a `RecursionError` when it goes away.
 - `Viewport(anchor="bottom")`: `pgup`, `pgdn`, `home` and `end` go the way they say; they were swapped.

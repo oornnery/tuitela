@@ -15,6 +15,8 @@ One entry per work session, newest first. What each release changed for users is
   [CONTRIBUTING](../CONTRIBUTING.md).
 - Did: the chat example runs several conversations, sub-agents and background commands, opens files beside the
   conversation, and shows its plan, memory, changes and a trace of each agent (`9ca7708` to `7b66d77`).
+- Bug: enter in a multiline field went to column 0 → it inserted a bare line break → a new line starts with the
+  indentation before the cursor → `tests/widgets/input/test_field_indent.py`.
 - Checked: `uv run --group chat task check` passes.
 - Bug: a function over the complexity limit reached `dev` → `complexipy -q` prints nothing when it fails, and only the
   output was read → judge a check by its exit code; the `lint` task now names the function.

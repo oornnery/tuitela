@@ -965,7 +965,7 @@ código.
 **Entrada**
 
 - `Input` (`password=`, `mask=`, `prefix=`, `suffix=`; `look="box"`, `"underline"` ou `"filled"` com `label=`;
-  `unmask`), `TextArea` (tab indenta; shift+tab sempre sai dele).
+  `unmask`), `TextArea` (tab indenta, enter mantém a indentação; shift+tab sempre sai dele).
 - `Button` (`link="https://..."`: um link que recebe foco), `Clickable`, `Checkbox`, `Switch`, `Slider`, `RadioGroup`.
 - `Select`, `SelectState`; `Autocomplete`, `AutocompleteState`; `Tags`, `TagsState`; `Calendar`, `CalendarState`.
 - `Form`, `FormState`, `FormItem`, `FormField`: formulários declarativos com validação; `kind="multi"` (uma
