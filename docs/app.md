@@ -226,26 +226,25 @@ The whole page: [tuitela/demo/pages/app/tools.py](../tuitela/demo/pages/app/tool
 
 ## Shell
 
-Shell: the frame of a desktop-like app. A Header with buttons before the title, a search field in the middle
-and a status and actions at the right; a sidebar with grouped places and items pinned at its bottom.
+Shell: the frame of a desktop-like app. A menu bar on top; a sidebar with the name, grouped places and items pinned
+at its bottom, which folds to icons; over the page, a toolbar with fold, back, forward, the path and a search field.
 
 ![Shell](images/pages/app-shell.gif)
 
 ```python
-Header("Home", left=(back, forward), center=find, right=(status, bell))
-back = Clickable(Text("←"), on_click=go_back, tip="back")       # a button of one cell
-find = Input(m.query, prefix="⌕ ", placeholder="Search…", suffix="ctrl+k", width=28)
-status = Text(("● ", "$success"), "Engine active")              # a dot, then a label
-Text("3 new", badge="primary")                                  # a chip of the color
-
+Dock(Col(toolbar, page, gap=1), top=bar, left=sidebar if m.open else rail, gap=1)
+bar = Menu((("File", ("Settings",)), ("Go", ("Home",))), horizontal=True, on_pick=run)
+sidebar = Col(name, Rule(), *places, Spacer(), *pinned)         # pinned at the bottom
+rail = Col(mark, Rule(), Col(*icons, gap=1), Spacer(), *pinned)
+icon = Clickable(Text("▄███▄\n██▀██"), on_click=open_place, value="Home", tip="Home")
+toolbar = Row(fold, back, forward, path, Spacer(), find, gap=1)
+path = Breadcrumbs(("Acme", m.place), on_pick=to_part)          # each part is a link
+find = Input(m.query, prefix="⌕ ", placeholder="Search…", suffix="ctrl+k", width=26)
 @update.key("ctrl+k", help="search", keep=True)    # kept while a field has the focus
 def focus_search(m): return m, fx.focus("query")
-
-places = List((ListGroup("Platform"), "Home", "History"), on_pick=open_place)
-Col(places, Spacer(), List(("Settings", "Shortcuts")))          # pinned at the bottom
 ```
 
-Names in the sample: `Clickable`, `Col`, `Header`, `Input`, `List`, `ListGroup`, `Spacer`, `Text`.
+Names in the sample: `Breadcrumbs`, `Clickable`, `Col`, `Dock`, `Input`, `Menu`, `Row`, `Rule`, `Spacer`, `Text`.
 
 The whole page: [tuitela/demo/pages/app/shell.py](../tuitela/demo/pages/app/shell.py).
 

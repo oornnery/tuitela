@@ -221,7 +221,7 @@ def test_the_actions_pinned_under_the_menu_run_on_one_click_and_leave_a_short_te
 def test_the_folded_menu_keeps_an_icon_for_each_group_and_action():
     t = gallery("Text").press("ctrl+b")
     screen = t.screen()
-    assert all(icon in screen for icon in (*demo.app.GROUP_ICONS.values(), *demo.app.PINNED.values()))
+    assert all(row in screen for rows in demo.app.BIG_ICONS.values() for row in rows)
     assert "BASICS" not in screen and "Text ·" in screen  # the page has the room
     t.click(("group", "Data"))
     first = next(p for p in demo.PAGES if p.group == "Data")
@@ -230,6 +230,24 @@ def test_the_folded_menu_keeps_an_icon_for_each_group_and_action():
     assert t.model.page is first
     t.click(("pinned", "Look"))
     assert t.dialog is not None and "Look" in t.screen()
+
+
+@pytest.mark.parametrize("rows", [demo.app.BIG_ROWS, demo.app.PINNED_ROWS, demo.app.BIG_ACTION_ROWS])
+def test_the_large_icons_fit_from_the_rows_they_start_at(rows):
+    t = gallery("Text").press("ctrl+b").resize(SIZE[0], rows)
+    menu = [line[:12] for line in t.screen().splitlines()]
+    assert all(any(row in line for line in menu) for name in demo.app.GROUPS for row in demo.app.BIG_ICONS[name])
+    if rows >= demo.app.PINNED_ROWS:
+        last = demo.app.BIG_ICONS["Help"][1] if rows >= demo.app.BIG_ACTION_ROWS else demo.app.PINNED["Help"]
+        assert last in menu[-4]  # over the border, the blank row and the footer
+
+
+def test_the_look_dialog_sets_the_size_of_the_icons():
+    t = gallery("Text").press("ctrl+b", demo.app.LOOK_KEY)
+    t.press(*["down"] * len(demo.app.LOOK_ROWS), "right", "esc")
+    assert t.model.icons == "small"
+    screen = t.screen()
+    assert all(icon in screen for icon in (*demo.app.GROUP_ICONS.values(), *demo.app.PINNED.values()))
 
 
 def test_the_mark_goes_to_the_first_page_from_the_open_and_the_folded_menu():
@@ -269,6 +287,7 @@ def test_the_path_over_the_page_goes_to_its_group_and_to_the_first_page():
 
 def test_every_group_has_an_icon():
     assert tuple(demo.app.GROUP_ICONS) == demo.app.GROUPS
+    assert set(demo.app.BIG_ICONS) == {*demo.app.GROUPS, *demo.app.PINNED}
 
 
 @pytest.mark.parametrize("rows", [20, 24, 28, 30, 32, 36])

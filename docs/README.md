@@ -120,7 +120,7 @@ Where each name of the public API is shown:
 | `BigText` | [BigText](visual.md#bigtext) |
 | `blend` | [Animations](visual.md#animations) |
 | `Box` | [Layout](basics.md#layout) · [Layout extras](basics.md#layout-extras) · [Boxes](basics.md#boxes) · [Loading](app.md#loading) |
-| `Breadcrumbs` | [Controls](input.md#controls) |
+| `Breadcrumbs` | [Controls](input.md#controls) · [Shell](app.md#shell) |
 | `Bullets` | [Markdown](data.md#markdown) |
 | `Button` | [Looks](basics.md#looks) · [Panes](basics.md#panes) · [Form](input.md#form) · [Buttons](input.md#buttons) · [Choices](input.md#choices) |
 | `Calendar` | [Input extras](input.md#input-extras) · [Widgets+](visual.md#widgets) |
@@ -135,7 +135,7 @@ Where each name of the public API is shown:
 | `Collapsible` | [Collapsible](data.md#collapsible) · [Dashboard](visual.md#dashboard) |
 | `Diagram` | [Diagrams](visual.md#diagrams) |
 | `Diff` | [Code](data.md#code) · [Widgets+](visual.md#widgets) |
-| `Dock` | [Frame](basics.md#frame) |
+| `Dock` | [Frame](basics.md#frame) · [Shell](app.md#shell) |
 | `Drag` | [Drag and drop](app.md#drag-and-drop) |
 | `drag_ghost` | [Drag and drop](app.md#drag-and-drop) |
 | `dropped_paths` | [Drag and drop](app.md#drag-and-drop) |
@@ -158,7 +158,7 @@ Where each name of the public API is shown:
 | `GraphNode` | [Diagrams](visual.md#diagrams) |
 | `GraphView` | [Diagrams](visual.md#diagrams) |
 | `Grid` | [Layout](basics.md#layout) · [Dashboard](visual.md#dashboard) |
-| `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) · [Shell](app.md#shell) |
+| `Header` | [Looks](basics.md#looks) · [Frame](basics.md#frame) · [Tools](app.md#tools) |
 | `Heatmap` | [Chart options](visual.md#chart-options) · [Timers](visual.md#timers) |
 | `Help` | [Frame](basics.md#frame) · [Layers](app.md#layers) |
 | `Image` | [Files](data.md#files) · [Chart options](visual.md#chart-options) · [Graphics](visual.md#graphics) |
@@ -170,15 +170,15 @@ Where each name of the public API is shown:
 | `KeyValueState` | [Key-value](input.md#key-value) |
 | `Layers` | [Layout extras](basics.md#layout-extras) · [Layers](app.md#layers) · [Drag and drop](app.md#drag-and-drop) |
 | `LineChart` | [Chart options](visual.md#chart-options) · [Widgets+](visual.md#widgets) |
-| `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) · [Shell](app.md#shell) |
-| `ListGroup` | [Lists](data.md#lists) · [Dialogs](app.md#dialogs) · [Shell](app.md#shell) |
+| `List` | [Choices](input.md#choices) · [Lists](data.md#lists) · [Data extras](data.md#data-extras) · [Drag and drop](app.md#drag-and-drop) · [Async data](app.md#async-data) |
+| `ListGroup` | [Lists](data.md#lists) · [Dialogs](app.md#dialogs) |
 | `Log` | [Log view](data.md#log-view) · [Live log](app.md#live-log) |
 | `LogHandler` | [Log view](data.md#log-view) |
 | `Logo` | [Effect variants](visual.md#effect-variants) · [Logo](visual.md#logo) |
 | `LogState` | [Log view](data.md#log-view) |
 | `Markdown` | [Markdown](data.md#markdown) |
 | `markup` | [Text](basics.md#text) |
-| `Menu` | [Panes](basics.md#panes) · [Data extras](data.md#data-extras) |
+| `Menu` | [Panes](basics.md#panes) · [Data extras](data.md#data-extras) · [Shell](app.md#shell) |
 | `MenuState` | [Panes](basics.md#panes) |
 | `Modal` | [Screens](app.md#screens) · [Layers](app.md#layers) |
 | `ModalEditor` | [Modal editor](input.md#modal-editor) · [Input extras](input.md#input-extras) |
@@ -200,8 +200,8 @@ Where each name of the public API is shown:
 | `RadioGroup` | [Looks](basics.md#looks) · [Choices](input.md#choices) |
 | `Rain` | [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
 | `Reveal` | [Animations](visual.md#animations) · [Effects](visual.md#effects) · [Effect variants](visual.md#effect-variants) |
-| `Row` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) |
-| `Rule` | [Frame](basics.md#frame) |
+| `Row` | [Layout](basics.md#layout) · [Alignment](basics.md#alignment) · [Boxes](basics.md#boxes) · [Frame](basics.md#frame) · [Shell](app.md#shell) |
+| `Rule` | [Frame](basics.md#frame) · [Shell](app.md#shell) |
 | `run_inline` | [Tools](app.md#tools) |
 | `save_frame` | [Tools](app.md#tools) |
 | `Scope` | [Sub-models](app.md#sub-models) |

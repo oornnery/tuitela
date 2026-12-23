@@ -73,6 +73,19 @@ TAB_KEYS = ("tab", "shift+tab")
 FREE_KEYS = (*TAB_KEYS, "q", "ctrl+p", "ctrl+t")  # keys the menu leaves to the app
 BACK_KEYS = ("esc", "left", "h")  # keys the page does not use that go back to the menu
 GROUP_ICONS = {"Basics": "■", "Input": "◉", "Data": "≡", "Visual": "◔", "App": "❖"}
+BIG_ICONS = {  # 5 by 4 pixels, two in each cell
+    "Basics": ("█▀█▀█", "█▄█▄█"),
+    "Input": ("▀▀▄▀▀", "▄▄▀▄▄"),
+    "Data": ("▀ ▀▀▀", "▀ ▀▀▀"),
+    "Visual": ("  ▄ █", "█ █ █"),
+    "App": ("█████", "█▄▄▄█"),
+    "Theme": ("▄█▀▀▄", "▀█▄▄▀"),
+    "Look": ("▄▄█▄▄", "▄▀▀▀▄"),
+    "Help": (" ▀▀█ ", "  ▄  "),
+}
+ICON_SIZES = ("large", "small")  # of the folded menu
+BIG_ROWS = 20  # terminal rows from which the folded menu has room for the large icons of the groups
+BIG_ACTION_ROWS = 32  # and from which for those of its actions too
 MARK = "▀▀█▀▀\n  █  "  # a T
 RAIL = 9  # columns of the folded menu: an icon with its margins and the border
 MENU = "nav"  # the focus key of the sidebar
@@ -103,6 +116,7 @@ class Demo(Model):
     query: Field = Field()
     rows: int = 0  # the terminal's height
     sidebar: bool = True  # False: folded to its icons
+    icons: str = ICON_SIZES[0]  # the size of those icons
     behind: tuple[int, ...] = ()  # the pages opened before this one, the last one at the end
     ahead: tuple[int, ...] = ()  # the pages `back` left, the next one at the end
 
@@ -220,10 +234,13 @@ def look_settings(m: Demo):
     now = {**{name: getattr(look, name) for name in LOOK_ROWS if name != "theme"}, "theme": look.theme.name}
     rows = [Setting(name, name.capitalize(), now[name], options=LOOK_OPTIONS[name], help=LOOK_HELP[name])
             for name in LOOK_ROWS]
+    rows.append(Setting("icons", "Icons", m.icons, options=ICON_SIZES, help="the menu of this gallery, folded"))
     return m, fx.settings(rows, title="Look", on_change=look_changed)
 
 
 def look_changed(m: Demo, change: Change):
+    if change.key == "icons":  # the gallery's own, not a setting of the library
+        return m.set(icons=change.value)
     return m, fx.look(**{change.key: change.value})
 
 
@@ -416,17 +433,28 @@ def brand(*beside: Node) -> Clickable:
                      tip="home", key="home")
 
 
+def rail_icon(name: str, small: str, big: bool, style: str | None) -> Text:
+    """An icon as wide as the folded menu, on one row or, large, on two."""
+    rows = [f" {row} " for row in BIG_ICONS[name]] if big else [f"   {small}   "]
+    return Text("\n".join(rows), style=style, wrap=False)
+
+
 def rail(m: Demo) -> Panel:
     """The menu folded: the mark, an icon for each group (the open page's is lit) and the pinned actions."""
-    groups = [Clickable(Text(f"   {icon}   ", style="bold $bg on $primary" if group == m.page.group else None),
+    large = m.icons == "large"
+    big = large and m.rows >= BIG_ROWS
+    lit = "$primary on $surface" if big else "bold $bg on $primary"  # filled, the pixels of a large one would merge
+    groups = [Clickable(rail_icon(group, icon, big, lit if group == m.page.group else None),
                         on_click=open_group, value=group, tip=group, key=("group", group))
               for group, icon in GROUP_ICONS.items()]
     if m.rows < PINNED_ROWS:
         return Panel(Col(*groups, gap=1), padding=0, width=RAIL)
-    actions = (Clickable(Text(f"   {icon}   ", style="$muted"), on_click=run, value=ACTIONS[name], tip=name,
-                         key=("pinned", name)) for name, icon in PINNED.items())
+    big = large and m.rows >= BIG_ACTION_ROWS
+    actions = [Clickable(rail_icon(name, icon, big, "$muted"), on_click=run, value=ACTIONS[name], tip=name,
+                         key=("pinned", name)) for name, icon in PINNED.items()]
     top = Row(brand(), justify="center")
-    return Panel(Col(top, Rule(), Col(*groups, gap=1), Spacer(), Rule(), *actions), padding=0, width=RAIL)
+    return Panel(Col(top, Rule(), Col(*groups, gap=1), Spacer(), Rule(), Col(*actions, gap=1 if big else 0)),
+                 padding=0, width=RAIL)
 
 
 def sidebar(m: Demo) -> Panel:
