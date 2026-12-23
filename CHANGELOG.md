@@ -5,6 +5,8 @@ change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-23
+
 ### Added
 - `SequenceView` as a call ladder, all of it optional (a sequence without it is drawn as before):
   - `aside=` on `message`, `reply` and `note` (and `SequenceStep`): a short text at the left of the step, such as
