@@ -50,3 +50,9 @@ def test_slots_take_clicks():
 def test_right_still_takes_one_text_or_one_node():
     assert render_to_string(Header("app", "sub", right="end"), 20, 1) == "app · sub        end"
     assert render_to_string(Header("app", right=Text("x")), 10, 1) == "app      x"
+
+
+def test_the_spinner_stands_after_the_title_which_stays_in_place():
+    idle, busy = (render_to_string(Header("app", "sub", left="←", busy=on), 24, 1) for on in (False, True))
+    assert idle.rstrip() == "← app · sub" and busy.startswith("← app · sub ")
+    assert busy[len("← app · sub ")] != " "

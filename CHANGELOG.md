@@ -13,6 +13,7 @@ change in any minor version.
 - `Finder` and `fx.find`: `ListGroup` headers among the items, as in a `List`. They show until something is typed.
 
 ### Changed
+- `Header(busy=True)`: the spinner is after the title, not before it, so the title stays in place when it shows.
 - Gallery: it uses the frame of the Shell page. The header has a search field that opens the commands (`ctrl+p`), with
   the pages in their groups, and buttons to go back and forward (`alt+left`, `alt+right`) and to hide the menu
   (`ctrl+b`). Theme, Look and Help are pinned under the menu.

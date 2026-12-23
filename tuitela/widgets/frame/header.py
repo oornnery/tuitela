@@ -52,15 +52,15 @@ def _items(given: Any) -> list[Node]:
 
 
 class Header(Component):
-    """Standard header: [spinner] left  title · subtitle ..... center ..... right  clock.
+    """Standard header: left  title · subtitle [spinner] ..... center ..... right  clock.
 
         Header("app", "3 tasks", right="v1.2", busy=m.saving, clock=True)
         Header("Home", left=(back, forward), center=search, right=(Text("online", badge="success"), bell, theme))
 
     `left`, `center` and `right` each take a node, a text, or several: buttons to go back, a search field (give
-    it a `width`), a status and actions. `busy=True` shows a spinner that turns by itself; `clock=True` shows
-    the current time (or pass a format, e.g. `clock="%H:%M"`). `solid=True` draws a bar from edge to edge
-    (`$surface`) with the title as a block.
+    it a `width`), a status and actions. `busy=True` shows a spinner after the title, turning by
+    itself; `clock=True` shows the current time (or pass a format, e.g. `clock="%H:%M"`). `solid=True` draws a bar
+    from edge to edge (`$surface`) with the title as a block.
     """
 
     __slots__ = ("busy", "center", "clock", "left", "right", "solid", "subtitle", "title")
@@ -80,13 +80,13 @@ class Header(Component):
 
     def build(self) -> Node:
         parts: list = []
-        if self.busy:
-            parts += [Spinner(), Text(" ")]
         left = _items(self.left)
         if left:
             parts += [*left, Text(" ")]
         title = (f" {self.title} ", "bold $bg on $primary") if self.solid else (self.title, "bold $primary")
         parts.append(Text(title, (f" · {self.subtitle}" if self.subtitle else "", "$muted"), wrap=False))
+        if self.busy:  # after the title, which stays in place as the spinner comes and goes
+            parts += [Text(" "), Spinner()]
         center = _items(self.center)
         if center:
             parts += [Spacer(), Text("  "), *center]
