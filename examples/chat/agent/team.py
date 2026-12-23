@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import FunctionToolCallEvent
-from pydantic_ai_harness import FileSystem, Shell, SubAgent, SubAgents
+from pydantic_ai_harness import FileSystem, RepoContext, Shell, SubAgent, SubAgents
 from pydantic_ai_harness.sub_agents import (
     DelegationReports,
     TaskAssignedEvent,
@@ -50,11 +51,17 @@ MEMBERS = (
 )
 
 
-def team(guards: Callable[[str], list]) -> SubAgents:
-    """`guards(name)`: the capabilities that ask the person before the sub-agent `name` writes or runs something."""
+def tools(who: Member, guards: Callable[[str], list]) -> list:
+    if not who.writes:
+        return [FileSystem(read_only=True)]
+    return [FileSystem(), Shell(tools=("run_command",)), *guards(who.name)]
+
+
+def team(guards: Callable[[str], list], trace: Callable[[str], AbstractCapability]) -> SubAgents:
+    """`guards(name)`: the capabilities that ask the person before the sub-agent `name` writes or runs something.
+    `trace(name)`: the one that records what it does."""
     agents = [SubAgent(Agent(name=who.name, description=who.about, instructions=who.instructions,
-                             capabilities=[FileSystem(), Shell(tools=("run_command",)), *guards(who.name)]
-                             if who.writes else [FileSystem(read_only=True)]),
+                             capabilities=[trace(who.name), RepoContext(), *tools(who, guards)]),
                        timeout_seconds=TIMEOUT) for who in MEMBERS]
     return SubAgents(agents=agents, contain_errors=True,
                      task_control=TaskControl(max_running_tasks=MAX_RUNNING, forward_events=True))

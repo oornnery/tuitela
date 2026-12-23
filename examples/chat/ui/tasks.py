@@ -12,8 +12,10 @@ from functools import partial
 from tuitela import Clickable, Col, Row, Spinner, Text, Viewport, fx
 
 from ..agent.background import CHECK, START, STOP, CommandSeen, command_tool, is_over, started_id
+from ..agent.bridge import Traced
 from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from .chats import switch
+from .debug import traced
 from .state import BROKEN, DONE, RUNNING, STOPPED, Chat, Entry, Task
 from .tool_text import arguments, plain_args, short_result
 
@@ -66,6 +68,8 @@ def ended(m: Chat, msg: TaskEnded) -> Chat:
     if task is None:
         return m
     m = change_task(m, msg.id, state=msg.outcome, output=msg.output, ended=time.monotonic())
+    if msg.outcome == "failed":
+        m = traced(m, Traced(msg.run, "error", "it failed", msg.output, who=task.name))
     if not task.detached:
         return m
     call = json.dumps({"task": task.title})

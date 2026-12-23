@@ -11,8 +11,8 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent import store
-from chat.agent.bridge import NO, YES, Ask
-from chat.agent.stream import Changed, Compacted, Delta, Done, Failed
+from chat.agent.bridge import NO, YES, Ask, Changed
+from chat.agent.stream import Compacted, Delta, Done, Failed
 from chat.ui import commands
 from chat.ui.state import FAILED, IDLE, NEEDS_INPUT, REVIEW, WORKING, Chat, Edit, Entry
 from chat.ui.update import update

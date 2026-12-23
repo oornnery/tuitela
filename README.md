@@ -1125,6 +1125,18 @@ previews of the explorer example, and `enter` or `/edit` opens a file in the mod
 inside the project. An open file follows what the agent writes; one with unsaved changes is kept, and saving it asks
 first. `f7` is focus mode: only the conversation, the files when they are open, the field and the permission mode.
 
+The panel on the right (`ctrl+b`) shows how full the context is, the plan the assistant wrote, its tasks, the files it
+changed and read, the tools it used, the instructions it follows and what it remembers. A changed file opens its diff,
+and a conversation stays Ready for review until you have looked at them all. The instructions are the project's
+`AGENTS.md` or `CLAUDE.md`. The memory is a folder of notes per project, kept in `~/.local/state/tuitela-chat`, outside
+the repository; in `read-only` a new note asks first. On a narrow terminal, which has no panel, `/plan`, `/tasks`,
+`/changes` and `/memory` open the same things.
+
+`f8` opens the debug pane: each request to the model, answer and tool of the assistant and its sub-agents, with how long
+it took; a click on a step shows its full text, up to 8,000 characters.
+
+![Chat: the assistant at work, with its plan, the files it changed and the debug pane](docs/images/chat-agent.svg)
+
 ![Chat: the opening logo, the / menu and the /model picker](docs/images/chat-demo.gif)
 
 [Still image](docs/images/chat.svg)

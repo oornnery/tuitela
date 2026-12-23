@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
-from chat.agent.stream import Changed
+from chat.agent.bridge import Changed
 from chat.ui import commands
 from chat.ui.bench import update as bench
 from chat.ui.state import Chat, Entry

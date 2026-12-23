@@ -7,7 +7,9 @@ from operator import attrgetter
 from pathlib import Path
 from typing import Any, TypeVar
 
-from tuitela import Field, Model
+from pydantic_ai_harness.planning import PlanItem
+
+from tuitela import Field, ListState, Model
 
 from ..agent.config import MODEL, MODELS, ROOT
 from ..agent.mail import LocalPeerInbox
@@ -81,6 +83,8 @@ class Talk(Model):
     number: int = 1  # names the conversation while the app is open
     root: Path = ROOT  # the project: the agent's tools work only inside it
     branch: str = ""
+    instructions: str = ""  # the file of the project the agent follows (AGENTS.md or CLAUDE.md)
+    notes: tuple[str, ...] = ()  # what the agent remembers of the project: the names of the notes
     model: Any = MODEL  # OpenRouter name, or a ready Model (e.g. TestModel in tests)
     effort: str = "low"  # thinking: off, low, medium, high
     mode: str = "read-only"  # harness Permissions: read-only, auto or full
@@ -95,6 +99,8 @@ class Talk(Model):
     context: int = 0  # tokens the conversation takes in the model's window
     cost: float = 0.0  # dollars spent in this conversation
     edits: tuple[Edit, ...] = ()  # files the agent changed
+    plan: tuple[PlanItem, ...] = ()  # the steps the agent wrote for itself
+    trace: ListState = ListState()  # every step of the agents, for the debug pane
     tasks: tuple[Task, ...] = ()  # sub-agents and background commands
     inbox: Any = field(default_factory=LocalPeerInbox, compare=False, repr=False)  # what other conversations wrote
     woken: int = 0  # turns started by messages of other conversations since you last wrote
@@ -168,6 +174,7 @@ class Chat(Talk):
     hist_pos: int = -1
     benches: tuple = ()  # Bench of each project whose files were opened
     bench_open: bool = False  # the files show beside the conversation
+    debugging: bool = False  # the debug pane is showing
     focused: bool = False  # focus mode: only the conversation, without what surrounds it
     intro: bool = False  # the opening animation is playing (True at startup)
 

@@ -158,6 +158,7 @@ uvx complexipy@9.0.0 -q                                # no function harder to r
 - Chat: the API key comes only from `OPENROUTER_API_KEY`. File and shell tools work only inside the project
   folder; `@` mentions refuse secrets (`.env`, keys, SSH files) and paths outside the project, also after
   following links. Writes and commands go through the permission dialog, `read-only` by default.
+  The agent's notes about a project stay in the chat's state folder, never in the project; in `read-only` they ask too.
 - Subprocesses take argv lists, never a shell string. No secrets in code, tests or snapshots.
 
 ## Commits and docs

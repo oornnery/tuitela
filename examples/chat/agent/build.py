@@ -6,6 +6,9 @@
 - AskUser: the model can ask multiple-choice questions
 - CurrentTime and web search (DuckDuckGo), which asks for permission through an 'ask' rule
 - SubAgents: hands work to the team in team.py, also in the background, with the same permissions
+- RepoContext: follows the project's AGENTS.md or CLAUDE.md; Memory: notes kept between conversations (project.py)
+- Planning: a list of steps, shown in the side panel
+- Trace: what the agents do, for the debug pane (trace.py)
 - Peers: finds the other open conversations and writes to them (mail.py)
 """
 
@@ -21,14 +24,16 @@ from pydantic_ai.capabilities import HandleDeferredToolCalls, LocalWorkspace
 from pydantic_ai.common_tools.duckduckgo import duckduckgo_search_tool
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
-from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, Shell
+from pydantic_ai_harness import AskUser, CurrentTime, FileSystem, Permissions, Planning, RepoContext, Shell
 from pydantic_ai_harness.peers import Peers
 from pydantic_ai_harness.permissions import PermissionRule, ask_permissions
 
 from .bridge import Bridge
 from .config import INSTRUCTIONS, SEARCH_RESULTS
 from .mail import Office
+from .project import MEMORY_WRITES, memory
 from .team import team
+from .trace import Trace
 
 SEARCH_TOOL = "duckduckgo_search"
 
@@ -62,6 +67,8 @@ def guards(who: str = "", *, bridge: Bridge, mode: str, remembered: MutableSet) 
         return ask_permissions(requests, partial(bridge.approve, who=who))
 
     rules = [PermissionRule("ask", tools=[SEARCH_TOOL], reason="web search")]
+    if mode == "read-only":  # a note is read by every later conversation of the project
+        rules.append(PermissionRule("ask", tools=MEMORY_WRITES, reason="notes for later conversations"))
     return [Permissions(mode, remembered=remembered, rules=rules),
             HandleDeferredToolCalls(handler=deferred, id="permissions")]
 
@@ -83,7 +90,11 @@ def build_agent(model: Any, bridge: Bridge, *, mode: str, remembered: MutableSet
             AskUser(answerer=bridge.answer),
             *ask_first(),
             HandleDeferredToolCalls(handler=bridge.approve_other, id="other_approvals"),
-            team(ask_first),
+            team(ask_first, partial(Trace, bridge, root)),
+            RepoContext(),
+            memory(root),
+            Planning(store=bridge.plan),
+            Trace(bridge, root),
             Peers(Office(bridge, number, root), inbox=inbox),
         ],
     )

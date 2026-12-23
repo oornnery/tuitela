@@ -32,7 +32,8 @@ INSTRUCTIONS = (
     "information. If you need the user to choose between options, use ask_user_question. Writes and "
     "commands may ask for permission; if the user says no, do not insist. Start servers and watchers with "
     "start_command, and stop the ones no longer needed. Hand self-contained work to a sub-agent, in the "
-    "background when you can go on without it."
+    "background when you can go on without it. For work of several steps, write a plan and keep it up to date. "
+    "Save to memory only what later conversations about this project need, never a secret."
 )
 
 # model thinking (OpenRouter `reasoning.effort`)

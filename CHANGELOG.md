@@ -16,6 +16,9 @@ change in any minor version.
 - Chat: `f6` opens the files of the project beside the conversation, with a tree, previews and a modal editor
   (`/edit`). An open file follows what the agent writes, and your unsaved changes are never replaced without asking.
   The editor opens and saves only inside the project. `f7` is focus mode: it hides what surrounds the conversation.
+- Chat: the assistant follows the project's `AGENTS.md` or `CLAUDE.md`, writes a plan, and keeps notes about each
+  project for later conversations (`/memory`). The side panel shows all three, and the files it changed, each with its
+  diff (`/changes`). `f8` opens the debug pane, with every request, answer and tool of the agents.
 
 ### Changed
 - Games and timers: Todo deletes a task and brings it back (`x`, `u`); Pomodoro has a long break after four cycles and

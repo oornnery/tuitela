@@ -17,9 +17,9 @@ pytest.importorskip("pydantic_ai_harness")
 sys.path.insert(0, str(Path(__file__).parents[2] / "examples"))
 
 from chat.agent.background import CHECK, CommandSeen, command_tool, is_over, stop_commands
-from chat.agent.bridge import NO, YES, Ask
+from chat.agent.bridge import NO, YES, Ask, Changed
 from chat.agent.mail import Mailed, MailWaiting, WhoIsOpen
-from chat.agent.stream import Changed, Done, Failed, ToolCall, ToolResult
+from chat.agent.stream import Done, Failed, ToolCall, ToolResult
 from chat.agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from chat.ui import commands
 from chat.ui.mail import WAKE_LIMIT
@@ -42,10 +42,12 @@ SOON = 20.0  # seconds a scripted conversation may take
 @pytest.fixture(autouse=True)
 def no_disk_writes(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    (tmp_path / "api").mkdir()  # the project: the agent looks for its instructions there
 
 
 def chat_app(**kw) -> App:
-    start: dict[str, Any] = {"model": TestModel(), "root": Path("/work/api"), "branch": "main", "session": "s1", **kw}
+    root = Path(os.environ["XDG_STATE_HOME"]).parent / "api"
+    start: dict[str, Any] = {"model": TestModel(), "root": root, "branch": "main", "session": "s1", **kw}
     return App(Chat(**start), update, view, keys=AppKeys(quit=("ctrl+c",)), confirm_quit=commands.exit_question)
 
 

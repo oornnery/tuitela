@@ -8,12 +8,14 @@ The stream hands the `Ask` to the update, which opens a dialog; the answer resol
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic_ai import DeferredToolRequests, DeferredToolResults, RunContext
 from pydantic_ai_harness.ask_user import AskUserAnswer, AskUserRequest, AskUserResponse
 from pydantic_ai_harness.permissions import PermissionDecision, PermissionRequest
+from pydantic_ai_harness.planning import InMemoryPlanStore
 
 YES, ALWAYS, NO = "Yes", "Yes, and don't ask again", "No"
 TITLES = {"command": "Run command?", "write": "Change file?"}
@@ -37,15 +39,45 @@ class Ask:
     future: asyncio.Future = field(default=None, compare=False)  # type: ignore[assignment]
 
 
+@dataclass(frozen=True)
+class Changed:
+    """A file an agent wrote: what one call changed in it."""
+
+    run: int
+    path: str
+    diff: str  # hunks, without the lines that name the file; a note in words when it cannot be shown
+
+
+@dataclass(frozen=True)
+class Traced:
+    """A step of an agent, for the debug pane."""
+
+    run: int
+    kind: str  # request, answer, tool, retry, asked or error
+    title: str
+    detail: str = ""
+    seconds: float = 0.0
+    who: str = ""  # the sub-agent; empty for the assistant
+    context: int = 0  # tokens the conversation takes, in an answer
+
+
 class Bridge:
     def __init__(self, run: int) -> None:
         self.run = run
-        self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, and what the mail between agents needs (mail.py)
+        self.plan = InMemoryPlanStore()  # the harness Planning writes it, the stream reads it
+        self.queue: asyncio.Queue[Any] = asyncio.Queue()  # `Ask`, `Traced`, and what the mail needs
 
     async def _ask(self, **fields) -> Any:
         future = asyncio.get_running_loop().create_future()
         await self.queue.put(Ask(self.run, future=future, **fields))
-        return await future
+        since = time.monotonic()
+        answer = await future
+        self.note(Traced(self.run, "asked", f"you: {answer if answer is not None else 'no answer'}",
+                         f"{fields['title']}\n{fields['subject']}", time.monotonic() - since, fields.get("who", "")))
+        return answer
+
+    def note(self, step: Traced | Changed) -> None:
+        self.queue.put_nowait(step)
 
     async def approve(self, request: PermissionRequest, *, who: str = "") -> PermissionDecision:
         """Approver for the harness `ask_permissions` (writes and commands)."""

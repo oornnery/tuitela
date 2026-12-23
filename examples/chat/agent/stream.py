@@ -23,15 +23,16 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
-from pydantic_ai_harness.file_system import FileChangeRequestedEvent, FileWrittenEvent
-from pydantic_ai_harness.sub_agents import DelegationTasks, TaskProgressEvent
+from pydantic_ai_harness.planning import PlanItem
+from pydantic_ai_harness.sub_agents import DelegationTasks
 
-from .bridge import Bridge
+from .bridge import Bridge, Changed, Traced
 from .build import build_agent
 from .config import ROOT
 from .team import Reports, task_news
 
 STOPPED = "stopped"  # the error of a turn the user ended
+PLAN_WRITES = ("write_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
 
 
 @dataclass(frozen=True)
@@ -62,12 +63,11 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
-class Changed:
-    """The agent wrote a file."""
+class Planned:
+    """The plan of the assistant, after a change."""
 
     run: int
-    path: str
-    diff: str
+    steps: tuple[PlanItem, ...]
 
 
 @dataclass(frozen=True)
@@ -130,24 +130,25 @@ class Request:
     root: Path = ROOT
     number: int = 1  # of the conversation
     inbox: Any = None  # what other conversations wrote to this one, when this answer is to read it
+    plan: tuple[PlanItem, ...] = ()  # as the last answer left it
     tasks: DelegationTasks = field(default_factory=DelegationTasks)  # its sub-agents: `tasks.cancel(id)` stops one
 
 
-def changed(ev: Any, diffs: dict[str, str], run: int) -> Changed | None:
-    """A file that was written, also by a sub-agent. The diff comes in the event that announces the change, kept in
-    `diffs` until then."""
-    if isinstance(ev, TaskProgressEvent):
-        ev = ev.event
-    if isinstance(ev, FileChangeRequestedEvent):
-        diffs[ev.path] = ev.diff
-    return Changed(run, ev.path, diffs.pop(ev.path, "")) if isinstance(ev, FileWrittenEvent) else None
+async def last_steps(bridge: Bridge, waiting: asyncio.Future):
+    """The steps still in the queue when a turn ends. A request there has nobody left waiting for its answer."""
+    await asyncio.sleep(0)  # what was put in the queue reaches `waiting`
+    left = [waiting.result()] if waiting.done() else []
+    while not bridge.queue.empty():
+        left.append(bridge.queue.get_nowait())
+    for step in left:
+        if isinstance(step, (Traced, Changed)):
+            yield step
 
 
 async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Future]):
     """The messages of a turn in the order they come: each `Ask` of the bridge (it goes straight to the update)
     and each event of the agent, translated, until the events end. `pending` holds the two waits in progress,
     for the caller to cancel when the turn ends."""
-    diffs: dict[str, str] = {}
     next_event = asyncio.ensure_future(events.__anext__())
     next_ask = asyncio.ensure_future(bridge.queue.get())
     while True:
@@ -159,26 +160,32 @@ async def merged(events: Any, bridge: Bridge, run: int, pending: set[asyncio.Fut
             next_ask = asyncio.ensure_future(bridge.queue.get())
             pending.add(next_ask)
         if next_event in done:
+            if next_event.exception() is not None:  # the turn ended
+                async for step in last_steps(bridge, next_ask):
+                    yield step
             try:
                 ev = next_event.result()
             except StopAsyncIteration:
                 return
-            msg = changed(ev, diffs, run) or translate(ev, run)
+            msg = translate(ev, run)
             if msg is not None:
                 yield msg
+            if isinstance(ev, FunctionToolResultEvent) and ev.part.tool_name in PLAN_WRITES:
+                yield Planned(run, tuple(await bridge.plan.get_items()))
             next_event = asyncio.ensure_future(events.__anext__())
 
 
 def ask(req: Request):
     async def stream():
         bridge = Bridge(req.run)
-        agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
-                            remembered=req.remembered if req.remembered is not None else set())
+        await bridge.plan.set_items(list(req.plan))
         settings = (OpenRouterModelSettings(openrouter_reasoning={"effort": req.effort})
                     if req.effort != "off" else None)
         pending: set[asyncio.Future] = set()
         mine = str(req.number)
         try:
+            agent = build_agent(req.model, bridge, mode=req.mode, root=req.root, number=req.number, inbox=req.inbox,
+                                remembered=req.remembered if req.remembered is not None else set())
             async with req.tasks.opened(), agent.run_stream_events(
                     req.prompt, message_history=list(req.history), model_settings=settings,
                     cancellation_token=req.token, conversation_id=mine,

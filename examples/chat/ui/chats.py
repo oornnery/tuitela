@@ -13,7 +13,7 @@ from tuitela import fx
 
 from ..agent.background import STOP, command_tool
 from ..agent.bridge import Ask
-from ..agent.config import git_branch
+from ..agent.project import look
 from ..agent.store import new_session_id, saved_projects, session_saved
 from ..agent.stream import Compacted, Done, Failed
 from .requests import request_dialog, settle
@@ -94,8 +94,7 @@ def new_talk(m: Chat, root: Path) -> Chat:
     it writes, whatever the current one does."""
     here = Talk(**{name: getattr(m, name) for name in TALK_FIELDS})
     number = 1 + max(t.number for t in (m, *m.others))
-    talk = Talk(number=number, root=root, branch=git_branch(root), model=m.model, effort=m.effort,
-                session=fresh_session(m))
+    talk = Talk(number=number, root=root, model=m.model, effort=m.effort, session=fresh_session(m), **look(root))
     return m.set(**{name: getattr(talk, name) for name in TALK_FIELDS}, others=(*m.others, here), menu=0, hist_pos=-1)
 
 
@@ -162,7 +161,7 @@ def moved_to(m: Chat, root: Path) -> Chat:
         return m
     if m.term is not None and m.term.running:
         m.term.hangup()
-    return m.set(root=root, branch=git_branch(root), mode="read-only", remembered=set(), term=None, term_open=False)
+    return m.set(root=root, mode="read-only", remembered=set(), term=None, term_open=False, **look(root))
 
 
 def cmd_project(m: Chat, arg: str = ""):

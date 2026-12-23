@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai_harness.planning import PlanItem
 
 MAX_PROMPTS = 500
 MAX_SESSIONS_LISTED = 50
@@ -103,6 +104,7 @@ class SessionLoaded:
     # {"tokens": [in, out], "context": n, "cost": dollars}; context is estimated for sessions saved without it
     usage: dict = field(default_factory=dict)
     root: str = ""  # the project folder (empty in sessions saved without it)
+    plan: tuple[PlanItem, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -111,7 +113,7 @@ class SessionFailed:
 
 
 def save_session(session_id: str, model: str, entries: list[dict], history: tuple, title: str = "",
-                 usage: dict | None = None, root: str = ""):
+                 usage: dict | None = None, root: str = "", plan: tuple[PlanItem, ...] = ()):
     """Cmd: write the conversation (screen entries + messages for the model)."""
 
     def run() -> None:
@@ -122,6 +124,7 @@ def save_session(session_id: str, model: str, entries: list[dict], history: tupl
             "title": title,
             "root": root,
             "usage": usage or {},
+            "plan": [step.model_dump(mode="json") for step in plan],
             "entries": entries,
             "history": json.loads(ModelMessagesTypeAdapter.dump_json(list(history))),
         }
@@ -180,6 +183,7 @@ def load_session(session_id: str):
             data = json.loads(path.read_text(encoding="utf-8"))
             history = tuple(ModelMessagesTypeAdapter.validate_python(data.get("history", [])))
             entries = tuple(e for e in data.get("entries", []) if isinstance(e, dict) and "role" in e)
+            plan = tuple(PlanItem.model_validate(step) for step in data.get("plan", []))
         except (OSError, json.JSONDecodeError, ValueError) as e:
             return SessionFailed(f"{type(e).__name__}: {e}")
         title = data.get("title") if isinstance(data.get("title"), str) else ""
@@ -187,6 +191,6 @@ def load_session(session_id: str):
         if not usage.get("context"):  # saved before usage was stored: estimate from the size of the history
             usage = {**usage, "context": len(json.dumps(data.get("history", []))) // CHARS_PER_TOKEN}
         return SessionLoaded(data.get("id", session_id), data.get("model", ""), entries, history, title, usage,
-                             str(data.get("root") or ""))
+                             str(data.get("root") or ""), plan)
 
     return run

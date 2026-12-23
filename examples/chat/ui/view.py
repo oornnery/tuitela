@@ -19,7 +19,6 @@ from tuitela import (
     Header,
     Markdown,
     Panel,
-    Progress,
     Row,
     Spacer,
     Spinner,
@@ -35,7 +34,6 @@ from .bench.view import bench_view
 from .chat_list import chat_list
 from .chats import cmd_chats, summary
 from .commands import (
-    cmd_rename,
     edited,
     menu_items,
     menu_query,
@@ -43,41 +41,40 @@ from .commands import (
     terminal_closed,
     toggle_entry,
     toggle_raw,
-    toggle_section,
 )
 from .config import (
     BULLET,
     COPY_ICON,
+    DEBUG_KEY,
     FILES_KEY,
     FOCUS_KEY,
     ICON_ROOM,
     LOGO,
     MENU_ROWS,
     NO_KEY,
-    PENCIL,
     RAW_ICON,
     RESULT,
     TERMINAL_KEY,
     TERMINAL_ROWS,
     THINK_PREVIEW,
 )
+from .debug import debug_pane
 from .intro import intro_view
 from .mentions import MENTIONED
+from .sidebar import compact, sidebar
 from .state import Chat, Entry, counted
-from .tasks import running_summary, task_row
 from .tool_text import arguments, plain_args
 
 FOOTER_KEYS = (("enter", "send"), ("/", "commands"), ("@", "file"), ("?", "help"), ("ctrl+c", "quit"),
                ("ctrl+t", "theme"), ("shift+tab", "mode"), ("f2", "settings"), ("ctrl+n", "new chat"),
                ("ctrl+g", "chats"), (FILES_KEY, "files"), ("f3", "terminal"), (FOCUS_KEY, "focus"),
-               ("ctrl+b", "panel"), ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
-SIDEBAR_WIDTH = 36
+               (DEBUG_KEY, "debug"), ("ctrl+b", "panel"),
+               ("pgup/pgdn", "scroll"))  # esc: the line of a running answer shows it
 ALL_FROM = 130  # columns from which the list of chats fits beside the conversation and the side panel
 BESIDE_FROM = 110  # columns from which the files fit beside the conversation; under it they take its place
 FOCUS_WIDTH = 100  # columns of the conversation in focus mode, in the middle of a wider terminal
 TALK_SHARE, BENCH_SHARE = 2, 3  # how the conversation and the files share the width
 WIDE_FROM = 90  # columns (inside the margins) from which the header tells more and the side panel shows
-CONTEXT_WARN = 0.8  # fraction of the window from which the bar changes color
 MODE_COLORS = {"read-only": "$success", "auto": "$warning", "full": "$error"}
 HIDDEN_BY = {"thinking": "thinking", "tool": "tools", "read": "tools"}  # message role: the preference that hides it
 SEP = ("  │  ", "$border")
@@ -211,67 +208,6 @@ def header(m: Chat, wide: bool):
     return Header(f"{LOGO} tuitela chat", m.root.name, right=right, busy=m.busy, clock=True if wide else "%H:%M")
 
 
-def fact(label: str, value: str) -> Text:
-    return Text((f"{label} ", "$muted"), value, wrap=False)
-
-
-def side_section(m: Chat, name: str, summary: str, *lines):
-    """Panel section that opens and closes with a click on its title."""
-    return Collapsible(Text(name, style="bold"), *lines, open=name not in m.closed, summary=summary,
-                       on_toggle=toggle_section, value=name, focusable=False, id=("side", name))
-
-
-def context_section(m: Chat):
-    """How much of the model's window the conversation takes, the tokens spent and the cost."""
-    window = m.limits.get(m.model_name, (0, 0.0, 0.0))[0]
-    used = f"{m.context:,} tokens"
-    lines = [Text(used, style="$muted")]
-    if window:
-        ratio = m.context / window
-        lines = [Text((f"{ratio:.0%} used", "bold"), (f"  {compact(m.context)} / {compact(window)}", "$muted")),
-                 Progress(ratio, style="$warning" if ratio > CONTEXT_WARN else "$primary", grow=1)]
-    i, o = m.tokens
-    lines += [fact("↑ input", f"{i:,}"), fact("↓ output", f"{o:,}"), fact("spent", f"${m.cost:.2f}"),
-              fact("messages", str(sum(e.role == "user" for e in m.entries)))]
-    return side_section(m, "Context", used, *lines)
-
-
-def compact(n: int) -> str:
-    """330300 -> 330.3K, 1000000 -> 1M."""
-    for size, unit in ((1_000_000, "M"), (1_000, "K")):
-        if n >= size:
-            return f"{n / size:.1f}".removesuffix(".0") + unit
-    return str(n)
-
-
-def sidebar(m: Chat):
-    """Side panel: conversation name (click to rename), environment, context, files and tools.
-    Sections collapse with a click, so long lists do not take over the panel."""
-    files = list(dict.fromkeys(e.text for e in m.entries if e.role == "read"))
-    tools: dict[str, int] = {}
-    for e in m.entries:
-        if e.role == "tool":
-            tools[e.text] = tools.get(e.text, 0) + 1
-    none = Text("none yet", style="$muted")
-    with Box(style="on $surface", padding=(1, 2), width=SIDEBAR_WIDTH, grow=1), Col(gap=1):
-        with Col():
-            yield Clickable(Row(Text(m.name, style="bold", wrap=False, grow=1), Text(f" {PENCIL}", style="$muted")),
-                            on_click=cmd_rename, key="title", tip="click to rename the conversation (/rename)")
-            yield fact("folder", m.root.name)
-            if m.branch:
-                yield fact("branch", m.branch)
-            yield fact("session", m.session or "—")
-        yield context_section(m)
-        if m.tasks:
-            yield side_section(m, "Tasks", running_summary(m), *(task_row(t) for t in reversed(m.tasks)))
-        yield side_section(m, "Files", str(len(files)),
-                           *([Text(f, style="$secondary", wrap=False) for f in files] or [none]))
-        yield side_section(m, "Tools", counted(sum(tools.values()), "call"),
-                           *([fact(f"{n}×", name) for name, n in tools.items()] or [none]))
-        yield Spacer()
-        yield Text(str(m.root), style="$muted", wrap=False)
-
-
 def status(m: Chat):
     secs = time.monotonic() - m.started  # the spinner draws again on its own, so the seconds go on
     with Row():
@@ -376,5 +312,7 @@ def middle(m: Chat, talk: Node, *, beside: bool = False, summed: bool = True, no
         yield from status(m)
     if m.term_open and m.term is not None:
         yield from terminal_pane(m)
+    elif m.debugging:
+        yield from debug_pane(m)
     yield Panel(Row(Text("> ", style="$muted"), prompt_field(m)), subtitle=note, border_style="$border",
                 padding=(0, 1))

@@ -10,12 +10,12 @@ from explorer.update import update as explorer_update
 from tuitela import Change, Click, Key, Scroll, SetLook, Update, set_at
 
 from ..agent.background import CommandSeen
-from ..agent.bridge import Ask
-from ..agent.config import git_branch
+from ..agent.bridge import Ask, Changed, Traced
 from ..agent.mail import Mailed, MailWaiting, WhoIsOpen, look_at_mail
 from ..agent.models import ModelsFailed, ModelsLoaded
+from ..agent.project import look
 from ..agent.store import SessionFailed, SessionLoaded, save_prompt
-from ..agent.stream import STOPPED, Changed, Compacted, Delta, Done, Failed, Thought, ToolCall, ToolResult
+from ..agent.stream import STOPPED, Compacted, Delta, Done, Failed, Planned, Thought, ToolCall, ToolResult
 from ..agent.team import TaskAssigned, TaskDetached, TaskEnded, TaskStep
 from .bench.update import (
     Closed,
@@ -55,7 +55,8 @@ from .commands import (
     toggle_entry,
     toggle_raw,
 )
-from .config import FILES_KEY, FOCUS_KEY, MENU_ROWS, NO_KEY, TERMINAL_KEY
+from .config import DEBUG_KEY, FILES_KEY, FOCUS_KEY, MENU_ROWS, NO_KEY, TERMINAL_KEY
+from .debug import cmd_debug, traced
 from .intro import end_intro
 from .mail import mail_waiting, mailed, who_is_open
 from .mentions import attach_files
@@ -105,7 +106,7 @@ def send_prompt(m: Chat):
 
 
 @update.on((Delta, Thought, ToolCall, ToolResult, Changed, Ask, Done, Failed, Compacted, TaskAssigned, TaskStep,
-            TaskDetached, TaskEnded, WhoIsOpen, Mailed))
+            TaskDetached, TaskEnded, WhoIsOpen, Mailed, Traced, Planned))
 def by_run(m: Chat, msg):
     """Each message goes to the conversation whose agent sent it; one from an answer already dropped goes nowhere."""
     if msg.run == m.run:
@@ -126,6 +127,11 @@ def on_changed(m: Chat, msg: Changed):
     before = next((e.diff for e in m.edits if e.path == msg.path), "")
     diff = "\n".join(part for part in (before, msg.diff) if part)
     return agent_wrote(m.set(edits=(*(e for e in m.edits if e.path != msg.path), Edit(msg.path, diff))), msg.path)
+
+
+@update.on(Planned)
+def on_planned(m: Chat, msg: Planned) -> Chat:
+    return m.set(plan=msg.steps)
 
 
 @update.on(Delta)
@@ -168,7 +174,7 @@ def on_done(m: Chat, msg: Done):
     _, price_in, price_out = m.limits.get(m.model_name, (0, 0.0, 0.0))
     m = m.set(busy=False, history=msg.history, tokens=(m.tokens[0] + i, m.tokens[1] + o), token=None,
               context=msg.context or m.context, cost=m.cost + i * price_in + o * price_out,
-              branch=git_branch(m.root) or m.branch)
+              **look(m.root))
     m = settle_agents(m)
     return m, [autosave(m), look_at_mail(m.number, m.inbox)]
 
@@ -190,13 +196,15 @@ def on_compacted(m: Chat, msg: Compacted):
 def on_failed(m: Chat, msg: Failed):
     """The failed turn stays in the history, so "what went wrong?" has an answer."""
     m = m.add(Entry("error", msg.error)).set(busy=False, token=None, history=msg.history or m.history,
-                                             failed=msg.error != STOPPED)
+                                             failed=msg.error != STOPPED, **look(m.root))
     m = settle_agents(m)
+    m = traced(m, Traced(msg.run, "error", "the turn ended", msg.error))
     return m, autosave(m)
 
 
 # ---------------------------------------------------------------- sub-agents, background commands, other chats
 
+update.on(Traced)(traced)
 update.on(TaskAssigned)(assigned)
 update.on(TaskStep)(stepped)
 update.on(TaskDetached)(detached)
@@ -243,7 +251,7 @@ def session_loaded(m: Chat, msg: SessionLoaded):
     tokens = msg.usage.get("tokens") or (0, 0)
     return m.set(entries=entries + (note,), history=msg.history, session=msg.id, scroll=0, title=msg.title,
                  tokens=(int(tokens[0]), int(tokens[1])), context=int(msg.usage.get("context") or 0),
-                 cost=float(msg.usage.get("cost") or 0.0))
+                 cost=float(msg.usage.get("cost") or 0.0), plan=msg.plan)
 
 
 @update.on(SessionFailed)
@@ -275,6 +283,7 @@ update.key(TERMINAL_KEY)(cmd_terminal)  # the shell never gets this key: it come
 
 update.key(FILES_KEY)(cmd_files)
 update.key(FOCUS_KEY)(cmd_focus)
+update.key(DEBUG_KEY)(cmd_debug)
 update.key("e", when="file_marked")(edit_marked)  # before the explorer's own, which starts $EDITOR
 update.on(OpenFile)(open_picked)
 update.on(Closed)(after_close)

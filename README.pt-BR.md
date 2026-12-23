@@ -1136,6 +1136,18 @@ do exemplo explorer, e `enter` ou `/edit` abre um arquivo no editor modal, que s
 arquivo aberto acompanha o que o agente grava; um com mudanças não salvas fica como está, e salvar pergunta antes.
 `f7` é o modo foco: só a conversa, os arquivos quando estão abertos, o campo e o modo de permissão.
 
+O painel da direita (`ctrl+b`) mostra quanto do contexto está em uso, o plano que o assistente escreveu, as tarefas, os
+arquivos que ele mudou e leu, as ferramentas que usou, as instruções que segue e o que ele lembra. Um arquivo mudado
+abre o diff, e a conversa fica em Ready for review até você olhar todos. As instruções são o `AGENTS.md` ou o
+`CLAUDE.md` do projeto. A memória é uma pasta de notas por projeto, guardada em `~/.local/state/tuitela-chat`, fora do
+repositório; em `read-only` uma nota nova pergunta antes. Numa tela estreita, sem o painel, `/plan`, `/tasks`,
+`/changes` e `/memory` abrem as mesmas coisas.
+
+`f8` abre o painel de debug: cada pedido ao modelo, resposta e ferramenta do assistente e dos subagentes, com o tempo que
+levou; um clique num passo mostra o texto completo, até 8.000 caracteres.
+
+![Chat: o assistente trabalhando, com o plano, os arquivos que mudou e o painel de debug](docs/images/chat-agent.svg)
+
 ![Chat: o logo de abertura, o menu / e o seletor /model](docs/images/chat-demo.gif)
 
 [Imagem parada](docs/images/chat.svg)

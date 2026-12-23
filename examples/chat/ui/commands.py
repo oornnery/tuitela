@@ -7,7 +7,22 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from tuitela import THEMES, Change, Col, Field, Key, Row, SetLook, Setting, Text, Viewport, fuzzy_filter, fx, set_at
+from tuitela import (
+    THEMES,
+    Change,
+    Col,
+    Field,
+    Key,
+    ListState,
+    Row,
+    SetLook,
+    Setting,
+    Text,
+    Viewport,
+    fuzzy_filter,
+    fx,
+    set_at,
+)
 from tuitela.core.pty import SUPPORTED as PTY_SUPPORTED
 from tuitela.widgets.terminal import TerminalState
 
@@ -16,9 +31,13 @@ from ..agent.config import EFFORTS, MODES
 from ..agent.store import list_sessions, load_session, save_prefs, save_session
 from ..agent.stream import compact
 from .bench.update import cmd_edit, cmd_files, edit_options, unsaved
+from .changes import cmd_changes
 from .chats import cmd_chats, cmd_close, cmd_new, cmd_project, new_run, switch
 from .config import NO_KEY, TERMINAL_KEY
+from .debug import cmd_debug
 from .mentions import match_files, mention_at_cursor
+from .notes import cmd_memory
+from .plan import cmd_plan
 from .state import Chat, Entry, counted
 from .tasks import cmd_tasks
 
@@ -41,6 +60,7 @@ SHORTCUTS = (
     ("f3", "show/hide the terminal pane (your shell; f3 gives the keys back to the chat)"),
     ("f6", "show/hide the files of the project (enter edits one, :w saves it, :q closes it)"),
     ("f7", "focus mode: hide what surrounds the conversation"),
+    ("f8", "show/hide the debug pane: each request, answer and tool of the agents"),
     ("ctrl+t", "switch the theme"),
     ("ctrl+l", "clear the conversation"),
     ("?", "open this help"),
@@ -96,8 +116,9 @@ def cmd_clear(m: Chat, _arg: str):
 
 
 def do_clear(m: Chat) -> Chat:
+    # a background command goes on, so it stays in sight
     return m.set(entries=(), history=(), tokens=(0, 0), context=0, cost=0.0, scroll=0, title="", edits=(),
-                 failed=False, unseen=False, tasks=m.commands, woken=0)  # a command goes on, so it stays in sight
+                 failed=False, unseen=False, tasks=m.commands, plan=(), trace=ListState(), woken=0)
 
 
 MAX_TITLE = 60
@@ -121,7 +142,7 @@ def autosave(m: Chat):
         return None
     usage = {"tokens": list(m.tokens), "context": m.context, "cost": m.cost}
     return save_session(m.session, m.model_name, [asdict(e) for e in m.entries], m.history, m.title, usage,
-                        str(m.root))
+                        str(m.root), m.plan)
 
 
 def cmd_compact(m: Chat, _arg: str = ""):
@@ -195,7 +216,7 @@ PREFS = (  # (Prefs field, label, help)
     ("tools", "Show tools", "show tool calls and files read"),
     ("header", "Header", "folder, mode, thinking, model and tokens at the top"),
     ("chats", "Chat list", "open conversations and what each one is doing (f4)"),
-    ("sidebar", "Side panel", "session, files read and tools used (ctrl+b)"),
+    ("sidebar", "Side panel", "context, plan, changes, files, tools, instructions and memory (ctrl+b)"),
     ("intro", "Opening animation", "the pixel logo when the chat opens"),
     ("compact", "Compact", "group the agent steps (thinking, tools); the rest stays apart"),
 )
@@ -296,6 +317,10 @@ COMMANDS = (
     Command("thinking", "how much the model thinks", _choice("effort", EFFORTS, "thinking"),
             effort_options),
     Command("tasks", "see the sub-agents and background commands, or stop one", cmd_tasks, anytime=True),
+    Command("plan", "see the steps the assistant wrote for itself", cmd_plan, anytime=True),
+    Command("changes", "see the files the assistant changed", cmd_changes, anytime=True),
+    Command("memory", "read or delete what the assistant remembers of the project", cmd_memory, anytime=True),
+    Command("debug", "show or hide each step of the agents", cmd_debug, anytime=True),
     Command("files", "show or hide the files of the project", cmd_files, anytime=True),
     Command("edit", "open a file in the editor", cmd_edit, edit_options, anytime=True),
     Command("focus", "show only the conversation, or everything again", cmd_focus, anytime=True),
