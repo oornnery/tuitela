@@ -62,7 +62,7 @@ similar widget already exists, extend it with an option instead of creating anot
   recording, SVG/ANSI/text capture.
 - **Examples:** todo, counter, pomodoro, countdown, explorer, monitor, pipeline, editor, terminal, mux, inline,
   stress, chat.
-- **Demo:** 49 pages covering every widget and its options, with a fuzz test over all of them; at 80x24 the menu
+- **Demo:** 64 pages covering every widget and its options, with a fuzz test over all of them; at 80x24 the menu
   keeps its names readable and pages leave out their code box.
 
 ## Next steps
