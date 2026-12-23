@@ -34,6 +34,11 @@ TUITELA_UPDATE_SNAPSHOTS=1 uv run --group dev pytest -q
 
 CI (`.github/workflows/ci.yml`) runs ruff, ty, mypy, bandit and complexipy, the tests on Linux, Windows and macOS, and the chat tests in a separate job.
 
+## Branches
+
+Work lands on `dev`, and pull requests target it. `main` holds what is released: it gets `dev` through a pull
+request, and the version tag goes on `main`.
+
 ## Conventions
 
 - **English** everywhere: names, docstrings, comments, error messages, UI text, tests.

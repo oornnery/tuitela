@@ -162,6 +162,7 @@ uvx complexipy@9.0.0 -q                                # no function harder to r
 
 ## Commits and docs
 
+- Work lands on `dev`; `main` gets it by pull request, and releases are tagged on `main`.
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`, `perf:`. Commit only
   when asked.
 - A user-facing change updates `README.md`, `README.pt-BR.md` (the same content in Brazilian Portuguese; code
