@@ -227,10 +227,28 @@ def test_the_folded_menu_keeps_an_icon_for_each_group_and_action():
     assert t.dialog is not None and "Look" in t.screen()
 
 
-def test_the_house_goes_to_the_first_page_from_the_open_and_the_folded_menu():
+def test_the_mark_goes_to_the_first_page_from_the_open_and_the_folded_menu():
     assert gallery("Screens").click("home").model.section == 0
     t = gallery("Screens").press("ctrl+b").click("home")
     assert t.model.section == 0 and not t.model.sidebar
+
+
+def test_the_bar_over_the_header_opens_its_menus_and_runs_an_item():
+    t = click_text(gallery(), "File")
+    assert "Save an SVG" in t.screen()
+    click_text(t, "Quit")
+    assert t.dialog is not None
+    t.press("esc", "esc")  # the question, then the bar
+    assert t.focus == (demo.app.MENU,)
+    click_text(click_text(t, "View"), "Theme  ")
+    assert t.dialog is not None
+    t.press("esc")
+    assert t.focus == (demo.app.MENU,)
+    click_text(click_text(t, "View"), "Fold the menu")
+    assert not t.model.sidebar
+    t = gallery("Screens").click("home")
+    click_text(click_text(t, "View"), "Back")
+    assert t.model.page.name == "Screens"
 
 
 def test_every_group_has_an_icon():
