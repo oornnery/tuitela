@@ -105,7 +105,7 @@ def view(s: State):
                 yield Button(f"{name} ({k})", variant="primary" if i == 0 else "default", on_click=run, value=k)
         yield markup(f"[$muted]last answer:[/] [bold]{s.reply}")
         for k, name, desc in ACTIONS:
-            yield Text((f"  {k}  ", "bold $primary"), (f"{name:<8}", "bold"), (desc, "$muted"))
+            yield Text((f"  {k}  ", "bold $primary"), (f"{name:<10}", "bold"), (desc, "$muted"))
 
 
 PAGE = Page("Dialogs", "App", "alert, confirm, choose, prompt, find, a command list and toast", view, '''

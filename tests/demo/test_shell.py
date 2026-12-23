@@ -158,3 +158,18 @@ def test_searchable_page_search_closes_on_enter_and_clears_on_esc():
     assert not t.model.searching and t.model.query.value == "rust"
     t.press("/").send(Key("esc"))
     assert t.model.query.value == ""
+
+
+def lit(t: Tester, key: str, desc: str) -> bool:
+    """True when the footer draws the key brighter than its description."""
+    y, line = next((y, line) for y, line in enumerate(t.screen().split("\n")) if f"{key} {desc}" in line)
+    x = y * SIZE[0] + line.index(f"{key} {desc}")
+    return t.app._last.styles[x] != t.app._last.styles[x + len(key) + 1]
+
+
+def test_the_footer_lights_the_keys_that_work_from_the_menu():
+    t = gallery("Layout").press("up")
+    assert t.focus == (demo.app.MENU,)
+    assert lit(t, "ctrl+p", "commands") and lit(t, "q", "quit") and lit(t, "ctrl+t", "theme")
+    assert not lit(t, "w", "wrap")  # a key of the page: it works once the page is open
+    assert "Commands" in t.press("ctrl+p").screen()

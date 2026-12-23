@@ -29,7 +29,7 @@ The whole page: [tuitela/demo/pages/visual/charts.py](../tuitela/demo/pages/visu
 Chart options, each switched live with a key on one chart: the colors of a Heatmap, a LineChart without its axis
 labels, a Plot with its own limits and no legend, the three modes of a Canvas; and the protocol of an Image.
 
-![Chart options](images/pages/visual-chart-options.svg)
+![Chart options](images/pages/visual-chart-options.gif)
 
 ```python
 Heatmap(grid, colors=("$surface", "$primary"))       # from the least to the most

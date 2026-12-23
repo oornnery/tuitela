@@ -68,6 +68,18 @@ demo page with its image and its code
 
 ![Chat](images/chat-demo.gif)
 
+**Snake**: the snake goes after the food and grows.
+
+![Snake](images/snake-demo.gif)
+
+**Merge**: tiles slide and merge into bigger ones.
+
+![Merge](images/merge-demo.gif)
+
+**Blocks**: pieces moved, turned and dropped into the well.
+
+![Blocks](images/blocks-demo.gif)
+
 ## Still images of the examples
 
 | | |

@@ -58,6 +58,7 @@ WHEEL_ROWS = 3  # menu lines per wheel step
 MENU_STEPS = {"up": -1, "k": -1, "down": 1, "j": 1}
 OPEN_KEYS = ("enter", "right", "l", FOCUS_KEY)
 TAB_KEYS = ("tab", "shift+tab")
+FREE_KEYS = (*TAB_KEYS, "q", "ctrl+p", "ctrl+t")  # keys the menu leaves to the app
 BACK_KEYS = ("esc", "left", "h")  # keys the page does not use that go back to the menu
 MENU = "nav"  # the focus key of the sidebar
 LOOK_KEY = "L"  # the Look dialog: every library-wide setting of `look`, applied at once
@@ -175,7 +176,7 @@ def look_changed(m: Demo, change: Change):
     return m, fx.look(**{change.key: change.value})
 
 
-menu.key("q", help="quit")(fx.quit)  # the sidebar takes every key: q quits through here (asking first)
+menu.key("q", help="quit")(fx.quit)  # asks first
 menu.key("ctrl+c")(fx.quit)
 ACTIONS = {"change theme": "t", "look settings": LOOK_KEY, "help": "?", "quit": "q"}
 
@@ -275,7 +276,7 @@ class Sidebar(Widget):
     def handles(self, msg: Any) -> bool:
         if isinstance(msg, Click):
             return isinstance(msg.target, tuple) and msg.target[:1] == ("nav",)
-        return (isinstance(msg, Scroll) and not msg.sideways) or (isinstance(msg, Key) and msg.name not in TAB_KEYS)
+        return (isinstance(msg, Scroll) and not msg.sideways) or (isinstance(msg, Key) and msg.name not in FREE_KEYS)
 
     def react(self, msg: Any) -> tuple[Any, tuple[tuple[str, Any], ...]]:
         if isinstance(msg, Scroll):
